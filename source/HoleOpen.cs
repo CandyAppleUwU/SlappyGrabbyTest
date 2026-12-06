@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+
+namespace GrabbySlappy;
+
+// DPS into the butthole or the pussy: it opens round the shaft - as hand-made shapes of each have it (open part of the
+// way round a usual one, all the way round a thick one), its bones moved and grown against the hip bone, eased in as
+// it goes in and out again once it's out. The one receiving's own settings decide (DPS settings: Butthole, Pussy).
+public sealed partial class Plugin {
+    // (the hip bone's children where they rest - against it, in its own directions as the shapes were made)
+    private static readonly (string Bone, Vector3 At)[] HoleMarks = {
+        ("j_asi_a_l", new(-0.00000f, 0.10529f, -0.08023f)),
+        ("j_asi_a_r", new(0.00000f, 0.10530f, 0.08023f)),
+        ("iv_koumon", new(0.05280f, 0.12973f, -0.00115f)),
+        ("iv_koumon_l", new(0.05280f, 0.12973f, -0.00115f)),
+        ("iv_koumon_r", new(0.05280f, 0.12973f, -0.00115f)),
+        ("iv_omanko", new(0.03278f, 0.13808f, -0.00016f)),
+        ("iv_kuritto", new(-0.00012f, 0.14560f, -0.00000f)),
+        ("iv_inshin_l", new(0.02827f, 0.14283f, -0.00639f)),
+        ("iv_inshin_r", new(0.02827f, 0.14283f, 0.00639f)),
+        ("iv_shiri_l", new(0.06240f, 0.10577f, -0.06624f)),
+        ("iv_shiri_r", new(0.06240f, 0.10577f, 0.06623f)),
+        ("n_sippo_a", new(0.10068f, 0.05839f, -0.00000f)),
+    };
+    // (each bone: moved - in the hip bone's directions - and grown, open all the way (big) and part of the way (small))
+    private static readonly (string Bone, Vector3 BigMove, float BigScale, Vector3 SmallMove, float SmallScale)[] ButtholeShape = {
+        ("iv_koumon", new(0.06371f, -0.04869f, -0.00862f), 1.0841f, new(0.04855f, -0.03370f, -0.00441f), 0.8243f),
+        ("iv_koumon_l", new(0.00324f, 0.02232f, -0.08516f), 1.6704f, new(0.00258f, 0.02029f, -0.06260f), 1.2701f),
+        ("iv_koumon_r", new(-0.01780f, 0.01941f, 0.08560f), 1.6704f, new(-0.01342f, 0.01807f, 0.06723f), 1.2701f),
+    };
+    // (each bone: moved - in the hip bone's directions - and grown, open all the way (big) and part of the way (small))
+    private static readonly (string Bone, Vector3 BigMove, float BigScale, Vector3 SmallMove, float SmallScale)[] PussyShape = {
+        ("iv_omanko", new(0.01235f, -0.02132f, -0.01402f), 1.0000f, new(-0.01225f, -0.02301f, -0.01155f), 1.0000f),
+        ("iv_inshin_l", new(0.14895f, -0.07327f, -0.11156f), 5.6318f, new(0.12783f, -0.10646f, -0.09180f), 5.6318f),
+        ("iv_inshin_r", new(0.14895f, -0.07327f, 0.11156f), 5.6318f, new(0.12784f, -0.10645f, 0.09180f), 5.6318f),
+        ("iv_kuritto", new(-0.01537f, -0.00697f, 0.00258f), 1.2281f, new(-0.00602f, -0.00865f, -0.00109f), 1.2281f),
+    };
+
+    private sealed class HoleState {
+        public float Want, Open;     // (how open it wants to be as of the last bend - and as it is, eased)
+        public float Inside;         // (how far in, as of the last bend - m)
+        public float Girth = 1f;     // (how thick it is, against a usual one)
+        public double Seen;
+    }
+    private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = new();
+    // (a skeleton: the hip bone's directions as the shapes have them, against its own - and how big)
+    private readonly Dictionary<nint, (double[,] Turn, float Big)?> holeFits = new();
+
+    /// <summary>(From the shaft's bend) how far into a butthole (0) or pussy (1) it is now.</summary>
+    private void HoleNote(nint on, int which, float inside, float weight, float girth) {
+        if(which is not (0 or 1) || !float.IsFinite(inside)) return;
+        if(!holeStates.TryGetValue((on, which), out var h)) {
+            if(holeStates.Count > 32) holeStates.Clear();
+            holeStates[(on, which)] = h = new HoleState();
+        }
+        // (open as soon as it's in - all the way a little way in)
+        h.Want = Math.Clamp(MathF.Max(inside, 0f) / 0.02f, 0f, 1f) * Math.Clamp(weight, 0f, 1f);
+        h.Girth += (girth - h.Girth) * 0.2f;
+        h.Inside = MathF.Max(inside, 0f);
+        h.Seen = clock.Elapsed.TotalSeconds;
+    }
+
+    private (bool On, float Strength) HoleSettingsOf(nint actor, int which) {
+        if(SelfActor() is { } me && me.Address == actor) return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
+        if(RemoteFor(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
+    }
+
+    /// <summary>Whether yours is in someone's spot of that sort right now (0 pussy, 1 butthole, 2 mouth).</summary>
+    internal bool GivingIn(int which) => SelfActor() is { } me && dpsNow.Any(a => a.From == me.Address && a.Which == which);
+
+    /// <summary>Whether something's in that spot of yours right now (0 pussy, 1 butthole, 2 mouth).</summary>
+
+    internal bool ReceivingIn(int which) => SelfActor() is { } me && dpsNow.Any(a => a.On == me.Address && a.Which == which);
+
+    /// <summary>(Render, after the shafts are bent.) Each one with something in it - or just out - opened.</summary>
+    private unsafe void ApplyHoles() {
+        if(holeStates.Count == 0) return;
+        var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
+        var now = clock.Elapsed.TotalSeconds;
+        List<(nint, int)>? gone = null;
+        foreach(var (key, h) in holeStates) {
+            var want = now - h.Seen < 0.2 ? h.Want : 0f;
+            h.Open += (want - h.Open) * (1 - MathF.Exp(-dt * (want > h.Open ? 10f : 4f)));
+            if(want <= 0f && h.Open < 0.003f) { (gone ??= new()).Add(key); continue; }
+            if(!ObjectAlive(key.Actor)) { (gone ??= new()).Add(key); continue; }
+            var (on, strength) = HoleSettingsOf(key.Actor, key.Which);
+            if(!on || strength <= 0.001f || FarFromCamera(key.Actor)) continue;
+            try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f), Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
+            catch(Exception ex) { Log.Warning($"[hole] {ex.Message}"); }
+        }
+        if(gone != null) foreach(var key in gone) holeStates.Remove(key);
+    }
+
+    private unsafe void HolePose(nint actor, int which, float amount, float thick) {
+        if(amount < 0.002f) return;
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        var body = HandBody(actor);
+        var hip = BoneIndex(body, pose, "j_kosi");
+        if(hip < 0 || hip >= pose->ModelPose.Length) return;
+        if(!holeFits.TryGetValue((nint)pose->Skeleton, out var fitted)) {
+            if(holeFits.Count > 64) holeFits.Clear();
+            holeFits[(nint)pose->Skeleton] = fitted = HoleFit(body, pose, hip);
+        }
+        if(fitted is not { } fit) return;
+        var o = fit.Turn;
+        var hipNow = pose->ModelPose[hip];
+        var hipTurn = Quaternion.Normalize(new Quaternion(hipNow.Rotation.X, hipNow.Rotation.Y, hipNow.Rotation.Z, hipNow.Rotation.W));
+        var hipScale = ToVector(hipNow.Scale);
+        var parents = pose->Skeleton->ParentIndices;
+        var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
+        foreach(var (name, bigMove, bigScale, smallMove, smallScale) in which == 0 ? PussyShape : ButtholeShape) {
+            var i = BoneIndex(body, pose, name);
+            if(i < 0 || i >= count || !MouthStart(pose, i, out var s)) continue;
+            // (the shape: part of the way round a usual one, all the way round a thick one - as much as it's open)
+            var move = Vector3.Lerp(smallMove, bigMove, thick) * amount;
+            var grow = 1f + (smallScale + (bigScale - smallScale) * thick - 1f) * amount;
+            var local = new Vector3((float)(o[0, 0] * move.X + o[0, 1] * move.Y + o[0, 2] * move.Z), (float)(o[1, 0] * move.X + o[1, 1] * move.Y + o[1, 2] * move.Z),
+                (float)(o[2, 0] * move.X + o[2, 1] * move.Y + o[2, 2] * move.Z)) * fit.Big;
+            var by = Vector3.Transform(local * hipScale, hipTurn);
+            var r = s;
+            r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
+            r.Scale.X *= grow; r.Scale.Y *= grow; r.Scale.Z *= grow;
+            MouthWrite(pose, i, s, r);
+            // (what hangs on it: carried and grown with it)
+            for(var c = 0; c < count; c++) {
+                if(c >= parents.Length || parents[c] != i || !MouthStart(pose, c, out var cs)) continue;
+                var at = ToVector(r.Translation) + (ToVector(cs.Translation) - ToVector(s.Translation)) * grow;
+                var cr = cs;
+                cr.Translation.X = at.X; cr.Translation.Y = at.Y; cr.Translation.Z = at.Z;
+                cr.Scale.X *= grow; cr.Scale.Y *= grow; cr.Scale.Z *= grow;
+                MouthWrite(pose, c, cs, cr);
+            }
+        }
+    }
+
+    /// <summary>The hip bone's directions as the shapes were made, against this skeleton's own (from where its
+    /// children rest against it) - and how big it is.</summary>
+    private static unsafe (double[,] Turn, float Big)? HoleFit(Body body, hkaPose* pose, int hip) {
+        var parents = pose->Skeleton->ParentIndices;
+        var reference = pose->Skeleton->ReferencePose;
+        var fit = new List<(Vector3 Here, Vector3 There)>();
+        foreach(var (name, there) in HoleMarks) {
+            var i = BoneIndex(body, pose, name);
+            if(i < 0 || i >= reference.Length || i >= parents.Length || parents[i] != hip) continue;
+            var t = reference[i].Translation;
+            fit.Add((new Vector3(t.X, t.Y, t.Z), there));
+        }
+        if(!MouthFit(fit, out var o, out var big, out _)) return null;
+        return (o, big);
+    }
+}

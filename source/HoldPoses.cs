@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace GrabbySlappy;
+
+// Which way of holding hands a pair of characters is in (HoldPoseData.cs), and where each hand goes for it.
+// Each player has a step count (/slappy cpose while a hand is held - back to nothing once no hand is); a pair's way
+// is the two counts together, so either of them can change it and everyone works out the same one.
+public sealed partial class Plugin {
+    private int holdPoseStep;
+
+    private double holdPoseAt;   // (old: one way for everyone - kept for pairs on older versions)
+    // the way you hold each one's hand: your pick for them (step, when) - each hand its own; the last one picked,
+    // yours or theirs, is the one
+    private readonly Dictionary<nint, (int Step, double At)> myHoldPoses = new();
+
+    private int HoldStepOf(nint actor) {
+        if(SelfActor() is { } self && self.Address == actor) return holdPoseStep;
+        return RemoteFor(actor)?.HoldPoseStep ?? 0;   // (a pair - or their copy)
+    }
+
+    /// <summary>What <paramref name="a"/> picked for holding <paramref name="b"/>'s hand (At 0: nothing picked).</summary>
+    private (int Step, double At) HoldPickOf(nint a, nint b) {
+        if(Client.IsGPosing) { a = GposeOriginalOf(a); b = GposeOriginalOf(b); }
+        if(Objects.LocalPlayer is { } meReal && a == meReal.Address) a = SelfActor()?.Address ?? a;
+        var realB = PairOfCopy(b) is var rb and not 0 ? rb : b;
+        if(SelfActor() is { } self && (self.Address == a || PairOfCopy(a) == self.Address))
+            return myHoldPoses.TryGetValue(realB, out var mine) ? mine : (holdPoseStep, 0);
+        var realA = PairOfCopy(a) is var ra and not 0 ? ra : a;
+        if(RemoteFor(realA) is { } remote) {
+            if(remote.HoldPoses != null && IdentOf(realB) is { Length: > 0 } ident && remote.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
+            return (remote.HoldPoseStep, remote.HoldPoseAt);
+        }
+        return (0, 0);
+    }
+
+    /// <summary>The way these two hold hands: an index into HoldKinds, or -1 for the plain one. Whoever picked last has
+    /// it; nobody picked yet: the two counts together.</summary>
+    private int HoldKindFor(nint a, nint b, bool facing) {
+        var list = facing ? FaceKinds : SideKinds;
+        var (stepA, atA) = HoldPickOf(a, b);
+        var (stepB, atB) = HoldPickOf(b, a);
+        var step = atA <= 0 && atB <= 0 ? stepA + stepB : atA >= atB ? stepA : stepB;
+        return list[((step % list.Length) + list.Length) % list.Length];
+    }
+
+    private void PickHoldStep(nint partner, int step) {
+        var real = PairOfCopy(partner) is var r and not 0 ? r : partner;
+        if(myHoldPoses.Count > 16) myHoldPoses.Clear();
+        myHoldPoses[real] = (step, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
+    }
+
+    private string HoldPosesState() {
+        if(myHoldPoses.Count == 0) return string.Empty;
+        var text = new System.Text.StringBuilder();
+        foreach(var (who, pick) in myHoldPoses) {
+            if(IdentOf(who) is not { Length: > 0 } ident) continue;
+            text.Append(text.Length == 0 ? "" : ",").Append(FormattableString.Invariant($"\"{ident}\":[{pick.Step},{pick.At:0.###}]"));
+        }
+        return text.Length == 0 ? string.Empty : ",\"hpp\":{" + text + "}";
+    }
+
+    private static void ReceiveHoldPoses(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        remote.HoldPoses = null;
+        if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+        var got = new Dictionary<string, (int, double)>();
+        foreach(var one in all.EnumerateObject()) {
+            if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != System.Text.Json.JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
+            if(!one.Value[0].TryGetInt32(out var step) || !one.Value[1].TryGetDouble(out var at) || !double.IsFinite(at)) continue;
+            got[one.Name] = (Math.Clamp(step, 0, 1000), at);
+        }
+        remote.HoldPoses = got;
+    }
+
+    /// <summary>These two hold each other with an arm round (a hand on the other's body), not hand in hand.</summary>
+    private bool HoldKindOnBody(nint a, nint b) => HoldKindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;
+
+    /// <summary>The one whose hand you hold, or who holds yours (0: nobody).</summary>
+    private nint HandPartner() {
+        if(SelfActor() is not { } self) return 0;
+        foreach(var h in hands)
+            if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) return h.Actor;
+        foreach(var p in parkedHands) if(p != null && p.Actor != self.Address) return p.Actor;
+        foreach(var remote in remotes.Values) if(remote.Owner != 0 && HoldsMyHandOnly(remote, self.Address)) return remote.Owner;
+        return 0;
+    }
+
+    /// <summary>(Every frame.) No hand held any more: the next one starts from the first way again.</summary>
+    private void HoldPoseTick() {
+        if((holdPoseStep != 0 || holdPoseAt > 0) && HandPartner() == 0) { holdPoseStep = 0; holdPoseAt = 0; }
+        // (a pick for someone whose hand you don't hold any more: gone - the next time starts from the first way)
+        if(myHoldPoses.Count > 0) {
+            List<nint>? gone = null;
+            foreach(var who in myHoldPoses.Keys) if(HoldSideOf(who) < 0) (gone ??= new()).Add(who);
+            if(gone != null) foreach(var who in gone) myHoldPoses.Remove(who);
+        }
+    }
+
+    /// <summary>/slappy cpose with a hand held: the next way of holding it. False: no hand held.</summary>
+    private bool NextHoldPose() => HandPartner() is var partner and not 0 && NextHoldPose(partner);
+
+    /// <summary>The next way of holding this one's hand (the window: a click on their name).</summary>
+    private bool NextHoldPose(nint partner) {
+        if(SelfActor() is not { } self || partner == 0) return false;
+        var facing = FacingPair(self.Address, partner);
+        // (hand in hand's ways, then both hands, then back round: the last of a list goes on to the other)
+        var list = facing ? FaceKinds : SideKinds;
+        var at = Array.IndexOf(list, HoldKindFor(self.Address, partner, facing));
+        // (both hands: only with your other hand free - else straight round to the first way)
+        var bothFree = MyHandOn(partner) is var on and >= 0 && (HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
+        if(at == list.Length - 1 && MyHandOn(partner) >= 0 && (facing || bothFree)) {
+            if(!facing) { if(SetBothHands(partner, true)) Say("[Slappy & Grabby] holding hands: both hands."); return true; }
+            if(SetBothHands(partner, false)) { SetHoldPose(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
+            return true;
+        }
+        if(list.Length < 2) { Say("[Slappy & Grabby] holding both hands: there's only the one way for now."); return true; }
+        PickHoldStep(partner, (at + 1) % list.Length);
+        var kind = HoldKindFor(self.Address, partner, facing);
+        var name = kind >= 0 ? HoldKinds[kind].Name : facing ? "both hands held, the plain way" : "hand in hand";
+        Say($"[Slappy & Grabby] holding hands: {name}.");
+        Log.Warning($"[hands] hold pose: {name}");
+        return true;
+    }
+
+    /// <summary>As HandMeet, for one of the further ways: where this one's palm goes, its facing, its fingers' way
+    /// (world) and every finger joint. The same answer for both characters, either way round.</summary>
+    private unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape) {
+        palm = face = fingers = default;
+        lead = false;
+        shape = Array.Empty<(string, Quaternion)>();
+        if(kindIndex < 0 || kindIndex >= HoldKinds.Length) return false;
+        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||
+           !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out var otherForward)) return false;
+        lead = MathF.Abs(myArm - otherArm) > 0.002f ? myArm < otherArm : me < other;
+        var (shoulderA, armA, forwardA, leaderSide) = lead ? (myShoulder, myArm, myForward, mySide) : (otherShoulder, otherArm, otherForward, otherSide);
+        var (shoulderB, armB) = lead ? (otherShoulder, otherArm) : (myShoulder, myArm);
+        var kind = HoldKinds[kindIndex];
+        if(kind.OnBody) return BodyMeet(kindIndex, lead, me, mySide, other, shoulderA, shoulderB, armA, armB, forwardA, leaderSide, out palm, out face, out fingers, out shape);
+        // the hand it was solved for: the leader's own (both hands: one each) - else the other one's, mirrored
+        var entry = 0;
+        for(var i = 0; i < kind.Same.Length; i++) if(kind.Same[i].ASide == leaderSide) entry = i;
+        HoldHand same = kind.Same[entry], tall = kind.Tall[Math.Min(entry, kind.Tall.Length - 1)];
+        var t = Math.Clamp((armB / MathF.Max(armA, 0.01f) - 1) / 0.3f, 0, 1);
+        var x = shoulderB - shoulderA;
+        x.Y = 0;
+        var apart = x.Length();
+        var mirrored = leaderSide == 0;
+        if(apart > 0.05f) x /= apart;
+        else x = SafeNormal(Vector3.Cross(forwardA, Vector3.UnitY) * (mirrored ? -1 : 1), Vector3.UnitX);
+        var forward = SafeNormal(Vector3.Cross(Vector3.UnitY, x) * (mirrored ? -1 : 1), Vector3.UnitZ);
+        var arm = (armA + armB) / 2;
+        float F(float a, float b) => a + (b - a) * t;
+        var meet = shoulderA + x * apart * F(same.Along, tall.Along);
+        meet.Y = ((shoulderA.Y - F(same.BelowA, tall.BelowA) * armA) + (shoulderB.Y - F(same.BelowB, tall.BelowB) * armB)) / 2;
+        meet += forward * F(same.Forward, tall.Forward) * arm;
+        // (further apart than it was solved at: as little nearer each as it takes for both arms to reach)
+        float reachA = armA * 0.96f, reachB = armB * 0.96f;
+        var between = shoulderB - shoulderA;
+        if(between.Length() >= reachA + reachB) meet = shoulderA + between * (reachA / (reachA + reachB));
+        else
+            for(var i = 0; i < 12; i++) {
+                var fromA = meet - shoulderA;
+                if(fromA.Length() > reachA) meet = shoulderA + fromA * (reachA / fromA.Length());
+                var fromB = meet - shoulderB;
+                if(fromB.Length() > reachB) meet = shoulderB + fromB * (reachB / fromB.Length());
+                if(Vector3.Distance(meet, shoulderA) <= reachA * 1.001f && Vector3.Distance(meet, shoulderB) <= reachB * 1.001f) break;
+            }
+        Vector3 Pair(Vector3 a, Vector3 b) { var v = Vector3.Lerp(a, b, t); return x * v.X + Vector3.UnitY * v.Y - forward * v.Z; }
+        if(lead) {
+            palm = meet + Pair(same.APalm, tall.APalm) * arm;
+            face = SafeNormal(Pair(same.AFace, tall.AFace), forward);
+            fingers = SafeNormal(Pair(same.AFingers, tall.AFingers), -Vector3.UnitY);
+        } else {
+            palm = meet + Pair(same.BPalm, tall.BPalm) * arm;
+            face = SafeNormal(Pair(same.BFace, tall.BFace), -forward);
+            fingers = SafeNormal(Pair(same.BFingers, tall.BFingers), -Vector3.UnitY);
+        }
+        shape = HoldShapeOf(kindIndex, entry, lead, mySide, t);
+        return true;
+    }
+
+    /// <summary>On the body: this one's hand on the other's body (the smaller one's round the other's waist, the
+    /// other's over the smaller one's shoulders) - by the other's joint, in the other's own axes and arm lengths.</summary>
+    private unsafe bool BodyMeet(int kindIndex, bool lead, nint me, int mySide, nint other, Vector3 shoulderA, Vector3 shoulderB, float armA, float armB, Vector3 forwardA, int leaderSide,
+        out Vector3 palm, out Vector3 face, out Vector3 fingers, out (string Joint, Quaternion K)[] shape) {
+        palm = face = fingers = default;
+        shape = Array.Empty<(string, Quaternion)>();
+        var kind = HoldKinds[kindIndex];
+        HoldHand same = kind.Same[0], tall = kind.Tall[0];
+        var t = Math.Clamp((armB / MathF.Max(armA, 0.01f) - 1) / 0.3f, 0, 1);
+        var mirrored = leaderSide == 0;   // (solved with the smaller one's right hand, the other on its right: the other way round, all of it mirrored)
+        var joint = lead ? same.AOnJoint : same.BOnJoint;
+        if(mirrored) joint = joint.EndsWith("_l") ? joint[..^1] + "r" : joint.EndsWith("_r") ? joint[..^1] + "l" : joint;
+        var pose = Pose(other, out _);
+        if(pose == null || !Root(other, out var at, out var turn, out var scale)) return false;
+        if(!Read(pose, BoneIndex(BodyFor(other), pose, joint), out var jointAt, out _)) return false;
+        var from = Vector3.Lerp(lead ? same.APalm : same.BPalm, lead ? tall.APalm : tall.BPalm, t);
+        if(mirrored) from.X = -from.X;   // (model +X: a character's left)
+        palm = at + Vector3.Transform(jointAt * scale, turn) + Vector3.Transform(from * (lead ? armB : armA), turn);
+        var x = shoulderB - shoulderA;
+        x.Y = 0;
+        x = x.Length() > 0.05f ? Vector3.Normalize(x) : SafeNormal(Vector3.Cross(forwardA, Vector3.UnitY) * (mirrored ? -1 : 1), Vector3.UnitX);
+        var forward = SafeNormal(Vector3.Cross(Vector3.UnitY, x) * (mirrored ? -1 : 1), Vector3.UnitZ);
+        Vector3 Pair(Vector3 a, Vector3 b) { var v = Vector3.Lerp(a, b, t); return x * v.X + Vector3.UnitY * v.Y - forward * v.Z; }
+        face = SafeNormal(lead ? Pair(same.AFace, tall.AFace) : Pair(same.BFace, tall.BFace), forward);
+        fingers = SafeNormal(lead ? Pair(same.AFingers, tall.AFingers) : Pair(same.BFingers, tall.BFingers), -Vector3.UnitY);
+        shape = HoldShapeOf(kindIndex, 0, lead, mySide, t);
+        return true;
+    }
+
+    /// <summary>How far apart they stand for the way they hold hands now (centre to centre) - 0: as ever.</summary>
+    private float HoldKindApart(nint me, nint other, float myArm, float otherArm) {
+        var index = HoldKindFor(me, other, false);
+        if(index < 0 || HoldKinds[index].ApartSame <= 0) return 0;
+        float small = MathF.Min(myArm, otherArm), big = MathF.Max(myArm, otherArm);
+        var t = Math.Clamp((big / MathF.Max(small, 0.01f) - 1) / 0.3f, 0, 1);
+        // (solved with a 0.46 m arm: by the smaller one's)
+        return (HoldKinds[index].ApartSame + (HoldKinds[index].ApartTall - HoldKinds[index].ApartSame) * t) * small / 0.4604f;
+    }
+
+    private readonly Dictionary<int, (string Joint, Quaternion K)[]> holdShapes = new();
+
+    /// <summary>The fingers for it: between the two sizes' (in eighths), mirrored for the other hand than it was solved for.</summary>
+    private (string Joint, Quaternion K)[] HoldShapeOf(int kindIndex, int entry, bool lead, int side, float t) {
+        var step = (int)MathF.Round(t * 8);
+        var key = ((((kindIndex * 4 + entry) * 2 + (lead ? 1 : 0)) * 2 + side) * 16) + step;
+        lock(holdShapes) {
+            if(holdShapes.TryGetValue(key, out var made)) return made;
+            var kind = HoldKinds[kindIndex];
+            HoldHand same = kind.Same[entry], tall = kind.Tall[Math.Min(entry, kind.Tall.Length - 1)];
+            var (a, b, solvedSide) = lead ? (same.AJoints, tall.AJoints, same.ASide) : (same.BJoints, tall.BJoints, same.BSide);
+            made = new (string, Quaternion)[HoldJoints.Length];
+            for(var j = 0; j < HoldJoints.Length; j++) {
+                var from = a[j];
+                var to = Quaternion.Dot(from, b[j]) < 0 ? Quaternion.Negate(b[j]) : b[j];
+                var k = Quaternion.Normalize(Quaternion.Lerp(from, to, step / 8f));
+                if(side != solvedSide) k = new Quaternion(k.X, -k.Y, -k.Z, k.W);
+                made[j] = (HoldJoints[j], k);
+            }
+            holdShapes[key] = made;
+            return made;
+        }
+    }
+}

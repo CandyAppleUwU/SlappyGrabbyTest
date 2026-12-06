@@ -1,0 +1,828 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Windowing;
+
+namespace GrabbySlappy;
+
+/// <summary>One hand's strokes in a hand DPS (HandDps.cs).</summary>
+public sealed class HandStroke {
+    public float Speed = 80f;     // strokes a minute
+    public float Amount = 0.6f;   // how much of the shaft each goes along (0.1 - 1)
+    public int From;              // where round it: 0 the side (where the arm comes from), 1 the top, 2 underneath
+    public float Left, Up;        // moved off the shaft: left / right, up / down of it (metres)
+    public float Thick;           // the shaft taken as this much thicker for the grip (metres, on its radius)
+    public int Thumb;             // the thumb toward: 0 the tip, 1 the base
+}
+
+/// <summary>What a piece of clothing turns into when it's taken off (nothing, unless picked) - and its dyes.</summary>
+public sealed class UndressPiece {
+    public uint Item;        // (the game's item; 0: nothing)
+    public byte Dye1, Dye2;  // (the game's dyes; 0: none)
+}
+
+// The options window (the cog in the main window's title bar): Undress and Sound.
+//   Undress - laid out as Glamourer's equipment list (dyes, item, slot): what each slot becomes once it's "off" - nothing,
+//     unless something's picked, with its dyes; and each accessory can go with a piece: off (or swapped) when that piece is.
+//     All of it is about YOUR character: it's your own game that takes your clothes off (Undress.cs).
+public sealed partial class Plugin {
+    // (Glamourer's slots: ears 9, neck 10, wrists 11, right ring 12, left ring 14)
+    private static readonly (int Slot, string Name)[] UndressExtras = { (9, "Earrings"), (10, "Necklace"), (11, "Bracelets"), (12, "Right ring"), (14, "Left ring"), (UndressFacewear, "Facewear") };
+    private const int UndressFacewear = 100;   // (not one of Glamourer's equipment slots: its "bonus item" - glasses and the like; no dyes)
+    // (every row, named and ordered as Glamourer's own equipment list)
+    private static readonly (int Slot, string Name)[] UndressRows = {
+        (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet"), (9, "Ears"), (10, "Neck"), (11, "Wrists"), (12, "Right Ring"), (14, "Left Ring"), (UndressFacewear, "Facewear"),
+    };
+    private static readonly (int Slot, string Name)[] UndressPieceNames = { (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet") };
+
+    /// <summary>The area whose undressing changes this slot (0: none - it stays on). As it comes: clothes with their own area, accessories stay on.</summary>
+    private static int UndressGoesWith(Settings config, int slot) => GoesWith(config.UndressWith, slot);
+    private static int GoesWith(Dictionary<int, int> with, int slot) =>
+        with.TryGetValue(slot, out var picked) ? picked : UndressSlotKnown(slot) ? slot : 0;
+
+    private Dictionary<int, List<(uint Id, string Name)>>? wearables;     // per slot, by name
+    private Dictionary<uint, string>? wearableNames;
+    private List<(byte Id, string Name, Vector4 Colour)>? dyes;
+
+    private const string UndressSmallclothes = "Smallclothes (NPC)";
+    private static uint UndressSmallclothesId(int slot) => uint.MaxValue - 256u - (uint)slot;   // (as Glamourer numbers it)
+
+    /// <summary>The game's clothes per slot and its dyes, read once.</summary>
+    private void LoadWearables() {
+        if(wearables != null) return;
+        var bySlot = new Dictionary<int, List<(uint, string)>>();
+        foreach(var (slot, _) in UndressRows) bySlot[slot] = new List<(uint, string)>();
+        var names = new Dictionary<uint, string>();
+        var dyeList = new List<(byte, string, Vector4)>();
+        try {
+            foreach(var item in Data.GetExcelSheet<Lumina.Excel.Sheets.Item>()) {
+                if(item.RowId == 0 || item.EquipSlotCategory.ValueNullable is not { } category) continue;
+                var name = item.Name.ExtractText();
+                if(name.Length == 0) continue;
+                void Add(int slot) { bySlot[slot].Add((item.RowId, name)); names[item.RowId] = name; }
+                if(category.Head == 1) Add(3);
+                else if(category.Body == 1) Add(4);
+                else if(category.Gloves == 1) Add(5);
+                else if(category.Legs == 1) Add(7);
+                else if(category.Feet == 1) Add(8);
+                else if(category.Ears == 1) Add(9);
+                else if(category.Neck == 1) Add(10);
+                else if(category.Wrists == 1) Add(11);
+                else if(category.FingerR == 1 || category.FingerL == 1) { Add(12); Add(14); }
+            }
+            // (facewear: its own sheet - kept apart from the items' ids)
+            foreach(var glasses in Data.GetExcelSheet<Lumina.Excel.Sheets.Glasses>()) {
+                if(glasses.RowId == 0) continue;
+                var name = glasses.Name.ExtractText();
+                if(name.Length > 0) bySlot[UndressFacewear].Add((glasses.RowId, name));
+            }
+            foreach(var list in bySlot.Values) list.Sort((a, b) => string.Compare(a.Item2, b.Item2, StringComparison.OrdinalIgnoreCase));
+            // (Glamourer's own "Smallclothes (NPC)" - not an item in the game's list: its made-up id for each slot, first in the list)
+            foreach(var slot in new[] { 3, 4, 5, 7, 8 }) {
+                var smallclothes = UndressSmallclothesId(slot);
+                bySlot[slot].Insert(0, (smallclothes, UndressSmallclothes));
+                names[smallclothes] = UndressSmallclothes;
+            }
+            foreach(var stain in Data.GetExcelSheet<Lumina.Excel.Sheets.Stain>()) {
+                if(stain.RowId == 0 || stain.RowId > byte.MaxValue) continue;
+                var name = stain.Name.ExtractText();
+                if(name.Length == 0) continue;
+                var c = stain.Color;
+                dyeList.Add(((byte)stain.RowId, name, new Vector4(((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f, 1f)));
+            }
+        } catch(Exception ex) {
+            Log.Warning($"[undress] the game's clothes couldn't be read: {ex.Message}");
+        }
+        wearables = bySlot;
+        wearableNames = names;
+        dyes = dyeList;
+    }
+
+    private sealed class OptionsWindow : Window {
+        private readonly Plugin plugin;
+        private string itemFind = string.Empty, dyeFind = string.Empty;
+        private const int MostShown = 250;
+
+        // (an ordinary window: one size for every tab, dragged bigger or smaller like any other - it scrolls when it's
+        // smaller than what's in it)
+        public OptionsWindow(Plugin plugin) : base("Slappy & Grabby - Settings###GrabbySlappyOptions") {
+            this.plugin = plugin;
+            Size = new System.Numerics.Vector2(640, 620);
+            SizeCondition = ImGuiCond.FirstUseEver;
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new System.Numerics.Vector2(360, 240), MaximumSize = new System.Numerics.Vector2(4000, 4000) };
+        }
+
+        private static float Scale => UiScale;
+
+        internal bool collapseSpots = true;
+        private bool selectDps;
+        public override void OnOpen() { collapseSpots = true; }
+
+        /// <summary>(/slappy dps) The window up, on its DPS tab.</summary>
+        public void ShowDps() { IsOpen = true; selectDps = true; }
+
+        private bool selectGeneral;
+        /// <summary>(The main window's "Settings":) the window up, on its General tab.</summary>
+        public void ShowGeneral() { IsOpen = true; selectGeneral = true; }
+
+        /// <summary>The General tab: on or off, where, and the plugin's chat lines.</summary>
+        private static bool General(Settings config) {
+            var changed = false;
+            ImGui.Spacing();
+            changed |= ImGui.Checkbox("On", ref config.Enabled);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabbing, slapping, hand holding and pairs' hands on you.\nOff: none of those - sync, your own leash and the phone still work.\nNever in combat or PvP.");
+            ImGui.SameLine(0, 16 * Scale);
+            changed |= ImGui.Checkbox("In GPose", ref config.InGpose);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabbing and slapping in GPose too.");
+            ImGui.SameLine(0, 16 * Scale);
+            changed |= ImGui.Checkbox("In Duty", ref config.InDuty);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabbing and slapping in duties too (never in combat).\nBeing led by the hand or on a leash never works in a duty or PvP.");
+            ImGui.Spacing();
+            if(ImGui.Checkbox("Turn off Slappy chat messages", ref config.ChatMuted)) { ChatQuiet = config.ChatMuted; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The lines the plugin puts in chat - what a command did, who's asking, and so on.\nThe list of commands (an unknown /slappy ...) still shows.");
+            return changed;
+        }
+
+        private bool selectKeys;
+        /// <summary>(The main window's "Keybind configurations":) the window up, on its Keybinds tab.</summary>
+        public void ShowKeys() { IsOpen = true; selectKeys = true; }
+
+        // (GPose: who's picked as the giver / the receiver, and the spot)
+        private nint poseGiver, poseReceiver;
+        private int poseSpot;
+
+        public override void Draw() {
+            var config = plugin.config;
+            var changed = false;
+            if(ImGui.BeginTabBar("##slappyoptions")) {
+                var keysFlags = selectKeys ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+                selectKeys = false;
+                var generalFlags = selectGeneral ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+                selectGeneral = false;
+                if(ImGui.BeginTabItem("General", generalFlags)) { changed |= General(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Keybinds", keysFlags)) { changed |= plugin.settingsWindow.DrawKeys(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Grab")) { changed |= Grab(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Consent")) { changed |= Consent(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Undress")) { changed |= Undress(config); ImGui.EndTabItem(); }
+                var dpsFlags = selectDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+                selectDps = false;
+                if(ImGui.BeginTabItem("DPS", dpsFlags)) { changed |= Dps(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Walking")) { changed |= Walking(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Sound")) { changed |= Sound(config); ImGui.EndTabItem(); }
+                ImGui.EndTabBar();
+            }
+            if(changed) plugin.Save();
+        }
+
+        // ---------------------------------------------------------------- consent
+
+        private static bool Consent(Settings config) {
+            ImGui.TextUnformatted("Default consent setting for everyone");
+            ImGui.TextDisabled("Ticked: allowed without asking. Used for anyone you haven't set anything for yet.");
+            ImGui.Spacing();
+            var changed = ImGui.Checkbox("Hands##defconsent", ref config.DefHandsOk); ConsentTip("Hands"); changed |= AutoDeny(config.DefHandsOk, "hands", ref config.AutoDenyHands);
+            changed |= ImGui.Checkbox("Leash##defconsent", ref config.DefLeashOk); ConsentTip("Leash"); changed |= AutoDeny(config.DefLeashOk, "leash", ref config.AutoDenyLeash);
+            changed |= ImGui.Checkbox("Carry##defconsent", ref config.DefCarryOk); ConsentTip("Carry"); changed |= AutoDeny(config.DefCarryOk, "carry", ref config.AutoDenyCarry);
+            changed |= ImGui.Checkbox("Kiss##defconsent", ref config.DefKissOk); ConsentTip("Kiss"); changed |= AutoDeny(config.DefKissOk, "kiss", ref config.AutoDenyKiss);
+            changed |= ImGui.Checkbox("Undress##defconsent", ref config.DefUndressOk); ConsentTip("Undress"); changed |= AutoDeny(config.DefUndressOk, "undress", ref config.AutoDenyUndress);
+            changed |= ImGui.Checkbox("DPS##defconsent", ref config.DefDpsOk); ConsentTip("DPS"); changed |= AutoDeny(config.DefDpsOk, "dps", ref config.AutoDenyDps);
+            changed |= ImGui.Checkbox("Touch##defconsent", ref config.DefTouchOk); ConsentTip("Touch");
+            return changed;
+        }
+
+        /// <summary>On the right of an unticked default: its requests said no to at once, no prompt shown.</summary>
+        private static bool AutoDeny(bool allowed, string id, ref bool on) {
+            if(allowed) return false;
+            ImGui.SameLine(110 * Scale);
+            return ImGui.Checkbox($"Auto deny##autodeny{id}", ref on);
+        }
+
+        // ---------------------------------------------------------------- grabbing
+
+        private static bool Grab(Settings config) {
+            var changed = ImGui.Checkbox("Crouch and kneel to reach##grabcrouch", ref config.GrabCrouchOn);
+            ImGui.SameLine();
+            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "(Experimental)");
+            ImGui.TextDisabled("A grab too low or too far for the arms: the body steps in, crouches\nor goes down on its knees to get there.");
+            changed |= ImGui.Checkbox("Crouch and kneel to kiss##kisscrouch", ref config.KissCrouch);
+            changed |= ImGui.Checkbox("Walk over to grab someone out of reach##grabapproach", ref config.GrabApproach);
+            changed |= ImGui.Checkbox("Turn toward what you're grabbing##grabtwist", ref config.GrabTwist);
+            changed |= ImGui.Checkbox("Ignore my hair##hairoff", ref config.HairOff);
+            ImGui.TextDisabled("No one can grab your hair - hands go to the head under it.");
+            return changed;
+        }
+
+        // ---------------------------------------------------------------- DPS (the dynamic penetration system)
+
+        // (the order they're listed in)
+        private static readonly int[] DpsOrder = { 0, 2, 1 };
+        private static readonly int[] DpsGoOrder = { 0, 2, 1, DpsLeftHand, DpsRightHand };
+
+        internal bool Dps(Settings config) {
+            var changed = false;
+            ImGui.Spacing();
+            if(SelfLalafell) {
+                // (none of it for a Lalafell: nothing to set up, nothing shown)
+                plugin.dpsPicking = -1;
+                plugin.dpsPropOn = false;
+                ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
+                return false;
+            }
+            // (top left: lining up on Give / Receive; top right: the configurations - your spots, the test prop)
+            changed |= ImGui.Checkbox("Auto align", ref config.AutoAlign);
+            ImGui.SameLine();
+            const string configLabel = "DPS configurations";
+            var configWidth = ImGui.CalcTextSize(configLabel).X + ImGui.GetStyle().FramePadding.X * 2;
+            ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), ImGui.GetWindowContentRegionMax().X - configWidth));
+            if(ImGui.Button(configLabel + "##dpsconfig")) plugin.dpsConfigWindow.Toggle();
+            // with your target: yours into theirs (top), theirs into yours (bottom) - the same as the commands (not in GPose)
+            if(!Client.IsGPosing) {
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "With your target");
+                ImGui.Separator();
+                for(var role = 0; role < 2; role++) {
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted(role == 0 ? "Top" : "Bot");
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(role == 0 ? "Yours into your target's - /slappy top <spot>" : "Your target's into yours - /slappy bot <spot>");
+                    foreach(var i in DpsGoOrder) {
+                        ImGui.SameLine(i == DpsGoOrder[0] ? 50 * Scale : 0);
+                        var goLabel = char.ToUpperInvariant(DpsNames[i][0]) + DpsNames[i][1..];
+                        if(ImGui.Button($"{goLabel}##dpsgo{role}{i}", new Vector2(ImGui.CalcTextSize(goLabel).X + 16 * Scale, 0))) plugin.DpsCommand(i, role == 1);
+                    }
+                }
+                if(ImGui.Button("Stop##dpsstop", new Vector2(70 * Scale, 0))) plugin.DpsStopAll();
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Ends it - yours, and anyone's with you. Also: /slappy stop, or walking 5 m away.");
+                ImGui.SameLine();
+                ImGui.TextDisabled("Target a pair first. They're asked, unless they ticked DPS for you.");
+            }
+
+            ImGui.Spacing();
+            // (presets: all of it saved by name - loaded, deleted)
+            changed |= plugin.DpsPresetsBar(Scale);
+            // (your hands' strokes - each its own dropdown, green while that hand's going)
+            changed |= plugin.HandDpsSettings(config, Scale);
+            // (lit while they're in use: something in your pussy or butthole - or yours in someone's)
+            var takingLow = plugin.ReceivingIn(0) || plugin.ReceivingIn(1);
+            var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
+            var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);   // (yours in a hand - someone's, or your own)
+            if(LitHeader("Plap Impact Sounds###dpssound", takingLow)) {
+                ImGui.Indent();
+                const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
+                changed |= ImGui.Checkbox("##plapon", ref config.PlapOn);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
+                ImGui.SameLine();
+                if(!config.PlapOn) ImGui.BeginDisabled();
+                ImGui.SetNextItemWidth(160 * Scale);
+                var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
+                if(ImGui.Combo("Impact sound##plap", ref plap, PlapNames, PlapNames.Length)) { config.PlapSound = plap; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
+                // (how loud: 100% is already twice the clips as they come - they're quiet - and it goes to twice that)
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(110 * Scale);
+                var boost = Math.Clamp(config.PlapBoost, 0f, 2f) * 100f;
+                if(ImGui.SliderFloat("##plapboost", ref boost, 0f, 200f, "%.0f%%")) { config.PlapBoost = Math.Clamp(boost / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
+                changed |= ImGui.Checkbox("Room echo##roomecho", ref config.RoomEcho);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your impact sounds (as the one being entered) with a space around them - a little echo, and duller further off.\nEveryone hears them so.");
+                if(!config.PlapOn) ImGui.EndDisabled();
+                ImGui.Unindent();
+            }
+            if(LitHeader("Jiggle###dpsjiggle", takingLow || givingLow)) {
+                ImGui.Indent();
+                JiggleSettings(config);
+                var styles = JigglePartStyles(config);
+                // (every part's style at once - each can still be changed on its own, on its row)
+                var same = styles[0] == styles[1] && styles[1] == styles[2];   // (the belly's in Bulge)
+                // (the word over the sliders, the dropdown over the parts' own dropdowns)
+                ImGui.SetCursorPosX(110 * Scale);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted("Style");
+                ImGui.SameLine(110 * Scale + 160 * Scale + 4 * Scale);
+                ImGui.SetNextItemWidth(90 * Scale);
+                if(ImGui.BeginCombo("##jigglestyleall", same ? JiggleStyleNames[styles[0]] : "Mixed")) {
+                    for(var n = 0; n < JiggleStyleNames.Length; n++)
+                        if(ImGui.Selectable(JiggleStyleNames[n], same && styles[0] == n)) { for(var j = 0; j < 3; j++) styles[j] = n; changed = true; }
+                    ImGui.EndCombo();
+                }
+                for(var j = 0; j < 3; j++) {
+                    changed |= ImGui.Checkbox($"{JiggleNames[j]}##jiggle{j}", ref config.JiggleOn![j]);
+                    ImGui.SameLine(110 * Scale);
+                    ImGui.SetNextItemWidth(160 * Scale);
+                    var percent = config.JiggleStrength![j] * 100f;
+                    if(ImGui.SliderFloat($"##jigglestrength{j}", ref percent, 0f, JiggleMostOf(j) * 100f, "%.0f%%")) { config.JiggleStrength[j] = Math.Clamp(percent / 100f, 0f, JiggleMostOf(j)); changed = true; }
+                    // (how this part jiggles)
+                    ImGui.SameLine(0, 4 * Scale);
+                    ImGui.SetNextItemWidth(90 * Scale);
+                    var style = styles[j];
+                    if(ImGui.Combo($"##jigglestyle{j}", ref style, JiggleStyleNames, JiggleStyleNames.Length)) { styles[j] = style; changed = true; }
+                }
+                changed |= ImGui.Checkbox("Body##react", ref config.ReactOn);
+                ImGui.SameLine(110 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var reactPercent = config.ReactStrength * 100f;
+                if(ImGui.SliderFloat("##reactstrength", ref reactPercent, 0f, 300f, "%.0f%%")) { config.ReactStrength = Math.Clamp(reactPercent / 100f, 0f, 3f); changed = true; }
+                ImGui.Unindent();
+            }
+            if(LitHeader("Bulge###dpsbulge", takingLow)) {
+                ImGui.Indent();
+                const int belly = 3;
+                changed |= ImGui.Checkbox($"{JiggleNames[belly]}##jiggle{belly}", ref config.JiggleOn![belly]);
+                ImGui.SameLine(110 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var bellyPercent = config.JiggleStrength![belly] * 100f;
+                if(ImGui.SliderFloat($"##jigglestrength{belly}", ref bellyPercent, 0f, JiggleMostOf(belly) * 100f, "%.0f%%")) { config.JiggleStrength[belly] = Math.Clamp(bellyPercent / 100f, 0f, JiggleMostOf(belly)); changed = true; }
+                // (the belly: from how deep in it starts, to how deep it's all the way)
+                var depthFrom = config.BellyDepthFrom * 100f;
+                var depthTo = config.BellyDepthTo * 100f;
+                ImGui.SetCursorPosX(110 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("##bellyfrom", ref depthFrom, 0f, BellyDeepest * 100f, "%.0f cm")) { config.BellyDepthFrom = Math.Clamp(depthFrom / 100f, 0f, BellyDeepest); if(config.BellyDepthTo < config.BellyDepthFrom + 0.01f) config.BellyDepthTo = MathF.Min(config.BellyDepthFrom + 0.01f, BellyDeepest); changed = true; }
+                ImGui.SameLine(0, 4 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("Depth##bellyto", ref depthTo, 0f, BellyDeepest * 100f, "%.0f cm")) { config.BellyDepthTo = Math.Clamp(depthTo / 100f, 0f, BellyDeepest); if(config.BellyDepthFrom > config.BellyDepthTo - 0.01f) config.BellyDepthFrom = MathF.Max(config.BellyDepthTo - 0.01f, 0f); changed = true; }
+                ImGui.Unindent();
+            }
+            // (the mouth's own: lit while something's in yours)
+            var mouthBusy = plugin.ReceivingMouth();
+            if(mouthBusy) {
+                ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
+                ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
+            }
+            var blowjobOpen = ImGui.CollapsingHeader("Blowjob###dpsblowjob");
+            if(mouthBusy) ImGui.PopStyleColor(2);
+            if(blowjobOpen) {
+                ImGui.Indent();
+                // (the mouth: the face goes with it)
+                changed |= ImGui.Checkbox("Mouth opens##mouthopens", ref config.MouthOpens);
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                // (how wide: 100% as the shape was made - kept as the jaw's degrees, 18 to the 100%)
+                var openPercent = Math.Clamp(config.MouthJaw / 18f, 0.25f, 2f) * 100f;
+                if(ImGui.SliderFloat("##mouthjaw", ref openPercent, 25f, 200f, "%.0f%%")) { config.MouthJaw = Math.Clamp(openPercent / 100f, 0.25f, 2f) * 18f; changed = true; }
+                changed |= ImGui.Checkbox("Throat bulge##throaton", ref config.ThroatOn);
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var throatPercent = config.ThroatStrength * 100f;
+                if(ImGui.SliderFloat("##throatstrength", ref throatPercent, 0f, 300f, "%.0f%%")) { config.ThroatStrength = Math.Clamp(throatPercent / 100f, 0f, 3f); changed = true; }
+                // (the throat: from how deep in it starts, to how deep it's all the way - its own, not the belly's)
+                var throatFrom = config.ThroatDepthFrom * 100f;
+                var throatTo = config.ThroatDepthTo * 100f;
+                ImGui.SetCursorPosX(130 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("##throatfrom", ref throatFrom, 0f, ThroatDeepest * 100f, "%.0f cm")) { config.ThroatDepthFrom = Math.Clamp(throatFrom / 100f, 0f, ThroatDeepest); if(config.ThroatDepthTo < config.ThroatDepthFrom + 0.01f) config.ThroatDepthTo = MathF.Min(config.ThroatDepthFrom + 0.01f, ThroatDeepest); changed = true; }
+                ImGui.SameLine(0, 4 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("Depth##throatto", ref throatTo, 0f, ThroatDeepest * 100f, "%.0f cm")) { config.ThroatDepthTo = Math.Clamp(throatTo / 100f, 0f, ThroatDeepest); if(config.ThroatDepthFrom > config.ThroatDepthTo - 0.01f) config.ThroatDepthFrom = MathF.Max(config.ThroatDepthTo - 0.01f, 0f); changed = true; }
+                // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
+                changed |= ImGui.Checkbox("Sucks##bjsucks", ref config.BjSucks);
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
+                if(ImGui.Combo("##bjsuckpick", ref suckPick, BjSuckNames, BjSuckNames.Length)) { config.BjSuckSound = suckPick; changed = true; }
+                ImGui.SameLine(0, 4 * Scale);
+                ImGui.SetNextItemWidth(90 * Scale);
+                var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
+                if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
+                changed |= ImGui.Checkbox("Gags##bjgags", ref config.BjGags);
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
+                if(ImGui.Combo("##bjgagpick", ref gagPick, BjGagNames, BjGagNames.Length)) { config.BjGagSound = gagPick; changed = true; }
+                ImGui.SameLine(0, 4 * Scale);
+                ImGui.SetNextItemWidth(90 * Scale);
+                var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
+                if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
+                ImGui.Unindent();
+            }
+            // (the butthole, the pussy: they open round it - each lit while something's in it)
+            changed |= HoleHeader("Butthole###dpsbutthole", 1, ref config.ButtholeOpens, ref config.ButtholeStrength);
+            changed |= HoleHeader("Pussy###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength);
+            if(LitHeader("Facial expressions###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand)) {
+                ImGui.Indent();
+                changed |= plugin.DrawFaces();
+                ImGui.Unindent();
+            }
+            if(LitHeader("Moans (Voice volume)###dpsmoans", takingLow || givingLow || plugin.GivingIn(2) || givingHand)) {
+                ImGui.Indent();
+                changed |= plugin.DrawMoans();
+                ImGui.Unindent();
+            }
+            if(LitHeader("Knot (Experimental)###dpsknot", takingLow)) {
+                ImGui.Indent();
+                changed |= plugin.DrawKnot();
+                ImGui.Unindent();
+            }
+            if(ImGui.CollapsingHeader("Dangling limbs###dpsdangle")) {
+                ImGui.Indent();
+                changed |= plugin.DrawDangleParts(110f);
+                ImGui.Unindent();
+            }
+            DpsPose();
+            return changed;
+        }
+
+        /// <summary>A dropdown, lit while what it's about is going on.</summary>
+        private static bool LitHeader(string label, bool lit) {
+            if(lit) {
+                ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
+                ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
+            }
+            var open = ImGui.CollapsingHeader(label);
+            if(lit) ImGui.PopStyleColor(2);
+            return open;
+        }
+
+        /// <summary>A spot's own dropdown: whether it opens round it, and how much - lit while something's in it.</summary>
+        private bool HoleHeader(string label, int which, ref bool opens, ref float strength) {
+            var changed = false;
+            var busy = plugin.ReceivingIn(which);
+            if(busy) {
+                ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
+                ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
+            }
+            var open = ImGui.CollapsingHeader(label);
+            if(busy) ImGui.PopStyleColor(2);
+            if(!open) return false;
+            ImGui.Indent();
+            changed |= ImGui.Checkbox($"Opens##holeopens{which}", ref opens);
+            ImGui.SameLine(130 * Scale);
+            ImGui.SetNextItemWidth(160 * Scale);
+            var percent = Math.Clamp(strength, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat($"##holestrength{which}", ref percent, 0f, 200f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
+            ImGui.Unindent();
+            return changed;
+        }
+
+        /// <summary>The DPS configurations: DPS itself, your spots (and their markers), the test prop.</summary>
+        internal bool DpsConfig(Settings config) {
+            var changed = false;
+            ImGui.Spacing();
+            if(SelfLalafell) {
+                // (none of it for a Lalafell: nothing to set up, nothing shown)
+                plugin.dpsPicking = -1;
+                plugin.dpsPropOn = false;
+                ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
+                return false;
+            }
+            changed |= ImGui.Checkbox("Dynamic penetration system##dps", ref config.DpsOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Target a pair and type /slappy pussy, /slappy butthole (or ass) or /slappy mouth: the shaft bends to go in at\nthat spot of theirs, and on along the way in. The same command again, or walking away, stops it.\nThey're asked first, unless they ticked DPS for you. Needs a body with shaft bones.");
+            ImGui.SameLine(0, 16 * Scale);
+            changed |= ImGui.Checkbox("Show my spots##dps", ref config.DpsShowSpots);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A spot's three points drawn on you - start, middle, end - while its settings are open below.");
+            ImGui.Spacing();
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Your spots");
+            ImGui.Separator();
+            ImGui.TextDisabled("Set up as they come - open one to change it. Your pairs get them.");
+            ImGui.Spacing();
+            var width = 160 * Scale;
+            var collapse = collapseSpots;
+            collapseSpots = false;
+            foreach(var i in DpsOrder) {
+                var name = char.ToUpperInvariant(DpsNames[i][0]) + DpsNames[i][1..];
+                if(collapse) ImGui.SetNextItemOpen(false);   // (closed whenever the window's opened)
+                var lit = plugin.ReceivingIn(i);   // (yours in use: lit)
+                if(lit) {
+                    ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
+                    ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
+                }
+                var spotOpen = ImGui.CollapsingHeader($"{name}###dpshole{i}");
+                if(lit) ImGui.PopStyleColor(2);
+                if(!spotOpen) continue;
+                plugin.dpsShowMask |= 1 << i;   // (open: its points are shown on you)
+                var hole = plugin.MyHole(i);
+                ImGui.Indent();
+                var picking = plugin.dpsPicking == i;
+                if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
+                    plugin.dpsPicking = picking ? -1 : i;
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Then click your {DpsNames[i]} on your own character: its start is put there.");
+                ImGui.SameLine();
+                if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Back to how it comes.");
+
+                // the start: the opening
+                ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Start (the opening)");
+                ImGui.SetNextItemWidth(width);
+                var centimetres = hole.InOut * 100;
+                if(ImGui.SliderFloat($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm")) { hole.InOut = centimetres / 100; changed = true; }
+                // (the start moved a little: left / right, up / down, forward / back)
+                var start = hole.StartBy * 100;
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+
+                // the middle: as deep as it goes - past it, it's pushed into itself
+                ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Middle (as deep as it goes - past it, it's pushed into itself)");
+                ImGui.SetNextItemWidth(width);
+                var along = hole.MidAlong * 100;
+                if(ImGui.SliderFloat($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%")) { hole.MidAlong = along / 100; changed = true; }
+                var off = hole.Mid * 100;
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm")) { hole.Mid = off / 100; changed = true; }
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Up / down##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f cm")) { hole.Mid = off / 100; changed = true; }
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Forward / back##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f cm")) { hole.Mid = off / 100; changed = true; }
+
+                // the end: where inside the body it heads for
+                ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), i == 2 ? "End (where it heads for - from the neck)" : "End (where it heads for - from the spine's middle)");
+                var by = hole.Inside * 100;
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Left / right##dpsin{i}", ref by.X, -15f, 15f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Up / down##dpsin{i}", ref by.Y, -25f, 25f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                ImGui.SetNextItemWidth(width);
+                if(ImGui.SliderFloat($"Forward / back##dpsin{i}", ref by.Z, -20f, 20f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                ImGui.Unindent();
+                ImGui.Spacing();
+            }
+            changed |= DpsProp(config);
+            return changed;
+        }
+
+        /// <summary>GPose: givers and receivers picked by hand - any number of givers on a receiver, a giver a receiver too.</summary>
+        internal void DpsPose() {
+            ImGui.Spacing();
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "GPose");
+            ImGui.Separator();
+            if(!Client.IsGPosing) { ImGui.TextDisabled("In GPose, who gives and who receives is picked here."); return; }
+            var actors = plugin.DpsPoseActors();
+            if(actors.Count < 2) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
+            string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
+            void Pick(string label, ref nint picked) {
+                // (the eye: that one targeted in GPose - to see who's who)
+                var known = picked != 0 && NameOfActor(picked) != "...";
+                if(!known) ImGui.BeginDisabled();
+                ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+                var look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
+                ImGui.PopFont();
+                if(!known) ImGui.EndDisabled();
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Target them in GPose.");
+                if(look && known) plugin.DpsPoseTarget(picked);
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(190 * Scale);
+                if(!ImGui.BeginCombo(label, NameOfActor(picked))) return;
+                foreach(var (address, name) in actors) if(ImGui.Selectable($"{name}##{address}", address == picked)) picked = address;
+                ImGui.EndCombo();
+            }
+            Pick("Giver##dpspose", ref poseGiver);
+            Pick("Receiver##dpspose", ref poseReceiver);
+            ImGui.SetNextItemWidth(190 * Scale);
+            if(ImGui.BeginCombo("Spot##dpspose", DpsNames[Math.Clamp(poseSpot, 0, DpsNames.Length - 1)])) {
+                foreach(var i in DpsGoOrder) if(ImGui.Selectable(DpsNames[i], i == poseSpot)) poseSpot = i;
+                ImGui.EndCombo();
+            }
+            var ok = poseGiver != 0 && poseReceiver != 0 && (poseGiver != poseReceiver || DpsHand(poseSpot)) && NameOfActor(poseGiver) != "..." && NameOfActor(poseReceiver) != "...";
+            if(!ok) ImGui.BeginDisabled();
+            if(ImGui.Button("Add##dpspose", new Vector2(90 * Scale, 0))) plugin.DpsPoseAdd(poseGiver, poseReceiver, poseSpot);
+            if(!ok) ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot. A receiver can take several givers, and a giver can be\nsomeone else's receiver too - a giver's own goes to one place at a time (adding again moves it).");
+            ImGui.SameLine();
+            if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
+            var remove = -1;
+            for(var i = 0; i < plugin.dpsPose.Count; i++) {
+                var (giver, receiver, spot) = plugin.dpsPose[i];
+                if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
+                ImGui.SameLine();
+                ImGui.TextUnformatted($"{NameOfActor(giver)}  ->  {NameOfActor(receiver)}'s {DpsNames[spot]}");
+            }
+            if(remove >= 0) plugin.dpsPose.RemoveAt(remove);
+        }
+
+        /// <summary>The test prop: shown or not, and where it stands.</summary>
+        private bool DpsProp(Settings config) {
+            var changed = false;
+            ImGui.Spacing();
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Test prop");
+            ImGui.Separator();
+            ImGui.Checkbox("Show the prop##dpsprop", ref plugin.dpsPropOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A shaft of its own in front of you, on your screen only - moved with the sliders, bent into the spot picked.");
+            ImGui.SameLine(0, 16 * Scale);
+            ImGui.SetNextItemWidth(140 * Scale);
+            var into = plugin.dpsPropHole;
+            if(ImGui.BeginCombo("Into##dpsprop", into is >= 0 and <= 2 ? DpsNames[into] : "nothing (straight)")) {
+                if(ImGui.Selectable("nothing (straight)", into < 0)) plugin.dpsPropHole = -1;
+                // (a spot picked: the prop put where it stands for it, as it comes)
+                for(var i = 0; i < 3; i++) if(ImGui.Selectable(DpsNames[i], into == i)) plugin.DpsPropPlaceFor(i);
+                ImGui.EndCombo();
+            }
+            if(!plugin.dpsPropOn) return changed;
+            var width = 220 * Scale;
+            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("In front / behind (m)##dpsprop", ref plugin.DpsPropFar, -1.2f, 1.2f, "%.3f");
+            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Height (m)##dpsprop", ref plugin.DpsPropHigh, 0f, 2.2f, "%.3f");
+            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Left / right (m)##dpsprop", ref plugin.DpsPropSide, -0.6f, 0.6f, "%.3f");
+            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Tilt (deg)##dpsprop", ref plugin.DpsPropTilt, -90f, 90f, "%.0f");
+            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Turn (deg)##dpsprop", ref plugin.DpsPropTurn, -180f, 180f, "%.0f");
+            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Size##dpsprop", ref plugin.DpsPropSize, 0.5f, 2.5f, "%.2f");
+            ImGui.TextDisabled("Ctrl + click a slider to type a number.");
+            return changed;
+        }
+
+        // ---------------------------------------------------------------- Sound
+
+        // ---- walking: how you follow a pair
+        private static bool Walking(Settings config) {
+            var changed = ImGui.Checkbox("Delayed random following", ref config.DelayedFollowing);
+            var hovered = ImGui.IsItemHovered();
+            ImGui.SameLine();
+            ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "(Experimental)");
+            hovered |= ImGui.IsItemHovered();
+            if(hovered) ImGui.SetTooltip("Following a pair by the hand, you set off, turn and stop a beat after they do\n(as late as set below, a little more or less each time) - same path, same place beside them.\nOnly how your own character follows - a pair needn't have it on.");
+            ImGui.BeginDisabled(!config.DelayedFollowing);
+            ImGui.SetNextItemWidth(220 * Scale);
+            var late = Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
+            if(ImGui.SliderFloat("How late##walk", ref late, 0.05f, 1f, "%.2f s")) { config.DelayedFollowSeconds = Math.Clamp(late, 0.05f, 1f); changed = true; }
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("About how far behind them you move - it varies a little around this by itself.\nCtrl + click to type a number.");
+            ImGui.EndDisabled();
+            ImGui.TextDisabled("To try out: by the hand only, not on a leash.");
+            return changed;
+        }
+
+        private static bool Sound(Settings config) {
+            var changed = false;
+            ImGui.Spacing();
+            changed |= ImGui.Checkbox("Sounds##snd", ref config.Sounds);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Slaps, the leash's chain rattles, clicks and pops.");
+            if(!config.Sounds) ImGui.BeginDisabled();
+            ImGui.SetNextItemWidth(220 * Scale);
+            var percent = (int)MathF.Round(config.SoundVolume * 100);
+            if(ImGui.SliderInt("Volume##snd", ref percent, 0, 200, "%d%%")) { config.SoundVolume = percent / 100f; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On top of the game's own sound effects volume.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var meters = (int)MathF.Round(config.SoundDistance);
+            if(ImGui.SliderInt("Distance##snd", ref meters, 5, 35, "%d m")) { config.SoundDistance = meters; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far from your camera sounds can still be heard - they fade with distance and are silent beyond this.");
+            changed |= ImGui.Checkbox("Mute while tabbed out##snd", ref config.SoundsMutedTabbedOut);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("No sounds while the game isn't the window in front.");
+            if(!config.Sounds) ImGui.EndDisabled();
+            return changed;
+        }
+
+        // ---------------------------------------------------------------- Undress
+
+        private bool underwearShown;   // (which layer the tab shows: naked or underwear)
+
+        private bool Undress(Settings config) {
+            var changed = false;
+            plugin.LoadWearables();
+            ImGui.Spacing();
+            // the two layers: a button each (top left) - the one shown, highlighted
+            foreach(var (label, underwear) in new[] { ("Naked Layer", false), ("Underwear Layer", true) }) {
+                if(underwear) ImGui.SameLine();
+                var selected = underwearShown == underwear;
+                if(selected) {
+                    ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
+                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, ImGui.GetColorU32(ImGuiCol.ButtonActive));
+                }
+                if(ImGui.Button($"{label}##undresslayer")) underwearShown = underwear;
+                if(selected) ImGui.PopStyleColor(2);
+            }
+            ImGui.Separator();
+            ImGui.Spacing();
+            var wearAs = underwearShown ? config.UnderwearAs : config.UndressAs;
+            var wearWith = underwearShown ? config.UnderwearWith : config.UndressWith;
+            if(underwearShown) {
+                changed |= ImGui.Checkbox("Enable underwear layer", ref config.UnderwearOn);
+                ImGui.TextDisabled("On: a piece comes off to this first - taken off again, to the naked layer.");
+                ImGui.Spacing();
+                if(!config.UnderwearOn) ImGui.BeginDisabled();
+            }
+            ImGui.TextDisabled(underwearShown ? "Your own character: what each slot becomes as underwear (through Glamourer)."
+                : "Your own character: what each slot becomes when it's taken off (through Glamourer).");
+            ImGui.Spacing();
+            var style = ImGui.GetStyle();
+            var square = ImGui.GetFrameHeight();
+            var itemWidth = 300 * Scale;
+            var labelWidth = 90 * Scale;
+            foreach(var (slot, name) in UndressRows) {
+                wearAs.TryGetValue(slot, out var piece);
+                var nothing = piece == null || piece.Item == 0;
+                // the two dyes (facewear has none)
+                if(slot == UndressFacewear) ImGui.Dummy(new Vector2(square * 2 + style.ItemInnerSpacing.X, square));
+                else {
+                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, nothing, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
+                    ImGui.SameLine(0, style.ItemInnerSpacing.X);
+                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, nothing, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
+                }
+                // the item
+                ImGui.SameLine(0, style.ItemInnerSpacing.X);
+                ImGui.SetNextItemWidth(itemWidth);
+                if(ItemCombo(slot, piece?.Item ?? 0, out var item)) {
+                    if(item == 0) wearAs.Remove(slot);
+                    else PieceFor(wearAs, slot).Item = item;
+                    changed = true;
+                }
+                // the slot's name (as Glamourer's: a small plate)
+                ImGui.SameLine(0, style.ItemInnerSpacing.X);
+                ImGui.BeginDisabled();
+                ImGui.Button($"{name}##slot{slot}", new Vector2(labelWidth, 0));
+                ImGui.EndDisabled();
+                // what it comes off with (a piece of clothing: itself, unless picked otherwise; an accessory: stays on)
+                {
+                    var goesWith = GoesWith(wearWith, slot);
+                    ImGui.SameLine(0, style.ItemSpacing.X);
+                    ImGui.SetNextItemWidth(150 * Scale);
+                    if(ImGui.BeginCombo($"##with{slot}", goesWith == 0 ? "Stays on" : $"Off with {PieceName(goesWith)}")) {
+                        if(ImGui.Selectable("Stays on", goesWith == 0)) { SetGoesWith(wearWith, slot, 0); changed = true; }
+                        foreach(var (pieceSlot, pieceName) in UndressPieceNames)
+                            if(ImGui.Selectable($"Off with {pieceName}", goesWith == pieceSlot)) { SetGoesWith(wearWith, slot, pieceSlot); changed = true; }
+                        ImGui.EndCombo();
+                    }
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Which area's undressing changes this slot.");
+                }
+            }
+            if(underwearShown && !config.UnderwearOn) ImGui.EndDisabled();
+            ImGui.Spacing();
+            if(ImGui.Button("Get dressed again")) plugin.RedressCommand();
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Same as /slappy redress: what you wore before the first piece came off, back on.");
+            ImGui.SameLine();
+            if(ImGui.Button("Redress target")) plugin.RedressTargetCommand();
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Same as /slappy dress target: your target (a pair) is asked to put back on what they wore before it came off.\nIt's their game that does it - they're asked first, unless they've ticked Undress for you.");
+            return changed;
+        }
+
+        /// <summary>A dye as Glamourer shows it: a square of its colour - click: pick one (with a search), right-click: none.</summary>
+        private bool DyeSquare(string id, byte current, bool disabled, float size, out byte picked) {
+            picked = current;
+            var done = false;
+            var colour = new Vector4(0.13f, 0.13f, 0.13f, 1f);
+            var shown = "No dye";
+            if(current != 0 && plugin.dyes != null) foreach(var d in plugin.dyes) if(d.Id == current) { colour = d.Colour; shown = d.Name; break; }
+            if(disabled) ImGui.BeginDisabled();
+            if(ImGui.ColorButton(id, colour, ImGuiColorEditFlags.NoTooltip, new Vector2(size, size))) { dyeFind = string.Empty; ImGui.OpenPopup(id + "pick"); }
+            if(disabled) ImGui.EndDisabled();
+            else {
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(shown);
+                if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; done = true; }
+            }
+            if(ImGui.BeginPopup(id + "pick")) {
+                if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+                ImGui.SetNextItemWidth(220 * Scale);
+                ImGui.InputTextWithHint("##finddye", "Search...", ref dyeFind, 32);
+                if(ImGui.BeginChild("##dyelist", new Vector2(220 * Scale, 300 * Scale), false)) {
+                    if(ImGui.Selectable("No dye", current == 0)) { picked = 0; done = true; ImGui.CloseCurrentPopup(); }
+                    if(plugin.dyes != null) {
+                        var swatch = ImGui.GetTextLineHeight();
+                        foreach(var (dye, name, dyeColour) in plugin.dyes) {
+                            if(dyeFind.Length > 0 && !name.Contains(dyeFind, StringComparison.OrdinalIgnoreCase)) continue;
+                            ImGui.ColorButton($"##sw{dye}", dyeColour, ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch));
+                            ImGui.SameLine();
+                            if(ImGui.Selectable($"{name}##{dye}", dye == current)) { picked = dye; done = true; ImGui.CloseCurrentPopup(); }
+                        }
+                    }
+                }
+                ImGui.EndChild();
+                ImGui.EndPopup();
+            }
+            return done;
+        }
+
+        /// <summary>(Kept only when it isn't the slot's default.)</summary>
+        private static void SetGoesWith(Dictionary<int, int> with, int slot, int with_) {
+            if(with_ == (UndressSlotKnown(slot) ? slot : 0)) with.Remove(slot);
+            else with[slot] = with_;
+        }
+
+        private static UndressPiece PieceFor(Dictionary<int, UndressPiece> wearAs, int slot) {
+            if(!wearAs.TryGetValue(slot, out var piece) || piece == null) wearAs[slot] = piece = new UndressPiece();
+            return piece;
+        }
+
+        private static string PieceName(int slot) {
+            foreach(var (s, name) in UndressPieceNames) if(s == slot) return name;
+            return "Stays on";
+        }
+
+        /// <summary>A piece's clothes to pick from, with a search box.</summary>
+        private bool ItemCombo(int slot, uint current, out uint picked) {
+            picked = current;
+            var done = false;
+            var shown = current == 0 ? "Nothing" : $"Item {current}";
+            if(current != 0 && slot == UndressFacewear) {
+                if(plugin.wearables != null && plugin.wearables.TryGetValue(slot, out var faces)) foreach(var (id, name) in faces) if(id == current) { shown = name; break; }
+            } else if(current != 0 && plugin.wearableNames != null && plugin.wearableNames.TryGetValue(current, out var n)) shown = n;
+            if(!ImGui.BeginCombo($"##item{slot}", shown, ImGuiComboFlags.HeightLarge)) {
+                if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; return true; }
+                return false;
+            }
+            if(ImGui.IsWindowAppearing()) { itemFind = string.Empty; ImGui.SetKeyboardFocusHere(); }
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputTextWithHint("##finditem", "Search...", ref itemFind, 64);
+            if(ImGui.Selectable("Nothing", current == 0)) { picked = 0; done = true; }
+            var count = 0;
+            if(plugin.wearables != null && plugin.wearables.TryGetValue(slot, out var list)) {
+                foreach(var (id, name) in list) {
+                    if(itemFind.Length > 0 && !name.Contains(itemFind, StringComparison.OrdinalIgnoreCase)) continue;
+                    if(++count > MostShown) { ImGui.TextDisabled("... more - type to narrow it down"); break; }
+                    if(ImGui.Selectable($"{name}##{id}", id == current)) { picked = id; done = true; }
+                }
+            }
+            ImGui.EndCombo();
+            return done;
+        }
+    }
+}

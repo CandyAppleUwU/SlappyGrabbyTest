@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
+using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
+
+namespace GrabbySlappy;
+
+// DPS line-up: before a DPS starts, you're moved (SimpleHeels' temp offset and rotation) so the shaft's bone sits on the
+// spot's - the pussy's, the butthole's, or the lips' middle. Both animations held at their first frame while it's
+// measured, nothing of ours on the bones (no dangle, no DPS yet); then the DPS starts. Its end: the offset goes again.
+public sealed partial class Plugin {
+    private sealed class LineUpJob {
+        public nint Partner;
+        public string Ident = string.Empty;
+        public int Which;
+        public bool Bottom;
+        public double Started;
+        public long ReadyFrame;
+        public bool Zeroed;
+        public Vector3 Auto;
+        public float AutoRotation, Gain = 1f;
+        public float? OffsetYaw, LastRotationError;
+        public Vector3? LastDelta;
+        public (float Command, float Error)? RotationSample;
+        public (Vector3 Command, Vector3 Bone)? MoveSample;
+        public (Vector3 Auto, float Rotation, float Error)? Best;
+        public int Passes, SettleTries;
+    }
+
+    private LineUpJob? lineUp;
+    private (nint Partner, int Which, bool Bottom)? linedUpFor;   // (the offset in place for this DPS - gone when it ends)
+    private bool lineUpHeelsMissingSaid;
+    // (what the render hook saw last: your bone and theirs, and which way each faces)
+    private readonly object lineUpGate = new();
+    private (long Frame, bool Ok, Vector3 From, Vector3 To, float MyYaw, float TheirYaw, float MyRotation) lineUpSeen;
+    private readonly Dictionary<nint, float> lineUpFrozen = new();   // (animation controls held still: their speed before)
+    private readonly HashSet<nint> lineUpFrozenActors = new();       // (whose they are - let go of once it's over)
+
+    // (a DPS with you that's just kicked in: both your animations started over together, on your screen - theirs does the same)
+    private readonly HashSet<(nint From, nint On)> dpsWereOn = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
+
+    private void WatchDpsStarts() {
+        var me = SelfActor()?.Address ?? 0;
+        // (by the two of them, whichever spot: switched to another spot - not started over)
+        var now = new HashSet<(nint, nint)>();
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(me == 0 || (from != me && on != me)) continue;
+            if(!now.Add((from, on))) continue;
+            if(dpsWereOn.Contains((from, on))) continue;
+            if(lineUp == null && config.AutoAlign) {
+                // (you and everyone in a DPS with you started over together - nobody else's)
+                animSyncs.Enqueue((me, 0));
+                foreach(var (a, b, _, _) in dpsNow) {
+                    if(a == me && b != me) animSyncs.Enqueue((b, 0));
+                    else if(b == me && a != me) animSyncs.Enqueue((a, 0));
+                }
+            }
+            // (theirs into your mouth, just started: your target dropped - your head stays as the animation has it)
+            if(which == 2 && on == me && Objects.LocalPlayer?.Address == me) Targets.Target = null;
+        }
+        dpsWereOn.Clear();
+        dpsWereOn.UnionWith(now);
+    }
+
+    /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
+    internal void AnimSyncCommand() {
+        var who = new HashSet<nint>();
+        foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
+        if(who.Count == 0) { Say("[Slappy & Grabby] nobody around you is in a DPS."); return; }
+        foreach(var actor in who) animSyncs.Enqueue((actor, 0));
+        Say($"[Slappy & Grabby] synced: {who.Count} in a DPS started over together.");
+    }
+
+    /// <summary>Every animation on them back to its start (what's fading out left as it is).</summary>
+    private unsafe void RestartAnimations(nint actor) {
+        if(actor == 0 || !ObjectAlive(actor)) return;
+        foreach(var pointer in AnimationControls(actor)) {
+            var control = (hkaDefaultAnimationControl*)pointer;
+            if(control->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasingOut || control->PlaybackSpeed <= 0) continue;
+            control->hkaAnimationControl.LocalTime = 0f;
+        }
+    }
+
+    private const int LineUpSettleFrames = 3;
+    private const float LineUpTolerance = 0.001f;
+    // (the mouth: the lips' middle this far from the shaft's tip - in the giver's facing axes, as made in Blender)
+    private static readonly Vector3 LineUpMouthOffset = new(-0.00447f, -0.01078f, -0.00143f);
+    private static readonly string[] LineUpLips = { "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r" };
+
+    private static string[] LineUpShaft(int which) => new[] { which == 2 ? "iv_ochinko_f" : "iv_ochinko_d" };
+    private static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, _ => LineUpLips };
+
+    internal bool LineUpBusy => lineUp != null;
+    internal bool LineUpFor(nint actor) => lineUp is { } job && (actor == job.Partner || actor == (Objects.LocalPlayer?.Address ?? 0));
+
+    private static string HeelsSet(Vector3 offset, float degrees) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"/heels temp set height {offset.Y:0.#####} forward {offset.Z:0.#####} left {offset.X:0.#####} rotate {degrees:0.###} silent");
+    private const string HeelsReset = "/heels temp reset";
+
+    private static bool Heels(string command) {
+        try { return Commands.ProcessCommand(command); } catch(Exception) { return false; }
+    }
+
+    /// <summary>(A Give / Receive) lined up first - then the DPS. Without SimpleHeels: straight to the DPS.</summary>
+    private void LineUpThenDps(nint who, string ident, int which, bool bottom) {
+        CancelLineUp(false);
+        // (auto align off - or already in a DPS with someone else, lined up for them: straight to it, the offset left as it is)
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        var another = false;
+        foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
+        if(!config.AutoAlign || another || DpsHand(which)) {   // (a hand: the arm reaches it - nothing to line up)
+            if(which == 2 && bottom) Targets.Target = null;
+            DpsBegin(who, ident, which, bottom);
+            return;
+        }
+        // (it in your mouth: no target - a target turns the head to it, and the lips with it)
+        if(which == 2 && bottom) Targets.Target = null;
+        ResetLineUpOffset();
+        if(!Heels(HeelsReset)) {
+            if(!lineUpHeelsMissingSaid) { lineUpHeelsMissingSaid = true; Say("[Slappy & Grabby] SimpleHeels isn't installed or enabled - the DPS starts without lining you up."); }
+            DpsBegin(who, ident, which, bottom);
+            return;
+        }
+        // (what would bend the shaft or the spot meanwhile: off - the DPS that'd be ended anyway)
+        foreach(var old in myDps.ToArray())
+            if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
+        lineUp = new LineUpJob { Partner = who, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + LineUpSettleFrames };
+        Say($"[Slappy & Grabby] lining you up with {NameOf(who)}...");
+    }
+
+    /// <summary>A line-up going on: stopped (the offset back to none).</summary>
+    internal void CancelLineUp(bool say = true) {
+        if(lineUp == null) return;
+        lineUp = null;
+        Heels(HeelsReset);
+        if(say) Say("[Slappy & Grabby] lining up stopped.");
+    }
+
+    private void ResetLineUpOffset() {
+        if(linedUpFor == null) return;
+        linedUpFor = null;
+        Heels(HeelsReset);
+    }
+
+    /// <summary>(The render hook, before anything of ours) the two held at their first frame - and their bones read.</summary>
+    private unsafe void LineUpRender() {
+        while(animSyncs.TryDequeue(out var pair)) { RestartAnimations(pair.A); RestartAnimations(pair.B); }
+        var job = lineUp;
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        if(job == null || me == 0) { if(lineUpFrozen.Count > 0) LineUpRelease(); return; }
+        LineUpHold(me);
+        LineUpHold(job.Partner);
+        var ok = BonesCenter(me, job.Bottom ? LineUpHole(job.Which) : LineUpShaft(job.Which), out var from, out var myYaw) &
+                 BonesCenter(job.Partner, job.Bottom ? LineUpShaft(job.Which) : LineUpHole(job.Which), out var to, out var theirYaw);
+        var rotation = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me)->Rotation;
+        lock(lineUpGate) lineUpSeen = (renderFrame, ok, from, to, myYaw, theirYaw, rotation);
+    }
+
+    /// <summary>Every animation on them held at its start.</summary>
+    private unsafe void LineUpHold(nint actor) {
+        if(actor == 0 || !ObjectAlive(actor)) return;
+        lineUpFrozenActors.Add(actor);
+        foreach(var pointer in AnimationControls(actor)) {
+            var control = (hkaDefaultAnimationControl*)pointer;
+            if(!lineUpFrozen.ContainsKey(pointer)) {
+                if(!float.IsFinite(control->PlaybackSpeed)) continue;
+                lineUpFrozen[pointer] = control->PlaybackSpeed;
+            }
+            control->hkaAnimationControl.LocalTime = 0f;
+            control->PlaybackSpeed = 0f;
+        }
+    }
+
+    /// <summary>Let go: playing on from the start, together (only what's still the same animation, still held by us).</summary>
+    private unsafe void LineUpRelease() {
+        var live = new HashSet<nint>();
+        foreach(var actor in lineUpFrozenActors) if(ObjectAlive(actor)) live.UnionWith(AnimationControls(actor));
+        lineUpFrozenActors.Clear();
+        foreach(var (pointer, speed) in lineUpFrozen) {
+            if(!live.Contains(pointer)) continue;
+            var control = (hkaDefaultAnimationControl*)pointer;
+            if(control->PlaybackSpeed == 0f) control->PlaybackSpeed = speed;
+        }
+        lineUpFrozen.Clear();
+    }
+
+    private static unsafe List<nint> AnimationControls(nint actor) {
+        var result = new List<nint>();
+        if(actor == 0) return result;
+        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return result;
+        var skeleton = ((CharacterBase*)draw)->Skeleton;
+        if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return result;
+        for(var p = 0; p < skeleton->PartialSkeletonCount; p++)
+            for(var bank = 0; bank < 2; bank++) {
+                var animated = skeleton->PartialSkeletons[p].GetHavokAnimatedSkeleton(bank);
+                if(animated == null) continue;
+                for(var i = 0; i < animated->AnimationControls.Length; i++) {
+                    var c = animated->AnimationControls[i].Value;
+                    if(c == null || c->hkaAnimationControl.Binding.ptr == null || c->hkaAnimationControl.Binding.ptr->Animation.ptr == null) continue;
+                    if(c->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasedOut) continue;
+                    if(!result.Contains((nint)c)) result.Add((nint)c);
+                }
+            }
+        return result;
+    }
+
+    /// <summary>The middle of these bones (world) - as the game posed them - and which way the character faces.</summary>
+    private static unsafe bool BonesCenter(nint actor, string[] names, out Vector3 center, out float yaw) {
+        center = Vector3.Zero;
+        yaw = 0;
+        if(actor == 0) return false;
+        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
+        var skeleton = ((CharacterBase*)draw)->Skeleton;
+        if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return false;
+        var transform = skeleton->Transform;
+        Quaternion rotation = transform.Rotation;
+        var forward = Vector3.Transform(Vector3.UnitZ, rotation);
+        yaw = MathF.Atan2(forward.X, forward.Z);
+        if(!float.IsFinite(yaw)) return false;
+        foreach(var name in names) {
+            var found = false;
+            for(var p = 0; p < skeleton->PartialSkeletonCount && !found; p++) {
+                var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
+                if(pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 4096) continue;
+                var bones = pose->Skeleton->Bones;
+                for(var i = 0; i < bones.Length; i++) {
+                    if(bones[i].Name.String != name) continue;
+                    if(i >= pose->ModelPose.Length) return false;
+                    var t = pose->ModelPose[i].Translation;
+                    center += (Vector3)transform.Position + Vector3.Transform(new Vector3(t.X, t.Y, t.Z) * (Vector3)transform.Scale, rotation);
+                    found = true;
+                    break;
+                }
+            }
+            if(!found) return false;
+        }
+        center /= names.Length;
+        return names.Length > 0 && float.IsFinite(center.X) && float.IsFinite(center.Y) && float.IsFinite(center.Z);
+    }
+
+    /// <summary>(Every frame) the line-up, a step on: turned to face as they do, then moved till the bones meet.</summary>
+    private void UpdateLineUp() {
+        // (the DPS it was for: over - the offset goes)
+        WatchDpsStarts();
+        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
+            ResetLineUpOffset();
+        if(lineUp is not { } job) return;
+        var me = Objects.LocalPlayer;
+        if(me == null || !ObjectAlive(job.Partner) || Client.IsGPosing || NoFollowHere) { Fail("they're gone."); return; }
+        if(clock.Elapsed.TotalSeconds - job.Started > 20) { Fail("it took too long."); return; }
+        (long Frame, bool Ok, Vector3 From, Vector3 To, float MyYaw, float TheirYaw, float MyRotation) seen;
+        lock(lineUpGate) seen = lineUpSeen;
+        if(seen.Frame < job.ReadyFrame) return;
+        if(!seen.Ok) { Fail(job.Bottom ? $"{NameOf(job.Partner)}'s body has no shaft bones - or yours has no {DpsNames[job.Which]} bone." : $"your body has no shaft bones - or {NameOf(job.Partner)}'s has no {DpsNames[job.Which]} bone."); return; }
+        if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
+
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, seen.TheirYaw);
+        var target = job.Which != 2 ? seen.To
+            : job.Bottom ? seen.To + Vector3.Transform(LineUpMouthOffset, turn)    // (your lips: by their tip)
+            : seen.To - Vector3.Transform(LineUpMouthOffset, turn);               // (your tip: by their lips)
+        var rotationError = AngleDelta(seen.TheirYaw, seen.MyYaw) * 180f / MathF.PI;
+        if((target - seen.From).Length() > 4f) { Fail("you're too far apart - stand closer."); return; }
+        // (two readings in a row that agree: it's stopped changing)
+        var settle = target - seen.From;
+        if(job.LastDelta is not { } lastDelta || Vector3.Distance(lastDelta, settle) > 0.0005f || job.LastRotationError is not { } lastRot || MathF.Abs(lastRot - rotationError) > 0.05f) {
+            job.LastDelta = settle;
+            job.LastRotationError = rotationError;
+            if(++job.SettleTries <= 15) { job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
+        }
+        job.LastDelta = null;
+        job.LastRotationError = null;
+        job.SettleTries = 0;
+        if(++job.Passes > 10) {
+            if(job.Best is { } best && best.Error < 0.05f) { job.Auto = best.Auto; job.AutoRotation = best.Rotation; Finish(job); }
+            else Fail("one of you keeps moving.");
+            return;
+        }
+        // (turned first - turning moves every bone; how much a turn really turns, learned)
+        if(job.RotationSample is { } sample && MathF.Abs(job.AutoRotation - sample.Command) > 0.05f) {
+            var gain = (sample.Error - rotationError) / (job.AutoRotation - sample.Command);
+            if(float.IsFinite(gain) && MathF.Abs(gain) > 0.2f && MathF.Abs(gain) < 5f) job.Gain = gain;
+        }
+        if(MathF.Abs(rotationError) > 0.1f) {
+            job.RotationSample = (job.AutoRotation, rotationError);
+            job.AutoRotation = WrapDegrees(job.AutoRotation + rotationError / job.Gain);
+            job.MoveSample = null;
+            Send(job, seen.Frame);
+            return;
+        }
+        // (which way SimpleHeels' forward / left really go: from how far the last move moved the bone)
+        if(job.MoveSample is { } move) {
+            var moved = seen.From - move.Bone;
+            if(new Vector2(moved.X, moved.Z).Length() > 0.005f && new Vector2(move.Command.X, move.Command.Z).Length() > 0.005f)
+                job.OffsetYaw = MathF.Atan2(moved.X, moved.Z) - MathF.Atan2(move.Command.X, move.Command.Z);
+        }
+        var yaw = job.OffsetYaw ?? seen.MyRotation;
+        var delta = Vector3.Transform(target - seen.From, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw));
+        if(job.Best is not { } bestSoFar || delta.Length() < bestSoFar.Error) job.Best = (job.Auto, job.AutoRotation, delta.Length());
+        if(delta.Length() > LineUpTolerance) {
+            job.MoveSample = (delta, seen.From);
+            job.Auto += delta;
+            Send(job, seen.Frame);
+            return;
+        }
+        Finish(job);
+
+        void Send(LineUpJob j, long frame) {
+            if(!Heels(HeelsSet(j.Auto, j.AutoRotation))) { Fail("SimpleHeels didn't take it."); return; }
+            j.ReadyFrame = frame + LineUpSettleFrames;
+        }
+        void Fail(string why) {
+            var failed = lineUp;
+            lineUp = null;
+            Heels(HeelsReset);
+            Say($"[Slappy & Grabby] couldn't line you up: {why} The DPS starts as you are.");
+            if(failed != null && ObjectAlive(failed.Partner)) DpsBegin(failed.Partner, failed.Ident, failed.Which, failed.Bottom);
+        }
+        void Finish(LineUpJob j) {
+            lineUp = null;
+            Heels(HeelsSet(j.Auto, j.AutoRotation));
+            linedUpFor = (j.Partner, j.Which, j.Bottom);
+            if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
+            DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom);
+        }
+    }
+
+    private static float AngleDelta(float a, float b) {
+        var delta = (a - b) % MathF.Tau;
+        if(delta > MathF.PI) delta -= MathF.Tau;
+        if(delta < -MathF.PI) delta += MathF.Tau;
+        return delta;
+    }
+
+    private static float WrapDegrees(float degrees) {
+        var wrapped = (degrees + 180f) % 360f;
+        if(wrapped < 0) wrapped += 360f;
+        return wrapped - 180f;
+    }
+}

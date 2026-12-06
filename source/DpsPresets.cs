@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using System.Text.Json;
+using Dalamud.Bindings.ImGui;
+
+namespace GrabbySlappy;
+
+/// <summary>A saved DPS setup: its settings (as text) and, made in GPose, who gives into whose spot there (by name).</summary>
+public sealed class DpsPreset {
+    public string Name = string.Empty;
+    public string Settings = "{}";
+    public List<DpsPresetPair> Pairs = new();
+}
+
+public sealed class DpsPresetPair {
+    public string Giver = string.Empty, Receiver = string.Empty;
+    public int Spot;
+}
+
+// DPS presets (the DPS window, above its dropdowns): every DPS setting saved under a name - and in GPose who's posed into
+// whom - loaded again (in GPose: the pairs found again by name among the actors there), or deleted (asked first).
+public sealed partial class Plugin {
+    // (what a preset holds: the DPS window's settings, your spots, your hands' strokes, dangling)
+    private static readonly string[] DpsPresetFields = {
+        "AutoAlign", "PlapOn", "PlapBoost", "PlapSound", "RoomEcho", "JiggleOn", "JiggleStrength", "JigglePartStyle", "ReactOn", "ReactStrength",
+        "BellyDepthFrom", "BellyDepthTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo",
+        "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength",
+        "FacesOn", "FaceStrength", "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
+        "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleStrength", "HandStrokes", "DpsHoles",
+    };
+    private static readonly JsonSerializerOptions DpsPresetJson = new() { IncludeFields = true };
+
+    private string dpsPresetName = string.Empty;
+    private int dpsPresetPicked = -1;
+    private int dpsPresetDelete = -1;
+    private bool dpsPresetDeleteAsk;
+
+    private string DpsPresetSave() {
+        var values = new Dictionary<string, object?>();
+        foreach(var name in DpsPresetFields)
+            if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(config);
+        return JsonSerializer.Serialize(values, DpsPresetJson);
+    }
+
+    private void DpsPresetLoad(DpsPreset preset) {
+        try {
+            using var doc = JsonDocument.Parse(preset.Settings);
+            foreach(var property in doc.RootElement.EnumerateObject()) {
+                if(Array.IndexOf(DpsPresetFields, property.Name) < 0) continue;
+                if(typeof(Settings).GetField(property.Name, BindingFlags.Public | BindingFlags.Instance) is not { } field) continue;
+                try { field.SetValue(config, property.Value.Deserialize(field.FieldType, DpsPresetJson)); } catch(Exception) { }
+            }
+        } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex.Message}"); }
+        // (in GPose: its pairs, found again by name among the actors here)
+        if(Client.IsGPosing && preset.Pairs.Count > 0) {
+            var actors = DpsPoseActors();
+            nint Find(string name) { foreach(var (address, actorName) in actors) if(actorName == name) return address; return 0; }
+            dpsPose.Clear();
+            var missing = 0;
+            foreach(var pair in preset.Pairs) {
+                var giver = Find(pair.Giver);
+                var receiver = Find(pair.Receiver);
+                if(giver == 0 || receiver == 0) { missing++; continue; }
+                DpsPoseAdd(giver, receiver, pair.Spot);
+            }
+            if(missing > 0) Say($"[Slappy & Grabby] preset \"{preset.Name}\": {missing} of its pairs aren't here (by name).");
+        }
+        Save();
+        Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\" loaded.");
+    }
+
+    /// <summary>(The DPS window, above its dropdowns) pick a preset to load it, save the settings as one, delete one.</summary>
+    private bool DpsPresetsBar(float scale) {
+        config.DpsPresets ??= new List<DpsPreset>();
+        var presets = config.DpsPresets;
+        if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
+        var changed = false;
+        ImGui.SetNextItemWidth(220 * scale);
+        if(ImGui.BeginCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "Presets")) {
+            if(presets.Count == 0) ImGui.TextDisabled("None saved yet.");
+            for(var i = 0; i < presets.Count; i++) {
+                ImGui.PushID(i);
+                var deleteWidth = ImGui.CalcTextSize("Delete").X + ImGui.GetStyle().FramePadding.X * 2;
+                if(ImGui.Selectable(presets[i].Name, i == dpsPresetPicked, ImGuiSelectableFlags.None, new Vector2(ImGui.GetContentRegionAvail().X - deleteWidth - ImGui.GetStyle().ItemSpacing.X, 0))) {
+                    dpsPresetPicked = i;
+                    dpsPresetName = presets[i].Name;
+                    DpsPresetLoad(presets[i]);
+                    changed = true;
+                }
+                ImGui.SameLine();
+                if(ImGui.SmallButton("Delete")) { dpsPresetDelete = i; dpsPresetDeleteAsk = true; ImGui.CloseCurrentPopup(); }
+                ImGui.PopID();
+            }
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        if(ImGui.Button("Save##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
+        if(ImGui.BeginPopup("##dpspresetname")) {
+            ImGui.TextUnformatted(Client.IsGPosing && dpsPose.Count > 0 ? "Save the DPS settings - and who's posed into whom here - as:" : "Save the DPS settings as:");
+            ImGui.SetNextItemWidth(220 * scale);
+            if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            var enter = ImGui.InputText("##dpspresetnameinput", ref dpsPresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
+            var name = dpsPresetName.Trim();
+            var existing = presets.FindIndex(p => p.Name == name);
+            if(existing >= 0) ImGui.TextDisabled("(that name's taken: it's saved over)");
+            if(name.Length == 0) ImGui.BeginDisabled();
+            if((ImGui.Button(existing >= 0 ? "Save over it" : "Save") || enter) && name.Length > 0) {
+                var preset = new DpsPreset { Name = name, Settings = DpsPresetSave() };
+                if(Client.IsGPosing) {
+                    var actors = DpsPoseActors();
+                    string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return NameOf(who); }
+                    foreach(var (giver, receiver, spot) in dpsPose)
+                        preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot });
+                }
+                if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
+                dpsPresetPicked = existing >= 0 ? existing : presets.Count - 1;
+                Save();
+                Say($"[Slappy & Grabby] DPS preset \"{name}\" saved.");
+                ImGui.CloseCurrentPopup();
+            }
+            if(name.Length == 0) ImGui.EndDisabled();
+            ImGui.SameLine();
+            if(ImGui.Button("Cancel##dpspresetcancel")) ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+        }
+        // deleting one: asked first
+        if(dpsPresetDeleteAsk) { dpsPresetDeleteAsk = false; ImGui.OpenPopup("##dpspresetdelete"); }
+        if(ImGui.BeginPopup("##dpspresetdelete")) {
+            if(dpsPresetDelete < 0 || dpsPresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
+            else {
+                ImGui.TextUnformatted($"Delete the preset \"{presets[dpsPresetDelete].Name}\"? This can't be undone.");
+                ImGui.Spacing();
+                if(ImGui.Button("Delete##dpspresetyes", new Vector2(90 * scale, 0))) {
+                    var gone = presets[dpsPresetDelete].Name;
+                    presets.RemoveAt(dpsPresetDelete);
+                    if(dpsPresetPicked == dpsPresetDelete) dpsPresetPicked = -1;
+                    else if(dpsPresetPicked > dpsPresetDelete) dpsPresetPicked--;
+                    dpsPresetDelete = -1;
+                    Save();
+                    Say($"[Slappy & Grabby] DPS preset \"{gone}\" deleted.");
+                    ImGui.CloseCurrentPopup();
+                }
+                ImGui.SameLine();
+                if(ImGui.Button("Cancel##dpspresetno", new Vector2(90 * scale, 0))) { dpsPresetDelete = -1; ImGui.CloseCurrentPopup(); }
+            }
+            ImGui.EndPopup();
+        } else if(!dpsPresetDeleteAsk) dpsPresetDelete = -1;   // (clicked away: not deleted)
+        return changed;
+    }
+}

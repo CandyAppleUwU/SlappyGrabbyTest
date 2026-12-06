@@ -1,0 +1,191 @@
+using System;
+using System.Numerics;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+
+namespace GrabbySlappy;
+
+// The hold hands key: held (or on toggle: pressed once on, once off), you hold hands with your target (a pair, or an
+// NPC) within 5 m - your target only. You slow-walk at once; a pair comes over to your side by themselves (their plugin walks
+// them - told where, like being led), and the hands join as soon as they're there. Let go of the key: the hands part.
+public sealed partial class Plugin {
+    private const float HoldHandsRange = 5f, HoldHandsGrab = 1.0f, HoldHandsBeside = 0.7f;
+    private bool holdHandsDown;          // the key held now
+    private nint holdHandsWith;          // who (the real one)
+    private bool holdHandsSaid;
+    private bool holdHandsCommand;   // (/slappy hold: like the key on toggle - on till /slappy hold again, or let go of all)
+
+    /// <summary>/slappy hold: hold hands with your target - again: let go.</summary>
+    private void HoldCommand() {
+        holdHandsCommand = true;
+        holdHandsPress = true;
+    }
+
+    private bool holdHandsPress;    // (/slappy hold: a press of the key on toggle, this frame)
+    private bool holdHandsKeyWas;   // (on toggle: the key down last frame - each press is one)
+
+    /// <summary>On toggle: a press. Your target's hand already held (or being reached for): let go of them. Someone else
+    /// targeted: their hand taken too - whoever's hand you hold already kept. Nobody targeted: let go of everyone.</summary>
+    private void HoldHandsTogglePress(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter self) {
+        var target = PickHoldHands(self);
+        if(target != 0 && (IHoldHandOf(target) || target == holdHandsWith)) {
+            if(!MyLeashOn(target)) ReleaseHandsOn(target);
+            if(leashReachTo == target && !leashReachClipped) leashReachTo = 0;
+            if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
+            if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
+            Log.Warning($"[hold hands] toggle: let go of {NameOf(target)}");
+            return;
+        }
+        if(target != 0) {
+            // (the one called over before, not joined yet: given up - the new one's called instead)
+            if(holdHandsWith != 0 && !IHoldHandOf(holdHandsWith) && leashReachTo != holdHandsWith) holdHandsWith = 0;
+            holdHandsDown = false;   // (started below, as a key going down)
+            holdHandsMode.On = true;
+            return;
+        }
+        if(AnyHandHeld()) {
+            foreach(var h in hands) if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) h.Releasing = true;
+            Log.Warning("[hold hands] toggle: nobody targeted - let go of everyone");
+        } else Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
+        holdHandsMode.On = false;
+        holdHandsCommand = false;
+    }
+
+    private bool AnyHandHeld() {
+        foreach(var h in hands) if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) return true;
+        return false;
+    }
+
+    /// <summary>/slappy yank: a yank on your target's leash - or, no target on one, the first one on your leash.</summary>
+    private void YankCommand() {
+        if(Objects.LocalPlayer is not { } self) return;
+        if(leashLines.Count == 0) { Say("[Slappy & Grabby] nobody's on your leash."); return; }
+        var who = leashLines[0].Actor;
+        if(Targets.Target is { } target) {
+            var real = PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
+            if(LeashLineOf(real) != null) who = real;
+        }
+        TriggerYank(self.Address, who);
+    }
+    private float holdHandsLostFor;   // (on toggle: how long there's been nobody to hold hands with)
+    private bool holdHandsJoined;     // (the hands joined since it went on - parted after that, on toggle: off)
+
+    private unsafe void UpdateHoldHandsKey() {
+        var toggled = true;
+        bool on;
+        if(toggled) {
+            var keyDown = config.HoldHandsKey != 0 && CapturingKey == 0 && ComboDown(config.HoldHandsKey);
+            var pressed = (keyDown && !holdHandsKeyWas) || holdHandsPress;
+            holdHandsKeyWas = keyDown;
+            holdHandsPress = false;
+            if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
+            on = holdHandsMode.On;
+        } else on = KeyOn(holdHandsMode, config.HoldHandsKey, false);
+        var down = config.Enabled && !Client.IsGPosing && on;
+        if(!down) {
+            if(holdHandsDown && holdHandsWith != 0) {
+                if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
+                // (clipped on: they stay on the leash - let go of everything unclips)
+                if(!MyLeashOn(holdHandsWith)) ReleaseHandsOn(holdHandsWith);
+                Log.Warning("[hold hands] key let go - hands part");
+            }
+            holdHandsDown = false;
+            holdHandsWith = 0;
+            holdHandsSaid = false;
+            holdHandsJoined = false;
+            return;
+        }
+        if(Objects.LocalPlayer is not { } self) return;
+        if(!holdHandsDown) {
+            var pick = PickHoldHands(self);
+            // (on toggle, with nobody in range: it doesn't go on at all)
+            if(pick == 0) {
+                Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
+                holdHandsCommand = false;
+                holdHandsMode.On = false;
+                Log.Warning("[hold hands] toggle: nobody to hold hands with in 5 m - stays off");
+                return;
+            }
+            holdHandsDown = true;
+            holdHandsWith = pick;
+            holdHandsLostFor = 0;
+            holdHandsJoined = false;
+            // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
+            if(leashCarry && pick != 0 && !MyLeashOn(pick)) { StartLeashReach(pick); return; }
+            if(pick != 0 && RemoteFor(pick) is { } askedPair && !HandsAgreed(askedPair))
+                Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
+            Log.Warning(holdHandsWith == 0 ? "[hold hands] key held - nobody to hold hands with in 5 m"
+                : $"[hold hands] key held - holding hands with {NameOf(holdHandsWith)}");
+        }
+        // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
+        var lost = holdHandsWith == 0 || !ObjectAlive(holdHandsWith) ||
+            (!IHoldHandOf(holdHandsWith) && Horizontal((Vector3)((GameObjectStruct*)holdHandsWith)->Position - self.Position).Length() > HoldHandsRange + 1);
+        holdHandsLostFor = lost ? holdHandsLostFor + Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0, 0.1f) : 0;
+        // (on toggle: the hands were holding and have parted - walked too far apart, let go some other way: off at once)
+        if(holdHandsWith != 0 && IHoldHandOf(holdHandsWith)) holdHandsJoined = true;
+        else if(toggled && holdHandsJoined && !MyLeashOn(holdHandsWith) && leashReachTo != holdHandsWith) {
+            holdHandsCommand = false;
+            holdHandsMode.On = false;
+            Log.Warning("[hold hands] toggle: the hands parted - off");
+            return;
+        }
+        if(toggled && holdHandsLostFor > 5) {
+            holdHandsCommand = false;
+            holdHandsMode.On = false;
+            Log.Warning("[hold hands] toggle: nobody to hold hands with for 5 s - off");
+            return;
+        }
+        if(holdHandsWith == 0 || !ObjectAlive(holdHandsWith)) { holdHandsWith = 0; return; }
+        if(leashReachTo == holdHandsWith) return;   // (the leash going on them - not their hand)
+        if(IHoldHandOf(holdHandsWith) || LeashedBy(holdHandsWith) || MyLeashOn(holdHandsWith)) return;
+        var theirAt = (Vector3)((GameObjectStruct*)holdHandsWith)->Position;
+        var off = Horizontal(theirAt - self.Position);
+        if(off.Length() > HoldHandsRange + 1) return;
+        if(off.Length() > HoldHandsGrab) {
+            if(!holdHandsSaid) { holdHandsSaid = true; Log.Warning($"[hold hands] waiting for them to come over ({off.Length():0.0} m)"); }
+            return;
+        }
+        // here: the hand toward them takes theirs (their hand toward you - side by side, facing the same way)
+        var mySide = SideToward(self.Position, self.Rotation, theirAt);
+        if(hands[mySide] is { Releasing: false } busy && busy.Actor != holdHandsWith) return;
+        var hold = new HandHold {
+            Side = mySide, Actor = holdHandsWith, Zone = ZoneDef.HandZone(1 - mySide), HasTarget = true, Size = 1,
+            SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
+        };
+        hands[mySide] = hold;
+        StartGrip(hold, hold.SurfaceWorld);
+        Log.Warning("[hold hands] holding hands");
+    }
+
+    /// <summary>0: they're on your left (your left hand toward them), 1: your right.</summary>
+    private static int SideToward(Vector3 me, float myYaw, Vector3 them) {
+        var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, myYaw));
+        return Vector3.Dot(Horizontal(them - me), myLeft) >= 0 ? 0 : 1;
+    }
+
+    /// <summary>Your target (a pair, or an NPC) in 5 m - nobody else (0: none).</summary>
+    private nint PickHoldHands(IPlayerCharacter self) {
+        if(Targets.Target is not ICharacter target || target.Address == self.Address) return 0;
+        var real = PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
+        unsafe { if(IsMinion(real) || Pose(real, out _) == null) return 0; }   // (a minion, a creature: no hand like ours to hold)
+        if(leashCarry && MyLeashOn(real)) return 0;   // (on your leash already)
+        var near = Vector3.Distance(target.Position, self.Position) <= HoldHandsRange;
+        // (another player: only a pair - a clone (a copy, no real player behind it) is fine, like an NPC)
+        var clone = target.EntityId == 0xE0000000 || target.ObjectIndex >= 200;
+        return near && (target is not IPlayerCharacter || clone || IsPair(real)) ? real : 0;
+    }
+
+    /// <summary>(Your hands' state:) the pair you're calling over with the key - where to come to, beside you.</summary>
+    private Vector3? HoldHandsCallSpot(nint who) {
+        if(!holdHandsDown || holdHandsWith == 0 || Objects.LocalPlayer is not { } self) return null;
+        var real = PairOfCopy(who) is var r and not 0 ? r : who;
+        if(real != holdHandsWith || IHoldHandOf(holdHandsWith) || !IsPair(real)) return null;
+        unsafe {
+            var theirAt = (Vector3)((GameObjectStruct*)real)->Position;
+            var side = SideToward(self.Position, self.Rotation, theirAt);
+            var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation));
+            return self.Position + myLeft * (side == 0 ? HoldHandsBeside : -HoldHandsBeside);
+        }
+    }
+}
