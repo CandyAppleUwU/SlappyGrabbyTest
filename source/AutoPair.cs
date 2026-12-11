@@ -230,13 +230,16 @@ public sealed partial class Plugin {
         var scroll = rows.Count > shown;
         var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
         var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        if(!ImGui.BeginTable(id, 3, flags, new Vector2(layoutWidth > 0 ? layoutWidth : 400, scroll ? rowHeight * shown : 0))) return changed;
-        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthFixed, 200 * UiScale);
+        if(!ImGui.BeginTable(id, 3, flags, new Vector2(PairsTableWidth(400 * UiScale), scroll ? rowHeight * shown : 0))) return changed;
+        // (the name: whatever's left - the buttons always in view, narrow window or not)
+        var buttonsWidth = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2;
+        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, buttonsWidth);
         string? reset = null;
-        foreach(var (ident, name, address, status, _) in rows) {
+        foreach(var (ident, name, address, status, configured) in rows) {
             var paused = status == 1;
+            var canReset = resettable || configured;   // (a configured one: its reset too - in a search's list as well)
             ImGui.PushID(ident);
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
@@ -252,7 +255,7 @@ public sealed partial class Plugin {
             ImGui.TableNextColumn();
             // (the buttons over at the right: settings, pause / resume - and, configured ones, back to your defaults)
             var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + ImGui.GetStyle().ItemSpacing.X
-                          + (resettable ? IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X : 0f);
+                          + (canReset ? IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X : 0f);
             var from = ImGui.GetCursorPosX();
             ImGui.SetCursorPosX(MathF.Max(from, from + ImGui.GetContentRegionAvail().X - buttons));
             if(IconButton("settings", FontAwesomeIcon.Cog)) ImGui.OpenPopup("##autosettings");
@@ -279,7 +282,7 @@ public sealed partial class Plugin {
                 changed = true;
                 autoAskedAt = default;   // (the server told straight away)
             }
-            if(resettable) {
+            if(canReset) {
                 ImGui.SameLine();
                 if(IconButton("reset", FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##autoreset");
                 if(ImGui.BeginPopup("##autoreset")) {

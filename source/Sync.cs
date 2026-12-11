@@ -319,7 +319,16 @@ public sealed partial class Plugin {
         }
     }
 
-    internal float layoutLeft, layoutWidth;   // (the settings window's: what its rows line up to - SettingsWindow.LayoutWidth)
+    internal float layoutLeft, layoutWidth;
+
+    /// <summary>How wide a pairs table can be from where it starts: to the card's inner right edge (the window's rows end at
+    /// layoutLeft + layoutWidth; the card keeps its padding inside that) - and never past what the window has left.</summary>
+    private float PairsTableWidth(float natural) {
+        var avail = ImGui.GetContentRegionAvail().X;
+        if(layoutWidth <= 0) return MathF.Min(natural, avail);
+        var toEdge = layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
+        return MathF.Max(MathF.Min(toEdge, avail), 50f);
+    }   // (the settings window's: what its rows line up to - SettingsWindow.LayoutWidth)
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
         ImGui.PushFont(UiBuilder.IconFont);
@@ -353,12 +362,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The pairs' table: past 15 of them, 15 rows high with a scroll bar (not on down off the screen).</summary>
-    private bool PairsTable() {
+    private bool PairsTable(int count) {
         const int shown = 15;
-        var scroll = config.SyncPairs.Count > shown;
+        var scroll = count > shown;
         var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
         var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        return ImGui.BeginTable("##pairs", 4, flags, new Vector2(layoutWidth > 0 ? layoutWidth : PairsNaturalWidth(), scroll ? rowHeight * shown : 0));
+        return ImGui.BeginTable("##pairs", 4, flags, new Vector2(PairsTableWidth(PairsNaturalWidth()), scroll ? rowHeight * shown : 0));
     }
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
@@ -494,26 +503,53 @@ public sealed partial class Plugin {
         }
         if(addPairProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), addPairProblem);
 
-        // your pairs (added by code) - a drop-down, open to start with
+        // a search: only the pairs that match, whichever list they're in - the drop-downs out of the way meanwhile
         ImGui.Spacing();
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##pairsearch", "Search pairs (name, note or code)", ref pairSearch, 60);
+        var find = pairSearch.Trim();
+        if(find.Length > 0) {
+            bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
+            var direct = config.SyncPairs.Where(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))).ToList();
+            var auto = config.AutoPair ? AutoRows().FindAll(r => Match(r.Name)) : new();
+            if(direct.Count == 0 && auto.Count == 0) ImGui.TextDisabled("No pairs match.");
+            if(direct.Count > 0) changed |= DirectPairsTable(direct);
+            if(auto.Count > 0) changed |= DrawAutoTable("##autofound", auto, false);
+            return changed;
+        }
+        // your pairs (added by code) - a drop-down, open to start with
         var pairsOpen = ImGui.CollapsingHeader($"Direct Pairs ({config.SyncPairs.Count})###directpairs", ImGuiTreeNodeFlags.DefaultOpen);
         if(!pairsOpen) {
         } else if(config.SyncPairs.Count == 0) {
             ImGui.TextDisabled("No pairs yet.");
-        } else if(PairsTable()) {
+        } else changed |= DirectPairsTable(config.SyncPairs);
+        changed |= DrawAutoPairs();
+        return changed;
+    }
+
+    private string pairSearch = string.Empty;
+
+    /// <summary>The direct pairs' buttons' width: settings, pause - and the bin a gap away.</summary>
+    private float PairButtonsWidth() =>
+        IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2 + 12 * UiScale;
+
+    /// <summary>The direct pairs given, as a table: code, note, status, the buttons.</summary>
+    private bool DirectPairsTable(List<SyncPair> pairs) {
+        var changed = false;
+        if(!PairsTable(pairs.Count)) return false;
             ImGui.TableSetupColumn("Code", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("Note", ImGuiTableColumnFlags.WidthFixed, 150 * UiScale);
+            ImGui.TableSetupColumn("Note", ImGuiTableColumnFlags.WidthStretch);   // (the note: whatever's left - narrow windows keep the buttons)
             ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthStretch);   // (the buttons - the trash can at the far right)
+            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());   // (the buttons - the trash can at the far right)
             SyncPair? remove = null;
-            foreach(var pair in config.SyncPairs) {
+            foreach(var pair in pairs) {
                 ImGui.PushID(pair.Uid);
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(FormatUid(pair.Uid));
                 ImGui.TableNextColumn();
-                ImGui.SetNextItemWidth(150 * UiScale);
+                ImGui.SetNextItemWidth(-1);
                 if(ImGui.InputTextWithHint("##note", "name / note", ref pair.Note, 40)) changed = true;
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
@@ -582,8 +618,6 @@ public sealed partial class Plugin {
                 changed = true;
                 SendPairs();
             }
-        }
-        changed |= DrawAutoPairs();
         return changed;
     }
 

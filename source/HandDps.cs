@@ -268,23 +268,16 @@ public sealed partial class Plugin {
     private static readonly string[] HandStrokeFroms = { "The side", "The top", "Underneath" };
 
     /// <summary>(The DPS window) your hand's strokes: how fast, how much of the shaft.</summary>
-    private bool HandDpsSettings(Settings config, float scale) {
+    internal bool HandDpsSettings(Settings config, float scale) {
         var changed = false;
         for(var side = 0; side < 2; side++) {
             var set = HandStrokeOf(side);
             // (green while that hand of yours is stroking)
             var inUse = false;
             foreach(var key in handDps.Keys) if(key.Side == side) inUse = true;
-            if(inUse) {
-                ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.18f, 0.55f, 0.25f, 1f));
-                ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.22f, 0.65f, 0.3f, 1f));
-                ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(0.25f, 0.72f, 0.33f, 1f));
-            }
-            var open = ImGui.CollapsingHeader((side == 0 ? "Left hand" : "Right hand") + "##handdpshead" + side);
-            if(inUse) ImGui.PopStyleColor(3);
-            if(!open) continue;
+            if(!optionsWindow.DpsSection(side, (side == 0 ? "Left hand" : "Right hand") + "##handdpshead" + side, inUse, new Vector4(0.18f, 0.55f, 0.25f, 1f))) continue;
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
-            var width = 200 * scale;
+            var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.SliderFloat("Speed", ref set.Speed, 10f, 240f, "%.0f a minute");
             var amount = set.Amount * 100f;

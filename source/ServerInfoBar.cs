@@ -17,13 +17,16 @@ public sealed partial class Plugin {
     private string dtrShown = string.Empty;
     private DateTime dtrAt;
 
+    private volatile bool dtrClicked;
+
     private void UpdateServerInfoBar() {
+        if(dtrClicked) { dtrClicked = false; settingsWindow.IsOpen = !settingsWindow.IsOpen; }
         if(!config.ServerInfoBar) { RemoveServerInfoBar(); return; }
         if((DateTime.UtcNow - dtrAt).TotalSeconds < 0.5 && dtrEntry != null) return;
         dtrAt = DateTime.UtcNow;
         if(dtrEntry == null) {
             dtrEntry = DtrBar.Get("Slappy & Grabby");
-            dtrEntry.OnClick = _ => settingsWindow.Toggle();
+            dtrEntry.OnClick = _ => dtrClicked = true;   // (opened on the UI thread, next frame - as /slappy does)
             dtrShown = string.Empty;
         }
         string text, tip;

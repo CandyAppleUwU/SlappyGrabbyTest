@@ -251,6 +251,7 @@ public sealed class Settings : IPluginConfiguration {
     public float ThroatStrength = 1f;     // ...this much (1: as the animation has it)
     public bool MouthDefaults2;
     public bool DpsSectionOpen = true;
+    public bool DpsSettingsOpen = true;         // (the DPS window's settings: unfolded)
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
@@ -271,7 +272,9 @@ public sealed class Settings : IPluginConfiguration {
     public float BellyDepthFrom = 0.02f;        // DPS belly: starts to swell with this much of the shaft in (m)...
     public float BellyDepthTo = 0.15f;          // ...and is all the way out with this much
     public bool DpsDefaults4;                   // (the spots and the test prop's places as they now come: put in once)
-    public float[]? DpsPropOffsets;              // the DPS test prop: each spot's own offset - pussy, butthole, mouth x (right, up, forward m; tilt, turn, roll deg)
+    public float[]? DpsPropOffsets;
+    public float DpsToySpeed = 80f, DpsToySize = 1f;   // the test toy: strokes a minute, its size
+    public int DpsToyHole = -1;                 // ...the spot it goes into (-1: each in turn)              // the DPS test prop: each spot's own offset - pussy, butthole, mouth x (right, up, forward m; tilt, turn, roll deg)
     public float[] JiggleStrength = { 1f, 1f, 1f, 3f };      // ...and how strong (1: as it comes)
     public bool DpsShowSpots = true;            // your spots shown on you - while their settings are open in the DPS tab
     public DpsHole[]? DpsHoles;                 // your three spots: pussy, butthole, mouth (Dps.cs)

@@ -73,13 +73,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The DPS window, above its dropdowns) pick a preset to load it, save the settings as one, delete one.</summary>
-    private bool DpsPresetsBar(float scale) {
+    internal bool DpsPresetsBar(float scale, float width = 220f, bool big = false) {
         config.DpsPresets ??= new List<DpsPreset>();
         var presets = config.DpsPresets;
         if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
         var changed = false;
-        ImGui.SetNextItemWidth(220 * scale);
-        if(ImGui.BeginCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "Presets")) {
+        ImGui.SetNextItemWidth(width * scale);
+        if(ImGui.BeginCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "Preset")) {
             if(presets.Count == 0) ImGui.TextDisabled("None saved yet.");
             for(var i = 0; i < presets.Count; i++) {
                 ImGui.PushID(i);
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        if(ImGui.Button("Save##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
+        if(ImGui.Button((big ? "SAVE" : "Save") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
         if(ImGui.BeginPopup("##dpspresetname")) {
             ImGui.TextUnformatted(Client.IsGPosing && dpsPose.Count > 0 ? "Save the DPS settings - and who's posed into whom here - as:" : "Save the DPS settings as:");
             ImGui.SetNextItemWidth(220 * scale);

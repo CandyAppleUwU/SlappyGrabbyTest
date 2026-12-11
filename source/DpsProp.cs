@@ -15,11 +15,10 @@ public sealed partial class Plugin {
     private static readonly nint DpsPropSlot = 2;
     private double dpsPropAutoAt;   // (kept with the leashes' stand-ins, as the phone's is)
     internal bool dpsPropOn;
-    internal float DpsPropAutoSpeed = 40f;   // (strokes a minute)
     private double dpsPropAutoPhase;      // (how far through the sequence: in strokes)
     private int dpsPropAutoHole = -1;     // (the spot it's in right now, cycling)
     private const int DpsPropStrokesEach = 6;   // (strokes into each spot before the next, cycling)
-    internal int dpsPropHole = -1;   // (as it comes: each of your spots in turn)
+    internal int dpsPropHole { get => config.DpsToyHole; set => config.DpsToyHole = value; }   // (saved: Settings)
     internal float DpsPropFar = -0.07f, DpsPropHigh = 0.406f, DpsPropSide, DpsPropTilt = -46f, DpsPropTurn = -180f, DpsPropSize = 1f;
     // where it stands for each spot as it comes: in front / behind, height, left / right, tilt, turn, size
     private static readonly float[][] DpsPropPlaces = {
@@ -90,7 +89,7 @@ public sealed partial class Plugin {
     /// <summary>The in / out sequence's depth now (metres past the spot's opening: under 0 still outside) and the spot it's
     /// in - none (-1) when there's no spot set up to go into.</summary>
     private float DpsPropAutoDepth(double dt, float size, out int hole) {
-        dpsPropAutoPhase += dt * Math.Clamp(DpsPropAutoSpeed, 5f, 150f) / 60.0;
+        dpsPropAutoPhase += dt * Math.Clamp(config.DpsToySpeed, 5f, 150f) / 60.0;
         // (the spot: the one picked - or each of yours set up, in turn, a few strokes each)
         hole = -1;
         if(dpsPropHole is >= 0 and <= 2) hole = MyHole(dpsPropHole) is { Set: true } ? dpsPropHole : -1;
@@ -153,7 +152,7 @@ public sealed partial class Plugin {
         if(pose == null || skeleton == null) return;
         const float deg = MathF.PI / 180;
         // (as big as a body's own: the model's one - grown with your own size, as a character's is)
-        var size = Math.Clamp(MathF.Max(selfScale.Y, 0.3f) * Math.Clamp(DpsPropSize, 0.3f, 3f), 0.2f, 4f);   // (and the size slider on top)
+        var size = Math.Clamp(MathF.Max(selfScale.Y, 0.3f) * Math.Clamp(config.DpsToySize, 0.3f, 3f), 0.2f, 4f);   // (and the size slider on top)
         const int J = DpsPropJointCount;
         // where it stands: in front of you, pointing back at you - as the sliders have it
         var baseAt = at + Vector3.Transform(Vector3.UnitZ, turn) * DpsPropFar + Vector3.UnitY * DpsPropHigh + Vector3.Transform(Vector3.UnitX, turn) * DpsPropSide;
