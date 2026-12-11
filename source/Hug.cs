@@ -28,7 +28,6 @@ public sealed partial class Plugin {
         if(hugOn != 0 || hugPending != 0) { HugRelease(); return; }
         if(Objects.LocalPlayer is not { } self) return;
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin's turned off."); return; }
-        if(SelfLalafell) { Say("[Slappy & Grabby] hugging isn't available for Lalafell."); return; }
         if(Client.IsPvP || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target someone right by you to hug them."); return; }
         if(!Allowed(target) || HiddenForClone(target.Address)) { Say("[Slappy & Grabby] you can't hug them."); return; }
