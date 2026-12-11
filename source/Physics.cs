@@ -40,8 +40,8 @@ public sealed record ZoneDef(
     public static readonly ZoneDef[] All = {
         new("Left cheek", ZoneKind.Butt, "iv_shiri_l", 0.10f, 2.4f, 0.22f, 0.10f, 14f, 1.0f, 0.55f, 1.5f, 10f, 0.07f, 0.04f, new[] { "ya_shiri_phys_l" }, FingerAngle: 180f),
         new("Right cheek", ZoneKind.Butt, "iv_shiri_r", 0.10f, 2.4f, 0.22f, 0.10f, 14f, 1.0f, 0.55f, 1.5f, 10f, 0.07f, 0.04f, new[] { "ya_shiri_phys_r" }, FingerAngle: 180f),
-        new("Left breast", ZoneKind.Breasts, "j_mune_l", 0.085f, 1.9f, 0.2f, 0.07f, 30f, 0.45f, 1.0f, 1.1f, 8f, 0.05f, 0.03f, new[] { "iv_c_mune_l" }, PullLimit: 0.5f, FingerAngle: 0f),
-        new("Right breast", ZoneKind.Breasts, "j_mune_r", 0.085f, 1.9f, 0.2f, 0.07f, 30f, 0.45f, 1.0f, 1.1f, 8f, 0.05f, 0.03f, new[] { "iv_c_mune_r" }, PullLimit: 0.5f, FingerAngle: 0f),
+        new("Left breast", ZoneKind.Breasts, "j_mune_l", 0.085f, 1.9f, 0.2f, 0.07f, 30f, 0.45f, 1.0f, 1.1f, 8f, 0.05f, 0.03f, new[] { "iv_c_mune_l", "iv_kyokin_phys_l" }, PullLimit: 0.5f, FingerAngle: 0f),
+        new("Right breast", ZoneKind.Breasts, "j_mune_r", 0.085f, 1.9f, 0.2f, 0.07f, 30f, 0.45f, 1.0f, 1.1f, 8f, 0.05f, 0.03f, new[] { "iv_c_mune_r", "iv_kyokin_phys_r" }, PullLimit: 0.5f, FingerAngle: 0f),
         // belly: a small twist round the spine, a touch of scale, almost no sliding
         new("Belly", ZoneKind.Belly, "j_sebo_a", 0.12f, 2.6f, 0.3f, 0.006f, 5f, 0.08f, 1.0f, 0.1f, 3f, 0.025f, 0.01f,
             new[] { "iv_fukubu_phys", "iv_fukubu_phys_l", "iv_fukubu_phys_r" }, true, FingerAngle: 90f),

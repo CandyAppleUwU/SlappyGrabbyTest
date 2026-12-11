@@ -132,30 +132,13 @@ public sealed partial class Plugin {
             else {
                 var top = ImGui.GetCursorScreenPos();
                 var badge = 42 * Scale;   // (the header's height)
-                ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, 0));
+                // (the name and the version, in the middle of the header's height - whether you're connected: the Sync row)
+                ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, (badge - ImGui.GetTextLineHeight() * 1.3f) / 2));
                 ImGui.SetWindowFontScale(1.3f * zoom);
                 ImGui.TextColored(White, "Slappy & Grabby");
                 ImGui.SetWindowFontScale(zoom);
-                ImGui.SameLine(0, 8 * Scale);
-                ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2 * Scale);
-                Pill($"EARLY BETA {BuildVersion}", Amber);
-                ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, badge - ImGui.GetTextLineHeight()));
-                string status;
-                Vector4 colour;
-                if(!config.Enabled) { status = "Slappy is off - sync disconnected"; colour = Muted; }
-                else if(!config.SyncEnabled) { status = "Sync off - only you see what you do"; colour = Muted; }
-                else {
-                    plugin.KeepOnlineCount();
-                    var state = plugin.sync?.Status ?? "Waiting for your character";
-                    var connected = state == "Connected";
-                    status = connected ? $"Connected  ·  {plugin.onlineText}" : state;
-                    colour = connected ? Good : Wait;
-                }
-                var dot = ImGui.GetCursorScreenPos() + new Vector2(4 * Scale, ImGui.GetTextLineHeight() / 2);
-                draw.AddCircleFilled(dot, 3.5f * Scale, ImGui.GetColorU32(colour));
-                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 12 * Scale);
-                ImGui.TextColored(colour, status);
-                Tip(config.SyncEnabled ? "The sync server - and how many are connected to it right now. Your code and your pairs: Sync, below." : "Turn it on in Sync, below - your pairs then see what you do, and you theirs.");
+                // (the plugin's on / off switch beside it - as in the small window)
+                changed |= OnOffSwitch(top + new Vector2(2 * Scale + ImGui.CalcTextSize("Slappy & Grabby").X * 1.3f + 12 * Scale, (badge - 20 * Scale) / 2));
                 // (the round buttons: stats, keybinds, settings - Dev with the dev key - and Discord)
                 var round = 32 * Scale;
                 var discordWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;
@@ -415,17 +398,11 @@ public sealed partial class Plugin {
 
         private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (2, "M", "Mouth"), (1, "B", "Butthole"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
 
-        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord / Ko-Fi split across.</summary>
-        private bool CompactHeader(float layout) {
+        /// <summary>The plugin's on / off switch (its version on hover) - in the header, big window and small.</summary>
+        private bool OnOffSwitch(Vector2 switchAt) {
             var config = plugin.config;
             var changed = false;
             var draw = ImGui.GetWindowDrawList();
-            var top = ImGui.GetCursorScreenPos();
-            var height = 28 * Scale;
-            var title = ImGui.GetFontSize() * 1.15f;
-            BigText(draw, top + new Vector2(2 * Scale, (height - title) / 2), "Slappy & Grabby", White, 1.15f);
-            // (on / off: the whole plugin)
-            var switchAt = top + new Vector2(ImGui.CalcTextSize("Slappy & Grabby").X * 1.15f + 12 * Scale, (height - 20 * Scale) / 2);
             var switchSize = new Vector2(44 * Scale, 20 * Scale);
             ImGui.SetCursorScreenPos(switchAt);
             if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
@@ -437,6 +414,20 @@ public sealed partial class Plugin {
             var word = on ? "ON" : "OFF";
             var wordSize = ImGui.CalcTextSize(word) * 0.75f;
             draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, switchAt + new Vector2(on ? 7 * Scale : switchSize.X - wordSize.X - 7 * Scale, (switchSize.Y - wordSize.Y) / 2), ImGui.GetColorU32(White), word);
+            return changed;
+        }
+
+        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord / Ko-Fi split across.</summary>
+        private bool CompactHeader(float layout) {
+            var config = plugin.config;
+            var changed = false;
+            var draw = ImGui.GetWindowDrawList();
+            var top = ImGui.GetCursorScreenPos();
+            var height = 28 * Scale;
+            var title = ImGui.GetFontSize() * 1.15f;
+            BigText(draw, top + new Vector2(2 * Scale, (height - title) / 2), "Slappy & Grabby", White, 1.15f);
+            // (on / off: the whole plugin)
+            changed |= OnOffSwitch(top + new Vector2(ImGui.CalcTextSize("Slappy & Grabby").X * 1.15f + 12 * Scale, (height - 20 * Scale) / 2));
             // (the round buttons and the split link at the right)
             var round = 24 * Scale;
             var linkWidth = 64 * Scale;
@@ -949,7 +940,7 @@ public sealed partial class Plugin {
             var tileWidth = 0f;
             foreach(var name in new[] { "Hold Hands", "Carry", "Kiss Target", "Hug", "Leash", "Fight", "Phone", "Dangle" }) tileWidth = MathF.Max(tileWidth, Text(name) * 1.05f + 14 * Scale);
             width = MathF.Max(width, tileWidth * 7 + 6 * Scale * 5 + CardInset * 4 + 8 * Scale);
-            width = MathF.Max(width, 60 * Scale + Text("Slappy & Grabby") * 1.3f + Text($"EARLY BETA {BuildVersion}") + 24 * Scale + Text("Discord") + 30 * Scale + (plugin.IsDev() ? 4 : 3) * 38 * Scale);
+            width = MathF.Max(width, 60 * Scale + Text("Slappy & Grabby") * 1.3f + 44 * Scale + 24 * Scale + Text("Discord") + 30 * Scale + (plugin.IsDev() ? 4 : 3) * 38 * Scale);
             return width;
         }
 
@@ -992,7 +983,8 @@ public sealed partial class Plugin {
                 ImGui.Separator();
                 if(!ImGui.BeginTable(id, 4, ImGuiTableFlags.SizingFixedFit)) return false;
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, KeyLabelWidth);
-                ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
+                // (the key: whatever width the window leaves - key combos are long)
+                ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
                 return true;

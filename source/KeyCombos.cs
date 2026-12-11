@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         var (mods, key) = SplitCombo(combo);
         var down = ModsDown();
         if((down & mods) != mods) return false;
-        if(key == 0 ? mods == 0 : !KeyDown(key)) return false;
+        if(key == 0 ? mods == 0 : !ComboKeyDown(key, mods)) return false;
         // (another of your keys that's this one and more - Ctrl + 1 against 1, Alt + X against Alt - held whole: that one,
         // not this)
         foreach(var other in combosSet) {
@@ -44,9 +44,31 @@ public sealed partial class Plugin {
             var (otherMods, otherKey) = SplitCombo(other);
             if((otherMods & mods) != mods || (key != 0 && otherKey != key)) continue;
             if(otherMods == mods && (key != 0 || otherKey == 0)) continue;   // (not more than this one)
-            if((down & otherMods) == otherMods && (otherKey == 0 || KeyDown(otherKey))) return false;
+            if((down & otherMods) == otherMods && (otherKey == 0 || ComboKeyDown(otherKey, otherMods))) return false;
         }
         return true;
+    }
+
+    /// <summary>A combo's key down: one with modifiers read from Windows - the game's own state of it is cleared while
+    /// they're held (ComboKeysTick).</summary>
+    private static bool ComboKeyDown(VirtualKey key, int mods) =>
+        mods != 0 && !MouseKey(key) ? (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront() : KeyDown(key);
+
+    /// <summary>Every game tick, before the game reads its keys: a combo with modifiers held whole - its key kept from the
+    /// game (Alt + Numpad 1 doesn't do what Numpad 1 does too). Not while you're typing or setting a key.</summary>
+    private void ComboKeysTick() {
+        if(typingNow || keysOff || CapturingKey != 0 || !config.Enabled) return;
+        var down = ModsDown();
+        if(down == 0) return;
+        try {
+            foreach(var combo in combosSet) {
+                var (mods, key) = SplitCombo(combo);
+                if(mods == 0 || key == 0 || MouseKey(key) || (down & mods) != mods) continue;
+                if(Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+            }
+        } catch(System.Exception ex) {
+            Log.Warning($"[keys] combo keys: {ex.Message}");
+        }
     }
 
     private static int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Plugin.cs keeps it up to date)

@@ -143,6 +143,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             if(ImGui.Checkbox("Turn off Slappy chat messages", ref config.ChatMuted)) { ChatQuiet = config.ChatMuted; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("The lines the plugin puts in chat - what a command did, who's asking, and so on.\nThe list of commands (an unknown /slappy ...) still shows.");
+            changed |= ImGui.Checkbox("Show in the server info bar", ref config.ServerInfoBar);
             return changed;
         }
 
@@ -644,23 +645,25 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        private static bool Sound(Settings config) {
+        internal static bool Sound(Settings config) {
             var changed = false;
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Sounds##snd", ref config.Sounds);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Slaps, the leash's chain rattles, clicks and pops.");
-            if(!config.Sounds) ImGui.BeginDisabled();
+            changed |= ImGui.Checkbox("Leash/Chain sounds##snd", ref config.SoundLeash);
+            changed |= ImGui.Checkbox("Slap sounds##snd", ref config.SoundSlaps);
+            changed |= ImGui.Checkbox("Kiss sounds##snd", ref config.SoundKiss);
+            changed |= ImGui.Checkbox("DPS (18+) sounds##snd", ref config.SoundDps);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moans, impacts, sucks and gags.");
+            ImGui.Spacing();
             ImGui.SetNextItemWidth(220 * Scale);
             var percent = (int)MathF.Round(config.SoundVolume * 100);
             if(ImGui.SliderInt("Volume##snd", ref percent, 0, 200, "%d%%")) { config.SoundVolume = percent / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("On top of the game's own sound effects volume.");
             ImGui.SetNextItemWidth(220 * Scale);
             var meters = (int)MathF.Round(config.SoundDistance);
-            if(ImGui.SliderInt("Distance##snd", ref meters, 5, 35, "%d m")) { config.SoundDistance = meters; changed = true; }
+            if(ImGui.SliderInt("Distance (Away from camera)##snd", ref meters, 5, 35, "%d m")) { config.SoundDistance = meters; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far from your camera sounds can still be heard - they fade with distance and are silent beyond this.");
             changed |= ImGui.Checkbox("Mute while tabbed out##snd", ref config.SoundsMutedTabbedOut);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("No sounds while the game isn't the window in front.");
-            if(!config.Sounds) ImGui.EndDisabled();
             return changed;
         }
 

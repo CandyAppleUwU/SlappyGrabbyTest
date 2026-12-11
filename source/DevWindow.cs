@@ -481,7 +481,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(Width);
             changed |= LeashSpots(config);
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Sounds", ref config.Sounds);
+            changed |= ImGui.Checkbox("Leash sounds", ref config.SoundLeash);
             ImGui.SameLine();
             ImGui.SetNextItemWidth(Width * 0.7f);
             changed |= Percent("Volume##sound", ref config.SoundVolume, 0f, 2f, "On top of the game's own sound effects volume.");

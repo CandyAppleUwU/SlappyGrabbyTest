@@ -315,7 +315,9 @@ public sealed class Settings : IPluginConfiguration {
     public float LeashKeepApart = 0.55f;        // on a leash: how close two leashed ones (or one and you) can stand (m)
     public bool LeashShowSpots;                 // dev: the six spots drawn round you
     public bool LeashPlaceNow;                  // dev: the leashed ones put on their spots at once (standing too)
-    public bool Sounds = true;                  // sounds (the leash's chain and clip...)
+    public bool Sounds = true;                  // (no longer used: each kind of sound has its own switch below)
+    public bool ServerInfoBar;                  // the server info bar (top right): pairs near you - an X while not connected / off
+    public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public float SoundVolume = 0.75f;              // their loudness (on top of the game's sound effects volume)
     public bool SoundsMutedTabbedOut = true;       // no sounds while the game isn't the window in front
     public float SoundDistance = 15f;              // how far from the camera they're still heard (m, 5-35) - full loudness within a tenth of it
@@ -726,6 +728,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.DisableUserUiHide = true;       // and with the game's UI hidden (the grabbing still works then)
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
+        Client.Logout += OnLogout;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
         foreach(var name in CommandNames)
@@ -826,6 +829,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopCrashTrace);
         Step(() => Interface.UiBuilder.Draw -= OnDraw);
         Step(() => Framework.Update -= OnFrameworkUpdate);
+        Step(() => Client.Logout -= OnLogout);
+        Step(RemoveServerInfoBar);
         Step(() => LockCameraZoom(false));   // (the camera's zoom as it was)
         Step(PutPhoneAway);
         Step(RemovePhoneLight);
@@ -891,6 +896,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             if(CapturingKey != 0 && !settingsWindow.IsOpen) CapturingKey = 0;
             MoreArmExamples = config.MoreArmExamples;
         });
+        Step("server info bar", UpdateServerInfoBar);
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
             if(offAt == default) { offAt = DateTime.UtcNow; Step("turn off", TurnOffEverything); }
@@ -960,8 +966,30 @@ public sealed partial class Plugin : IDalamudPlugin {
         try { DrawPhoneNotice(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone notice failed."); phoneNoticeOpen = false; }
     }
 
+    /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's
+    /// taking characters away, one remembered from the frame's update can already be gone (reading it crashed the game).</summary>
+    private static bool WorldSteady() =>
+        Client.IsLoggedIn && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut]
+        && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
+
+    /// <summary>Logged out (to the title, a data centre visit...): everything that remembers a character let go of - none of
+    /// them are there any more, and after logging in again an old address could be someone else.</summary>
+    private void OnLogout(int type, int code) {
+        void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
+        Try(() => LetGoOfEverything("logged out"));
+        Try(HugRelease);
+        Try(() => DpsStop(string.Empty));
+        Try(LetGoAllHeld);
+        Try(() => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } });
+        Try(partners.Clear);
+        Try(gposeHands.Clear);
+        Try(dpsPose.Clear);
+        Try(DropAllRemotes);
+        Try(() => { if(phoneUp) PutPhoneAway(); });
+    }
+
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
-        try {
+        if(WorldSteady()) try {
             renderFrame++;
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {

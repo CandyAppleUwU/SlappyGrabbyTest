@@ -16,7 +16,7 @@ public sealed partial class Plugin {
         private readonly Plugin plugin;
         private int page;
         private double openedAt = -1;
-        private const int Pages = 5;
+        private const int Pages = 6;
         private const double SkipAfter = 5.0;
 
         public IntroWindow(Plugin plugin) : base("Welcome to Slappy & Grabby###GrabbySlappyIntro", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
@@ -59,7 +59,8 @@ public sealed partial class Plugin {
                     case 0: About(); break;
                     case 1: changed |= Consent(); break;
                     case 2: changed |= Keys(); break;
-                    case 3: Commands(); break;
+                    case 3: changed |= Sounds(); break;
+                    case 4: Commands(); break;
                     default: Discord(); break;
                 }
             }
@@ -88,7 +89,7 @@ public sealed partial class Plugin {
             if(left > 0) ImGui.EndDisabled();
         }
 
-        private static readonly string[] Titles = { "What is Slappy & Grabby?", "Consent comes first", "Keybinds", "Commands", "Join the Discord" };
+        private static readonly string[] Titles = { "What is Slappy & Grabby?", "Consent comes first", "Keybinds", "Sound settings", "Commands", "Join the Discord" };
 
         private static void Heading(string text, Vector4 colour) {
             ImGui.Spacing();
@@ -148,6 +149,11 @@ public sealed partial class Plugin {
             Body("A lot of the features can be bound to keys.");
             ImGui.Spacing();
             return plugin.settingsWindow.DrawKeys(plugin.config);
+        }
+
+        private bool Sounds() {
+            Body("Slappy has sounds that it plays for slaps, kisses, moving chains and 18+ features - feel free to configure them:");
+            return OptionsWindow.Sound(plugin.config);
         }
 
         private static readonly (string Command, string What)[] CommandList = {

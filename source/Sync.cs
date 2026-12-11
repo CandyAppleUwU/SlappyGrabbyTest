@@ -116,10 +116,15 @@ public sealed partial class Plugin {
             hereAt = DateTime.UtcNow;
             var here = HereMessage();
             if(here != lastHere || (DateTime.UtcNow - hereSentAt).TotalSeconds > 30) {
-                if(here != lastHere) Log.Warning($"[sync] you are here: {here}");
+                var moved = here != lastHere;
+                if(moved) Log.Warning($"[sync] you are here: {here}");
                 lastHere = here;
                 hereSentAt = DateTime.UtcNow;
                 sync.Send(here);
+                // (somewhere new: the server forgets what you'd sent for the old place - sent again, after this, so the
+                // pairs here have it without waiting for something of yours to change)
+                // (and with the 30 s repeat too: a zone change the server didn't take then takes now - and needs it again)
+                lastSentState = string.Empty;
             }
         }
     }

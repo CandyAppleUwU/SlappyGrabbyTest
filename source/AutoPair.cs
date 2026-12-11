@@ -32,6 +32,10 @@ public sealed partial class Plugin {
     private string autoSent = string.Empty;
 
     private volatile HashSet<nint> autoHandledFound = new();     // (asked in the game's update - see below)
+    // (the last time a sync plugin said it syncs each one - and who they were then: their plugin drops them for a moment
+    // whenever it applies them again (new clothes, mods, undressing), kept as an auto pair through that)
+    private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = new();
+    private const double AutoKeepSeconds = 30;
     private volatile List<string> autoFoundNow = new();
     private DateTime autoQueriedAt;
 
@@ -55,6 +59,7 @@ public sealed partial class Plugin {
     private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
         EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
         FightKeysTick();      // (a fight's keys: read, and kept from the game, before it reads them)
+        ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)
         CheckBoneUpdatesPerFrame();
         try {
             if(!config.AutoPair || sync == null || (DateTime.UtcNow - autoQueriedAt).TotalSeconds < 2) return;
@@ -82,23 +87,35 @@ public sealed partial class Plugin {
         autoAskedAt = DateTime.UtcNow;
         autoHandled.Clear();
         autoFound.Clear();
+        var fresh = new HashSet<nint>();
         if(config.AutoPair) {
-            foreach(var a in autoHandledFound) autoHandled.Add(a);
+            foreach(var a in autoHandledFound) fresh.Add(a);
             autoFound.AddRange(autoFoundNow);
-        }
+        } else autoSeen.Clear();
         // their hashes (players only - the same as pairs find each other by)
         var idents = new SortedSet<string>(StringComparer.Ordinal);
         var paused = config.SyncPairs.Where(p => p.Paused && syncPeers.TryGetValue(p.Uid, out var pp) && pp.Ident.Length > 0).Select(p => syncPeers[p.Uid].Ident).ToHashSet();
         foreach(var pref in config.AutoPairPrefs) if(pref.Paused) paused.Add(pref.Ident);   // (auto pairs you paused)
         autoNearby.Clear();
-        if(autoHandled.Count > 0)
+        var seenNow = DateTime.UtcNow;
+        if(config.AutoPair && (fresh.Count > 0 || autoSeen.Count > 0)) {
+            var here = new HashSet<nint>();
             foreach(var obj in Objects) {
-                if(obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc || !autoHandled.Contains(obj.Address)) continue;
+                if(obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc) continue;
                 var ident = CharacterIdent(pc.Name.TextValue, pc.HomeWorld.RowId);
+                here.Add(obj.Address);
+                // (synced now: noted - not said for a while, or someone else there now: not kept)
+                if(fresh.Contains(obj.Address)) autoSeen[obj.Address] = (ident, seenNow);
+                else if(autoSeen.TryGetValue(obj.Address, out var seen) && (seen.Ident != ident || (seenNow - seen.At).TotalSeconds > AutoKeepSeconds)) autoSeen.Remove(obj.Address);
+                if(!autoSeen.ContainsKey(obj.Address)) continue;
+                autoHandled.Add(obj.Address);
+                if(idents.Count >= 100) continue;
                 autoNearby[ident] = (obj.Address, pc.Name.TextValue);
                 if(!paused.Contains(ident)) idents.Add(ident);   // (paused: not this way either)
-                if(idents.Count >= 100) break;
             }
+            // (not around you for a moment - a redraw takes them away and back: kept the same while, then dropped)
+            foreach(var gone in autoSeen.Where(e => !here.Contains(e.Key) && (seenNow - e.Value.At).TotalSeconds > AutoKeepSeconds).Select(e => e.Key).ToList()) autoSeen.Remove(gone);
+        }
         var message = "{\"t\":\"auto\",\"idents\":[" + string.Join(',', idents.Select(i => $"\"{i}\"")) + "]}";
         if(message == autoSent) return;
         autoSent = message;

@@ -25,8 +25,17 @@ public sealed partial class Plugin {
     /// <paramref name="offset"/> seconds into it.
     /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.</summary>
     private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false) {
-        if(!config.Sounds || soundBroken) return;
+        if(soundBroken || !SoundKindOn(name)) return;
         soundQueue.Enqueue((name, at, volume, offset, fx, voice));
+    }
+
+    /// <summary>Its kind turned on (Settings, Sound): by the sound's name - slaps, the leash's chains / clips / plugs,
+    /// kisses; everything else is the DPS's (moans, impacts, sucks, gags).</summary>
+    private bool SoundKindOn(string name) {
+        if(name.StartsWith("slap_", StringComparison.Ordinal)) return config.SoundSlaps;
+        if(name.StartsWith("chain_", StringComparison.Ordinal) || name.StartsWith("clip_", StringComparison.Ordinal) || name.StartsWith("plug_", StringComparison.Ordinal)) return config.SoundLeash;
+        if(name.StartsWith("kiss_", StringComparison.Ordinal)) return config.SoundKiss;
+        return config.SoundDps;
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>

@@ -158,12 +158,18 @@ public sealed partial class Plugin {
         public bool Bottom;      // (false: yours into their spot - "top"; true: theirs into yours - "bottom")
         public bool WasOn;       // (they'd said yes: their yes gone again is them ending it)
         public double FarSince = -1;
+        public double GoneSince = -1;   // (they dropped out of sync / sight: kept a few seconds - a redraw or a sync blip comes back)
+        public double LostSince = -1;   // (their yes went missing without a no: the same - a blip, not them ending it)
         public double AskedAt = -1;   // (when it was asked: never said yes to in a while - over)
     }
     private readonly List<MyDps> myDps = new();
     // (consent, as whoever it's done to)
     private readonly HashSet<string> dpsOnce = new();
     private readonly Dictionary<string, DateTime> dpsDenied = new();
+    // (one you ended that they'd started: told no only till their game's ended it - then free to start again at once)
+    private readonly HashSet<string> dpsEndedSoft = new();
+    private const double DpsGraceSeconds = 6;
+    private const double DpsEndHoldSeconds = 8;
     private string dpsAsking = string.Empty;
     private int dpsAskingHole;
     private bool dpsAskingBottom;
@@ -315,7 +321,8 @@ public sealed partial class Plugin {
         }
         if(myDps.FirstOrDefault(m => (m.Target == other || PairOfCopy(other) == m.Target) && m.Hole == which && m.Bottom == bottom) is { } mine) { DpsStop(mine, "stopped."); return; }
         if(RemoteFor(other) is { } remote) {
-            dpsDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(20);
+            dpsDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(DpsEndHoldSeconds);
+            dpsEndedSoft.Add(remote.Uid);
             dpsOnce.Remove(remote.Uid);
             Say("[Slappy & Grabby] DPS stopped.");
         }
@@ -336,7 +343,8 @@ public sealed partial class Plugin {
         var mine = MyIdent();
         foreach(var remote in remotes.Values) {
             if(!remote.Dps.Links.Any(l => l.To == mine)) continue;
-            dpsDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(20);
+            dpsDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(DpsEndHoldSeconds);
+            dpsEndedSoft.Add(remote.Uid);
             dpsOnce.Remove(remote.Uid);
             any = true;
         }
@@ -358,7 +366,14 @@ public sealed partial class Plugin {
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
-            if(!ObjectAlive(m.Target) || (m.Target != testClone && m.Target != self.Address && RemoteFor(m.Target) == null)) { DpsStop(m, "stopped - they're gone."); continue; }
+            if(m.Target == testClone || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
+            else if(!ObjectAlive(m.Target) || RemoteFor(m.Target) == null) {
+                // (gone for a moment: paused - only gone a while is it over)
+                if(m.GoneSince < 0) m.GoneSince = now;
+                else if(now - m.GoneSince > DpsGraceSeconds) DpsStop(m, "stopped - they're gone.");
+                continue;
+            }
+            m.GoneSince = -1;
             if(Root(self.Address, out var here, out _, out _) && Root(m.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 5f) { if(m.FarSince < 0) m.FarSince = now; else if(now - m.FarSince > 0.6) { DpsStop(m, "stopped - too far apart."); continue; } }
                 else m.FarSince = -1;
@@ -376,11 +391,24 @@ public sealed partial class Plugin {
                     m.WasOn = true;
                     if(m.Bottom) active.Add((theirs.Owner, self.Address, m.Hole, MyHole(m.Hole)));
                     else if(TheirHole(theirs, m.Hole) is { Set: true } hole) active.Add((self.Address, theirs.Owner, m.Hole, hole));
-                } else if(m.WasOn) DpsStop(m, "stopped - they ended it.");
+                    m.LostSince = -1;
+                } else if(m.WasOn) {
+                    // (they said no: over now - their yes only missing for a moment: not yet)
+                    if(theirs.Dps.Denies.Contains(mine)) DpsStop(m, "stopped - they ended it.");
+                    else if(m.LostSince < 0) m.LostSince = now;
+                    else if(now - m.LostSince > DpsGraceSeconds) DpsStop(m, "stopped - they ended it.");
+                }
             }
         }
 
         // the pairs': each one's with you (if you said yes) or with another pair (if that one did)
+        // (ones you ended: their game's dropped it - the no's over, they can start one again right away)
+        if(dpsEndedSoft.Count > 0)
+            foreach(var uid in dpsEndedSoft.ToList()) {
+                var still = remotes.TryGetValue(uid, out var r) && r.Dps.Links.Any(l => l.To == mine);
+                var held = dpsDenied.TryGetValue(uid, out var till) && till > DateTime.UtcNow;
+                if(!still || !held) { if(!still) dpsDenied.Remove(uid); dpsEndedSoft.Remove(uid); }
+            }
         var asking = string.Empty;
         var askingHole = 0;
         var askingBottom = false;

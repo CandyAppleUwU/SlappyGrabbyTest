@@ -350,7 +350,11 @@ public sealed partial class Plugin {
         for(var i = 0; i < bones.Length; i++) {
             if(i == own || list.Contains(i)) continue;
             var name = bones[i].Name.String;
-            if(name != null && name.Length > zone.Bone.Length && name.EndsWith("_" + zone.Bone, StringComparison.Ordinal)) list.Add(i);
+            if(name == null) continue;
+            // (the part's bone - or one of its soft bones, a male body's chest muscle bone too: a top's own copy of it)
+            if(name.Length > zone.Bone.Length && name.EndsWith("_" + zone.Bone, StringComparison.Ordinal)) { list.Add(i); continue; }
+            foreach(var carried in zone.Carry)
+                if(name.Length > carried.Length && name.EndsWith("_" + carried, StringComparison.Ordinal)) { list.Add(i); break; }
         }
         // (and what hangs under them - and under the part's own bone: posed in place, nothing follows by itself)
         var parents = pose->Skeleton->ParentIndices;
