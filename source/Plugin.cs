@@ -250,7 +250,9 @@ public sealed class Settings : IPluginConfiguration {
     public bool ThroatOn = true;          // DPS mouth: the throat swells deep down
     public float ThroatStrength = 1f;     // ...this much (1: as the animation has it)
     public bool MouthDefaults2;
-    public bool DpsSectionOpen = true;          // the main window's DPS section: unfolded (kept as last left)
+    public bool DpsSectionOpen = true;
+    public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
+    public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
     public bool DpsDefaults3;                   // (the pussy's and butthole's defaults moved on once)
     public bool DpsStartNudge;                  // (the spots' tilt / turn put back to none once - nudged instead now)                 // (the mouth's defaults moved on to the new ones once)
@@ -866,6 +868,17 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
     }
 
+    private DateTime offAt;   // (when the plugin was turned off - default while it's on)
+
+    /// <summary>The plugin turned off: everything stops as STOP ALL does - hugs, the phone, a fight too.</summary>
+    private void TurnOffEverything() {
+        LetGoOfEverything("plugin turned off");
+        try { HugRelease(); } catch(Exception) { }
+        if(phoneUp) PutPhoneAway();
+        if(fightOn) FightCommand("leave");
+        Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
+    }
+
     private void OnDraw() {
         Step("frame start", () => {
             PerfFrame();
@@ -878,6 +891,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             if(CapturingKey != 0 && !settingsWindow.IsOpen) CapturingKey = 0;
             MoreArmExamples = config.MoreArmExamples;
         });
+        // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
+        if(!config.Enabled) {
+            if(offAt == default) { offAt = DateTime.UtcNow; Step("turn off", TurnOffEverything); }
+            if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) Step("sync", UpdateSync);   // (the let go sent first)
+            else if(sync != null) StopSync();
+        } else {
+        offAt = default;
         Step("freeze test", UpdateFreezeTest);
         Step("floor probe", UpdateFloorProbe);
         Step("sync", UpdateSync);
@@ -932,6 +952,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
+        }
         // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
         if(!GameGui.GameUiHidden) windows.Draw();
         devWindows.Draw();
@@ -942,6 +963,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
         try {
             renderFrame++;
+            // (the plugin off: no bones touched - a moment after, once everything's let go)
+            if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {
             EmoteRecordFrame();
             FaceRecordFrame();
             LegTrace("start");
@@ -973,6 +996,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HoldFrozenFacing();
             HoldHeldFacing();
             WatchFingers();
+            }
         } catch(Exception ex) {
             Log.Error(ex, "Slappy & Grabby bone update failed; stopping it.");
             hookProblem = "The bone update failed and was switched off - reload the plugin to try again. See /xllog.";

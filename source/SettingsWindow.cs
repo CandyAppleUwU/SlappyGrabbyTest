@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     internal sealed class SettingsWindow : Window {
         private readonly Plugin plugin;
 
-        public SettingsWindow(Plugin plugin) : base("Slappy & Grabby###GrabbySlappy") {
+        public SettingsWindow(Plugin plugin) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
             this.plugin = plugin;
             // (resizable - its shape kept: dragged wider or taller, all of it grows with it, text, tiles, buttons; smaller,
             // all of it shrinks - nothing's ever cut off)
@@ -50,6 +50,12 @@ public sealed partial class Plugin {
         internal static readonly Vector4 StopHover = new(0.92f, 0.22f, 0.24f, 1f);
 
         private bool syncOpen;
+        private bool compact;        // (every section folded: the compact window)
+        private bool narrow;         // (once compact: the window stays that narrow - sections unfolded wrap into it; dragged wider: the full layout)
+        private float lastCardHeight;
+        private bool resizing;
+        private Vector2 resizeFrom;
+        private int keysDrawnFrame;  // (the frame the keybinds tab caught keys in - not caught twice)
         // (sync: folded away each time the window opens; the DPS: as you last left it - open to begin with)
         public override void OnOpen() {
             syncOpen = false;
@@ -71,6 +77,10 @@ public sealed partial class Plugin {
             // (its width as it comes - worked out at the font's own size; then everything as much bigger as the window's wider)
             zoom = 1f;
             ImGui.SetWindowFontScale(1f);
+            compact = !config.TogetherOpen && !config.FunOpen && !config.DpsSectionOpen && !syncOpen;
+            if(compact) narrow = true;
+            // (Together, Fun and DPS all unfolded: the big window again - not a tower of them)
+            if(narrow && config.TogetherOpen && config.FunOpen && config.DpsSectionOpen) { narrow = false; kept = MathF.Min(kept, 1f); }
             baseWidth = LayoutWidth(config);
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(80, 60), MaximumSize = new Vector2(4000, 4000) };
             // (how big: from the side that was dragged - its width, or its height - and then the window made just that size)
@@ -82,17 +92,44 @@ public sealed partial class Plugin {
             // (only while it's being resized: otherwise the size stays put - something opening inside just makes it taller)
             var dx = MathF.Abs(size.X - lastSize.X);
             var dy = MathF.Abs(size.Y - lastSize.Y);
+            // (being dragged: the window left the size the mouse gives it - set back each frame it flickered; snapped once let go)
+            var wasResizing = resizing;
+            resizing = ImGui.IsMouseDown(ImGuiMouseButton.Left) && (resizing || dx > 1f || dy > 1f);
+            if(resizing && !wasResizing) resizeFrom = lastSize;
+            // (which side's being dragged: from the whole drag so far - frame by frame it swapped, the size jumping)
+            var byWidth = !resizing || MathF.Abs(size.X - resizeFrom.X) >= MathF.Abs(size.Y - resizeFrom.Y);
             if(lastSize == default) kept = Math.Clamp(fromWidth, MinZoom, 2f);
-            else if(dx > 1f || dy > 1f) kept = Math.Clamp(dx >= dy ? fromWidth : fromHeight, MinZoom, 2f);
+            else if(dx > 1f || dy > 1f) {
+                var wantZoom = (resizing ? byWidth : dx >= dy) ? fromWidth : fromHeight;
+                // (narrow, dragged wide enough for the full layout: the full layout)
+                if(narrow && !compact && (resizing ? byWidth : dx >= dy)) {
+                    var full = FullLayoutWidth(config);
+                    var fullZoom = (size.X - padding.X * 2) / MathF.Max(full, 1f);
+                    if(fullZoom >= MinZoom + 0.05f) { narrow = false; baseWidth = full; wantZoom = fullZoom; }
+                }
+                // (dragged smaller than the full window goes: everything folds - the compact window)
+                if(!compact && !narrow && (resizing ? byWidth : dx >= dy) && wantZoom < MinZoom - 0.02f) {
+                    config.TogetherOpen = config.FunOpen = config.DpsSectionOpen = false;
+                    syncOpen = false;
+                    compact = narrow = true;
+                    changed = true;
+                    baseWidth = LayoutWidth(config);
+                    wantZoom = (size.X - padding.X * 2) / MathF.Max(baseWidth, 1f);
+                }
+                kept = Math.Clamp(wantZoom, MinZoom, 2f);
+            }
             zoom = kept;
             ImGui.SetWindowFontScale(zoom);
             var layout = baseWidth * zoom;
             plugin.layoutLeft = left;
             plugin.layoutWidth = layout;
             var draw = ImGui.GetWindowDrawList();
+            // (a key being set from a button's right-click: caught here, the keybinds tab not open)
+            if(plugin.CapturingKey != 0 && ImGui.GetFrameCount() != keysDrawnFrame) { plugin.CaptureGuardTick(); CaptureKey(config); }
 
             // ---- the header: the badge, the name - and under it whether you're connected; the round buttons at the right
-            {
+            if(narrow) changed |= CompactHeader(layout);
+            else {
                 var top = ImGui.GetCursorScreenPos();
                 var badge = 42 * Scale;   // (the header's height)
                 ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, 0));
@@ -105,7 +142,8 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, badge - ImGui.GetTextLineHeight()));
                 string status;
                 Vector4 colour;
-                if(!config.SyncEnabled) { status = "Sync off - only you see what you do"; colour = Muted; }
+                if(!config.Enabled) { status = "Slappy is off - sync disconnected"; colour = Muted; }
+                else if(!config.SyncEnabled) { status = "Sync off - only you see what you do"; colour = Muted; }
                 else {
                     plugin.KeepOnlineCount();
                     var state = plugin.sync?.Status ?? "Waiting for your character";
@@ -148,9 +186,11 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(top.X, lineY + 12 * Scale));
             }
 
+            // (the plugin off: everything below greyed out)
+            ImGui.BeginDisabled(!config.Enabled);
             // ---- right now: what's going on with you - and STOP ALL beside it
             {
-                var stopWidth = 150 * Scale;
+                var stopWidth = (narrow ? 34 : 150) * Scale;
                 BeginCard(Coral);
                 var cardStartY = ImGui.GetCursorPosY();
                 CardTitle("Right now", Coral);
@@ -166,14 +206,15 @@ public sealed partial class Plugin {
                 if((config.DangleParts & LooseAll) != 0) { NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null); anything = true; }
                 if(!anything) {
                     ImGui.TextColored(Muted, "Nothing going on.");
-                    ImGui.TextColored(Muted, "Target someone and pick something below.");
+                    if(!narrow) ImGui.TextColored(Muted, "Target someone and pick something below.");
                 }
                 // (STOP ALL: at the card's right, as tall as what's beside it - at least a good big button)
                 var rowsEnd = ImGui.GetCursorPosY();
-                var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 64 * Scale);
+                var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, (narrow ? 44 : 64) * Scale);
                 ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
-                if(StopButton(new Vector2(stopWidth, height))) StopAll();
-                Tip("Everything stops: every hand lets go, your leashes come back into your hands, you put down whoever you carry, all DPS ends,\nthe phone goes away, your limbs stop dangling, you leave a fight, nobody walks with you - and you slip off a pair's leash.\nSame as the let go of all key and /slappy stop.");
+                if(narrow ? StopCircle(CardInsetLeft + layout - CardInset * 2, cardStartY, stopWidth) : StopButton(new Vector2(stopWidth, height))) StopAll();
+                if(narrow) Tip("STOP ALL");
+                else Tip("Everything stops: every hand lets go, your leashes come back into your hands, you put down whoever you carry, all DPS ends,\nthe phone goes away, your limbs stop dangling, you leave a fight, nobody walks with you - and you slip off a pair's leash.\nSame as the let go of all key and /slappy stop.");
                 ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
                 EndCard(layout);
             }
@@ -194,11 +235,28 @@ public sealed partial class Plugin {
                     ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it. Very unfinished!  (/slappy phone)"),
                     ("dangle", FontAwesomeIcon.Feather, "Dangle", (config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
                 };
-                // (each card as wide as its tiles: the tiles the same width in both)
-                var share = (layout - gap) * tiles.Length / (tiles.Length + fun.Length);
-                TileCard(top, share, "Together", Coral, CoralLit, tiles);
-                TileCard(top + new Vector2(share + gap, 0), layout - gap - share, "Fun", Teal, TealLit, fun);
-                ImGui.SetCursorScreenPos(new Vector2(top.X, top.Y + TileCardHeight + 8 * Scale));
+                // (both unfolded: side by side, each as wide as its tiles; one: it across, the other a row of small buttons;
+                // folded: rows)
+                if(config.TogetherOpen && config.FunOpen && !narrow) {
+                    var share = (layout - gap) * tiles.Length / (tiles.Length + fun.Length);
+                    changed |= TileCard(top, share, "Together", Coral, CoralLit, tiles, ref config.TogetherOpen);
+                    var leftHeight = lastCardHeight;
+                    changed |= TileCard(top + new Vector2(share + gap, 0), layout - gap - share, "Fun", Teal, TealLit, fun, ref config.FunOpen);
+                    ImGui.SetCursorScreenPos(new Vector2(top.X, top.Y + MathF.Max(leftHeight, lastCardHeight) + 8 * Scale));
+                } else {
+                    // (the tile width side by side - alone, a card's tiles stay that wide)
+                    var sideShare = (layout - gap) * tiles.Length / (tiles.Length + fun.Length);
+                    var sideTile = narrow ? float.MaxValue : (sideShare - CardInset * 2 - 6 * Scale * (tiles.Length - 1)) / tiles.Length;
+                    if(config.TogetherOpen) {
+                        changed |= TileCard(top, layout, "Together", Coral, CoralLit, tiles, ref config.TogetherOpen, sideTile);
+                        ImGui.SetCursorScreenPos(new Vector2(top.X, top.Y + lastCardHeight + 8 * Scale));
+                    } else changed |= CompactTiles("together", "Together", Coral, CoralLit, tiles, ref config.TogetherOpen, layout);
+                    var funTop = ImGui.GetCursorScreenPos();
+                    if(config.FunOpen) {
+                        changed |= TileCard(funTop, layout, "Fun", Teal, TealLit, fun, ref config.FunOpen, sideTile);
+                        ImGui.SetCursorScreenPos(new Vector2(funTop.X, funTop.Y + lastCardHeight + 8 * Scale));
+                    } else changed |= CompactTiles("fun", "Fun", Teal, TealLit, fun, ref config.FunOpen, layout);
+                }
             }
 
             // ---- DPS: yours into their spot (give) or theirs into yours (receive)
@@ -207,7 +265,8 @@ public sealed partial class Plugin {
             for(var w = 0; w < 5; w++) { giving |= plugin.GivingIn(w); receiving |= plugin.ReceivingIn(w); }
             var dpsSummary = giving && receiving ? "giving & receiving" : giving ? "giving" : receiving ? "receiving" : string.Empty;
             var dpsOpen = config.DpsSectionOpen;
-            SectionBar("dps", FontAwesomeIcon.Fire, "Dynamic Penetration System (18+)", dpsSummary, Amber, ref dpsOpen, layout);
+            if(dpsOpen) SectionBar("dps", FontAwesomeIcon.Fire, "Dynamic Penetration System (18+)", dpsSummary, Amber, ref dpsOpen, layout);
+            else changed |= CompactDps(ref dpsOpen, layout);
             if(dpsOpen != config.DpsSectionOpen) { config.DpsSectionOpen = dpsOpen; changed = true; }
             if(dpsOpen) {
             BeginCard(Amber);
@@ -227,27 +286,45 @@ public sealed partial class Plugin {
                 var stackGap = 3 * Scale;
                 var stackHeight = ImGui.GetFontSize() * 1.15f + 6 * Scale;
                 var tileHeight = MathF.Max(36 * Scale, stackHeight * 2 + stackGap);
+                // (narrow: Give / Receive over their buttons, the buttons as wide as fit)
+                if(narrow) {
+                    label = 0f;
+                    round = 28 * Scale;
+                    tile = MathF.Min(tile, (inner - stackWidth - gap * 3) / 3);
+                }
                 for(var row = 0; row < 2; row++) {
                     var bottom = row == 1;
                     var rowTop = ImGui.GetCursorScreenPos();
-                    BigText(draw, rowTop + new Vector2(0, (tileHeight - ImGui.GetFontSize() * 1.15f) / 2), bottom ? "Receive" : "Give", Soft, 1.15f);
-                    ImGui.Dummy(new Vector2(label, tileHeight));
+                    if(narrow) {
+                        var line = MathF.Max(ImGui.GetFontSize() * 1.15f, round) + 4 * Scale;
+                        BigText(draw, rowTop + new Vector2(0, (line - ImGui.GetFontSize() * 1.15f) / 2), bottom ? "Receive" : "Give", Soft, 1.15f);
+                        if(!bottom) {
+                            ImGui.SetCursorScreenPos(rowTop + new Vector2(inner - round, (line - round) / 2));
+                            if(RoundIcon("dpssettings", FontAwesomeIcon.SlidersH, round)) plugin.dpsWindow.Toggle();
+                            Tip("DPS settings - jiggle, bulge, the mouth, sounds, moans - and your spots");
+                        }
+                        rowTop += new Vector2(0, line);
+                        ImGui.SetCursorScreenPos(rowTop);
+                    } else BigText(draw, rowTop + new Vector2(0, (tileHeight - ImGui.GetFontSize() * 1.15f) / 2), bottom ? "Receive" : "Give", Soft, 1.15f);
+                    ImGui.Dummy(new Vector2(MathF.Max(label, 1f), tileHeight));
                     Tip(bottom ? "Your target's into your spot - they're asked first, unless they ticked DPS for you. Again: stop." : "Yours into your target's spot - they're asked first, unless they ticked DPS for you. Again: stop.");
                     for(var n = 0; n < 3; n++) {
                         var which = order[n];
-                        ImGui.SetCursorScreenPos(rowTop + new Vector2(label + gap + n * (tile + gap), 0));
+                        ImGui.SetCursorScreenPos(rowTop + new Vector2((narrow ? 0 : label + gap) + n * (tile + gap), 0));
                         var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                         if(TextTile($"{(bottom ? "r" : "g")}{which}", spots[n], tile, tileHeight, lit, AmberLit)) plugin.DpsCommand(which, bottom);
                         Tip(bottom ? $"/slappy bot {spots[n].ToLowerInvariant()}: your target's into your {spots[n].ToLowerInvariant()}." : $"/slappy top {spots[n].ToLowerInvariant()}: yours into your target's {spots[n].ToLowerInvariant()}.");
+                        BindPopup($"{(bottom ? "r" : "g")}{which}", spots[n], 0, DpsCommandText(which, bottom));
                     }
                     // the hands: left over right
                     for(var hand = 0; hand < 2; hand++) {
                         var which = hand == 0 ? DpsLeftHand : DpsRightHand;
-                        ImGui.SetCursorScreenPos(rowTop + new Vector2(label + gap + 3 * (tile + gap), hand * (stackHeight + stackGap) + (tileHeight - stackHeight * 2 - stackGap) / 2));
+                        ImGui.SetCursorScreenPos(rowTop + new Vector2((narrow ? 0 : label + gap) + 3 * (tile + gap), hand * (stackHeight + stackGap) + (tileHeight - stackHeight * 2 - stackGap) / 2));
                         var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                         if(TextTile($"{(bottom ? "r" : "g")}{which}", hand == 0 ? "Left hand" : "Right hand", stackWidth, stackHeight, lit, AmberLit)) plugin.DpsCommand(which, bottom);
+                        BindPopup($"{(bottom ? "r" : "g")}{which}", hand == 0 ? "Left hand" : "Right hand", 0, DpsCommandText(which, bottom));
                     }
-                    if(!bottom) {
+                    if(!bottom && !narrow) {
                         ImGui.SetCursorScreenPos(rowTop + new Vector2(inner - round, (tileHeight - round) / 2));
                         if(RoundIcon("dpssettings", FontAwesomeIcon.SlidersH, round)) plugin.dpsWindow.Toggle();
                         Tip("DPS settings - jiggle, bulge, the mouth, sounds, moans - and your spots");
@@ -261,20 +338,25 @@ public sealed partial class Plugin {
             // ---- sync: folded away - its own card, its state at the right
             {
                 var summary = !config.SyncEnabled ? "off" : plugin.sync?.Status == "Connected" ? "connected" : "connecting";
-                if(SectionBar("sync", FontAwesomeIcon.Wifi, "Sync", summary, Sky, ref syncOpen, layout)) {
+                if(!syncOpen) CompactSync(layout);
+                else if(SectionBar("sync", FontAwesomeIcon.Wifi, "Sync", summary, Sky, ref syncOpen, layout)) {
                     BeginCard(Sky);
                     changed |= plugin.DrawSyncSettings();
                     EndCard(layout);
                 }
             }
 
+            ImGui.EndDisabled();
             if(changed) plugin.Save();
             // (what's in it, as tall as it is as it comes - and the window just big enough for it all at this size)
             baseHeight = (ImGui.GetCursorPosY() - contentTop) / zoom;
             var wanted = new Vector2(layout + padding.X * 2, contentTop + baseHeight * zoom + padding.Y);
             wanted = new Vector2(MathF.Round(wanted.X), MathF.Round(wanted.Y));
-            if(MathF.Abs(size.X - wanted.X) > 1f || MathF.Abs(size.Y - wanted.Y) > 1f) ImGui.SetWindowSize(wanted);
-            lastSize = wanted;
+            if(resizing) lastSize = size;
+            else {
+                if(MathF.Abs(size.X - wanted.X) > 1f || MathF.Abs(size.Y - wanted.Y) > 1f) ImGui.SetWindowSize(wanted);
+                lastSize = wanted;
+            }
             ImGui.SetWindowFontScale(1f);
             zoom = 1f;
         }
@@ -294,19 +376,271 @@ public sealed partial class Plugin {
         private static float TileCardHeight => (CardPadding * 2 + 24 + 66) * Scale;
 
         /// <summary>A card of three tiles at a place: its title, its tiles in its colour.</summary>
-        private void TileCard(Vector2 at, float width, string title, Vector4 accent, Vector4 lit, (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles) {
+        private bool TileCard(Vector2 at, float width, string title, Vector4 accent, Vector4 lit, (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, ref bool open, float maxTile = float.MaxValue) {
             var draw = ImGui.GetWindowDrawList();
-            var height = TileCardHeight;
+            var changed = false;
+            // (as many across as fit at their names' width - the rest wrap to more rows, the card taller)
+            var gap = 6 * Scale;
+            var avail = width - CardInset * 2;
+            var least = 62 * Scale;
+            foreach(var t in tiles) least = MathF.Max(least, ImGui.CalcTextSize(t.Label).X * 1.05f + 14 * Scale);
+            // (the big window: all in one row, as they always were - only the narrow one wraps)
+            var across = narrow ? Math.Clamp((int)MathF.Floor((avail + gap) / (least + gap)), 1, tiles.Length) : tiles.Length;
+            var rows = (tiles.Length + across - 1) / across;
+            var tile = MathF.Min((avail - gap * (across - 1)) / across, narrow ? MathF.Max(least * 1.3f, 96 * Scale) : maxTile);
+            var tileHeight = 62 * Scale;
+            var height = TileCardHeight + (rows - 1) * (tileHeight + gap);
+            lastCardHeight = height;
             draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(CardBg), 10 * Scale);
             draw.AddRectFilled(at, at + new Vector2(3 * Scale, height), ImGui.GetColorU32(accent), 10 * Scale, ImDrawFlags.RoundCornersLeft);
             BigText(draw, at + new Vector2(CardInset, CardInset * 0.8f), title.ToUpperInvariant(), accent, 1.05f);
-            var gap = 6 * Scale;
-            var tile = (width - CardInset * 2 - gap * (tiles.Length - 1)) / tiles.Length;
             for(var i = 0; i < tiles.Length; i++) {
-                ImGui.SetCursorScreenPos(at + new Vector2(CardInset + i * (tile + gap), CardInset * 0.8f + 26 * Scale));
-                if(Tile(tiles[i].Id, tiles[i].Icon, tiles[i].Label, tile, 62 * Scale, tiles[i].Lit, accent, lit)) tiles[i].Do();
+                var column = i % across;
+                var row = i / across;
+                ImGui.SetCursorScreenPos(at + new Vector2(CardInset + column * (tile + gap), CardInset * 0.8f + 26 * Scale + row * (tileHeight + gap)));
+                if(Tile(tiles[i].Id, tiles[i].Icon, tiles[i].Label, tile, tileHeight, tiles[i].Lit, accent, lit)) tiles[i].Do();
                 Tip(tiles[i].Tip);
+                BindPopup(tiles[i].Id, tiles[i].Label, TileKey(tiles[i].Id), TileCommand(tiles[i].Id));
             }
+            // (its chevron, top right: folds it into a row of small buttons)
+            var chevron = 22 * Scale;
+            ImGui.SetCursorScreenPos(at + new Vector2(width - CardInset - chevron + 6 * Scale, CardInset * 0.8f - 4 * Scale));
+            if(ImGui.InvisibleButton("##fold" + title, new Vector2(chevron, chevron))) { open = false; changed = true; }
+            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), FontAwesomeIcon.ChevronUp, ImGui.IsItemHovered() ? Soft : Muted, 0.8f);
+            return changed;
+        }
+
+
+        // ---------------------------------------------------------------- the compact window: rows of small buttons
+
+        private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (2, "M", "Mouth"), (1, "B", "Butthole"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
+
+        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord / Ko-Fi split across.</summary>
+        private bool CompactHeader(float layout) {
+            var config = plugin.config;
+            var changed = false;
+            var draw = ImGui.GetWindowDrawList();
+            var top = ImGui.GetCursorScreenPos();
+            var height = 28 * Scale;
+            var title = ImGui.GetFontSize() * 1.15f;
+            BigText(draw, top + new Vector2(2 * Scale, (height - title) / 2), "Slappy & Grabby", White, 1.15f);
+            // (on / off: the whole plugin)
+            var switchAt = top + new Vector2(ImGui.CalcTextSize("Slappy & Grabby").X * 1.15f + 12 * Scale, (height - 20 * Scale) / 2);
+            var switchSize = new Vector2(44 * Scale, 20 * Scale);
+            ImGui.SetCursorScreenPos(switchAt);
+            if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
+            Tip($"The whole plugin on or off.  (version {BuildVersion})");
+            var on = config.Enabled;
+            draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? new Vector4(0.2f, 0.7f, 0.3f, 1f) : TileBg), switchSize.Y / 2);
+            var knob = switchSize.Y / 2 - 2 * Scale;
+            draw.AddCircleFilled(switchAt + new Vector2(on ? switchSize.X - switchSize.Y / 2 : switchSize.Y / 2, switchSize.Y / 2), knob, ImGui.GetColorU32(White), 20);
+            var word = on ? "ON" : "OFF";
+            var wordSize = ImGui.CalcTextSize(word) * 0.75f;
+            draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, switchAt + new Vector2(on ? 7 * Scale : switchSize.X - wordSize.X - 7 * Scale, (switchSize.Y - wordSize.Y) / 2), ImGui.GetColorU32(White), word);
+            // (the round buttons and the split link at the right)
+            var round = 24 * Scale;
+            var linkWidth = 64 * Scale;
+            var count = plugin.IsDev() ? 4 : 3;
+            ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
+            if(plugin.IsDev()) {
+                if(RoundIcon("dev", FontAwesomeIcon.Wrench, round)) plugin.devWindow.Toggle();
+                Tip("Dev tools");
+                ImGui.SameLine(0, 5 * Scale);
+            }
+            if(RoundIcon("stats", FontAwesomeIcon.ChartBar, round)) plugin.statsWindow.Toggle();
+            Tip("Your stats");
+            ImGui.SameLine(0, 5 * Scale);
+            if(RoundIcon("keys", FontAwesomeIcon.Keyboard, round)) plugin.optionsWindow.ShowKeys();
+            Tip("Keybinds");
+            ImGui.SameLine(0, 5 * Scale);
+            if(RoundIcon("settings", FontAwesomeIcon.Cog, round)) plugin.optionsWindow.Toggle();
+            Tip("Settings");
+            DiagonalLinks(new Vector2(top.X + layout - linkWidth, top.Y), new Vector2(linkWidth, height));
+            var lineY = top.Y + height + 6 * Scale;
+            draw.AddRectFilledMultiColor(new Vector2(top.X, lineY), new Vector2(top.X + layout, lineY + 2 * Scale),
+                ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
+            ImGui.SetCursorScreenPos(new Vector2(top.X, lineY + 8 * Scale));
+            return changed;
+        }
+
+        /// <summary>Discord and Ko-Fi in one box split corner to corner - still two buttons.</summary>
+        private static void DiagonalLinks(Vector2 at, Vector2 size) {
+            var draw = ImGui.GetWindowDrawList();
+            var mouse = ImGui.GetMousePos();
+            var inside = mouse.X >= at.X && mouse.Y >= at.Y && mouse.X <= at.X + size.X && mouse.Y <= at.Y + size.Y;
+            // (which half the mouse is over: above the line from bottom left to top right - Discord)
+            var local = (mouse - at) / size;
+            var overDiscord = inside && local.X + local.Y < 1f;
+            var overKofi = inside && !overDiscord;
+            var bl = at + new Vector2(0, size.Y);
+            var tr = at + new Vector2(size.X, 0);
+            var br = at + size;
+            var discord = overDiscord ? DiscordBlue * new Vector4(1.15f, 1.15f, 1.15f, 1f) : DiscordBlue;
+            var kofi = overKofi ? KofiOrange * new Vector4(1.15f, 1.15f, 1.15f, 1f) : KofiOrange;
+            draw.AddTriangleFilled(at, tr, bl, ImGui.GetColorU32(discord));
+            draw.AddTriangleFilled(tr, br, bl, ImGui.GetColorU32(kofi));
+            var small = ImGui.GetFontSize() * 0.75f;
+            draw.AddText(ImGui.GetFont(), small, at + new Vector2(3 * Scale, 1 * Scale), ImGui.GetColorU32(White), "Discord");
+            var kofiSize = ImGui.CalcTextSize("Ko-Fi") * 0.75f;
+            draw.AddText(ImGui.GetFont(), small, br - kofiSize - new Vector2(3 * Scale, 1 * Scale), ImGui.GetColorU32(White), "Ko-Fi");
+            ImGui.SetCursorScreenPos(at);
+            if(ImGui.InvisibleButton("##diaglinks", size)) Dalamud.Utility.Util.OpenLink(overDiscord ? DiscordInvite : KofiLink);
+            if(overDiscord) ImGui.SetTooltip("Join the Discord (opens in your browser)");
+            else if(overKofi) ImGui.SetTooltip(KofiTip);
+        }
+
+        /// <summary>A compact row's card: its colour, its title - the chevron at the right unfolds it. Returns where its
+        /// buttons start and how tall it is.</summary>
+        private (Vector2 Start, float Height) CompactRowBegin(string id, string title, FontAwesomeIcon? icon, Vector4 accent, ref bool open, float width, ref bool changed) {
+            var draw = ImGui.GetWindowDrawList();
+            var at = ImGui.GetCursorScreenPos();
+            var height = 40 * Scale;
+            draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(CardBg), 10 * Scale);
+            draw.AddRectFilled(at, at + new Vector2(3 * Scale, height), ImGui.GetColorU32(accent), 10 * Scale, ImDrawFlags.RoundCornersLeft);
+            var x = CardInset;
+            if(icon is { } i) { IconText(draw, at + new Vector2(x + 7 * Scale, height / 2), i, accent, 0.9f); x += 20 * Scale; }
+            var size = ImGui.GetFontSize() * 1.05f;
+            BigText(draw, at + new Vector2(x, (height - size) / 2), title, accent, 1.05f);
+            x += ImGui.CalcTextSize(title).X * 1.05f + 12 * Scale;
+            // (the chevron: unfolds it)
+            var chevron = 28 * Scale;
+            ImGui.SetCursorScreenPos(at + new Vector2(width - chevron - 6 * Scale, (height - chevron) / 2));
+            if(ImGui.InvisibleButton("##unfold" + id, new Vector2(chevron, chevron))) { open = true; changed = true; }
+            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), FontAwesomeIcon.ChevronDown, ImGui.IsItemHovered() ? Soft : Muted, 0.8f);
+            return (at + new Vector2(x, 0), height);
+        }
+
+        private static void CompactRowEnd(Vector2 rowAt, float height) =>
+            ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + 6 * Scale));
+
+        /// <summary>A small round button: an icon (or a letter) - lit while going.</summary>
+        private static bool RoundTile(string id, FontAwesomeIcon? icon, string? letter, float size, bool lit, Vector4 accent, Vector4 litColour) {
+            var at = ImGui.GetCursorScreenPos();
+            var pressed = ImGui.InvisibleButton("##rtile" + id, new Vector2(size, size));
+            var hovered = ImGui.IsItemHovered();
+            var draw = ImGui.GetWindowDrawList();
+            var bg = lit ? (hovered ? litColour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : litColour) : hovered ? TileHover : TileBg;
+            draw.AddCircleFilled(at + new Vector2(size / 2, size / 2), size / 2, ImGui.GetColorU32(bg), 24);
+            if(icon is { } i) IconText(draw, at + new Vector2(size / 2, size / 2), i, lit ? White : accent, 0.95f);
+            else if(letter != null) {
+                var text = ImGui.CalcTextSize(letter) * 1.05f;
+                BigText(draw, at + (new Vector2(size, size) - text) / 2, letter, lit ? White : Soft, 1.05f);
+            }
+            return pressed;
+        }
+
+        /// <summary>A folded Together / Fun card: its tiles as small round buttons, their names on hover.</summary>
+        private bool CompactTiles(string id, string title, Vector4 accent, Vector4 lit, (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, ref bool open, float width) {
+            var changed = false;
+            var rowAt = ImGui.GetCursorScreenPos();
+            var (start, height) = CompactRowBegin(id, title.ToUpperInvariant(), null, accent, ref open, width, ref changed);
+            var round = 30 * Scale;
+            for(var i = 0; i < tiles.Length; i++) {
+                ImGui.SetCursorScreenPos(start + new Vector2(i * (round + 6 * Scale), (height - round) / 2));
+                if(RoundTile(id + tiles[i].Id, tiles[i].Icon, null, round, tiles[i].Lit, accent, lit)) tiles[i].Do();
+                Tip(tiles[i].Label);
+                BindPopup(tiles[i].Id, tiles[i].Label, TileKey(tiles[i].Id), TileCommand(tiles[i].Id));
+            }
+            CompactRowEnd(rowAt, height);
+            return changed;
+        }
+
+        /// <summary>The folded DPS: TOP / BOT (a click flips it) and a small button for each spot - P M B L R.</summary>
+        private bool CompactDps(ref bool open, float width) {
+            var config = plugin.config;
+            var changed = false;
+            var rowAt = ImGui.GetCursorScreenPos();
+            var (start, height) = CompactRowBegin("dps", "DPS (18+)", FontAwesomeIcon.Fire, Amber, ref open, width, ref changed);
+            var round = 30 * Scale;
+            var bottom = config.CompactBottom;
+            var word = bottom ? "BOT" : "TOP";
+            var pill = new Vector2(ImGui.CalcTextSize("TOP").X * 1.05f + 26 * Scale, round);
+            ImGui.SetCursorScreenPos(start + new Vector2(0, (height - round) / 2));
+            if(TextTile("dpsflip", word, pill.X, pill.Y, false, AmberLit)) { config.CompactBottom = !bottom; changed = true; }
+            Tip(bottom ? "Bot: theirs into yours. Click: Top." : "Top: yours into theirs. Click: Bot.");
+            var x = pill.X + 14 * Scale;
+            foreach(var (which, letter, name) in CompactSpots) {
+                ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
+                var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
+                if(RoundTile($"dps{(bottom ? "r" : "g")}{which}", null, letter, round, lit, Amber, AmberLit)) plugin.DpsCommand(which, bottom);
+                Tip(name);
+                BindPopup($"{(bottom ? "r" : "g")}{which}", name, 0, DpsCommandText(which, bottom));
+                x += round + 6 * Scale;
+            }
+            CompactRowEnd(rowAt, height);
+            return changed;
+        }
+
+        /// <summary>The folded Sync: how many pairs are near you, and the connection at the right.</summary>
+        private void CompactSync(float width) {
+            var config = plugin.config;
+            var changed = false;
+            var draw = ImGui.GetWindowDrawList();
+            var rowAt = ImGui.GetCursorScreenPos();
+            var near = 0;
+            foreach(var remote in plugin.remotes.Values) if(remote.Owner != 0) near++;
+            var (_, height) = CompactRowBegin("sync", $"SYNC ({near})", FontAwesomeIcon.Wifi, Sky, ref syncOpen, width, ref changed);
+            Vector4 colour;
+            string status;
+            if(!config.Enabled) { status = "Slappy is off"; colour = Muted; }
+            else if(!config.SyncEnabled) { status = "off"; colour = Muted; }
+            else {
+                plugin.KeepOnlineCount();
+                var state = plugin.sync?.Status ?? "Waiting for your character";
+                var connected = state == "Connected";
+                status = connected ? $"Connected  ·  {plugin.onlineText}" : state;
+                colour = connected ? Good : Wait;
+            }
+            var size = ImGui.CalcTextSize(status);
+            var textAt = rowAt + new Vector2(width - 40 * Scale - size.X, (height - size.Y) / 2);
+            draw.AddCircleFilled(textAt - new Vector2(8 * Scale, -size.Y / 2), 3.5f * Scale, ImGui.GetColorU32(colour));
+            draw.AddText(textAt, ImGui.GetColorU32(colour), status);
+            CompactRowEnd(rowAt, height);
+        }
+
+        // ---------------------------------------------------------------- right-click: the button's key and command
+
+        private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
+        private static string TileCommand(string id) => id switch {
+            "hold" => "/slappy hold", "carry" => "/slappy carry", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", _ => string.Empty,
+        };
+        private static string DpsCommandText(int which, bool bottom) =>
+            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", _ => "rhand" })}";
+
+        /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
+        private void BindPopup(string id, string name, int key, string command) {
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##bind" + id);
+            if(!ImGui.BeginPopup("##bind" + id)) return;
+            var config = plugin.config;
+            ImGui.TextColored(Soft, name);
+            ImGui.Separator();
+            if(key != 0 && ImGui.BeginTable("##bindtable" + id, 4, ImGuiTableFlags.SizingFixedFit)) {
+                ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
+                ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
+                ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, 1);
+                ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
+                var none = false;
+                var changed = key switch {
+                    5 => KeyRow(5, "Keybind", ref config.HoldHandsKey, true, false, ref none, "Your target: their hand taken - again: let go."),
+                    13 => KeyRow(13, "Keybind", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down."),
+                    15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, false, ref none, "Hold it: you kiss your target on the lips."),
+                    16 => KeyRow(16, "Keybind", ref config.HugKey, true, false, ref none, "Your arms round your target - again: let go."),
+                    14 => KeyRow(14, "Keybind", ref config.LeashKey, true, false, ref none, "The leash menu."),
+                    _ => false,
+                };
+                ImGui.EndTable();
+                if(changed) plugin.Save();
+            } else ImGui.TextColored(Muted, "No keybind for this one.");
+            if(command.Length > 0) {
+                ImGui.Spacing();
+                ImGui.TextColored(Muted, "Command:");
+                ImGui.SameLine();
+                ImGui.TextUnformatted(command);
+                ImGui.SameLine();
+                if(ImGui.SmallButton("Copy##bindcopy" + id)) ImGui.SetClipboardText(command);
+            }
+            ImGui.EndPopup();
         }
 
         // ---------------------------------------------------------------- right now: its rows
@@ -356,7 +690,12 @@ public sealed partial class Plugin {
             ImGui.SetCursorScreenPos(at + new Vector2(24 * Scale, 0));
             ImGui.TextColored(Muted, what);
             ImGui.SameLine(CardInsetLeft + 110 * Scale);
-            ImGui.TextColored(Soft, rest);
+            // (wrapped short of STOP ALL - and of the x, if there is one)
+            ImGui.PushTextWrapPos(nowRight - (endId != null ? 22 * Scale : 0f));
+            ImGui.PushStyleColor(ImGuiCol.Text, Soft);
+            ImGui.TextUnformatted(rest);
+            ImGui.PopStyleColor();
+            ImGui.PopTextWrapPos();
             if(pick is { } choose) {
                 // (the spot: a dropdown, as tall as the line)
                 ImGui.SameLine(0, 4 * Scale);
@@ -450,6 +789,20 @@ public sealed partial class Plugin {
         }
 
         /// <summary>STOP ALL's button: red, the stop hand and its name.</summary>
+        /// <summary>The narrow window's STOP ALL: a red circle with a hand at the card's top right - its name on hover.</summary>
+        private static bool StopCircle(float right, float top, float size) {
+            ImGui.SetCursorPos(new Vector2(right - size, top));
+            var at = ImGui.GetCursorScreenPos();
+            var pressed = ImGui.InvisibleButton("##stopall", new Vector2(size, size));
+            var draw = ImGui.GetWindowDrawList();
+            var bg = ImGui.IsItemActive() ? new Vector4(0.6f, 0.08f, 0.1f, 1f) : ImGui.IsItemHovered() ? StopHover : Stop;
+            var centre = at + new Vector2(size / 2, size / 2);
+            draw.AddCircleFilled(centre, size / 2, ImGui.GetColorU32(bg), 32);
+            draw.AddCircle(centre, size / 2, ImGui.GetColorU32(new Vector4(1f, 0.5f, 0.5f, 0.35f)), 32, 1.5f * Scale);
+            IconText(draw, centre, FontAwesomeIcon.HandPaper, White, 1.05f);
+            return pressed;
+        }
+
         private static bool StopButton(Vector2 size) {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##stopall", size);
@@ -569,7 +922,21 @@ public sealed partial class Plugin {
         }
 
         /// <summary>How wide the window's contents are: the widest of its rows at their natural size.</summary>
-        private float LayoutWidth(Settings config) {
+        private float LayoutWidth(Settings config) => compact || narrow ? CompactLayoutWidth() : FullLayoutWidth(config);
+
+        private float CompactLayoutWidth() {
+            float Text(string s) => ImGui.CalcTextSize(s).X;
+            {
+                // (the compact window: its header, the DPS row - the widest of the rows of small buttons)
+                var round = 30 * Scale;
+                var header = Text("Slappy & Grabby") * 1.15f + 56 * Scale + (plugin.IsDev() ? 4 : 3) * 30 * Scale + 70 * Scale + 30 * Scale;
+                var dps = CardInset + Text("DPS (18+)") * 1.05f + 36 * Scale + Text("TOP") + 26 * Scale + 5 * (round + 6 * Scale) + 40 * Scale;
+                var together = CardInset + Text("TOGETHER") * 1.05f + 20 * Scale + 5 * (round + 6 * Scale) + 40 * Scale;
+                return MathF.Max(MathF.Max(header, dps), MathF.Max(together, 330 * Scale));
+            }
+        }
+
+        private float FullLayoutWidth(Settings config) {
             var style = ImGui.GetStyle();
             float Text(string s) => ImGui.CalcTextSize(s).X;
             float Button(string s) => Text(s) + style.FramePadding.X * 2;
@@ -614,6 +981,7 @@ public sealed partial class Plugin {
         /// <summary>(The options window's Keybinds tab:) when the keys work, and the keys - in groups.</summary>
         internal bool DrawKeys(Settings config) {
             var changed = false;
+            keysDrawnFrame = ImGui.GetFrameCount();
             plugin.CaptureGuardTick();
             if(plugin.CapturingKey != 0) CaptureKey(config);
             changed |= plugin.DrawKeyConditions(Scale);
