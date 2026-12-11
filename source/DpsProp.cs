@@ -136,6 +136,14 @@ public sealed partial class Plugin {
 
     internal volatile int dpsPropShown = -1;   // (the spot it's at - in or not: the main window's Right now)
     internal float dpsPropDeep;
+    // (the spot it's working, in or out, and when last seen there - steady for the face and moans: the rest are cleared
+    // at the start of each frame's go, and the toy's all the way out between strokes)
+    private volatile int dpsPropSpot = -1;
+    private double dpsPropSpotSeen = -10;
+
+    /// <summary>The spot the test toy is going in and out of right now (0 to 2) - for the whole time, as a pair's DPS is,
+    /// not just while it's in; -1: none.</summary>
+    private int DpsPropWorking() => dpsPropOn && clock.Elapsed.TotalSeconds - dpsPropSpotSeen < 0.5 ? dpsPropSpot : -1;
 
     private unsafe void ApplyDpsProp() {
         dpsPropActor = 0;
@@ -215,6 +223,8 @@ public sealed partial class Plugin {
                 dpsPropActor = prop;
                 if(weight > 0.5f && length - far > 0f) dpsPropInto = into;
                 dpsPropShown = into;
+                dpsPropSpot = into;
+                dpsPropSpotSeen = clock.Elapsed.TotalSeconds;
                 dpsPropDeep = MathF.Max(0f, (length - far) * weight);
                 JiggleNote(prop, self.Address, into, far, length, weight, toEntry, entry, Vector3.Distance(entry, midAt) + Vector3.Distance(midAt, insideAt));
                 if(into == 2) MouthNote(self.Address, length - far, weight);
