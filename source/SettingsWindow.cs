@@ -1250,6 +1250,12 @@ public sealed partial class Plugin {
                 }
                 if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt)
                     rows.Add(("Test Toy  →  You", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false));
+                else if(plugin.dpsPropOn && plugin.dpsPropShown is >= 3 and <= 5 and var propHands) {
+                    // (in your hands: which - their stroke speed)
+                    var hand = propHands == 4 ? 1 : 0;
+                    var speed = config.HandStrokes is { Length: 2 } toyStrokes && toyStrokes[hand] != null ? toyStrokes[hand].Speed : 0f;
+                    rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, () => plugin.dpsPropOn = false));
+                }
             }
             if(rows.Count > 0 && Client.IsGPosing) {
                 // (in GPose, no give / receive line: Stop all at the top right instead)

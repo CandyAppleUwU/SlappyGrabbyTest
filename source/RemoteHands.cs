@@ -204,6 +204,7 @@ public sealed partial class Plugin {
         if(self != null && !Client.IsGPosing)
             foreach(var hold in hands) {
                 if(hold == null || hold.Releasing || hold.Test || hold.World) continue;   // (a hand on a wall: yours only, for now)
+                if(hold.Actor == dpsPropHandActor || PropShaftOf(hold.Actor) != null) continue;   // (on the test toy: your screen only)
                 var to = hold.Actor == self.Address ? "self" : IdentOf(hold.Actor);
                 if(to.Length == 0) continue;
                 if(!first) text.Append(',');

@@ -642,6 +642,14 @@ public sealed partial class Plugin {
     private void RefreshHold(HandHold? hold) {
         {
             if(hold == null || hold.Releasing || hold.World) return;
+            // (the test toy in your hands: its shaft as placed)
+            if(PropShaftOf(hold.Actor) is { } toy) {
+                PropGrip(hold, toy);
+                hold.SurfaceWorld = hold.GripPointWorld;
+                hold.HasTarget = true;
+                hold.Size = GripSize;
+                return;
+            }
             if(!TargetFor(hold.Actor, hold.Zone, out var t)) return;
             hold.SurfaceWorld = t.Centre;
             hold.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
@@ -691,8 +699,9 @@ public sealed partial class Plugin {
             return;
         }
         ChainFor(hold);
-        if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) RequestMeasure(hold.Actor);
-        if(config.SnapToSkin) {
+        var isToy = PropShaftOf(hold.Actor) != null;
+        if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis && !isToy) RequestMeasure(hold.Actor);
+        if(config.SnapToSkin && !isToy) {
             RequestSkin(hold.Actor);
             if(SelfActor() is { } me) RequestSkin(me.Address);   // your own hands' skin too
         }
@@ -820,7 +829,7 @@ public sealed partial class Plugin {
     /// pointing straight up (crossing with the body's up would fall apart there).</summary>
     private void ShaftFrame(HandHold hold, Quaternion rootTurn, Vector3 z, out Vector3 x, out Vector3 y) {
         var toMine = Quaternion.Inverse(rootTurn);
-        var targetTurn = Root(hold.Actor, out _, out var t, out _) ? t : rootTurn;
+        var targetTurn = PropShaftOf(hold.Actor) is { } toy ? toy.Turn : Root(hold.Actor, out _, out var t, out _) ? t : rootTurn;
         var restZ = SafeNormal(Vector3.Transform(Vector3.Transform(new Vector3(0, -0.35f, 1), targetTurn), toMine), Vector3.UnitZ);
         var up = Vector3.Transform(Vector3.Transform(Vector3.UnitY, targetTurn), toMine);
         var restX = SafeNormal(Vector3.Cross(up, restZ), Vector3.UnitX);
@@ -832,6 +841,7 @@ public sealed partial class Plugin {
     /// <summary>UI thread: where the hand holds the shaft (that far along the chain as it's drawn - after Customize+
     /// and the like) and which way the shaft runs there. The hand follows the penis, wherever it is.</summary>
     private void GripFromPose(HandHold hold) {
+        if(PropShaftOf(hold.Actor) is { } toy) { PropGrip(hold, toy); return; }
         var chains = ZoneDef.All[hold.Zone].Chains;
         if(chains == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
         var body = BodyFor(hold.Actor);
@@ -860,8 +870,29 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The penis's base and tip (the chain that shows: erect if there is one), for the hand to wrap round.</summary>
+    /// <summary>The test toy's shaft for a hand that holds it: where along it the hand is, which way it runs there, its
+    /// ends and length - as a body's own shaft gives them.</summary>
+    private static void PropGrip(HandHold hold, PropShaft toy) {
+        var points = new List<Vector3>(toy.Points);
+        if(points.Count < 2) return;
+        var total = 0f;
+        for(var i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
+        if(total < 1e-4f) return;
+        if(ShaftCurveAt(points, hold.GripT, out var curveAt, out var curveDir)) {
+            hold.GripPointWorld = curveAt;
+            hold.ShaftDirWorld = curveDir;
+        }
+        hold.ChainIndex = 0;
+        hold.ChainBase = points[0];
+        hold.ChainTip = points[^1];
+        hold.ShaftLength = total;
+        hold.ShaftScale = 1f;
+        hold.HasChain = true;
+    }
+
     private void ChainFor(HandHold hold) {
         hold.HasChain = false;
+        if(PropShaftOf(hold.Actor) is { } toy) { PropGrip(hold, toy); return; }
         if(ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
         var chains = ZoneDef.All[hold.Zone].Chains;
         if(chains == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
@@ -1920,6 +1951,7 @@ public sealed partial class Plugin {
                 // measured from the character's model when that's done (times how snug), else the thickness setting
                 var measured = MeasuredRadius(hold.Actor);
                 tubeRadius = (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale / MathF.Max(rootScale.Y, 0.01f);
+                if(PropShaftOf(hold.Actor) is { } toyTube) tubeRadius = toyTube.Radius / MathF.Max(rootScale.Y, 0.01f);   // (the test toy: its own thickness)
                 if(hold.Stroking && hold.StrokeThick != 0) tubeRadius = MathF.Max(0.004f, tubeRadius + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
                 fingerThickness = 0.008f * scaleBy * handGrow;
                 // the palm sits on the same side of the shaft as in the animation (that side, off the surface by a palm's

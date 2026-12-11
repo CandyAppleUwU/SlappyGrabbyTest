@@ -53,6 +53,13 @@ public sealed partial class Plugin {
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
             }
+        // (the test toy in your hands: your own hands on it, as on a pair's - the one picked, or both)
+        var toyActor = dpsPropHandActor;
+        if(me != 0 && config.Enabled && PenisZone >= 0 && DpsPropInHands && toyActor != 0 && PropShaftOf(toyActor) != null && !Client.IsGPosing) {
+            if(!wanted.TryGetValue(me, out var mine)) wanted[me] = mine = new nint[2];
+            if(config.DpsToyHole != DpsPropRightHand && mine[0] == 0) mine[0] = toyActor;
+            if(config.DpsToyHole != DpsPropLeftHand && mine[1] == 0) mine[1] = toyActor;
+        }
         // (over - or someone else's now, or the hand's on something else: that hand lets go)
         foreach(var key in new List<(nint On, int Side)>(handDps.Keys)) {
             var was = handDps[key];
@@ -71,17 +78,31 @@ public sealed partial class Plugin {
                 if(from == 0) continue;
                 var key = (on, side);
                 if(!handDps.ContainsKey(key)) {
-                    if(!TargetFor(from, PenisZone, out var t)) {
+                    Vector3 centre, outward, up;
+                    float size;
+                    if(PropShaftOf(from) is { } toy && toy.Points.Length >= 2) {
+                        // (the test toy: taken round its middle)
+                        centre = (toy.Points[0] + toy.Points[^1]) * 0.5f;
+                        var along = SafeNormal(toy.Points[^1] - toy.Points[0], Vector3.UnitY);
+                        up = Vector3.Transform(Vector3.UnitY, toy.Turn);
+                        outward = SafeNormal(Vector3.Cross(along, Vector3.Transform(Vector3.UnitX, toy.Turn)), Vector3.UnitZ);
+                        size = GripSize;
+                    } else if(TargetFor(from, PenisZone, out var t)) {
+                        centre = t.Centre;
+                        outward = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
+                        up = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
+                        size = t.Size;
+                    } else {
                         if(LoggingOn && renderFrame % 120 == 0) Log.Warning($"[hand dps] {NameOf(from)}'s penis not found for the {SideName[side]} hand");
                         continue;
                     }
                     if(set[side] is { } before && !before.Releasing) { before.Releasing = true; LetPartGo(before); }
                     var hold = new HandHold {
-                        Side = side, Actor = from, Zone = PenisZone, SurfaceWorld = t.Centre,
-                        OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true,
-                        UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)), Weight = 0, Size = t.Size,
+                        Side = side, Actor = from, Zone = PenisZone, SurfaceWorld = centre,
+                        OutwardWorld = outward, HasTarget = true,
+                        UpWorld = up, Weight = 0, Size = size,
                     };
-                    StartGrip(hold, t.Centre);
+                    StartGrip(hold, centre);
                     set[side] = hold;
                     handDps[key] = (from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
@@ -132,6 +153,11 @@ public sealed partial class Plugin {
                     strokes.Add((h.Actor, remote.Owner, h.Side == 0 ? DpsLeftHand : DpsRightHand));
         }
         handStrokesNow = strokes.ToArray();
+        var toyTug = 0f;
+        // (your hands on the test toy: stroking it too - but nobody moans for it, nothing's counted, no face for it)
+        if(toyActor != 0 && me != 0)
+            for(var side = 0; side < 2; side++)
+                if(hands[side] is { Releasing: false } toyHold && toyHold.Actor == toyActor && toyHold.Zone == PenisZone) strokes.Add((toyActor, me, side == 0 ? DpsLeftHand : DpsRightHand));
         foreach(var (from, on, which) in strokes) {
             var key = (from, on, which);
             seen.Add(key);
@@ -143,6 +169,16 @@ public sealed partial class Plugin {
             if(hold == null || hold.Actor != from || hold.Zone != PenisZone) continue;
             var grip = hold.GripT;
             hold.Stroking = true;
+            if(from == toyActor && toyActor != 0) {
+                // (the toy: tugged by the hand - as a body's shaft is - but nobody moans, nothing's counted)
+                if(handStrokeSeen.TryGetValue(key, out var toyLast)) {
+                    var toyMoving = dt > 0 ? (grip - toyLast.Grip) / dt : 0f;
+                    var toyEased = toyLast.Speed + (toyMoving - toyLast.Speed) * (1f - MathF.Exp(-dt * 4f));
+                    toyTug += Math.Clamp(toyEased * 0.015f, -0.03f, 0.03f);
+                    handStrokeSeen[key] = (grip, 0, toyEased);
+                } else handStrokeSeen[key] = (grip, 0, 0f);
+                continue;
+            }
             // (the shaft moves as animated - not stilled where the hand took it)
             var spring = SpringFor(BodyFor(from), PenisZone);
             spring.Held = false;
@@ -176,6 +212,7 @@ public sealed partial class Plugin {
                 handStrokeSeen[key] = (grip, way, eased);
             } else handStrokeSeen[key] = (grip, 0, 0f);
         }
+        dpsPropTug = toyTug;
         if(handStrokeSeen.Count > seen.Count) foreach(var k in new List<(nint, nint, int)>(handStrokeSeen.Keys)) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
     }
 

@@ -1021,6 +1021,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("physics")) StepAndApply();
             LegTrace("physics");
             CrouchBeforeHands();
+            // (the test toy in your hands: placed first - the hands hold it where it is this frame)
+            if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("hands")) ApplyHands();
             LegTrace("hands");
             using(Time("leash")) ApplyLeashes();
@@ -1034,7 +1036,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             LegTrace("kiss");
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
-            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); }
+            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) ApplyJiggle();
             using(Time("faces")) ApplyFaceMoods();
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); }
