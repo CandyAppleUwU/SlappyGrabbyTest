@@ -13,34 +13,104 @@ namespace GrabbySlappy;
 // from what it hangs on, left to gravity: the animation no longer moves it - only as far as the joint goes from where the
 // animation would have it. A back slumps forward (drawn there - it'd only topple and spin, left to gravity). Pairs see it (which parts are sent).
 public sealed partial class Plugin {
-    internal const int LooseArms = 1, LooseLegs = 2, LooseTorso = 8, LooseHips = 16, LoosePenis = 32;   // (4: was the head)
-    internal const int LooseAll = LooseArms | LooseLegs | LooseTorso | LooseHips | LoosePenis;
-    private const int LooseParts = 6;   // (how many strengths: one per bit, the head's unused)
+    internal const int LooseArms = 1, LooseLegs = 2, LooseTorso = 8, LooseHips = 16, LoosePenis = 32;   // (4: was the head - left unused, old settings may still have it)
+    internal const int LooseHead = 64, LooseHands = 128, LooseFingers = 256, LooseFeet = 512, LooseTail = 1024;
+    internal const int LooseAll = LooseArms | LooseLegs | LooseTorso | LooseHips | LoosePenis | LooseHead | LooseHands | LooseFingers | LooseFeet | LooseTail;
+    private const int LooseParts = 11;   // (how many strengths: one per bit, 4's unused)
 
     /// <summary>One limp part: the bone, what its end is (two: halfway between), how fast its swinging dies down, how
     /// far off the animation it may get (degrees - a joint's reach, nothing more), and - a back, a head: it stands up off
     /// what it hangs on, so gravity would only tip it over the edge and spin it round its reach - how hard it's drawn to
     /// slumped forward instead (none: it hangs).</summary>
-    private readonly record struct LooseSpec(int Part, string Bone, string Tip, float Damp, float Most, float Slump = 0f, string Tip2 = "");
+    private readonly record struct LooseSpec(int Part, string Bone, string Tip, float Damp, float Most, float Slump = 0f, string Tip2 = "", string Hinge = "", bool Short = false);
 
     // (parents first: a part's swing takes what hangs on it along, which then hangs from there)
     private static readonly LooseSpec[] LooseSpecs = {
         new(LooseTorso, "j_sebo_a", "j_kubi", 5f, 40f, 30f),
+        // (the head: it sits up on the neck - drawn slumped forward, as the back is)
+        new(LooseHead, "j_kubi", "j_kao", 4f, 50f, 20f),
         new(LooseHips, "j_kosi", "j_asi_b_l", 4f, 45f, 0f, "j_asi_b_r"),
+        // (the tail: link by link, hanging)
+        new(LooseTail, "n_sippo_a", "n_sippo_b", 3.5f, 70f),
+        new(LooseTail, "n_sippo_b", "n_sippo_c", 3.2f, 60f),
+        new(LooseTail, "n_sippo_c", "n_sippo_d", 3f, 60f),
+        new(LooseTail, "n_sippo_d", "n_sippo_e", 3f, 60f),
         new(LooseArms, "j_ude_a_l", "j_ude_b_l", 1.6f, 170f),
         new(LooseArms, "j_ude_a_r", "j_ude_b_r", 1.6f, 170f),
         new(LooseArms, "j_ude_b_l", "j_te_l", 1.8f, 150f),
         new(LooseArms, "j_ude_b_r", "j_te_r", 1.8f, 150f),
+        // (the hands at the wrist, then the fingers - short: a spring back toward the animation, the slider loosening it)
+        new(LooseHands, "j_te_l", "j_naka_a_l", 2f, 70f, Short: true),
+        new(LooseHands, "j_te_r", "j_naka_a_r", 2f, 70f, Short: true),
+        new(LooseFingers, "j_hito_a_l", "j_hito_b_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_hito_b_l", "iv_hito_c_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_naka_a_l", "j_naka_b_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_naka_b_l", "iv_naka_c_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_kusu_a_l", "j_kusu_b_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_kusu_b_l", "iv_kusu_c_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_ko_a_l", "j_ko_b_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_ko_b_l", "iv_ko_c_l", 2f, 60f, Short: true),
+        new(LooseFingers, "j_oya_a_l", "j_oya_b_l", 2f, 50f, Short: true),
+        new(LooseFingers, "j_hito_a_r", "j_hito_b_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_hito_b_r", "iv_hito_c_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_naka_a_r", "j_naka_b_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_naka_b_r", "iv_naka_c_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_kusu_a_r", "j_kusu_b_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_kusu_b_r", "iv_kusu_c_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_ko_a_r", "j_ko_b_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_ko_b_r", "iv_ko_c_r", 2f, 60f, Short: true),
+        new(LooseFingers, "j_oya_a_r", "j_oya_b_r", 2f, 50f, Short: true),
         new(LooseLegs, "j_asi_a_l", "j_asi_b_l", 2.2f, 100f),
         new(LooseLegs, "j_asi_a_r", "j_asi_b_r", 2.2f, 100f),
-        new(LooseLegs, "j_asi_b_l", "j_asi_d_l", 2.2f, 120f),
-        new(LooseLegs, "j_asi_b_r", "j_asi_d_r", 2.2f, 120f),
+        // (the knees: a hinge off the thigh - they only bend the way a knee bends, never past straight)
+        new(LooseLegs, "j_asi_b_l", "j_asi_d_l", 2.2f, 120f, Hinge: "j_asi_a_l"),
+        new(LooseLegs, "j_asi_b_r", "j_asi_d_r", 2.2f, 120f, Hinge: "j_asi_a_r"),
+        // (the feet at the ankle)
+        new(LooseFeet, "j_asi_d_l", "j_asi_e_l", 2.2f, 45f, Short: true),
+        new(LooseFeet, "j_asi_d_r", "j_asi_e_r", 2.2f, 45f, Short: true),
         // (the penis: link by link down its chain - the erect one only; the soft one has its own physics)
         new(LoosePenis, "iv_ochinko_a", "iv_ochinko_b", 2.6f, 35f),
         new(LoosePenis, "iv_ochinko_b", "iv_ochinko_c", 2.4f, 30f),
         new(LoosePenis, "iv_ochinko_c", "iv_ochinko_d", 2.2f, 30f),
         new(LoosePenis, "iv_ochinko_d", "iv_ochinko_e", 2.0f, 30f),
         new(LoosePenis, "iv_ochinko_e", "iv_ochinko_f", 1.8f, 30f),
+    };
+
+    /// <summary>How far these joints go in the game's own animations (emote record: each bone's turn off its rest pose
+    /// against its parent, about its rest axes X, Y, Z - degrees): the new loose parts kept inside them, a little spare.</summary>
+    private static readonly Dictionary<string, (Vector3 Min, Vector3 Max)> LooseLimits = new() {
+        ["j_kubi"] = (new(-42, -40, -56), new(52, 41, 52)),
+        ["j_te_l"] = (new(-120, -79, -70), new(115, 78, 62)),
+        ["j_asi_d_l"] = (new(-44, -39, -62), new(55, 65, 58)),
+        ["j_asi_e_l"] = (new(-7, -34, -56), new(5, 22, 32)),
+        ["j_hito_a_l"] = (new(-20, -30, -97), new(32, 10, 31)),
+        ["j_hito_b_l"] = (new(0, 0, -140), new(0, 0, 15)),
+        ["j_naka_a_l"] = (new(-22, -10, -102), new(10, 16, 27)),
+        ["j_naka_b_l"] = (new(0, 0, -139), new(0, 0, 15)),
+        ["j_kusu_a_l"] = (new(-32, -14, -104), new(17, 25, 24)),
+        ["j_kusu_b_l"] = (new(0, 0, -150), new(0, 0, 15)),
+        ["j_ko_a_l"] = (new(-35, -18, -113), new(25, 45, 27)),
+        ["j_ko_b_l"] = (new(0, 0, -144), new(0, 0, 15)),
+        ["j_oya_a_l"] = (new(-41, -35, -47), new(49, 38, 30)),
+        ["j_oya_b_l"] = (new(0, 0, -110), new(0, 0, 15)),
+        ["j_te_r"] = (new(-122, -68, -51), new(127, 86, 56)),
+        ["j_asi_d_r"] = (new(-51, -59, -64), new(53, 53, 70)),
+        ["j_asi_e_r"] = (new(-5, -22, -61), new(4, 34, 32)),
+        ["j_hito_a_r"] = (new(-27, -10, -95), new(22, 37, 51)),
+        ["j_hito_b_r"] = (new(0, 0, -135), new(0, 0, 15)),
+        ["j_naka_a_r"] = (new(-16, -16, -95), new(16, 13, 54)),
+        ["j_naka_b_r"] = (new(0, 0, -132), new(0, 0, 15)),
+        ["j_kusu_a_r"] = (new(-13, -25, -98), new(29, 11, 57)),
+        ["j_kusu_b_r"] = (new(0, 0, -150), new(0, 0, 15)),
+        ["j_ko_a_r"] = (new(-14, -45, -113), new(40, 18, 55)),
+        ["j_ko_b_r"] = (new(0, 0, -144), new(0, 0, 15)),
+        ["j_oya_a_r"] = (new(-30, -40, -48), new(41, 34, 34)),
+        ["j_oya_b_r"] = (new(0, 0, -114), new(0, 0, 15)),
+        ["n_sippo_a"] = (new(-62, -52, -58), new(33, 68, 86)),
+        ["n_sippo_b"] = (new(-48, -62, -60), new(53, 60, 60)),
+        ["n_sippo_c"] = (new(-33, -60, -60), new(61, 60, 62)),
+        ["n_sippo_d"] = (new(-85, -60, -57), new(52, 63, 75)),
+        ["n_sippo_e"] = (new(0, -5, -5), new(0, 5, 5)),
     };
 
     private struct Limp { public Vector3 At, Speed, PivotWas, WorldWas, WorldSpeed, Shove; public bool On; }
@@ -158,13 +228,13 @@ public sealed partial class Plugin {
     private string DangleState() {
         if((config.DangleParts & LooseAll) == 0 || !config.Enabled) return string.Empty;
         var s = DangleStrengths(config);
-        return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##},{s[4]:0.##},{s[5]:0.##}]");
+        return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{string.Join(",", Array.ConvertAll(s, v => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))}]");
     }
 
-    /// <summary>How limp each part is (0 to 1), in the parts' order: arms, legs, head, torso, hips, penis.</summary>
+    /// <summary>How limp each part is (0 to 2), one per bit: arms, legs, (unused), torso, hips, penis, head, hands, fingers, feet, tail.</summary>
     private static float[] DangleStrengths(Settings config) {
         if(config.DangleStrength is not { Length: LooseParts }) {
-            var all = new[] { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f };
+            var all = new[] { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };
             if(config.DangleStrength != null) for(var i = 0; i < Math.Min(config.DangleStrength.Length, LooseParts); i++) all[i] = config.DangleStrength[i];
             config.DangleStrength = all;
         }
@@ -173,7 +243,8 @@ public sealed partial class Plugin {
 
     private static void ReceiveDangle(RemotePlayer remote, JsonElement d) {
         remote.Dangle = d.TryGetProperty("dg", out var parts) && parts.ValueKind == JsonValueKind.Number && parts.TryGetInt32(out var mask) ? mask & LooseAll : 0;
-        var strength = new[] { 1f, 1f, 1f, 1f, 1f, 1f };
+        var strength = new float[LooseParts];
+        Array.Fill(strength, 1f);
         if(d.TryGetProperty("dgs", out var list) && list.ValueKind == JsonValueKind.Array) {
             var i = 0;
             foreach(var v in list.EnumerateArray()) {
@@ -237,10 +308,17 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         var forward = Vector3.Transform(Vector3.UnitZ, rootTurn);
 
+        // (a hand holding, grabbing, stroking: that hand and its fingers are the hold's - left as it has them)
+        var self = SelfActor()?.Address ?? 0;
+        var remote = actor == self ? null : RemoteFor(actor);
+        var handBusy = new bool[2];
+        for(var side = 0; side < 2; side++) handBusy[side] = actor == self ? hands[side] != null : remote?.Hands[side] != null;
+        bool Skip(in LooseSpec l) => (l.Part & (LooseHands | LooseFingers)) != 0 && handBusy[l.Bone.EndsWith("_r") ? 1 : 0];
+
         // every bone that may move, as the game has it this frame (or put back, if it didn't pose it again since)
         looseTree.Clear();
         foreach(var l in LooseSpecs) {
-            if((mask & l.Part) == 0) continue;
+            if((mask & l.Part) == 0 || Skip(l)) continue;
             var b = BoneIndex(body, pose, l.Bone);
             if(b < 0 || b >= count) continue;
             foreach(var i in Subtree(body, pose, b)) if(i < count) looseTree.Add(i);
@@ -258,7 +336,7 @@ public sealed partial class Plugin {
         looseTouched.Clear();
         for(var k = 0; k < LooseSpecs.Length; k++) {
             var l = LooseSpecs[k];
-            if((mask & l.Part) == 0) continue;
+            if((mask & l.Part) == 0 || Skip(l)) continue;
             int b = BoneIndex(body, pose, l.Bone), t = BoneIndex(body, pose, l.Tip);
             var t2 = l.Tip2.Length > 0 ? BoneIndex(body, pose, l.Tip2) : -1;
             if(b < 0 || t < 0 || b >= count || t >= count || t2 >= count) continue;
@@ -275,11 +353,22 @@ public sealed partial class Plugin {
             if(!(length > 0.004f) || !float.IsFinite(length)) continue;
             var slot = System.Numerics.BitOperations.TrailingZeroCount(l.Part);
             var strength = slot < strengths.Length ? Math.Clamp(strengths[slot], 0f, 2f) : 1f;
-            var hangs = l.Part == LoosePenis
-                ? LimpStepShort(ref run.Parts[k], pivotWorld, goalWorld, length, rootAt, rootTurn, strength, dt, penisHeld)
+            var shortOne = l.Part == LoosePenis || l.Short;
+            var hangs = shortOne
+                ? LimpStepShort(ref run.Parts[k], pivotWorld, goalWorld, length, rootAt, rootTurn, strength, dt, l.Part == LoosePenis && penisHeld)
                 : LimpStep(ref run.Parts[k], l, pivotWorld, goalWorld, length, forward, strength, dt);
             var swung = Vector3.Transform(hangs - pivotWorld, Quaternion.Inverse(rootTurn));
             if(swung.LengthSquared() < 1e-8f || posed.LengthSquared() < 1e-8f) continue;
+            if(l.Hinge.Length > 0 && KneeHinge(body, pose, l.Hinge, count, pivot, posed, swung) is { } bent) {
+                // (the knee kept to its hinge: the weight put there, what it had going the wrong way gone)
+                swung = bent;
+                ref var knee = ref run.Parts[k];
+                var kept = pivotWorld + Vector3.Transform(Vector3.Normalize(bent), rootTurn) * length;
+                if(Vector3.DistanceSquared(kept, knee.At) > 1e-8f) {
+                    knee.Speed = (kept - knee.At) / dt * 0.2f + knee.Speed * 0.5f;
+                    knee.At = kept;
+                }
+            }
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(posed), Vector3.Normalize(swung)), -1f, 1f));
             if(!(angle > 0.002f) || !float.IsFinite(angle)) continue;
             var most = MathF.Min(l.Most * (1f + MathF.Max(strength - 1f, 0f) * 0.5f), 180f) * MathF.PI / 180;
@@ -288,7 +377,7 @@ public sealed partial class Plugin {
                 // (as far as the joint goes: the weight stopped there, what it had going that way gone)
                 ref var part = ref run.Parts[k];
                 var held = pivotWorld + Vector3.Transform(Vector3.Transform(Vector3.Normalize(posed), swing), rootTurn) * length;
-                if(l.Part == LoosePenis) {
+                if(shortOne) {
                     // (worked out on the body: there too - stopped against its reach, not bouncing off it)
                     var heldHere = Vector3.Transform(held - rootAt, Quaternion.Inverse(rootTurn));
                     part.Speed = (heldHere - part.At) / dt * 0.2f + part.Speed * 0.3f;
@@ -300,6 +389,17 @@ public sealed partial class Plugin {
             }
             if(!float.IsFinite(swing.W) || !float.IsFinite(swing.X)) continue;
             RotateSubtree(body, pose, b, pivot, Quaternion.Normalize(swing), looseTouched);
+            // (a joint the game's animations show the reach of: kept inside it - the weight put where it stopped)
+            if(LooseLimits.TryGetValue(l.Bone, out var limit) && LimitJoint(body, pose, b, count, pivot, limit, looseTouched)) {
+                var tipNow = BoneAt(pose, t, hkaPose.PropagateOrNot.DontPropagate);
+                if(tipNow != null && t2 < 0) {
+                    ref var part = ref run.Parts[k];
+                    var endWorld = rootAt + Vector3.Transform(ToVector(tipNow->Translation) * rootScale, rootTurn);
+                    var end = shortOne ? Vector3.Transform(endWorld - rootAt, Quaternion.Inverse(rootTurn)) : endWorld;
+                    part.Speed = (end - part.At) / dt * 0.2f + part.Speed * 0.3f;
+                    part.At = end;
+                }
+            }
         }
 
         foreach(var i in looseTree) {
@@ -313,13 +413,85 @@ public sealed partial class Plugin {
         if(looseTouched.Count > 0) WeaponsFollow(actor, pose, looseStarts, rootAt, rootTurn, rootScale);
     }
 
+    /// <summary>A bone kept inside the reach the game's animations give it: its turn off its rest pose against its parent,
+    /// about the rest axes - each clamped to what was seen, 5 degrees spare (none on an axis it never turns about - a hinge
+    /// stays one). Turned back, with all that hangs on it, if it was out. True: it was.</summary>
+    private static unsafe bool LimitJoint(Body body, hkaPose* pose, int b, int count, Vector3 pivot, (Vector3 Min, Vector3 Max) limit, HashSet<int> touched) {
+        var skeleton = pose->Skeleton;
+        if(b >= skeleton->ReferencePose.Length || b >= skeleton->ParentIndices.Length) return false;
+        int parent = skeleton->ParentIndices[b];
+        if(parent < 0 || parent >= count) return false;
+        var bone = BoneAt(pose, b, hkaPose.PropagateOrNot.DontPropagate);
+        var up = BoneAt(pose, parent, hkaPose.PropagateOrNot.DontPropagate);
+        if(bone == null || up == null) return false;
+        var turn = Quaternion.Normalize(new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
+        var upTurn = Quaternion.Normalize(new Quaternion(up->Rotation.X, up->Rotation.Y, up->Rotation.Z, up->Rotation.W));
+        var r = skeleton->ReferencePose[b].Rotation;
+        var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
+        var off = Quaternion.Normalize(Quaternion.Inverse(rest) * Quaternion.Inverse(upTurn) * turn);
+        if(off.W < 0) off = Quaternion.Negate(off);
+        var angle = 2f * MathF.Acos(Math.Clamp(off.W, -1f, 1f));
+        var sin = MathF.Sqrt(MathF.Max(1f - off.W * off.W, 0f));
+        var vec = sin > 1e-6f ? new Vector3(off.X, off.Y, off.Z) / sin * angle * (180f / MathF.PI) : Vector3.Zero;
+        if(!float.IsFinite(vec.X + vec.Y + vec.Z)) return false;
+        static float Spare(float edge, bool low, float other) => MathF.Abs(edge) < 0.5f && MathF.Abs(other) < 0.5f ? 0f : low ? edge - 5f : edge + 5f;
+        var lo = new Vector3(Spare(limit.Min.X, true, limit.Max.X), Spare(limit.Min.Y, true, limit.Max.Y), Spare(limit.Min.Z, true, limit.Max.Z));
+        var hi = new Vector3(Spare(limit.Max.X, false, limit.Min.X), Spare(limit.Max.Y, false, limit.Min.Y), Spare(limit.Max.Z, false, limit.Min.Z));
+        var kept = Vector3.Clamp(vec, lo, hi);
+        if(Vector3.DistanceSquared(kept, vec) < 0.01f) return false;
+        var keptAngle = kept.Length() * MathF.PI / 180f;
+        var keptOff = keptAngle > 1e-6f ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(kept), keptAngle) : Quaternion.Identity;
+        var want = Quaternion.Normalize(upTurn * rest * keptOff);
+        var fix = Quaternion.Normalize(want * Quaternion.Inverse(turn));
+        if(!float.IsFinite(fix.W + fix.X)) return false;
+        RotateSubtree(body, pose, b, pivot, fix, touched);
+        return true;
+    }
+
+    /// <summary>A knee's shin, kept to how a knee bends: in the plane the thigh and the bend make, from straight to well
+    /// bent - never bent backwards past straight, barely to the side. The way it bends: the animation's own bend (or, the
+    /// leg straight there, the foot going behind the body). Model space; null - nothing to go by.</summary>
+    private static unsafe Vector3? KneeHinge(Body body, hkaPose* pose, string hipName, int count, Vector3 knee, Vector3 posedShin, Vector3 swung) {
+        var h = BoneIndex(body, pose, hipName);
+        if(h < 0 || h >= count) return null;
+        var hipBone = BoneAt(pose, h, hkaPose.PropagateOrNot.DontPropagate);
+        if(hipBone == null) return null;
+        var thigh = knee - ToVector(hipBone->Translation);
+        if(thigh.LengthSquared() < 1e-8f || swung.LengthSquared() < 1e-10f) return null;
+        thigh = Vector3.Normalize(thigh);
+        // (the bend's way: the shin's part across the thigh - the animation's, if it bends there enough to tell)
+        var across = posedShin - thigh * Vector3.Dot(posedShin, thigh);
+        Vector3 back;
+        if(posedShin.LengthSquared() > 1e-10f && across.Length() > posedShin.Length() * 0.05f) back = Vector3.Normalize(across);
+        else {
+            var behind = new Vector3(0f, -0.3f, -1f);
+            behind -= thigh * Vector3.Dot(behind, thigh);
+            if(behind.LengthSquared() < 1e-6f) return null;
+            back = Vector3.Normalize(behind);
+        }
+        var side = Vector3.Normalize(Vector3.Cross(thigh, back));
+        var dir = Vector3.Normalize(swung);
+        // (how bent: 0 straight on from the thigh, up to 150 degrees - a hair past straight at most)
+        var bend = MathF.Atan2(Vector3.Dot(dir, back), Vector3.Dot(dir, thigh));
+        bend = Math.Clamp(bend, -3f * MathF.PI / 180, 150f * MathF.PI / 180);
+        var sideways = Math.Clamp(Vector3.Dot(dir, side), -0.12f, 0.12f);
+        var inPlane = thigh * MathF.Cos(bend) + back * MathF.Sin(bend);
+        var kept = Vector3.Normalize(inPlane * MathF.Sqrt(1f - sideways * sideways) + side * sideways);
+        return float.IsFinite(kept.X) ? kept * swung.Length() : null;
+    }
+
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>
     internal bool DrawDangleParts(float column = 90f) {
         var changed = false;
-        changed |= Part("Arms", LooseArms);
-        changed |= Part("Legs", LooseLegs);
+        changed |= Part("Head", LooseHead);
         changed |= Part("Torso", LooseTorso);
         changed |= Part("Hips", LooseHips);
+        changed |= Part("Arms", LooseArms);
+        changed |= Part("Hands", LooseHands);
+        changed |= Part("Fingers", LooseFingers);
+        changed |= Part("Legs", LooseLegs);
+        changed |= Part("Feet", LooseFeet);
+        changed |= Part("Tail", LooseTail);
         if(!SelfLalafell) changed |= Part("Penis", LoosePenis);
         return changed;
 

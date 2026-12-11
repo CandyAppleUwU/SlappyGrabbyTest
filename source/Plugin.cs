@@ -127,7 +127,7 @@ public sealed class Settings : IPluginConfiguration {
     public int LeftHandKey = 0x01, RightHandKey = 0x02;   // which button is which hand's (grab / slap): the left and the right mouse button, unless changed
     public bool HideLockNote, HideMirrorNote;   // the "Hands locked" / "up / down mirrored" note at the top left: not shown
     public int CarryKey, LeashKey;              // pressed: /slappy carry on your target - the leash menu (0 = not set)
-    public float[] DangleStrength = { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f };   // ...how limp each one is (arms, legs, head, torso, hips, penis: 0 to 1)
+    public float[] DangleStrength = { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };   // ...how limp each one is (arms, legs, -, torso, hips, penis, head, hands, fingers, feet, tail: 0 to 2)
     public int DangleParts;                     // loose limbs on yourself (/slappy dangle): arms 1, legs 2, head 4, torso 8, hips 16, penis 32
     public int HugKey;                          // press: your arms round your target (/slappy hug) - again: let go. 0 = not set
     public int CrouchKey;                       // held: the mouse wheel takes you down and back up (Crouch.cs). 0 = not set

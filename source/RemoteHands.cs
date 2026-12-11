@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         public readonly HashSet<string> KissAccepts = new(), KissDenies = new();   // (whose kisses they take, right now - and whose they've just said no to)
         public readonly HashSet<string> TouchDenies = new();   // (whose grabs and slaps they've turned off - HandConsent.cs)
         public bool KissCrouch = true;                       // (their legs take part in a kiss - on them, too: their own setting)
-        public float[] DangleStrength = { 1f, 1f, 1f, 1f, 1f, 1f };
+        public float[] DangleStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
         public bool? MouthOpens;                             // (DPS mouth: their face goes with it - and the jaw how far)
         public float? MouthJaw;
         public float? Throat;                                // (...and their throat's swell: 0 off)
