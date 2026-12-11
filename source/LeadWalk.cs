@@ -1123,17 +1123,30 @@ public sealed partial class Plugin {
 
     // (objects of ours taken away: not at once from the UI - queued, and taken away in the bone update once every plugin's
     // done with this frame - see OnRender)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<ushort> objectsToDelete = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(ushort Index, nint Address, double At)> objectsToDelete = new();
     private volatile bool objectsGoing;
+    private const double ObjectGoneAfter = 0.3;   // (seconds hidden before it's taken away)
 
+    // (taken away in two steps: hidden at once - the game takes its model down, and what hangs on it: its gear's effects -
+    // and only a moment later deleted. Deleted outright, an effect on its gear - a headpiece's glow - could still be in
+    // the middle of being drawn on the game's own threads: it crashed)
     private unsafe void DeleteCloneIndex(ushort index) {
         cloneIndices.Remove(index);
+        var com = ClientObjectManager.Instance();
+        var obj = com != null ? com->GetObjectByIndex(index) : null;
+        if(obj != null) obj->DisableDraw();
         if(objectsGoing || renderHook == null || !renderHook.IsEnabled) { DeleteObjectNow(index); return; }
-        objectsToDelete.Enqueue(index);
+        objectsToDelete.Enqueue((index, (nint)obj, clock.Elapsed.TotalSeconds));
     }
 
     private unsafe void DeleteQueuedObjects() {
-        while(objectsToDelete.TryDequeue(out var index)) DeleteObjectNow(index);
+        var now = clock.Elapsed.TotalSeconds;
+        while(objectsToDelete.TryPeek(out var next) && (now - next.At >= ObjectGoneAfter || objectsGoing)) {
+            if(!objectsToDelete.TryDequeue(out var item)) break;
+            // (only if it's still the one we hid - the slot not taken by something else meanwhile)
+            var com = ClientObjectManager.Instance();
+            if(com != null && (nint)com->GetObjectByIndex(item.Index) == item.Address && item.Address != 0) com->DeleteObjectByIndex(item.Index, 0);
+        }
     }
 
     private static unsafe void DeleteObjectNow(ushort index) {
