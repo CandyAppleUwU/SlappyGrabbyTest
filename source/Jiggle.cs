@@ -58,8 +58,10 @@ public sealed partial class Plugin {
     private static readonly JiggleSpec[] JiggleSpecs = {
         new("j_asi_a_l", JiggleKind.Thigh, -1, 6f, 0.35f, 1.5f, 1f, 0.25f, 8f, 20f, 15f, 3.5f, 1.2f, 1.2f, JiggleThighs),
         new("j_asi_a_r", JiggleKind.Thigh, 1, 6f, 0.35f, 1.5f, 1f, 0.25f, 8f, 20f, 15f, 3.5f, 1.2f, 1.2f, JiggleThighs),
-        new("iv_c_mune_l", JiggleKind.Breast, -1, 1.6f, 0.22f, 0.55f, 1f, 0.08f, 35f, 8f, 8f, 1.8f, 1.25f, 1.25f, JiggleBreasts),
-        new("iv_c_mune_r", JiggleKind.Breast, 1, 1.6f, 0.22f, 0.55f, 1f, 0.08f, 35f, 8f, 8f, 1.8f, 1.25f, 1.25f, JiggleBreasts),
+        // (the breasts: the game's own breast bones - every body has them - all that hangs on them along: a modded body's
+        // extra breast bones, a thick chest's)
+        new("j_mune_l", JiggleKind.Breast, -1, 1.6f, 0.22f, 0.55f, 1f, 0.08f, 28f, 8f, 8f, 1.8f, 1.25f, 1.25f, JiggleBreasts),
+        new("j_mune_r", JiggleKind.Breast, 1, 1.6f, 0.22f, 0.55f, 1f, 0.08f, 28f, 8f, 8f, 1.8f, 1.25f, 1.25f, JiggleBreasts),
         new("iv_shiri_l", JiggleKind.Butt, -1, 2f, 0.35f, 1.5f, 1f, 0.10f, 0.10f, 32f, 20f, 2f, 1f, 0.5f, JiggleButt),
         new("iv_shiri_r", JiggleKind.Butt, 1, 2f, 0.35f, 1.5f, 1f, 0.10f, 0.10f, 32f, 20f, 2f, 1f, 0.5f, JiggleButt),
     };
@@ -396,8 +398,24 @@ public sealed partial class Plugin {
             }
             result.Translation.X = moved.X; result.Translation.Y = moved.Y; result.Translation.Z = moved.Z;
             result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
-            // (only the bone itself: what hangs on it - a thigh's knee, calf and foot - stays where the animation has it)
+            // (only the bone itself: what hangs on it - a thigh's knee, calf and foot - stays where the animation has it;
+            // a breast's: carried along, turned round it)
             JiggleWrite(pose, index, bone, start, result);
+            if(spec.Kind == JiggleKind.Breast) {
+                var carry = Quaternion.Normalize(turn * Quaternion.Inverse(DpsQ(start)));
+                foreach(var c in JiggleBelow(pose, index)) {
+                    var child = BoneAt(pose, c, hkaPose.PropagateOrNot.DontPropagate);
+                    if(child == null) continue;
+                    var childStart = JiggleStart(pose, c, *child);
+                    var childResult = childStart;
+                    var childAt = at + Vector3.Transform(ToVector(childStart.Translation) - at, carry);
+                    var childTurn = Quaternion.Normalize(carry * DpsQ(childStart));
+                    if(!float.IsFinite(childAt.X + childAt.Y + childAt.Z + childTurn.W)) continue;
+                    childResult.Translation.X = childAt.X; childResult.Translation.Y = childAt.Y; childResult.Translation.Z = childAt.Z;
+                    childResult.Rotation.X = childTurn.X; childResult.Rotation.Y = childTurn.Y; childResult.Rotation.Z = childTurn.Z; childResult.Rotation.W = childTurn.W;
+                    JiggleWrite(pose, c, child, childStart, childResult);
+                }
+            }
         }
         JiggleBellyOne(actor, run, settings[JiggleBelly], dt);
     }
@@ -466,6 +484,22 @@ public sealed partial class Plugin {
         if(jiggleLogged++ >= 10) return;
         var who = SelfActor() is { } self && self.Address == actor ? "you" : "them";
         Log.Warning($"[jiggle] {who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");
+    }
+
+    private readonly Dictionary<(nint, int), int[]> jiggleBelow = new();
+
+    /// <summary>Every bone hanging off this one (not it) - kept, a skeleton's.</summary>
+    private unsafe int[] JiggleBelow(hkaPose* pose, int root) {
+        var key = ((nint)pose->Skeleton, root);
+        if(jiggleBelow.TryGetValue(key, out var cached)) return cached;
+        var parents = pose->Skeleton->ParentIndices;
+        var count = Math.Min(parents.Length, pose->ModelPose.Length);
+        var list = new List<int>();
+        var inTree = new HashSet<int> { root };
+        for(var i = root + 1; i < count; i++)
+            if(inTree.Contains(parents[i])) { inTree.Add(i); list.Add(i); }
+        if(jiggleBelow.Count > 256) jiggleBelow.Clear();
+        return jiggleBelow[key] = list.ToArray();
     }
 
     private unsafe hkQsTransformf JiggleStart(hkaPose* pose, int index, hkQsTransformf current) =>

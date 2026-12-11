@@ -268,6 +268,11 @@ public sealed partial class Plugin {
         if(SelfActor() is { } self) DangleOne(self.Address, Client.IsPvP ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Dangle & only) != 0 && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, remote.Dangle & only, remote.DangleStrength, now, runs);
+        // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
+        if(config.DangleNpcs && !Client.IsPvP && (config.DangleParts & only) != 0) {
+            var cutscene = InCutscene && !Client.IsGPosing;
+            foreach(var (npc, _) in DangleNpcsNear(cutscene)) DangleOne(npc, config.DangleParts & only, DangleStrengths(config), now, runs, cutscene);
+        }
         if(runs.Count > 0) {
             List<nint>? gone = null;
             foreach(var (who, run) in runs) if(now - run.Seen > 2.0) (gone ??= new()).Add(who);
@@ -275,7 +280,36 @@ public sealed partial class Plugin {
         }
     }
 
-    private unsafe void DangleOne(nint actor, int mask, float[] strengths, double now, Dictionary<nint, LooseRun> looseRuns) {
+    private const int DangleNpcMost = 12, DangleCutsceneMost = 40;
+    private readonly List<(nint Address, float Far)> dangleNpcs = new();
+
+    /// <summary>The NPCs (people - a monster's bones aren't found, it's left be) within the loose limbs' reach of the camera,
+    /// nearest first, a few at most: event and battle NPCs, and every actor in a cutscene that isn't you or a pair. In a
+    /// cutscene: everyone in it, however far.</summary>
+    private unsafe List<(nint Address, float Far)> DangleNpcsNear(bool cutscene) {
+        dangleNpcs.Clear();
+        if(!CameraPosition(out var camera)) return dangleNpcs;
+        var self = SelfActor()?.Address ?? 0;
+        foreach(var obj in Objects) {
+            if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == 0 || obj.Address == self) continue;
+            var kind = obj.ObjectKind;
+            var cutsceneActor = obj.ObjectIndex >= 200;
+            if(!cutsceneActor && kind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
+            if(Client.IsGPosing && cutsceneActor) continue;   // (GPose's own copies: as you've posed them)
+            var far = Vector3.Distance(camera, obj.Position);
+            if(far >= CarryLooseWithin && !cutscene) continue;
+            var isPair = false;
+            foreach(var remote in remotes.Values) if(remote.Owner == obj.Address) { isPair = true; break; }
+            if(isPair) continue;
+            dangleNpcs.Add((obj.Address, far));
+        }
+        dangleNpcs.Sort((a, b) => a.Far.CompareTo(b.Far));
+        var most = cutscene ? DangleCutsceneMost : DangleNpcMost;
+        if(dangleNpcs.Count > most) dangleNpcs.RemoveRange(most, dangleNpcs.Count - most);
+        return dangleNpcs;
+    }
+
+    private unsafe void DangleOne(nint actor, int mask, float[] strengths, double now, Dictionary<nint, LooseRun> looseRuns, bool anyDistance = false) {
         // (no penis on a Lalafell; and not while it's a DPS giver's - the DPS has it then)
         if(DrawnLalafell(actor) || SelfLalafell) mask &= ~LoosePenis;
         else if((mask & LoosePenis) != 0) {
@@ -294,11 +328,11 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         // (far from the camera: as the animation has them, like a carried one's)
-        if(CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) { looseRuns.Remove(actor); return; }
+        if(!anyDistance && CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) { looseRuns.Remove(actor); return; }
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         if(count <= 0 || count > 4096) return;
         if(!looseRuns.TryGetValue(actor, out var run)) {
-            if(looseRuns.Count > 32) looseRuns.Clear();
+            if(looseRuns.Count > 64) looseRuns.Clear();
             looseRuns[actor] = run = new LooseRun { Body = new Body { Actor = actor } };
         }
         // (other parts, or a moment away: everything hangs still to begin with)
@@ -522,7 +556,11 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            if(plugin.DrawDangleParts()) plugin.Save();
+            var changed = plugin.DrawDangleParts();
+            ImGui.Spacing();
+            changed |= ImGui.Checkbox("Enable for NPCs (Cutscenes too)##danglenpcs", ref plugin.config.DangleNpcs);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
+            if(changed) plugin.Save();
         }
     }
 }
