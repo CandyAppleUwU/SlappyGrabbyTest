@@ -28,17 +28,29 @@ public sealed partial class Plugin {
     private static bool RunningOnWine {
         get {
             if(onWine is { } known) return known;
-            try {
-                var ntdll = GetModuleHandleW("ntdll.dll");
-                onWine = ntdll != 0 && GetProcAddress(ntdll, "wine_get_version") != 0;
-            } catch(Exception) { onWine = false; }
-            return onWine.Value;
+            var wine = false;
+            // (its ntdll's own export - hidden by some Wine builds: then its registry key, or the variables it's started with)
+            try { var ntdll = GetModuleHandleW("ntdll.dll"); wine = ntdll != 0 && GetProcAddress(ntdll, "wine_get_version") != 0; } catch(Exception) { }
+            try { wine |= RegistryKeyExists(HkeyCurrentUser, "Software\\Wine") || RegistryKeyExists(HkeyLocalMachine, "Software\\Wine"); } catch(Exception) { }
+            try { wine |= !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINEPREFIX")) || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINELOADER")); } catch(Exception) { }
+            onWine = wine;
+            return wine;
         }
     }
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern nint GetModuleHandleW(string name);
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Ansi, ExactSpelling = true)]
     private static extern nint GetProcAddress(nint module, string name);
+    private static readonly nint HkeyCurrentUser = unchecked((nint)(int)0x80000001), HkeyLocalMachine = unchecked((nint)(int)0x80000002);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int RegOpenKeyExW(nint key, string subKey, uint options, uint desired, out nint result);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")]
+    private static extern int RegCloseKey(nint key);
+    private static bool RegistryKeyExists(nint root, string path) {
+        if(RegOpenKeyExW(root, path, 0, 0x20019 /* KEY_READ */, out var key) != 0) return false;
+        RegCloseKey(key);
+        return true;
+    }
     private MixingSampleProvider? soundMixer;
     private bool soundBroken;
     private const int SoundRate = 44100;
@@ -141,45 +153,6 @@ public sealed partial class Plugin {
                 Log.Warning($"[sound] couldn't look for the game's output ({ex.Message}) - using the default device from now on");
             } finally { soundDeviceChecking = false; }
         });
-    }
-
-    /// <summary>The output device the game is playing on: one where this process (the game - we're in it) has sound going.
-    /// Ours counts too, on the device we play on - so another device with sound of this process going is where the game
-    /// went; none: where we are already (or, nothing open yet, the Windows default). Its id, or empty: the default.</summary>
-    private static string FindGameSoundDevice(string ours) {
-        var pid = (uint)Environment.ProcessId;
-        using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
-        string? found = null;
-        var oursActive = false;
-        var failed = false;
-        foreach(var device in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active)) {
-            // (none of these objects is ever left to the garbage collector's clean-up: where the audio lacks a piece -
-            // Wine - that clean-up throws, on its own thread, and that takes the whole game down. Let go of here, caught)
-            GC.SuppressFinalize(device);
-            NAudio.CoreAudioApi.AudioSessionManager? manager = null;
-            try {
-                manager = device.AudioSessionManager;
-                GC.SuppressFinalize(manager);
-                manager.RefreshSessions();
-                var sessions = manager.Sessions;
-                var playing = false;
-                for(var i = 0; i < sessions.Count && !playing; i++) {
-                    var session = sessions[i];
-                    GC.SuppressFinalize(session);
-                    try { playing = session.GetProcessID == pid && session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive; }
-                    finally { try { session.Dispose(); } catch(Exception) { } }
-                }
-                if(!playing) continue;
-                if(device.ID == ours) oursActive = true;
-                else found ??= device.ID;
-            } catch(Exception) { failed = true; }
-            finally {
-                try { manager?.Dispose(); } catch(Exception) { }
-                try { device.Dispose(); } catch(Exception) { }
-            }
-        }
-        if(failed && found == null && !oursActive) throw new InvalidOperationException("the audio sessions couldn't be read");
-        return found ?? (oursActive ? ours : string.Empty);
     }
 
     private void EnsureSoundOut() {
