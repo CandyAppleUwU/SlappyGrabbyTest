@@ -17,6 +17,10 @@ public sealed partial class Plugin {
     private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice)> soundQueue = new();
     private IWavePlayer? soundOut;
     private volatile bool soundOutStopped;     // (the device changed or went away: opened again on the next sound)
+    private string soundDeviceId = string.Empty;          // (the device our sounds go to now - none: the plain output)
+    private volatile string soundDeviceWanted = string.Empty;   // (the device the game's sound is on, as last found)
+    private double soundDeviceCheckedAt = -10;
+    private volatile bool soundDeviceChecking;
     private MixingSampleProvider? soundMixer;
     private bool soundBroken;
     private const int SoundRate = 44100;
@@ -45,6 +49,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): what was asked for, started.</summary>
     private void UpdateSounds() {
         UpdateSoundReverb();
+        SoundDeviceWatch();
         while(soundQueue.TryDequeue(out var s)) {
             try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice); }
             catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
@@ -91,6 +96,56 @@ public sealed partial class Plugin {
         } catch(Exception) { return 1; }
     }
 
+    /// <summary>Every few seconds (off the game's thread): which output the game's own sound is on - our sounds go there
+    /// too. Moved since (the Windows default switched, or the game set to another device in Windows' per-app settings):
+    /// opened again there on the next sound.</summary>
+    private void SoundDeviceWatch() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(now - soundDeviceCheckedAt < 3 || soundDeviceChecking) return;
+        soundDeviceCheckedAt = now;
+        soundDeviceChecking = true;
+        var current = soundDeviceId;
+        System.Threading.Tasks.Task.Run(() => {
+            try {
+                var wanted = FindGameSoundDevice(current);
+                soundDeviceWanted = wanted;
+                if(soundOut != null && current.Length > 0 && wanted.Length > 0 && wanted != current) {
+                    if(LoggingOn) Log.Debug($"[sound] the game's sound moved to another device - following it");
+                    soundOutStopped = true;
+                }
+            } catch(Exception ex) {
+                if(LoggingOn) Log.Warning($"[sound] couldn't look for the game's output ({ex.Message})");
+            } finally { soundDeviceChecking = false; }
+        });
+    }
+
+    /// <summary>The output device the game is playing on: one where this process (the game - we're in it) has sound going.
+    /// Ours counts too, on the device we play on - so another device with sound of this process going is where the game
+    /// went; none: where we are already (or, nothing open yet, the Windows default). Its id, or empty: the default.</summary>
+    private static string FindGameSoundDevice(string ours) {
+        var pid = (uint)Environment.ProcessId;
+        using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+        string? found = null;
+        var oursActive = false;
+        foreach(var device in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active)) {
+            try {
+                var manager = device.AudioSessionManager;
+                manager.RefreshSessions();
+                var sessions = manager.Sessions;
+                var playing = false;
+                for(var i = 0; i < sessions.Count && !playing; i++) {
+                    var session = sessions[i];
+                    playing = session.GetProcessID == pid && session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive;
+                }
+                if(!playing) continue;
+                if(device.ID == ours) oursActive = true;
+                else found ??= device.ID;
+            } catch(Exception) { }
+            finally { device.Dispose(); }
+        }
+        return found ?? (oursActive ? ours : string.Empty);
+    }
+
     private void EnsureSoundOut() {
         if(soundOut != null && !soundOutStopped) return;
         if(soundOut != null) StopSounds();
@@ -101,9 +156,16 @@ public sealed partial class Plugin {
         soundMixer.AddMixerInput(soundReverb);
         // (the low-delay way: one shared stream on the default device, ~30 ms - the old output lagged a tenth of a second
         // behind the hit. Mixed at the device's own rate, so Windows needn't convert it. Can't be opened: the old way)
+        // (on the device the game's sound is on - found every few seconds; not found yet: the Windows default)
         try {
             using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
-            var device = devices.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+            NAudio.CoreAudioApi.MMDevice? device = null;
+            var wanted = soundDeviceWanted;
+            if(wanted.Length > 0) {
+                try { device = devices.GetDevice(wanted); if(device.State != NAudio.CoreAudioApi.DeviceState.Active) device = null; } catch(Exception) { device = null; }
+            }
+            device ??= devices.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+            soundDeviceId = device.ID;
             var rate = device.AudioClient.MixFormat.SampleRate;
             ISampleProvider feed = soundMixer;
             if(rate > 0 && rate != SoundRate) feed = new WdlResamplingSampleProvider(feed, rate);
@@ -116,6 +178,7 @@ public sealed partial class Plugin {
         } catch(Exception ex) {
             if(LoggingOn) Log.Warning($"[sound] low-delay output couldn't open ({ex.Message}) - the plain one used");
         }
+        soundDeviceId = string.Empty;
         var plain = new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 };
         plain.Init(soundMixer);
         plain.Play();
