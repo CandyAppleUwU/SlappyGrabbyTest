@@ -86,7 +86,7 @@ public sealed partial class Plugin {
     private void DpsWindowFollow(nint self) {
         var inIt = false;
         foreach(var (from, on, _, _) in dpsNow) if(from == self || on == self) { inIt = true; break; }
-        if(inIt && !dpsWindowWasIn) dpsWindow.IsOpen = true;
+        if(inIt && !dpsWindowWasIn && config.DpsAutoOpen) dpsWindow.IsOpen = true;
         dpsWindowWasIn = inIt;
     }
 }

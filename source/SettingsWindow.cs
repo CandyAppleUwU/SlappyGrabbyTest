@@ -1384,6 +1384,9 @@ public sealed partial class Plugin {
                 draw.AddText(barAt + new Vector2(10 * Scale, (barHeight - wordSize.Y) / 2), ImGui.GetColorU32(hovered ? White : Soft), word);
                 IconText(draw, barAt + new Vector2(10 * Scale + wordSize.X + 10 * Scale, barHeight / 2), open ? FontAwesomeIcon.CaretDown : FontAwesomeIcon.CaretRight, hovered ? White : Soft, 0.8f);
                 if(pressed) { config.DpsSettingsOpen = !open; changed = true; }
+                // (at the bar's right: whether a DPS starting brings this window up)
+                changed |= DpsSwitch("dpsautoopen", "Auto open", ref config.DpsAutoOpen, new Vector2(left + width, barAt.Y + (barHeight - 18 * Scale) / 2));
+                Tip("Open this window when a DPS starts");
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;   // (folded: just its name)
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while

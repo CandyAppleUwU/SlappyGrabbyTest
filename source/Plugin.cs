@@ -252,6 +252,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool MouthDefaults2;
     public bool DpsSectionOpen = true;
     public bool DpsSettingsOpen = true;         // (the DPS window's settings: unfolded)
+    public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)

@@ -272,7 +272,7 @@ public sealed partial class Plugin {
         if(who == (Objects.LocalPlayer?.Address ?? 0)) what = $"your own in your {DpsNames[which]}";
         Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
-        dpsWindow.IsOpen = true;
+        if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
     }
 
     /// <summary>A DPS you started (yours into theirs, or theirs into yours as you asked).</summary>
