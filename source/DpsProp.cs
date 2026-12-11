@@ -59,6 +59,17 @@ public sealed partial class Plugin {
     private static Vector3 DpsPropOffsetWorld(Vector3 by, Quaternion turn) =>
         Vector3.Transform(new Vector3(-by.X, by.Y, by.Z), turn);   // (the game's x is left: right is -x)
 
+    /// <summary>Your head's directions in the world: the body's, turned as the head's turned from how it rests (looking
+    /// left, up, tilted) - the body's alone if the head can't be read.</summary>
+    private unsafe Quaternion DpsPropHeadFrame(nint actor, Quaternion bodyTurn) {
+        var pose = Pose(actor, out _);
+        if(pose == null) return bodyTurn;
+        var head = BoneIndex(HandBody(actor), pose, "j_kao");
+        if(head < 0 || !Read(pose, head, out _, out var headTurn) || !ReferenceModelTurn(pose, head, out var rest)) return bodyTurn;
+        var lean = Quaternion.Normalize(headTurn * Quaternion.Inverse(rest));
+        return float.IsFinite(lean.W) ? Quaternion.Normalize(bodyTurn * lean) : bodyTurn;
+    }
+
     /// <summary>The prop put where it stands, as it comes, for the spot picked.</summary>
     internal void DpsPropPlaceFor(int hole) {
         dpsPropHole = hole;
@@ -155,14 +166,16 @@ public sealed partial class Plugin {
             dpsPropAutoAt = now;
             var depth = DpsPropAutoDepth(dt, size, out into);
             if(into >= 0 && MyHole(into) is { Set: true } h && DpsHoleWorld(self.Address, into, h, out var opening, out var way)) {
-                opening += DpsPropOffsetWorld(DpsPropOffsetUsed(into), turn);   // (this spot's own offset for the prop)
+                // (the mouth: everything in the head's own directions - turned with the head, not just the body)
+                var frame = into == 2 ? DpsPropHeadFrame(self.Address, turn) : turn;
+                opening += DpsPropOffsetWorld(DpsPropOffsetUsed(into), frame);   // (this spot's own offset for the prop)
                 // (the way it comes: straight on along the way in - the mouth: from in front of the face, as someone's would)
-                way = into == 2 ? SafeNormal(-Vector3.Transform(Vector3.UnitZ, turn), Vector3.UnitZ) : SafeNormal(way, Vector3.UnitZ);
+                way = into == 2 ? SafeNormal(-Vector3.Transform(Vector3.UnitZ, frame), Vector3.UnitZ) : SafeNormal(way, Vector3.UnitZ);
                 // (tilted and turned as set for this spot - in your body's own directions)
                 var angles = DpsPropAnglesUsed(into) * deg;
-                var bodyUp = Vector3.Transform(Vector3.UnitY, turn);
-                var bodyFront = Vector3.Transform(Vector3.UnitZ, turn);
-                var bodyLeft = Vector3.Transform(Vector3.UnitX, turn);
+                var bodyUp = Vector3.Transform(Vector3.UnitY, frame);
+                var bodyFront = Vector3.Transform(Vector3.UnitZ, frame);
+                var bodyLeft = Vector3.Transform(Vector3.UnitX, frame);
                 way = SafeNormal(Vector3.Transform(way, Quaternion.CreateFromAxisAngle(bodyUp, angles.Y) * Quaternion.CreateFromAxisAngle(bodyLeft, angles.X)), way);
                 // (laid along it the same way round every time, whichever way you face: its top toward your head - coming
                 // up from below, toward your front (the pussy) or your back (the butthole) - then rolled as set)
