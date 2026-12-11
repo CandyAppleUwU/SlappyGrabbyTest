@@ -241,6 +241,17 @@ public sealed partial class Plugin {
         ImGui.End();
     }
 
+    /// <summary>Your lips on someone now (held, locked, or the short kiss): whom.</summary>
+    internal bool KissingNow(out nint whom) {
+        whom = kissMine?.Actor ?? kissTimedOn;
+        return whom != 0;
+    }
+
+    /// <summary>The main window's x on the kiss: it's over.</summary>
+    internal void EndKissFromUi() {
+        kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0;
+    }
+
     /// <summary>Every frame (UI): who kisses whom where - you, and your pairs.</summary>
     private void UpdateKiss() {
         DrawKissWindow();

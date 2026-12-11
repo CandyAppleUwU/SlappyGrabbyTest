@@ -21,6 +21,24 @@ public sealed partial class Plugin {
     private volatile string soundDeviceWanted = string.Empty;   // (the device the game's sound is on, as last found)
     private double soundDeviceCheckedAt = -10;
     private volatile bool soundDeviceChecking;
+    private volatile bool soundDeviceWatchOff;   // (looking for the game's device: off - Wine, or it failed once)
+
+    private static bool? onWine;
+    /// <summary>Running under Wine / Proton (Linux, the Steam Deck): its ntdll has wine_get_version.</summary>
+    private static bool RunningOnWine {
+        get {
+            if(onWine is { } known) return known;
+            try {
+                var ntdll = GetModuleHandleW("ntdll.dll");
+                onWine = ntdll != 0 && GetProcAddress(ntdll, "wine_get_version") != 0;
+            } catch(Exception) { onWine = false; }
+            return onWine.Value;
+        }
+    }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern nint GetModuleHandleW(string name);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Ansi, ExactSpelling = true)]
+    private static extern nint GetProcAddress(nint module, string name);
     private MixingSampleProvider? soundMixer;
     private bool soundBroken;
     private const int SoundRate = 44100;
@@ -100,6 +118,9 @@ public sealed partial class Plugin {
     /// too. Moved since (the Windows default switched, or the game set to another device in Windows' per-app settings):
     /// opened again there on the next sound.</summary>
     private void SoundDeviceWatch() {
+        if(soundDeviceWatchOff) return;
+        // (Wine / Proton: its audio lacks what's needed to look - and Linux's own sound moves us with the game anyway)
+        if(RunningOnWine) { soundDeviceWatchOff = true; return; }
         var now = clock.Elapsed.TotalSeconds;
         if(now - soundDeviceCheckedAt < 3 || soundDeviceChecking) return;
         soundDeviceCheckedAt = now;
@@ -114,7 +135,10 @@ public sealed partial class Plugin {
                     soundOutStopped = true;
                 }
             } catch(Exception ex) {
-                if(LoggingOn) Log.Warning($"[sound] couldn't look for the game's output ({ex.Message})");
+                // (once is enough: not looked for again this session - the default device it is)
+                soundDeviceWatchOff = true;
+                soundDeviceWanted = string.Empty;
+                Log.Warning($"[sound] couldn't look for the game's output ({ex.Message}) - using the default device from now on");
             } finally { soundDeviceChecking = false; }
         });
     }
@@ -127,22 +151,34 @@ public sealed partial class Plugin {
         using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
         string? found = null;
         var oursActive = false;
+        var failed = false;
         foreach(var device in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active)) {
+            // (none of these objects is ever left to the garbage collector's clean-up: where the audio lacks a piece -
+            // Wine - that clean-up throws, on its own thread, and that takes the whole game down. Let go of here, caught)
+            GC.SuppressFinalize(device);
+            NAudio.CoreAudioApi.AudioSessionManager? manager = null;
             try {
-                var manager = device.AudioSessionManager;
+                manager = device.AudioSessionManager;
+                GC.SuppressFinalize(manager);
                 manager.RefreshSessions();
                 var sessions = manager.Sessions;
                 var playing = false;
                 for(var i = 0; i < sessions.Count && !playing; i++) {
                     var session = sessions[i];
-                    playing = session.GetProcessID == pid && session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive;
+                    GC.SuppressFinalize(session);
+                    try { playing = session.GetProcessID == pid && session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive; }
+                    finally { try { session.Dispose(); } catch(Exception) { } }
                 }
                 if(!playing) continue;
                 if(device.ID == ours) oursActive = true;
                 else found ??= device.ID;
-            } catch(Exception) { }
-            finally { device.Dispose(); }
+            } catch(Exception) { failed = true; }
+            finally {
+                try { manager?.Dispose(); } catch(Exception) { }
+                try { device.Dispose(); } catch(Exception) { }
+            }
         }
+        if(failed && found == null && !oursActive) throw new InvalidOperationException("the audio sessions couldn't be read");
         return found ?? (oursActive ? ours : string.Empty);
     }
 

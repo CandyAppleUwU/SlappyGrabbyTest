@@ -619,6 +619,22 @@ public sealed partial class Plugin {
         spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
     }
 
+    /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the
+    /// test toy put away or down to the other hand.</summary>
+    internal void EndHandFromUi(int side) {
+        if(side is < 0 or > 1 || hands[side] is not { } hold) return;
+        var me = SelfActor()?.Address ?? 0;
+        var which = side == 0 ? DpsLeftHand : DpsRightHand;
+        foreach(var (from, on, w, _) in dpsNow) if(on == me && w == which) DpsEnd(from, on, w);
+        if(hold.Actor == dpsPropHandActor && dpsPropHandActor != 0) {
+            if(config.DpsToyHole == DpsPropBothHands) config.DpsToyHole = side == 0 ? DpsPropRightHand : DpsPropLeftHand;
+            else dpsPropOn = false;
+        }
+        parkedHands[side] = null;
+        hold.Releasing = true;
+        LetPartGo(hold);
+    }
+
     internal void TestRelease() {
         foreach(var hold in hands) {
             if(hold is not { Test: true }) continue;

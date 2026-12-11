@@ -181,12 +181,15 @@ public sealed partial class Plugin {
                 nowRight = CardInsetLeft + layout - CardInset * 2 - stopWidth - 12 * Scale;
                 var anything = false;
                 anything |= NowHands();
-                foreach(var c in plugin.carries) { NowRow(FontAwesomeIcon.PeopleCarry, "Carrying", c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target), null); anything = true; }
-                foreach(var l in plugin.leashLines) { NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null); anything = true; }
-                if(plugin.leashLines.Count == 0 && plugin.leashCarry) { NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null); anything = true; }
-                if(plugin.fightOn) { NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null); anything = true; }
-                if(plugin.phoneUp) { NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null); anything = true; }
-                if((config.DangleParts & LooseAll) != 0) { NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null); anything = true; }
+                // (each with its x: that one over)
+                if(plugin.KissingNow(out var kissed)) { if(NowRow(FontAwesomeIcon.Kiss, "Kiss", plugin.NameOf(kissed), null, "kissnow")) plugin.EndKissFromUi(); anything = true; }
+                if(plugin.hugOn != 0) { if(NowRow(FontAwesomeIcon.Heart, "Hug", plugin.NameOf(plugin.hugOn), null, "hugnow")) plugin.HugRelease(); anything = true; }
+                foreach(var c in plugin.carries.ToArray()) { if(NowRow(FontAwesomeIcon.PeopleCarry, "Carrying", c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target), null, $"carry{c.Target:X}")) plugin.CarryStopOne(c, string.Empty); anything = true; }
+                foreach(var l in plugin.leashLines.ToArray()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.UnclipLeash(l.Actor); anything = true; }
+                if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
+                if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
+                if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
+                if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
                 if(!anything) {
                     ImGui.TextColored(Muted, "Nothing going on.");
                     if(!narrow) ImGui.TextColored(Muted, "Target someone and pick something below.");
@@ -618,7 +621,8 @@ public sealed partial class Plugin {
                 var zone = ZoneDef.All[h.Zone];
                 var who = plugin.NameOf(h.Actor);
                 var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {zone.Name.ToLowerInvariant()}";
-                NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null);
+                if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
+                    plugin.EndHandFromUi(h.Side);
             }
             return any;
         }
