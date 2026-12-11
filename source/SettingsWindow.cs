@@ -655,6 +655,11 @@ public sealed partial class Plugin {
                 (int, Action<int>)? pick = switchable ? (which, hole => plugin.SwitchDps(from, on, which, hole)) : null;
                 if(NowRow(giving ? FontAwesomeIcon.ArrowRight : FontAwesomeIcon.ArrowLeft, giving ? "Giving" : "Receiving", what, deep, $"dps{from}{on}{which}", pick)) plugin.DpsEnd(from, on, which);
             }
+            // (the test prop: where it's going in, and how deep - its x puts it away)
+            if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt) {
+                any = true;
+                if(NowRow(FontAwesomeIcon.ArrowLeft, "Test prop", $"in your {DpsNames[propAt]}", plugin.dpsPropDeep, "dpsprop")) plugin.dpsPropOn = false;
+            }
             return any;
         }
 

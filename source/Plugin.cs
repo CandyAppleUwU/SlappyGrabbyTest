@@ -270,6 +270,8 @@ public sealed class Settings : IPluginConfiguration {
     public float BjGagVolume = 1f;              // ...and the gags this loud
     public float BellyDepthFrom = 0.02f;        // DPS belly: starts to swell with this much of the shaft in (m)...
     public float BellyDepthTo = 0.15f;          // ...and is all the way out with this much
+    public bool DpsDefaults4;                   // (the spots and the test prop's places as they now come: put in once)
+    public float[]? DpsPropOffsets;              // the DPS test prop: each spot's own offset - pussy, butthole, mouth x (right, up, forward m; tilt, turn, roll deg)
     public float[] JiggleStrength = { 1f, 1f, 1f, 3f };      // ...and how strong (1: as it comes)
     public bool DpsShowSpots = true;            // your spots shown on you - while their settings are open in the DPS tab
     public DpsHole[]? DpsHoles;                 // your three spots: pussy, butthole, mouth (Dps.cs)
@@ -425,6 +427,13 @@ public sealed partial class Plugin : IDalamudPlugin {
                 if(spots[1] is { } b && MathF.Abs(b.MidAlong - 0.05f) < 0.001f && MathF.Abs(b.Mid.Z - 0.031f) < 0.0005f && b.StartBy == default) spots[1] = DpsDefault(1);
             }
             config.DpsDefaults3 = true;
+        }
+        // (the spots as they now come - and the test prop's offsets back to 0: where it sat is now where it comes - once)
+        if(!config.DpsDefaults4) {
+            config.DpsHoles = new DpsHole[] { DpsDefault(0), DpsDefault(1), DpsDefault(2) };
+            config.DpsPropOffsets = null;
+            config.DpsDefaults4 = true;
+            config.DpsStartNudge = true;
         }
         if(!config.DpsStartNudge) {
             if(config.DpsHoles != null) foreach(var h in config.DpsHoles) if(h != null) { h.Tilt = 0; h.Turn = 0; }

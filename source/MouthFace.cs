@@ -98,9 +98,10 @@ public sealed partial class Plugin {
     private void UpdateMouthSounds() {
         var now = clock.Elapsed.TotalSeconds;
         while(mouthStrokes.TryDequeue(out var s)) {
-            MoanImpact(s.From, s.Speed);
+            var prop = s.From != 0 && s.From == dpsPropActor;   // (the test prop: no moans from it, not counted)
+            if(!prop) MoanImpact(s.From, s.Speed);
             FaceImpact(s.On, s.Speed * 0.7f);
-            if(SelfActor() is { } counting) {   // (sucks: given - your mouth; received - into theirs)
+            if(!prop && SelfActor() is { } counting) {   // (sucks: given - your mouth; received - into theirs)
                 if(s.On == counting.Address) { config.StatSucksGiven++; statsUnsaved = true; }
                 if(s.From == counting.Address) { config.StatSucksTaken++; statsUnsaved = true; }
             }

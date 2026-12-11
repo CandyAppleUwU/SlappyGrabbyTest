@@ -265,7 +265,7 @@ public sealed partial class Plugin {
             // (your hands' strokes - each its own dropdown, green while that hand's going)
             changed |= plugin.HandDpsSettings(config, Scale);
             // (lit while they're in use: something in your pussy or butthole - or yours in someone's)
-            var takingLow = plugin.ReceivingIn(0) || plugin.ReceivingIn(1);
+            var takingLow = TakingIn(0) || TakingIn(1);
             var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
             var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);   // (yours in a hand - someone's, or your own)
             if(LitHeader("Plap Impact Sounds###dpssound", takingLow)) {
@@ -346,7 +346,7 @@ public sealed partial class Plugin {
                 ImGui.Unindent();
             }
             // (the mouth's own: lit while something's in yours)
-            var mouthBusy = plugin.ReceivingMouth();
+            var mouthBusy = TakingIn(2);
             if(mouthBusy) {
                 ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
                 ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
@@ -440,7 +440,7 @@ public sealed partial class Plugin {
         /// <summary>A spot's own dropdown: whether it opens round it, and how much - lit while something's in it.</summary>
         private bool HoleHeader(string label, int which, ref bool opens, ref float strength) {
             var changed = false;
-            var busy = plugin.ReceivingIn(which);
+            var busy = TakingIn(which);
             if(busy) {
                 ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
                 ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
@@ -485,7 +485,7 @@ public sealed partial class Plugin {
             foreach(var i in DpsOrder) {
                 var name = char.ToUpperInvariant(DpsNames[i][0]) + DpsNames[i][1..];
                 if(collapse) ImGui.SetNextItemOpen(false);   // (closed whenever the window's opened)
-                var lit = plugin.ReceivingIn(i);   // (yours in use: lit)
+                var lit = TakingIn(i);   // (yours in use: lit)
                 if(lit) {
                     ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
                     ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
@@ -596,6 +596,11 @@ public sealed partial class Plugin {
             if(remove >= 0) plugin.dpsPose.RemoveAt(remove);
         }
 
+        /// <summary>One of your spots in use: something of a pair's in it - or the test prop at it.</summary>
+        private bool TakingIn(int which) => plugin.ReceivingIn(which) || (plugin.dpsPropOn && plugin.dpsPropShown == which);
+
+        private int propEditSpot;   // (whose offset the test prop's sliders show)
+
         /// <summary>The test prop: shown or not, and where it stands.</summary>
         private bool DpsProp(Settings config) {
             var changed = false;
@@ -603,25 +608,41 @@ public sealed partial class Plugin {
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Test prop");
             ImGui.Separator();
             ImGui.Checkbox("Show the prop##dpsprop", ref plugin.dpsPropOn);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A shaft of its own in front of you, on your screen only - moved with the sliders, bent into the spot picked.");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pink shaft of its own, on your screen only, going in and out by itself - you react to it as to a pair's.");
             ImGui.SameLine(0, 16 * Scale);
-            ImGui.SetNextItemWidth(140 * Scale);
+            ImGui.SetNextItemWidth(160 * Scale);
             var into = plugin.dpsPropHole;
-            if(ImGui.BeginCombo("Into##dpsprop", into is >= 0 and <= 2 ? DpsNames[into] : "nothing (straight)")) {
-                if(ImGui.Selectable("nothing (straight)", into < 0)) plugin.dpsPropHole = -1;
-                // (a spot picked: the prop put where it stands for it, as it comes)
-                for(var i = 0; i < 3; i++) if(ImGui.Selectable(DpsNames[i], into == i)) plugin.DpsPropPlaceFor(i);
+            const string none = "each spot in turn";
+            if(ImGui.BeginCombo("Into##dpsprop", into is >= 0 and <= 2 ? DpsNames[into] : none)) {
+                if(ImGui.Selectable(none, into < 0)) plugin.dpsPropHole = -1;
+                for(var i = 0; i < 3; i++) if(ImGui.Selectable(DpsNames[i], into == i)) plugin.dpsPropHole = i;
                 ImGui.EndCombo();
             }
             if(!plugin.dpsPropOn) return changed;
-            var width = 220 * Scale;
-            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("In front / behind (m)##dpsprop", ref plugin.DpsPropFar, -1.2f, 1.2f, "%.3f");
-            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Height (m)##dpsprop", ref plugin.DpsPropHigh, 0f, 2.2f, "%.3f");
-            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Left / right (m)##dpsprop", ref plugin.DpsPropSide, -0.6f, 0.6f, "%.3f");
-            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Tilt (deg)##dpsprop", ref plugin.DpsPropTilt, -90f, 90f, "%.0f");
-            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Turn (deg)##dpsprop", ref plugin.DpsPropTurn, -180f, 180f, "%.0f");
-            ImGui.SetNextItemWidth(width); ImGui.SliderFloat("Size##dpsprop", ref plugin.DpsPropSize, 0.5f, 2.5f, "%.2f");
-            ImGui.TextDisabled("Ctrl + click a slider to type a number.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            ImGui.SliderFloat("Strokes a minute##dpsprop", ref plugin.DpsPropAutoSpeed, 5f, 150f, "%.0f");
+            ImGui.SetNextItemWidth(220 * Scale);
+            ImGui.SliderFloat("Scale##dpsprop", ref plugin.DpsPropSize, 0.5f, 2f, "%.2f");
+            // (each spot's own offset for it: the one it's going into now - or the one picked here)
+            var spot = plugin.dpsPropHole is >= 0 and <= 2 ? plugin.dpsPropHole : plugin.dpsPropInto >= 0 ? plugin.dpsPropInto : plugin.dpsPropShown >= 0 ? plugin.dpsPropShown : propEditSpot;
+            if(spot is >= 0 and <= 2) propEditSpot = spot;
+            ImGui.Spacing();
+            ImGui.TextUnformatted($"Offset for the {DpsNames[propEditSpot].ToLowerInvariant()}");
+            if(plugin.dpsPropHole < 0) {
+                ImGui.SameLine();
+                ImGui.TextDisabled("(the spot it's in now)");
+            }
+            var by = plugin.DpsPropOffset(propEditSpot) * 100f;
+            var angles = plugin.DpsPropAngles(propEditSpot);
+            var moved = false;
+            ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Left / right##dpspropx", ref by.X, -15f, 15f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Down / up##dpspropy", ref by.Y, -15f, 15f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Back / forward##dpspropz", ref by.Z, -15f, 15f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Tilt##dpsproptilt", ref angles.X, -60f, 60f, "%.0f deg");
+            ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Turn##dpspropturn", ref angles.Y, -60f, 60f, "%.0f deg");
+            ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Roll##dpsproproll", ref angles.Z, -180f, 180f, "%.0f deg");
+            if(ImGui.Button("Reset##dpspropoffset")) { by = Vector3.Zero; angles = Vector3.Zero; moved = true; }
+            if(moved) { plugin.SetDpsPropOffset(propEditSpot, by / 100f, angles); changed = true; }
             return changed;
         }
 

@@ -190,7 +190,7 @@ public sealed partial class Plugin {
             if(jiggleThrusts.Count > 32) jiggleThrusts.Clear();
             jiggleThrusts[(from, on)] = t = new JiggleThrust();
         }
-        JiggleRunOf(from, now).Taken = false;
+        if(from != dpsPropActor || from == 0) JiggleRunOf(from, now).Taken = false;
         var taken = JiggleRunOf(on, now);
         taken.Taken = true;
         // (how deep: as much of the shaft as is past the opening, against how far in the way in goes - all of it in from
@@ -211,14 +211,15 @@ public sealed partial class Plugin {
             if(which != 2 && weight > 0.5f && deepest < length * 0.75f && t.Top - deepest > 0.015f && t.Fastest > 0.05f && now - t.LastImpact > 0.12) {
                 t.LastImpact = now;
                 var way = thrust.LengthSquared() > 1e-8f ? Vector3.Normalize(thrust) : Vector3.UnitZ;
+                // (the test prop giving: only the one taken reacts - and it's not counted)
+                var prop = from == dpsPropActor && from != 0;
                 JiggleImpact(on, true, way, t.Fastest);
-                JiggleImpact(from, false, way, t.Fastest);
+                if(!prop) JiggleImpact(from, false, way, t.Fastest);
                 ReactImpact(on, taken, true, way, t.Fastest);
-                if(jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
+                if(!prop && jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
                 PlayPlap(on, holeAt, t.Fastest);
                 MoanImpact(on, t.Fastest);
-                CountImpact(from, on);
-                MoanImpact(from, t.Fastest);
+                if(!prop) { CountImpact(from, on); MoanImpact(from, t.Fastest); }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");
             }
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)
@@ -285,7 +286,7 @@ public sealed partial class Plugin {
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
-        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0) jiggleThrusts.Clear();
+        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
         if(jiggleWritten.Count > 512) jiggleWritten.Clear();
     }
 
