@@ -129,7 +129,8 @@ public sealed partial class Plugin {
         Vector3 bestAt = default, bestNormal = default;
         void Look(int index) {
             var v = cloud.Vertices[index];
-            if(self && v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return;   // (your own shaft - and the hand on it, right in the way: not where it lands)
+            if(v.Kind is ZoneKind.Penis or ZoneKind.Balls) return;   // (no one's shaft: it never sticks there - it slides off, on by)
+            if(self && v.Kind is ZoneKind.Hand) return;   // (your own hand on it, right in the way: not where it lands)
             if(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail) return;   // (hair, ears, tails: it passes them by - skin only)
             if(!SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
             var d = Apart(p, out _);
