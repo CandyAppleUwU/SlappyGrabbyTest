@@ -549,127 +549,140 @@ public sealed partial class Plugin {
         var busy = t < ClimaxLength || otherClimaxes.Count > 0 || shotsDue.Count > 0 || Array.Exists(shotPieces, p => p.Stage is not (0 or 6)) || Array.Exists(cumStrands, x => x.On);
         if(!busy) { cumShotUntil = 0; return; }
         if(!Root(me, out var standFrom, out _, out _)) return;
-        DrawStrands(me, now, standFrom, tipKnownNow, tipNow, tipDirNow);
-        for(var s = 0; s < CumShotSlots.Length; s++) {
-            if(!LiveSlotUsed(s)) continue;
-            WantLeashActor(me, CumShotSlots[s], CumShotLook);
-            var actor = LeashActorOf(me, CumShotSlots[s]);
-            if(actor == 0) continue;
-            var pose = MinionPose(actor, out var skeleton);
-            if(pose == null || skeleton == null) continue;
-            var ready = StandInChecked(me, CumShotSlots[s]);
-            if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-                if(shown->IsVisible != ready) shown->IsVisible = ready;
-                var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-                var fade = Math.Clamp(config.DripSolid, 0.05f, 1f);
-                if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-            }
-            PlaceStandIn(actor, skeleton, standFrom, 2f);
-            var root = skeleton->Transform;
-            var standAt = (Vector3)root.Position;
-            var toModel = Quaternion.Inverse(root.Rotation);
-            var standScale = MathF.Max(root.Scale.Y, 0.01f);
-            for(var k = 0; k < ShotPerStandIn; k++) {
-                var p = shotPieces[s * ShotPerStandIn + k];
-                Vector3 centre, stretch;
-                Quaternion turn;
-                switch(p.Stage) {
-                    case 1: {
-                        var w = p.Size;
-                        var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                        var gap = behind != null ? behind.At - p.At : Vector3.Zero;
-                        if(behind is { Stage: 1 } && behind.Strand == p.Strand && gap.Length() is > 0.002f and < 0.3f) {
-                            // (a strand's piece: reaching back to the one behind it - the strand one unbroken rope, as long as
-                            // the two are; thick and thin by each piece's own size)
-                            var half = gap.Length() / 2f;
-                            turn = FromTo(Vector3.UnitY, gap / (half * 2f));
-                            stretch = new Vector3(w, (half + 0.004f * w) / 0.005f, w);
-                            centre = p.At + gap / 2f;
-                        } else {
-                            // (a loose drop, or a strand's last: long along the way it goes)
-                            var fast = p.Speed.Length();
-                            turn = FromTo(Vector3.UnitY, SafeNormal(p.Speed, Vector3.UnitY));
-                            stretch = new Vector3(w, w * (1f + (p.Stretch - 1f) * Math.Clamp(fast / 3f, 0.3f, 1f)), w);
-                            centre = p.At;
-                        }
-                        break;
-                    }
-                    case 2:
-                    case 3: {
-                        // (on the floor: spread out flat - soaking away after, down into it and smaller)
-                        var gone = p.Stage == 3 ? Math.Min(1f, (float)(now - p.Since) / 2.2f) : 0f;
-                        var grow = p.Stage == 2 ? Math.Min(1f, 0.3f + (float)(now - p.Since) / 0.35f) : 1f - 0.65f * gone;
-                        var flat = p.Size * 0.1f * (1f - gone * 0.8f);
-                        var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                        var gap = behind != null ? behind.At - p.At : Vector3.Zero;
-                        gap.Y = 0;
-                        if((behind is { Stage: 2 or 3 } || behind is { Stage: 6, WasStage: 2 }) && behind.Strand == p.Strand && p.Strand >= 0 && gap.Length() is > 0.002f and < 0.35f) {
-                            // (a strand's piece, the one behind it down too: a flat line on the floor to it - the strand lies
-                            // where it fell, one long uneven streak)
-                            var half = gap.Length() / 2f;
-                            var w = p.Size * 1.25f * grow;
-                            turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(gap.X, gap.Z));
-                            stretch = new Vector3(w, flat, (half + 0.004f * w) / 0.005f);
-                            centre = p.At + gap / 2f - Vector3.UnitY * (0.003f * gone);
-                        } else {
-                            // (a loose drop - or a strand's end: a splat, longer the way it was going)
-                            var w = p.Size * (p.Strand >= 0 ? 1.4f : 2.5f) * grow;
-                            turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z));
-                            stretch = new Vector3(w, flat, w * p.Streak);
-                            centre = p.At - Vector3.UnitY * (0.003f * gone);
-                        }
-                        break;
-                    }
-                    case 4:
-                    case 5: {
-                        // (on someone's skin: flat to it, along the way it was going - a strand's piece reaching to the one
-                        // behind it if that's stuck on them too: a line over the skin)
-                        var gone = p.Stage == 5 ? Math.Min(1f, (float)(now - p.Since) / 2f) : 0f;
-                        var grow = p.Stage == 4 ? Math.Min(1f, 0.4f + (float)(now - p.Since) / 0.25f) : 1f - 0.7f * gone;
-                        if(!ShotOnSkin(p, out var skinAt, out var skinNormal, out var bodyTurn)) { turn = Quaternion.Identity; stretch = new Vector3(0.0001f); centre = standFrom; break; }
-                        var flat = p.Size * 0.09f * (1f - 0.8f * gone);
-                        var w = p.Size * 1.35f * grow;
-                        var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                        Vector3 along;
-                        float length;
-                        // (off the skin: by its own thickness, and by how far a flat piece this wide sinks into a curved
-                        // surface at its edges - so it rests on the skin, not in it)
-                        var halfWide = 0.005f * w;
-                        var lift = 0.0012f + 0.005f * flat + halfWide * halfWide / (2f * 0.04f);
-                        if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.Strand == p.Strand && p.Strand >= 0 &&
-                           ShotOnSkin(behind, out var behindAt, out var behindNormal, out _) && Vector3.Distance(behindAt, skinAt) is > 0.002f and < 0.06f) {
-                            // (a line to the one behind: straight across, so lifted at its middle by how much the skin bulges
-                            // between the two - from how far apart their facings are)
-                            var gap = behindAt - skinAt;
-                            var bend = MathF.Acos(Math.Clamp(Vector3.Dot(skinNormal, behindNormal), -1f, 1f));
-                            var middleNormal = SafeNormal(skinNormal + behindNormal, skinNormal);
-                            along = gap - middleNormal * Vector3.Dot(gap, middleNormal);
-                            length = (gap.Length() / 2f + 0.003f * p.Size) / 0.005f;
-                            skinAt += gap / 2f + middleNormal * (gap.Length() * bend / 8f);
-                            skinNormal = middleNormal;
-                        } else {
-                            along = Vector3.Transform(p.OnLay, bodyTurn);
-                            length = p.Size * 1.3f * grow * p.Streak;
-                            // (a long splat sinks at its ends too)
-                            var halfLong = 0.005f * length;
-                            lift += halfLong * halfLong / (2f * 0.06f);
-                        }
-                        skinAt += skinNormal * lift;
-                        along = SafeNormal(along - skinNormal * Vector3.Dot(along, skinNormal), Vector3.Cross(skinNormal, Vector3.UnitX));
-                        // (its own axes: y out of the skin, z along it)
-                        var across = Vector3.Cross(skinNormal, along);
-                        turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, skinNormal.X, skinNormal.Y, skinNormal.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                        stretch = new Vector3(w, flat, length);
-                        centre = skinAt;
-                        break;
-                    }
-                    default:
-                        turn = Quaternion.Identity;
-                        stretch = new Vector3(0.0001f);
-                        centre = standFrom;
-                        break;
+        // onto the stand-ins: each one's cum on stand-ins of its own look (its owner's colour) - yours on yours, a pair's
+        // on theirs - 34 blobs and 6 strands to one
+        var groups = LiveLookGroups(me);
+        var usedSlots = new HashSet<nint>();
+        foreach(var (look, blobs, strands, mine) in groups) {
+            var need = Math.Max(Math.Max((blobs.Count + ShotPerStandIn - 1) / ShotPerStandIn, (strands.Count + StrandTubes - 1) / StrandTubes), mine ? 1 : 0);
+            var slots = LiveSlotsFor(look, mine, need);
+            for(var a = 0; a < slots.Count; a++) {
+                var slot = slots[a];
+                usedSlots.Add(slot);
+                WantLeashActor(me, slot, look);
+                var actor = LeashActorOf(me, slot);
+                if(actor == 0) continue;
+                var pose = MinionPose(actor, out var skeleton);
+                if(pose == null || skeleton == null) continue;
+                var ready = StandInChecked(me, slot);
+                if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
+                    if(shown->IsVisible != ready) shown->IsVisible = ready;
+                    var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
+                    var fade = CumSolidOf(look);
+                    if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
                 }
-                PutShotBone(pose, k, standAt, toModel, standScale, centre, turn, stretch);
+                PlaceStandIn(actor, skeleton, standFrom, 2f);
+                var root = skeleton->Transform;
+                var standAt = (Vector3)root.Position;
+                var toModel = Quaternion.Inverse(root.Rotation);
+                var standScale = MathF.Max(root.Scale.Y, 0.01f);
+                for(var k = 0; k < ShotPerStandIn; k++) {
+                    var i = a * ShotPerStandIn + k;
+                    if(i >= blobs.Count) { PutShotBone(pose, k, standAt, toModel, standScale, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+                    PieceBone(blobs[i], out var centre, out var turn, out var stretch);
+                    PutShotBone(pose, k, standAt, toModel, standScale, centre, turn, stretch);
+                }
+                DrawStrandTubes(me, pose, standAt, toModel, standScale, strands, a * StrandTubes, now, standFrom);
+            }
+        }
+        ReleaseLiveSlots(usedSlots);
+
+        void PieceBone(ShotPiece p, out Vector3 centre, out Quaternion turn, out Vector3 stretch) {
+            switch(p.Stage) {
+                case 1: {
+                    var w = p.Size;
+                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
+                    var gap = behind != null ? behind.At - p.At : Vector3.Zero;
+                    if(behind is { Stage: 1 } && behind.Strand == p.Strand && gap.Length() is > 0.002f and < 0.3f) {
+                        // (a strand's piece: reaching back to the one behind it - the strand one unbroken rope, as long as
+                        // the two are; thick and thin by each piece's own size)
+                        var half = gap.Length() / 2f;
+                        turn = FromTo(Vector3.UnitY, gap / (half * 2f));
+                        stretch = new Vector3(w, (half + 0.004f * w) / 0.005f, w);
+                        centre = p.At + gap / 2f;
+                    } else {
+                        // (a loose drop, or a strand's last: long along the way it goes)
+                        var fast = p.Speed.Length();
+                        turn = FromTo(Vector3.UnitY, SafeNormal(p.Speed, Vector3.UnitY));
+                        stretch = new Vector3(w, w * (1f + (p.Stretch - 1f) * Math.Clamp(fast / 3f, 0.3f, 1f)), w);
+                        centre = p.At;
+                    }
+                    break;
+                }
+                case 2:
+                case 3: {
+                    // (on the floor: spread out flat - soaking away after, down into it and smaller)
+                    var gone = p.Stage == 3 ? Math.Min(1f, (float)(now - p.Since) / 2.2f) : 0f;
+                    var grow = p.Stage == 2 ? Math.Min(1f, 0.3f + (float)(now - p.Since) / 0.35f) : 1f - 0.65f * gone;
+                    var flat = p.Size * 0.1f * (1f - gone * 0.8f);
+                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
+                    var gap = behind != null ? behind.At - p.At : Vector3.Zero;
+                    gap.Y = 0;
+                    if((behind is { Stage: 2 or 3 } || behind is { Stage: 6, WasStage: 2 }) && behind.Strand == p.Strand && p.Strand >= 0 && gap.Length() is > 0.002f and < 0.35f) {
+                        // (a strand's piece, the one behind it down too: a flat line on the floor to it - the strand lies
+                        // where it fell, one long uneven streak)
+                        var half = gap.Length() / 2f;
+                        var w = p.Size * 1.25f * grow;
+                        turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(gap.X, gap.Z));
+                        stretch = new Vector3(w, flat, (half + 0.004f * w) / 0.005f);
+                        centre = p.At + gap / 2f - Vector3.UnitY * (0.003f * gone);
+                    } else {
+                        // (a loose drop - or a strand's end: a splat, longer the way it was going)
+                        var w = p.Size * (p.Strand >= 0 ? 1.4f : 2.5f) * grow;
+                        turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z));
+                        stretch = new Vector3(w, flat, w * p.Streak);
+                        centre = p.At - Vector3.UnitY * (0.003f * gone);
+                    }
+                    break;
+                }
+                case 4:
+                case 5: {
+                    // (on someone's skin: flat to it, along the way it was going - a strand's piece reaching to the one
+                    // behind it if that's stuck on them too: a line over the skin)
+                    var gone = p.Stage == 5 ? Math.Min(1f, (float)(now - p.Since) / 2f) : 0f;
+                    var grow = p.Stage == 4 ? Math.Min(1f, 0.4f + (float)(now - p.Since) / 0.25f) : 1f - 0.7f * gone;
+                    if(!ShotOnSkin(p, out var skinAt, out var skinNormal, out var bodyTurn)) { turn = Quaternion.Identity; stretch = new Vector3(0.0001f); centre = standFrom; break; }
+                    var flat = p.Size * 0.09f * (1f - 0.8f * gone);
+                    var w = p.Size * 1.35f * grow;
+                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
+                    Vector3 along;
+                    float length;
+                    // (off the skin: by its own thickness, and by how far a flat piece this wide sinks into a curved
+                    // surface at its edges - so it rests on the skin, not in it)
+                    var halfWide = 0.005f * w;
+                    var lift = 0.0012f + 0.005f * flat + halfWide * halfWide / (2f * 0.04f);
+                    if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.Strand == p.Strand && p.Strand >= 0 &&
+                       ShotOnSkin(behind, out var behindAt, out var behindNormal, out _) && Vector3.Distance(behindAt, skinAt) is > 0.002f and < 0.06f) {
+                        // (a line to the one behind: straight across, so lifted at its middle by how much the skin bulges
+                        // between the two - from how far apart their facings are)
+                        var gap = behindAt - skinAt;
+                        var bend = MathF.Acos(Math.Clamp(Vector3.Dot(skinNormal, behindNormal), -1f, 1f));
+                        var middleNormal = SafeNormal(skinNormal + behindNormal, skinNormal);
+                        along = gap - middleNormal * Vector3.Dot(gap, middleNormal);
+                        length = (gap.Length() / 2f + 0.003f * p.Size) / 0.005f;
+                        skinAt += gap / 2f + middleNormal * (gap.Length() * bend / 8f);
+                        skinNormal = middleNormal;
+                    } else {
+                        along = Vector3.Transform(p.OnLay, bodyTurn);
+                        length = p.Size * 1.3f * grow * p.Streak;
+                        // (a long splat sinks at its ends too)
+                        var halfLong = 0.005f * length;
+                        lift += halfLong * halfLong / (2f * 0.06f);
+                    }
+                    skinAt += skinNormal * lift;
+                    along = SafeNormal(along - skinNormal * Vector3.Dot(along, skinNormal), Vector3.Cross(skinNormal, Vector3.UnitX));
+                    // (its own axes: y out of the skin, z along it)
+                    var across = Vector3.Cross(skinNormal, along);
+                    turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, skinNormal.X, skinNormal.Y, skinNormal.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                    stretch = new Vector3(w, flat, length);
+                    centre = skinAt;
+                    break;
+                }
+                default:
+                    turn = Quaternion.Identity;
+                    stretch = new Vector3(0.0001f);
+                    centre = standFrom;
+                    break;
             }
         }
     }

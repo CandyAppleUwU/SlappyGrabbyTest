@@ -18,6 +18,7 @@ public sealed partial class Plugin {
     private const uint KeptCloneOwner = uint.MaxValue;
 
     private sealed class KeptBlob {
+        public string? Look;                     // (whose look - their colour; none: yours)
         public bool OnSkin;
         public Vector3 Centre, Stretch;          // (on the floor: as it lies - for good)
         public Quaternion Turn = Quaternion.Identity;
@@ -39,6 +40,7 @@ public sealed partial class Plugin {
     }
 
     private sealed class KeptStrand {
+        public string? Look;                     // (whose look - their colour; none: yours)
         public int Count, Points;
         public bool Shown;
         public float Spacing = 0.04f;
@@ -102,7 +104,7 @@ public sealed partial class Plugin {
         var flat = p.Size * 0.1f;
         var gap = behind != null ? behind.At - p.At : Vector3.Zero;
         gap.Y = 0;
-        var b = new KeptBlob();
+        var b = new KeptBlob { Look = CumLookOf(p.From) };
         if(behind != null && p.Strand >= 0 && behind.Strand == p.Strand && gap.Length() is > 0.002f and < 0.35f) {
             var half = gap.Length() / 2f;
             var w = p.Size * 1.25f;
@@ -125,6 +127,7 @@ public sealed partial class Plugin {
         var owner = KeptOwnerOf(p.OnActor);
         if(owner == 0 || !skins.TryGetValue(p.OnActor, out var cloud) || !cloud.Done) return false;
         var b = new KeptBlob {
+            Look = CumLookOf(p.From),
             OnSkin = true, Vertex = p.OnVertex, Around = p.OnAround, Lay = p.OnLay, Size = p.Size, Streak = p.Streak, Points = cloud.Vertices.Count,
         };
         if(behind != null && p.Strand >= 0 && behind.Strand == p.Strand && behind.OnActor == p.OnActor && behind.OnVertex >= 0 &&
@@ -153,7 +156,7 @@ public sealed partial class Plugin {
         var rootTurn = Quaternion.Identity;
         var size = 1f;
         if(body != 0 && Root(body, out _, out var turnNow, out var scaleNow)) { hasRoot = true; rootTurn = turnNow; size = MathF.Max(scaleNow.Y, 0.01f); }
-        var k = new KeptStrand { Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Points = cloud?.Vertices.Count ?? 0 };
+        var k = new KeptStrand { Look = CumLookOf(s.From), Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Points = cloud?.Vertices.Count ?? 0 };
         for(var i = 0; i <= last; i++) {
             var p = s.P[i];
             var kp = new KeptPoint { Width = p.Width, Normal = p.Normal, At = p.At, State = 3 };
@@ -281,8 +284,17 @@ public sealed partial class Plugin {
         if(strandsNear.Count > KeptSlots.Length * StrandTubes) strandsNear.RemoveRange(KeptSlots.Length * StrandTubes, strandsNear.Count - KeptSlots.Length * StrandTubes);
         blobsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.G.Blobs.IndexOf(a.B).CompareTo(b.G.Blobs.IndexOf(b.B)));
         strandsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.G.Strands.IndexOf(a.S).CompareTo(b.G.Strands.IndexOf(b.S)));
-        var actors = Math.Min(KeptSlots.Length, Math.Max((blobsNear.Count + ShotPerStandIn - 1) / ShotPerStandIn, (strandsNear.Count + StrandTubes - 1) / StrandTubes));
-        for(var a = 0; a < actors; a++) DrawKept(self.Address, KeptSlots[a], blobsNear, a * ShotPerStandIn, strandsNear, a * StrandTubes, now);
+        // (each look - whose colour - on stand-ins of its own: yours first)
+        var myLook = CumShotLook;
+        var looks = blobsNear.Select(x => x.B.Look ?? myLook).Concat(strandsNear.Select(x => x.S.Look ?? myLook)).Distinct()
+            .OrderBy(l => l == myLook ? string.Empty : l, StringComparer.Ordinal).ToList();
+        var actors = 0;
+        foreach(var look in looks) {
+            var bl = blobsNear.Where(x => (x.B.Look ?? myLook) == look).ToList();
+            var st = strandsNear.Where(x => (x.S.Look ?? myLook) == look).ToList();
+            var n = Math.Max((bl.Count + ShotPerStandIn - 1) / ShotPerStandIn, (st.Count + StrandTubes - 1) / StrandTubes);
+            for(var a = 0; a < n && actors < KeptSlots.Length; a++) DrawKept(self.Address, KeptSlots[actors++], bl, a * ShotPerStandIn, st, a * StrandTubes, now, look);
+        }
         // (while a shot's still going: the next stand-in of each made ahead, nothing on it - so what's kept next shows at
         // once, not after a gap while one's made)
         var shooting = config.CumStays && now < cumShotUntil;
@@ -333,7 +345,7 @@ public sealed partial class Plugin {
 
     /// <summary>One kept stand-in: its blobs and its strands - put in the middle of them all, big enough to take them in.</summary>
     private unsafe void DrawKept(nint me, nint slot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> blobs, int blobFirst,
-                                 List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strands, int strandFirst, double now) {
+                                 List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strands, int strandFirst, double now, string look) {
         // (the stand-in in the middle of its pieces, big enough to take them all in: the game leaves it out when where it
         // stands, at its size, is off screen - its pieces round the edge of the view flickered as it was)
         var where = new List<Vector3>();
@@ -342,7 +354,7 @@ public sealed partial class Plugin {
         for(var i = strandFirst; i < Math.Min(strandFirst + StrandTubes, strands.Count); i++)
             where.Add(strands[i].Body != 0 && Root(strands[i].Body, out var bodyAt, out _, out _) ? bodyAt : strands[i].S.P[0].At);
         var (spot, size) = KeptSpread(where);
-        var pose = KeptStandIn(me, slot, CumShotLook, spot, now, out var standAt, out var toModel, out var standScale, size);
+        var pose = KeptStandIn(me, slot, look, spot, now, out var standAt, out var toModel, out var standScale, size);
         if(pose == null) return;
         DrawKeptBlobs(pose, standAt, toModel, standScale, spot, blobs, blobFirst);
         DrawKeptStrands(pose, standAt, toModel, standScale, spot, strands, strandFirst);
@@ -362,7 +374,7 @@ public sealed partial class Plugin {
         if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
             if(shown->IsVisible != ready) shown->IsVisible = ready;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = Math.Clamp(config.DripSolid, 0.05f, 1f) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1);
+            var fade = CumSolidOf(look) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1);
             if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
         }
         PlaceStandIn(actor, skeleton, spot, size);

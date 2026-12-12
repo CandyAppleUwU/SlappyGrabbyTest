@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -217,55 +218,40 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>(The bone update) the strands onto the two stand-ins' tubes: each bone on its point, turned along the strand.</summary>
-    private unsafe void DrawStrands(nint me, double now, Vector3 standFrom, bool tipKnown, Vector3 tip, Vector3 tipDir) {
-        for(var slot = 0; slot < CumStrandSlots.Length; slot++) {
-            if(!LiveSlotUsed(slot)) continue;
-            WantLeashActor(me, CumStrandSlots[slot], CumStrandLook);
-            var actor = LeashActorOf(me, CumStrandSlots[slot]);
-            if(actor == 0) continue;
-            var pose = MinionPose(actor, out var skeleton);
-            if(pose == null || skeleton == null) continue;
-            var ready = StandInChecked(me, CumStrandSlots[slot]);
-            if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-                if(shown->IsVisible != ready) shown->IsVisible = ready;
-                var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-                var fade = Math.Clamp(config.DripSolid, 0.05f, 1f);
-                if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-            }
-            PlaceStandIn(actor, skeleton, standFrom, 2f);
-            var root = skeleton->Transform;
-            var standAt = (Vector3)root.Position;
-            var toModel = Quaternion.Inverse(root.Rotation);
-            var standScale = MathF.Max(root.Scale.Y, 0.01f);
-            for(var tube = 0; tube < StrandTubes; tube++) {
-                var s = cumStrands[slot * StrandTubes + tube];
-                var age = now - s.Born;
-                var fade = !s.On ? 0f : age > 9 ? Math.Max(0f, 1f - (float)(age - 9) / 2f) : 1f;
-                // (the last point out: where the ones not out yet - and past its end - are folded away)
-                var last = -1;
-                for(var i = 0; i < s.Count; i++) if(s.P[i].State != 0) last = i;
-                for(var k = 0; k < StrandPoints; k++) {
-                    var bone = tube * 5 + k;
-                    if(!s.On || last < 0) { PutStrandBone(pose, bone, standAt, toModel, standScale, tipKnown ? tip : standFrom, Quaternion.Identity, 0.0001f, k); continue; }
-                    var i = Math.Min(k, last);
-                    var p = s.P[i];
-                    var isOut = k <= last;
-                    // (along the strand there: from the point before to the one after)
-                    var from = s.P[Math.Max(i - 1, 0)].At;
-                    var to = s.P[Math.Min(i + 1, last)].At;
-                    var along = to - from;
-                    if(along.LengthSquared() < 1e-10f) along = p.State == 1 && p.Speed.LengthSquared() > 1e-8f ? -p.Speed : -tipDir;
-                    along = SafeNormal(along, Vector3.UnitZ);
-                    var up = p.State is 2 or 3 ? p.Normal : Vector3.UnitY;
-                    up = up - along * Vector3.Dot(up, along);
-                    if(up.LengthSquared() < 1e-6f) up = Vector3.Cross(along, Vector3.UnitX);
-                    up = Vector3.Normalize(up);
-                    var across = Vector3.Cross(up, along);
-                    var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                    var grow = isOut ? MathF.Max(p.Width * fade, 0.0001f) : 0.0001f;
-                    PutStrandBone(pose, bone, standAt, toModel, standScale, p.At, turn, grow, k);
-                }
+    /// <summary>(The bone update) these strands (from <paramref name="first"/> on - six of them) onto a stand-in's tubes:
+    /// each bone on its point, turned along the strand; the tubes with none folded away at <paramref name="foldAt"/>.</summary>
+    private unsafe void DrawStrandTubes(nint me, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Vector3 standAt, Quaternion toModel, float standScale,
+                                        List<CumStrand> strands, int first, double now, Vector3 foldAt) {
+        for(var tube = 0; tube < StrandTubes; tube++) {
+            var index = first + tube;
+            var s = index < strands.Count ? strands[index] : null;
+            if(s == null || !s.On) { for(var k = 0; k < StrandPoints; k++) PutStrandBone(pose, tube * 5 + k, standAt, toModel, standScale, foldAt, Quaternion.Identity, 0.0001f, k); continue; }
+            ShooterTip(s.From != 0 ? s.From : me, me, out var tip, out var tipDir);
+            var age = now - s.Born;
+            var fade = age > 9 ? Math.Max(0f, 1f - (float)(age - 9) / 2f) : 1f;
+            // (the last point out: where the ones not out yet - and past its end - are folded away)
+            var last = -1;
+            for(var i = 0; i < s.Count; i++) if(s.P[i].State != 0) last = i;
+            for(var k = 0; k < StrandPoints; k++) {
+                var bone = tube * 5 + k;
+                if(last < 0) { PutStrandBone(pose, bone, standAt, toModel, standScale, tip, Quaternion.Identity, 0.0001f, k); continue; }
+                var i = Math.Min(k, last);
+                var p = s.P[i];
+                var isOut = k <= last;
+                // (along the strand there: from the point before to the one after)
+                var from = s.P[Math.Max(i - 1, 0)].At;
+                var to = s.P[Math.Min(i + 1, last)].At;
+                var along = to - from;
+                if(along.LengthSquared() < 1e-10f) along = p.State == 1 && p.Speed.LengthSquared() > 1e-8f ? -p.Speed : -tipDir;
+                along = SafeNormal(along, Vector3.UnitZ);
+                var up = p.State is 2 or 3 ? p.Normal : Vector3.UnitY;
+                up = up - along * Vector3.Dot(up, along);
+                if(up.LengthSquared() < 1e-6f) up = Vector3.Cross(along, Vector3.UnitX);
+                up = Vector3.Normalize(up);
+                var across = Vector3.Cross(up, along);
+                var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                var grow = isOut ? MathF.Max(p.Width * fade, 0.0001f) : 0.0001f;
+                PutStrandBone(pose, bone, standAt, toModel, standScale, p.At, turn, grow, k);
             }
         }
     }
