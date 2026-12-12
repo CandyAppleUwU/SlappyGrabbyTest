@@ -116,7 +116,11 @@ public sealed partial class Plugin {
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
                 var two = both[0] != 0 && both[0] == both[1];
-                going.Hold.GripT = StrokeGripAt(going.Hold, phase, stroke.Amount, two, side);
+                // (climaxing - your own hand on your own: down at the base, held there till it's over)
+                var climaxHold = on == me && from == me && ClimaxHoldsHand;
+                if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
+                var gripWanted = StrokeGripAt(going.Hold, phase, stroke.Amount, two, side);
+                going.Hold.GripT = climaxHold ? going.Hold.GripT + (gripWanted - going.Hold.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
                 going.Hold.StrokeSpeed = Math.Clamp(stroke.Speed, 10f, 240f);
                 going.Hold.StrokeAmount = Math.Clamp(stroke.Amount, 0.1f, 1f);
                 going.Hold.StrokePhase = phase;

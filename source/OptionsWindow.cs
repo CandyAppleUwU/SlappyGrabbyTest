@@ -422,6 +422,11 @@ public sealed partial class Plugin {
                 changed |= plugin.DrawKnot();
                 ImGui.Unindent();
             }
+            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn)) {
+                ImGui.Indent();
+                changed |= CumSettings(config);
+                ImGui.Unindent();
+            }
             if(DpsSection(11, "Dangling limbs###dpsdangle", false)) {
                 ImGui.Indent();
                 changed |= plugin.DrawDangleParts(110f);
@@ -433,13 +438,13 @@ public sealed partial class Plugin {
         // (the DPS window's settings as a list on the left and the one picked on the right: just that one's settings drawn,
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
-        internal static readonly string[] DpsSectionNames = { "Left hand", "Right hand", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs" };
-        internal readonly bool[] dpsSectionLit = new bool[12];
+        internal static readonly string[] DpsSectionNames = { "Left hand", "Right hand", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum" };
+        internal readonly bool[] dpsSectionLit = new bool[13];
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null) {
-            if(index is >= 0 and < 12) dpsSectionLit[index] = lit;
+            if(index is >= 0 and < 13) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {
@@ -449,6 +454,159 @@ public sealed partial class Plugin {
             var open = ImGui.CollapsingHeader(label);
             if(lit) ImGui.PopStyleColor(2);
             return open;
+        }
+
+        private Vector3? cumColourEdit;   // (the colour being picked - put on once it's let go of: each new colour is a new model)
+
+        /// <summary>The Cum dropdown: its colour, glow, how solid, how thick - and the test, dripping out of a spot.</summary>
+        private bool CumSettings(Settings config) {
+            var changed = false;
+            var colour = cumColourEdit ?? config.CumColor;
+            ImGui.SetNextItemWidth(220 * Scale);
+            if(ImGui.ColorEdit3("Colour##cum", ref colour, ImGuiColorEditFlags.NoInputs)) cumColourEdit = colour;
+            if(cumColourEdit is { } picked && !ImGui.IsItemActive() && !ImGui.IsPopupOpen("##cumpicker", ImGuiPopupFlags.AnyPopupId)) {
+                config.CumColor = picked;
+                cumColourEdit = null;
+                changed = true;
+            }
+            ImGui.SetNextItemWidth(220 * Scale);
+            var glow = (int)MathF.Round(config.CumGlow * 100f);
+            if(ImGui.SliderInt("Glow##cum", ref glow, 0, 100, "%d%%")) { config.CumGlow = Math.Clamp(glow / 100f, 0f, 1f); changed = true; }
+            if(ImGui.IsItemDeactivatedAfterEdit()) plugin.RefreshDripLook();
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much it glows - its own light, in its colour.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var solid = (int)MathF.Round(config.DripSolid * 100f);
+            if(ImGui.SliderInt("Solid##cum", ref solid, 5, 100, "%d%%")) { config.DripSolid = Math.Clamp(solid / 100f, 0.05f, 1f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How solid it looks - lower is more see-through.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var thick = (int)MathF.Round(config.CumThickness * 100f);
+            if(ImGui.SliderInt("Thickness##cum", ref thick, 40, 250, "%d%%")) { config.CumThickness = Math.Clamp(thick / 100f, 0.4f, 2.5f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How big the drops and drips are.");
+            // (each rope's thickness: somewhere between the two)
+            var thin = (int)MathF.Round(config.CumRopeThickMin * 100f);
+            var fat = (int)MathF.Round(config.CumRopeThickMax * 100f);
+            ImGui.SetNextItemWidth(100 * Scale);
+            if(ImGui.SliderInt("##cumropethin", ref thin, 30, 200, "%d%%")) { config.CumRopeThickMin = Math.Clamp(thin / 100f, 0.3f, 2f); if(config.CumRopeThickMax < config.CumRopeThickMin) config.CumRopeThickMax = config.CumRopeThickMin; changed = true; }
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("to");
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(100 * Scale);
+            if(ImGui.SliderInt("Rope thickness##cum", ref fat, 30, 200, "%d%%")) { config.CumRopeThickMax = Math.Clamp(fat / 100f, 0.3f, 2f); if(config.CumRopeThickMin > config.CumRopeThickMax) config.CumRopeThickMin = config.CumRopeThickMax; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Each rope gets a thickness somewhere between these.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var amountPercent = (int)MathF.Round(config.CumAmount * 100f);
+            if(ImGui.SliderInt("Amount##cum", ref amountPercent, 25, 300, "%d%%")) { config.CumAmount = Math.Clamp(amountPercent / 100f, 0.25f, 3f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much comes out.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            // (how far: each throb somewhere between the two)
+            var near = (int)MathF.Round(config.CumDistanceMin * 100f);
+            var far = (int)MathF.Round(config.CumDistanceMax * 100f);
+            ImGui.SetNextItemWidth(100 * Scale);
+            if(ImGui.SliderInt("##cumnear", ref near, 10, 150, "%d%%")) { config.CumDistanceMin = Math.Clamp(near / 100f, 0.1f, 1.5f); if(config.CumDistanceMax < config.CumDistanceMin) config.CumDistanceMax = config.CumDistanceMin; changed = true; }
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("to");
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(100 * Scale);
+            if(ImGui.SliderInt("Distance##cum", ref far, 10, 150, "%d%%")) { config.CumDistanceMax = Math.Clamp(far / 100f, 0.1f, 1.5f); if(config.CumDistanceMin > config.CumDistanceMax) config.CumDistanceMin = config.CumDistanceMax; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far the shots go.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var spreadPercent = (int)MathF.Round(config.CumSpread * 100f);
+            if(ImGui.SliderInt("Spread##cum", ref spreadPercent, 0, 100, "%d%%")) { config.CumSpread = Math.Clamp(spreadPercent / 100f, 0f, 1f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How scattered the shots are - each one aimed its own way, the strands snaking.");
+            if(ImGui.Checkbox("Droplets##cum", ref config.CumDroplets)) changed = true;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Droplets with the ropes. Off: ropes only.");
+            ImGui.SameLine();
+            if(ImGui.Checkbox("I have a penis##cum", ref config.HasPenis)) changed = true;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Taking it and coming, you shoot too.");
+            ImGui.SameLine();
+            if(ImGui.Checkbox("Stays##cum", ref config.CumStays)) changed = true;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Keep it until you change zone.");
+            ImGui.SameLine();
+            if(ImGui.Checkbox("Shuts eyes##cum", ref config.CumEyeClose)) changed = true;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Landing on or by an eye shuts that eye.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var dripAfter = (int)MathF.Round(config.CumDripAfter);
+            if(ImGui.SliderInt("Drips after##cum", ref dripAfter, 0, 300, dripAfter == 0 ? "never" : "%d s")) { config.CumDripAfter = Math.Clamp(dripAfter, 0, 300); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How long your hole has to be used before it drips, and strings out when pulled out of.");
+            ImGui.SameLine();
+            ImGui.BeginDisabled(plugin.KeptCount == 0);
+            if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
+            ImGui.EndDisabled();
+            ImGui.SetNextItemWidth(220 * Scale);
+            var puddle = (int)MathF.Round(config.CumPuddleMost);
+            if(ImGui.SliderInt("Puddle size##cum", ref puddle, 5, 60, "%d cm")) { config.CumPuddleMost = puddle; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How big the puddle under you grows as it drips.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            if(ImGui.SliderFloat("Bed / couch height##cum", ref config.CumSurfaceOffset, -15f, 15f, "%.1f cm")) changed = true;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On furniture: lower this if cum floats above it, raise it if it sinks in.");
+            // (the test: drips out of a spot - on your screen only)
+            ImGui.Spacing();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Test");
+            ImGui.SameLine();
+            if(ImGui.Button("Pussy##driptest")) plugin.DripTestStart(0);
+            ImGui.SameLine();
+            if(ImGui.Button("Anus##driptest")) plugin.DripTestStart(1);
+            ImGui.SameLine();
+            ImGui.Checkbox("Keep dripping##driptest", ref plugin.dripLoop);
+            if(plugin.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##driptest")) plugin.DripTestStop(); }
+            ImGui.TextDisabled("Drips out of the spot as you've set it up. Only on your screen.");
+            // (a flood: the shots pushed out of a hole - Climax.cs)
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Flood");
+            ImGui.SameLine();
+            ImGui.BeginDisabled(plugin.ClimaxOn);
+            if(ImGui.Button("Pussy##flood") && !plugin.FloodStart(0)) Plugin.Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
+            ImGui.SameLine();
+            if(ImGui.Button("Anus##flood") && !plugin.FloodStart(1)) Plugin.Say("[Slappy & Grabby] set up the anus's hole first (Configure Holes)");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Lets it out. /slappy flood pussy | anus does it too.");
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Extreme flood");
+            ImGui.SameLine();
+            if(ImGui.Button("Pussy##floodx") && !plugin.FloodStart(0, true)) Plugin.Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
+            ImGui.SameLine();
+            if(ImGui.Button("Anus##floodx") && !plugin.FloodStart(1, true)) Plugin.Say("[Slappy & Grabby] set up the anus's hole first (Configure Holes)");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A waterfall of it. /slappy flood extreme pussy | anus does it too.");
+            ImGui.EndDisabled();
+            // (the stringy drip: thick, drawing out into a string, snapping - StringDrip.cs)
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Stringy drip");
+            ImGui.SameLine();
+            if(ImGui.Button("Pussy##stringdrip")) plugin.StringDripStart(0);
+            ImGui.SameLine();
+            if(ImGui.Button("Anus##stringdrip")) plugin.StringDripStart(1);
+            ImGui.SameLine();
+            ImGui.Checkbox("Keep going##stringdrip", ref plugin.stringLoop);
+            if(plugin.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) plugin.StringDripStop(); }
+            // (the tip's opening: where the shots come from - a marker to set it by)
+            ImGui.Spacing();
+            ImGui.TextUnformatted("Tip opening");
+            ImGui.SameLine();
+            changed |= ImGui.Checkbox("Show it##cumtip", ref config.CumShowTip);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pink dot where the shots come out - with a line the way they go.");
+            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##cumtip", ref config.CumTipAlong, -5f, 5f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##cumtip", ref config.CumTipUp, -3f, 3f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##cumtip", ref config.CumTipSide, -3f, 3f, "%.1f cm");
+            if(ImGui.Button("Reset##cumtip")) { config.CumTipAlong = config.CumTipUp = config.CumTipSide = 0; changed = true; }
+            ImGui.TextDisabled("Stroking yourself: a heart button shows - click it to climax, drag it to move it.");
+            // (a copy of you to aim at - standing, or lying on its back or front)
+            ImGui.Spacing();
+            ImGui.TextUnformatted("Test copy");
+            ImGui.SameLine();
+            if(plugin.testClone == 0) { if(ImGui.Button("Make a copy of me##cumclone")) plugin.SpawnTestClone(); }
+            else {
+                if(ImGui.Button("Put it here again##cumclone")) plugin.PlaceTestClone();
+                ImGui.SameLine();
+                if(ImGui.Button("Remove##cumclone")) plugin.RemoveTestClone();
+            }
+            ImGui.SetNextItemWidth(220 * Scale);
+            ImGui.Combo("Lying##cumclone", ref plugin.TestCloneLying, TestCloneLyings, TestCloneLyings.Length);
+            ImGui.SetNextItemWidth(220 * Scale);
+            if(ImGui.SliderFloat("How far##cumclone", ref plugin.TestCloneDistance, 0.3f, 2.5f, "%.1f m")) plugin.PlaceTestClone();
+            ImGui.TextDisabled("Only on your screen. Shots land on it, and on you.");
+            return changed;
         }
 
         /// <summary>A dropdown, lit while what it's about is going on.</summary>

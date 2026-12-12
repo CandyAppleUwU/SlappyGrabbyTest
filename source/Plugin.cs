@@ -253,6 +253,26 @@ public sealed class Settings : IPluginConfiguration {
     public bool MouthDefaults2;
     public bool DpsSectionOpen = true;
     public bool DpsSettingsOpen = true;         // (the DPS window's settings: unfolded)
+    public System.Numerics.Vector3 CumColor = new(0.93f, 0.93f, 0.90f);   // (the drips' colour)
+    public float CumGlow;                        // (...their glow: 0 none, 1 bright)
+    public float CumThickness = 1f;              // (...how big: 1 as made)
+    public float CumDistance = 0.6f;             // (...how far the shots go: 1 the full speed - before it was a range)
+    public float CumRopeThickMin = 0.8f, CumRopeThickMax = 1.2f;   // (...each rope as thick as somewhere between these)
+    public float CumDistanceMin = 0.45f, CumDistanceMax = 0.75f;   // (...each throb somewhere between these)
+    public bool HasPenis;                        // (the climax: taking it and coming, you shoot too)
+    public bool CumStays = true;
+    public bool CumEyeClose = true;
+    public float CumDripAfter = 45f;
+    public float DpsSpeed = 1f;                  // (the DPS window's Speed: how fast you and your partner go - 0 to 2)             // (...a hole used this long (seconds) drips, and strings out when pulled out of - 0 never)              // (...landing on an eye: that eye shut)
+    public bool CumDroplets;                     // (...droplets with the ropes - off: ropes only)
+    public float CumPuddleMost = 36f;
+    public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
+    public float CumAmount = 1f;                 // (...how much: blobs, strands and thickness - 1 as it was)
+    public float CumSpread = 0.5f;               // (...how scattered: 0 straight, 1 all over)
+    public float DripSolid = 0.5f;
+    public System.Numerics.Vector2 HeartAt = new(-1, -1);   // (the climax heart on the screen - where it was left; -1: not placed yet)
+    public bool CumShowTip;                      // (a marker on the tip's opening, to set it by)
+    public float CumTipAlong, CumTipUp, CumTipSide;   // (...moved from where it's found: cm)               // (the drips: how solid - the game's own model fade, 1 not faded at all)
     public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
@@ -726,6 +746,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(holdHandsWindow);
         dpsWindow = new DpsWindow(this);
         windows.AddWindow(dpsWindow);
+        timelineWindow = new TimelineWindow(this);
+        windows.AddWindow(timelineWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
         windows.AddWindow(dpsConfigWindow);
         statsWindow = new StatsWindow(this);
@@ -765,6 +787,25 @@ public sealed partial class Plugin : IDalamudPlugin {
                     if(config.Enabled != on) { config.Enabled = on; Save(); }
                     Chat.Print($"[Slappy & Grabby] {(on ? "on" : "off - /slappy on to turn it back on")}");
                 }
+                else if(arg.Equals("climax test", StringComparison.OrdinalIgnoreCase)) {
+                    if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
+                    else {
+                        CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
+                        if(config.HasPenis && PenisZone >= 0) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
+                    }
+                }
+                else if(arg.Equals("clean", StringComparison.OrdinalIgnoreCase) || arg.Equals("clean all", StringComparison.OrdinalIgnoreCase)) {
+                    CleanUpCum();
+                    Chat.Print("[Slappy & Grabby] all cleaned up");
+                }
+                else if(arg.Equals("clean me", StringComparison.OrdinalIgnoreCase)) {
+                    CleanSelfCum();
+                    Chat.Print("[Slappy & Grabby] cleaned you up - /slappy clean for everything around");
+                }
+                else if(arg.StartsWith("flood", StringComparison.OrdinalIgnoreCase)) {
+                    var hole = arg.Contains("anus", StringComparison.OrdinalIgnoreCase) || arg.Contains("ass", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    if(!FloodStart(hole, arg.Contains("extreme", StringComparison.OrdinalIgnoreCase))) Chat.Print($"[Slappy & Grabby] can't flood now - is the {(hole == 0 ? "pussy" : "anus")}'s hole set up (Configure Holes)?");
+                }
                 else if(arg.Equals("dev", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) devWindow.Toggle(); }
                 else if(arg.StartsWith("devkey ", StringComparison.OrdinalIgnoreCase)) {
                     config.DevKey = arg[7..].Trim();
@@ -778,6 +819,9 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
+                else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
+                else if(arg.Equals("capture", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) CaptureCommand(); }
+                else if(arg.Equals("skeletons", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SkeletonFinderCommand(); }
                 else if(arg.Equals("face record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) FaceRecordCommand(); }
                 else if(arg.Equals("redress", StringComparison.OrdinalIgnoreCase) || arg.Equals("dress", StringComparison.OrdinalIgnoreCase)) RedressCommand();
                 else if(arg.Equals("dress target", StringComparison.OrdinalIgnoreCase) || arg.Equals("redress target", StringComparison.OrdinalIgnoreCase)) RedressTargetCommand();
@@ -812,7 +856,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Length == 0) settingsWindow.Toggle();
                 else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy fight - invites your target (a pair) to a fight; /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy debug - logging for a bug report.");
             }) {
-                HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy unleash: slip off a pair's leash.",
+                HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash.",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -872,6 +916,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemoveAllLeashActors);
         objectsGoing = true;   // (the bone update's off now: anything still waiting goes at once)
         Step(DeleteQueuedObjects);
+        Step(() => { SequenceStop(); CaptureStop(); if(TimelinePausedNow) TimelinePause(false); });   // (an animation held on the timeline: played on)
         Step(() => windows.RemoveAllWindows());
         Step(() => devWindows.RemoveAllWindows());
     }
@@ -943,6 +988,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("lineup", UpdateLineUp);
         Step("dps", UpdateDps);
         Step("hand dps", UpdateHandDps);
+        Step("climax", UpdateClimax);
+        Step("kept cum", UpdateKeptOwners);
+        Step("timeline partner", UpdateTimelinePartner);
+        Step("timeline sequence", UpdateSequence);
+        Step("dps speed", UpdateDpsSpeed);
+        Step("receiver shoot", UpdateReceiverShoot);
         Step("carry", UpdateCarry);
         Step("kiss", UpdateKiss);
         Step("hug", UpdateHug);
@@ -1014,8 +1065,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {
             EmoteRecordFrame();
+            TimelineRecordFrame();
             FaceRecordFrame();
             LegTrace("start");
+            LayTestClone();
             using(Time("lineup")) LineUpRender();
             using(Time("dangle")) ApplyDangle(true);
             using(Time("physics")) StepAndApply();
@@ -1036,10 +1089,11 @@ public sealed partial class Plugin : IDalamudPlugin {
             LegTrace("kiss");
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
-            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); }   // (in your hands: again - its bones written last, as before)
+            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) ApplyJiggle();
             using(Time("faces")) ApplyFaceMoods();
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); }
+            using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
             GposeExportFrame();
             WatchSnaps();
             LegTrace("dps");
