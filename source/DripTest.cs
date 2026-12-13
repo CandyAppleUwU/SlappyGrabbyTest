@@ -160,7 +160,7 @@ public sealed partial class Plugin {
             if(!shown->IsVisible) shown->IsVisible = true;
             // (see-through: the game's own fade for a model - as a character close to the camera fades - held half way)
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = Math.Clamp(config.DripSolid, 0.05f, 1f);   // (the slider: 1 solid)
+            var fade = CumSolid;   // (the slider: 1 solid)
             if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
         }
         PlaceStandIn(actor, skeleton, rootAt, 2f);

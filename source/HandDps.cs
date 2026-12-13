@@ -309,14 +309,27 @@ public sealed partial class Plugin {
     private static readonly string[] HandStrokeFroms = { "The side", "The top", "Underneath" };
 
     /// <summary>(The DPS window) your hand's strokes: how fast, how much of the shaft.</summary>
+    private int handsPicked;   // (the Hands dropdown: which hand's settings - 0 left, 1 right)
+
     internal bool HandDpsSettings(Settings config, float scale) {
         var changed = false;
-        for(var side = 0; side < 2; side++) {
+        // (one dropdown for both hands: Left | Right picked at its top - the ones stroking lit green)
+        var used = new bool[2];
+        foreach(var key in handDps.Keys) if(key.Side is 0 or 1) used[key.Side] = true;
+        var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
+        if(!optionsWindow.DpsSection(0, "Hands##handdpshead", used[0] || used[1], green)) return false;
+        for(var pick = 0; pick < 2; pick++) {
+            if(pick == 1) ImGui.SameLine(0, 0);
+            var on = handsPicked == pick;
+            var colour = used[pick] ? green : on ? new Vector4(0.75f, 0.25f, 0.55f, 0.85f) : new Vector4(0.25f, 0.25f, 0.28f, 1f);
+            ImGui.PushStyleColor(ImGuiCol.Button, on ? colour : colour * new Vector4(0.7f, 0.7f, 0.7f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, colour * new Vector4(1.15f, 1.15f, 1.15f, 1f));
+            if(ImGui.Button(pick == 0 ? "Left##handspick" : "Right##handspick", new Vector2(70 * scale, 0))) handsPicked = pick;
+            ImGui.PopStyleColor(2);
+        }
+        {
+            var side = handsPicked;
             var set = HandStrokeOf(side);
-            // (green while that hand of yours is stroking)
-            var inUse = false;
-            foreach(var key in handDps.Keys) if(key.Side == side) inUse = true;
-            if(!optionsWindow.DpsSection(side, (side == 0 ? "Left hand" : "Right hand") + "##handdpshead" + side, inUse, new Vector4(0.18f, 0.55f, 0.25f, 1f))) continue;
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);

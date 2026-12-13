@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -124,13 +125,16 @@ public sealed partial class Plugin {
             return Vector3.Distance(p, a + ab * along);
         }
         var near = reach / size;
+        var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
+                                                                       n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
         var best = float.MaxValue;
         var found = -1;
         Vector3 bestAt = default, bestNormal = default;
         void Look(int index) {
             var v = cloud.Vertices[index];
-            if(v.Kind is ZoneKind.Penis or ZoneKind.Balls) return;   // (no one's shaft: it never sticks there - it slides off, on by)
-            if(self && v.Kind is ZoneKind.Hand) return;   // (your own hand on it, right in the way: not where it lands)
+            if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return;   // (no one's shaft, nor a hand on it: it never sticks there - it slides off, on by)
+            // (...nor anything hung on a penis's or testicle's bones - a flaccid one, the balls - whatever part it was read as)
+            for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return;
             if(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail) return;   // (hair, ears, tails: it passes them by - skin only)
             if(!SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
             var d = Apart(p, out _);
@@ -218,7 +222,11 @@ public sealed partial class Plugin {
         var pose = drawn ? Pose(actor, out _) : null;
         if(drawn && (pose == null || pose->ModelInSync == 0)) return false;
         var body = drawn ? HandBody(actor) : BodyFor(actor);
-        foreach(var chain in chains) {
+        // (the shaft it wears: flaccid - its own chain first; erect (or not known) - the erect one's)
+        var mode = PenisModeOf(actor);
+        var order = mode == PenisFlaccid && chains.Length > 1 ? new[] { chains[1], chains[0] } : chains;
+        var mine = actor == (SelfActor()?.Address ?? 0);
+        foreach(var chain in order) {
             var points = new List<Vector3>();
             foreach(var name in chain) {
                 Vector3 p;
@@ -235,7 +243,15 @@ public sealed partial class Plugin {
             var up = Vector3.Transform(Vector3.UnitY, rootTurn);
             up = SafeNormal(up - dir * Vector3.Dot(up, dir), Vector3.UnitY);
             var side = Vector3.Cross(dir, up);
-            at = end + dir * (length * 0.1f + config.CumTipAlong / 100f) + up * (config.CumTipUp / 100f) + side * (config.CumTipSide / 100f);
+            // (your own opening, as you set it for the shaft you wear - anyone else's, the shaft's tip)
+            var (along, upBy, sideBy) = !mine ? (0f, 0f, 0f) : chain == chains[0] ? (config.CumTipAlong, config.CumTipUp, config.CumTipSide) : (config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF);
+            at = end + dir * (length * 0.1f + along / 100f) + up * (upBy / 100f) + side * (sideBy / 100f);
+            // (the way it shoots turned as set - the flaccid one's own way off its bones)
+            if(mine) {
+                var (pitch, yaw) = chain == chains[0] ? (config.CumTipPitch, config.CumTipYaw) : (config.CumTipPitchF, config.CumTipYawF);
+                if(pitch != 0 || yaw != 0)
+                    dir = SafeNormal(Vector3.Transform(dir, Quaternion.CreateFromAxisAngle(up, yaw * MathF.PI / 180f) * Quaternion.CreateFromAxisAngle(side, pitch * MathF.PI / 180f)), dir);
+            }
             return float.IsFinite(at.X + at.Y + at.Z);
         }
         return false;
@@ -274,7 +290,8 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
     private void UpdateClimax() {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
-        if(config.CumShowTip && PenisTipWorld(self.Address, false, out var tip, out var tipDir)) {
+        // (the marker: only while the DPS window's open on the Penis dropdown)
+        if(config.CumShowTip && penisSettingsSeen && PenisTipWorld(self.Address, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
                 draw.AddCircleFilled(screen, 5f * UiScale, 0xFFB469FF, 16);
@@ -286,6 +303,8 @@ public sealed partial class Plugin {
         var stroking = StrokingYourself();
         if(testClone != 0) RequestSkin(testClone);
         if(stroking || ClimaxOn) RequestSkin(self.Address);
+        // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
+        foreach(var a in DpsSpeedGroup()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
@@ -293,47 +312,7 @@ public sealed partial class Plugin {
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) { Log.Warning("[climax] the pair pressed the heart - the sequence"); SequenceStart(); }
         var inDps = DpsSpeedGroup().Count > 0;
         if(!stroking && !inDps && !(ClimaxOn && cumSource == 0) && !SequenceOn) return;
-        var scale = UiScale;
-        var size = 56f * scale;
-        var view = ImGui.GetMainViewport();
-        if(config.HeartAt.X < 0 || config.HeartAt.Y < 0) config.HeartAt = view.Size * new Vector2(0.62f, 0.55f);
-        config.HeartAt = Vector2.Clamp(config.HeartAt, Vector2.Zero, view.Size - new Vector2(size));
-        ImGui.SetNextWindowPos(view.Pos + config.HeartAt, ImGuiCond.Always);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
-            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
-        if(ImGui.Begin("##slappyclimaxheart", flags)) {
-            var at = ImGui.GetCursorScreenPos();
-            ImGui.InvisibleButton("##climaxheart", new Vector2(size));
-            var hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4f)) {
-                heartDragged = true;
-                config.HeartAt += ImGui.GetIO().MouseDelta;
-            }
-            if(ImGui.IsItemDeactivated()) {
-                if(heartDragged) Save();
-                else if(inDps) { if(!SequenceOn) { SequenceStart(); climaxSyncCount++; } }
-                else ClimaxStart();
-                heartDragged = false;
-            }
-            if(hovered && !ImGui.IsItemActive()) ImGui.SetTooltip(ClimaxOn || SequenceOn ? "Climaxing" : inDps ? "Click: climax - together.  Drag: move it." : "Click: climax.  Drag: move it.");
-            // (a round pink button, a white heart on it - beating while it's going)
-            var draw = ImGui.GetWindowDrawList();
-            var centre = at + new Vector2(size / 2);
-            var beating = ClimaxOn || SequenceOn;
-            var beat = beating ? 1f + 0.08f * MathF.Max(0f, MathF.Sin((float)(clock.Elapsed.TotalSeconds - climaxAt) * 12f)) : 1f;
-            var pink = beating ? new Vector4(1f, 0.32f, 0.62f, 1f) : hovered ? new Vector4(1f, 0.45f, 0.7f, 0.95f) : new Vector4(0.95f, 0.38f, 0.64f, 0.88f);
-            draw.AddCircleFilled(centre, size / 2 * beat, ImGui.GetColorU32(pink), 40);
-            draw.AddCircle(centre, size / 2 * beat - 1.5f * scale, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.55f)), 40, 2f * scale);
-            ImGui.PushFont(UiBuilder.IconFont);
-            var icon = FontAwesomeIcon.Heart.ToIconString();
-            var iconSize = ImGui.CalcTextSize(icon);
-            draw.AddText(centre - iconSize / 2, 0xFFFFFFFF, icon);
-            ImGui.PopFont();
-        }
-        ImGui.End();
-        ImGui.PopStyleVar(2);
+        DrawClimaxHeart(self.Address, inDps);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
@@ -343,6 +322,8 @@ public sealed partial class Plugin {
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
+        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) holeCameIn.Enqueue(self.Address); }
+        if(!inside) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
         cumShotUntil = climaxAt + ClimaxLength + 12;
@@ -364,10 +345,18 @@ public sealed partial class Plugin {
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
+        // (coming inside your pussy or anus: it's full - push out)
+        if(inside && SelfActor() is { } me)
+            foreach(var (from, on, which, _) in dpsNow) if(from == actor && on == me.Address && which is 0 or 1) { holeFilled[which] = true; if(which == 1) BellyFillAdd(); }
+        if(inside) holeCameIn.Enqueue(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
+        PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in ShotTargets()) if(target != 0) RequestSkin(target);
         otherClimaxAsked.Enqueue((actor, inside));
     }
+
+    /// <summary>Whose a piece is: its shooter - none set, yours.</summary>
+    private nint ShooterOf(nint from) => from != 0 ? from : SelfActor()?.Address ?? 0;
 
     /// <summary>A shooter's tip this frame (worked out once a frame each): yours as set up - anyone else's, the shaft's end.</summary>
     private bool ShooterTip(nint from, nint me, out Vector3 at, out Vector3 dir) {
@@ -398,11 +387,20 @@ public sealed partial class Plugin {
         if(climaxRestart) {
             climaxRestart = false;
             // (the last shot's strands still settling: kept as they are, staying - not dropped for the new ones)
-            foreach(var strand in cumStrands) { if(strand.On && config.CumStays) KeepStrand(strand); strand.On = false; }
+            foreach(var strand in cumStrands) { if(strand.On && CumStays) KeepStrand(strand); strand.On = false; }
             shotsDue.Clear();
             strandLast.Clear();
         }
         while(otherClimaxAsked.TryDequeue(out var asked)) {
+            // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
+            var me0 = SelfActor()?.Address ?? 0;
+            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor);
+            if(withYou) foreignShooters.Remove(asked.Actor);
+            else {
+                if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;
+                foreignShooters.Add(asked.Actor);
+                ShrinkForeign(asked.Actor, now);
+            }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
             otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });
             cumShotUntil = Math.Max(cumShotUntil, now + ClimaxLength + 12);
@@ -509,7 +507,7 @@ public sealed partial class Plugin {
                     // (on skin: going with it - a while, then fading off; staying: kept, once the one behind it's down too)
                     if(ShotOnSkin(p, out var skinAt, out _, out _)) p.At = skinAt;
                     var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    if(config.CumStays && now - p.Since > 0.3 && (behind is not { Stage: 1 } || now - p.Since > 1.5) && KeepSkinBlob(p, behind)) {
+                    if(CumStays && now - p.Since > 0.3 && (behind is not { Stage: 1 } || now - p.Since > 1.5) && KeepSkinBlob(p, behind)) {
                         p.WasStage = 4; p.Stage = 6;
                         break;
                     }
@@ -522,7 +520,7 @@ public sealed partial class Plugin {
                     break;
                 case 2: {
                     var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    if(config.CumStays && now - p.Since > 0.4 && (behind is not { Stage: 1 } || now - p.Since > 2)) {
+                    if(CumStays && now - p.Since > 0.4 && (behind is not { Stage: 1 } || now - p.Since > 2)) {
                         KeepFloorBlob(p, behind is { Stage: 2 or 3 } || behind is { Stage: 6, WasStage: 2 } ? behind : null);
                         p.WasStage = 2; p.Stage = 6;
                         break;
@@ -743,6 +741,8 @@ public sealed partial class Plugin {
                     }
                     break;
                 }
+                // (the balls: drawn in at each throb)
+                ScaleBalls(body, pose, 1f - 0.08f * MathF.Min(lift, 1.2f));
             }
         }
     }

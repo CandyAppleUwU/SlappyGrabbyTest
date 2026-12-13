@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     /// <summary>Your holes as full as they've been used (a clean, or a new zone: empty again).</summary>
     private void ClearHoleUse() { holeUsed[0] = holeUsed[1] = 0; }
 
-    private bool HoleFull(int hole) => config.CumDripAfter > 0 && holeUsed[hole] >= config.CumDripAfter;
+    private bool HoleFull(int hole) => CumDripAfter > 0 && holeUsed[hole] >= CumDripAfter;
 
     /// <summary>(The bone update) your holes' use counted; full ones dripping; one pulled out of - the rope.</summary>
     private unsafe void ApplyPullOut() {
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         }
         for(var h = 0; h < 2; h++) {
             if(inNow[h] != 0) {
-                if(!holeWasIn[h]) Log.Warning($"[pullout] hole {h}: in (used {holeUsed[h]:0.0} s of {config.CumDripAfter:0} s)");
+                if(!holeWasIn[h]) Log.Warning($"[pullout] hole {h}: in (used {holeUsed[h]:0.0} s of {CumDripAfter:0} s)");
                 holeUsed[h] += dt;
                 holeGiver[h] = inNow[h];
                 holeLastIn[h] = now;
@@ -198,7 +198,7 @@ public sealed partial class Plugin {
         if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
             if(shown->IsVisible != ready) shown->IsVisible = ready;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var solid = Math.Clamp(config.DripSolid, 0.05f, 1f);
+            var solid = CumSolid;
             if(MathF.Abs(model->GetTransparency() - solid) > 0.005f) model->SetTransparency(solid);
         }
         PlaceStandIn(actor, skeleton, mouth, 3f);

@@ -253,25 +253,26 @@ public sealed class Settings : IPluginConfiguration {
     public bool MouthDefaults2;
     public bool DpsSectionOpen = true;
     public bool DpsSettingsOpen = true;         // (the DPS window's settings: unfolded)
-    public System.Numerics.Vector3 CumColor = new(0.93f, 0.93f, 0.90f);   // (the drips' colour)
+    public System.Numerics.Vector3 CumColor = new(0xD1 / 255f, 0xD1 / 255f, 0xD1 / 255f);   // (the drips' colour)
     public float CumGlow;                        // (...their glow: 0 none, 1 bright)
     public float CumThickness = 1f;              // (...how big: 1 as made)
     public float CumDistance = 0.6f;             // (...how far the shots go: 1 the full speed - before it was a range)
-    public float CumRopeThickMin = 0.8f, CumRopeThickMax = 1.2f;   // (...each rope as thick as somewhere between these)
-    public float CumDistanceMin = 0.45f, CumDistanceMax = 0.75f;   // (...each throb somewhere between these)
+    public float CumRopeThickMin = 0.8f, CumRopeThickMax = 1.0f;   // (...each rope as thick as somewhere between these)
+    public float CumDistanceMin = 0.30f, CumDistanceMax = 1.0f;   // (...each throb somewhere between these)
     public bool HasPenis;                        // (the climax: taking it and coming, you shoot too)
-    public bool CumStays = true;
     public bool CumEyeClose = true;
-    public float CumDripAfter = 45f;
-    public float DpsSpeed = 1f;                  // (the DPS window's Speed: how fast you and your partner go - 0 to 2)             // (...a hole used this long (seconds) drips, and strings out when pulled out of - 0 never)              // (...landing on an eye: that eye shut)
+    public int CumDefaults = 0;                  // (the new cum defaults put on once: 1)
+    public float DpsSpeed = 1f;
+    public float HeartScale = 1f;                // (the climax heart's size)                  // (the DPS window's Speed: how fast you and your partner go - 0 to 2)             // (...a hole used this long (seconds) drips, and strings out when pulled out of - 0 never)              // (...landing on an eye: that eye shut)
     public bool CumDroplets;                     // (...droplets with the ropes - off: ropes only)
-    public float CumPuddleMost = 36f;
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
     public float CumAmount = 1f;                 // (...how much: blobs, strands and thickness - 1 as it was)
-    public float CumSpread = 0.5f;               // (...how scattered: 0 straight, 1 all over)
+    public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)
     public float DripSolid = 0.5f;
     public System.Numerics.Vector2 HeartAt = new(-1, -1);   // (the climax heart on the screen - where it was left; -1: not placed yet)
     public bool CumShowTip;                      // (a marker on the tip's opening, to set it by)
+    public float CumTipPitch, CumTipYaw, CumTipPitchF, CumTipYawF;   // (...the way it shoots turned: degrees)
+    public float CumTipAlongF, CumTipUpF, CumTipSideF;   // (...the flaccid shaft's opening, the same way)
     public float CumTipAlong, CumTipUp, CumTipSide;   // (...moved from where it's found: cm)               // (the drips: how solid - the game's own model fade, 1 not faded at all)
     public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
@@ -285,6 +286,11 @@ public sealed class Settings : IPluginConfiguration {
     public float ButtholeStrength = 1f;         // ...this much (1: as made)
     public bool PussyOpens = true;              // DPS: your pussy opens round it...
     public float PussyStrength = 1f;            // ...this much
+    public bool PussyGapes = true;              // DPS: your pussy stays open a while after (came in, or used 2 minutes+)
+    public bool ButtholeGapes = true;           // ...your butthole too
+    public bool BellyFills = true;
+    public bool PenisSoftens = true;            // after coming: your shaft goes soft a while (firms up again with more of it)
+    public bool BallsShrink = true;             // after coming: your balls draw in a while (3 minutes)              // DPS: come in your butthole: your belly swells with it (till pushed out)
     public int BjSuckSound;                     // DPS mouth: which sucks (0: picked by the stroke)...
     public int BjGagSound;                      // ...which gags (0: picked by the stroke)
     public bool BjSucks = true;                 // DPS mouth: the sucking sounds...
@@ -430,6 +436,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(!config.LeashGlowCleared) {
             if(config.LeashSkinLooks != null) foreach(var look in config.LeashSkinLooks.Values) if(look != null) look.Glow = 0;
             config.LeashGlowCleared = true;
+        }
+        // (the cum's new defaults - its colour, how far, how scattered, rope thickness - put on once)
+        if(config.CumDefaults < 1) {
+            config.CumColor = new System.Numerics.Vector3(0xD1 / 255f, 0xD1 / 255f, 0xD1 / 255f);
+            config.CumDistanceMin = 0.30f; config.CumDistanceMax = 1.0f;
+            config.CumSpread = 0.75f;
+            config.CumRopeThickMin = Math.Min(config.CumRopeThickMin, 1f); config.CumRopeThickMax = Math.Min(config.CumRopeThickMax, 1f);
+            config.CumThickness = Math.Min(config.CumThickness, 2f);
+            config.CumDefaults = 1;
         }
         // (the new hand loop - a real leash's, riveted, lined: made the size it should be, so the old loop's stretching
         // goes back to none, once)
@@ -748,6 +763,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dpsWindow);
         timelineWindow = new TimelineWindow(this);
         windows.AddWindow(timelineWindow);
+        dpsDevWindow = new DpsDevWindow(this);
+        windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
         windows.AddWindow(dpsConfigWindow);
         statsWindow = new StatsWindow(this);
@@ -791,7 +808,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                     if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
                     else {
                         CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
-                        if(config.HasPenis && PenisZone >= 0) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
+                        if(MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
                     }
                 }
                 else if(arg.Equals("clean", StringComparison.OrdinalIgnoreCase) || arg.Equals("clean all", StringComparison.OrdinalIgnoreCase)) {
@@ -820,6 +837,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
                 else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
+                else if(arg.Equals("dps dev", StringComparison.OrdinalIgnoreCase)) dpsDevWindow.Toggle();
                 else if(arg.Equals("capture", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) CaptureCommand(); }
                 else if(arg.Equals("skeletons", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SkeletonFinderCommand(); }
                 else if(arg.Equals("face record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) FaceRecordCommand(); }
@@ -1090,10 +1108,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); }   // (in your hands: again - its bones written last, as before)
-            using(Time("jiggle")) ApplyJiggle();
+            using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
             using(Time("faces")) ApplyFaceMoods();
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); }
-            using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
+            using(Time("climax")) { ApplyPenisSoft(); ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
             GposeExportFrame();
             WatchSnaps();
             LegTrace("dps");

@@ -47,6 +47,7 @@ public sealed partial class Plugin {
         if(MyHole(hole) is not { Set: true }) return false;
         floodExtremeNext = extreme;
         floodRestart = hole;
+        if(hole == 1) BellyFillEmpty();   // (pushed out: the belly goes down)
         return true;
     }
 
@@ -172,7 +173,7 @@ public sealed partial class Plugin {
 
     /// <summary>The pools done: kept (staying) as they lie, or let go.</summary>
     private void KeepFloodPools() {
-        if(config.CumStays)
+        if(CumStays)
             foreach(var pool in floodPools) {
                 var w = PoolRadius(pool);
                 var b = new KeptBlob {
@@ -269,7 +270,7 @@ public sealed partial class Plugin {
         if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
             if(shown->IsVisible != ready) shown->IsVisible = ready;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = Math.Clamp(config.DripSolid, 0.05f, 1f);
+            var fade = CumSolid;
             if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
         }
         PlaceStandIn(actor, skeleton, spot, 4f);

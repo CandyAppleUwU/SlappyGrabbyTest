@@ -30,7 +30,8 @@ public sealed partial class Plugin {
     private static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
 
     internal bool StringDripOn => stringSpot >= 0;
-    internal void StringDripStart(int spot) => stringAsk = Math.Clamp(spot, 0, 1);
+    internal void StringDripStart(int spot) => stringAsk = Math.Clamp(spot, 0, 2);   // (2: your penis's tip)
+    internal double tipDripAt = -1;   // (after you come, not inside: the tip drips stringy - from then)
     internal void StringDripStop() { stringLoop = false; stringAsk = -2; }
 
     /// <summary>(The bone update) the string a frame on and onto its stand-in.</summary>
@@ -38,12 +39,13 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(stringLastAt > 0 ? now - stringLastAt : 0, 0, 0.033);
         stringLastAt = now;
+        if(tipDripAt > 0 && now >= tipDripAt) { tipDripAt = -1; if(stringSpot < 0 && stringAsk == -1) stringAsk = 2; }
         var ask = stringAsk;
         if(ask == -2) { stringAsk = -1; stringSpot = -1; return; }
         if(ask >= 0) {
             stringAsk = -1;
             stringSpot = ask;
-            stringUntil = now + 14;
+            stringUntil = now + (ask == 2 ? 30 + stringRandom.NextDouble() * 30 : 14);
             stringFloor = float.NaN;
             stringFalling = false;
             NewString(Vector3.Zero, true);
@@ -53,9 +55,17 @@ public sealed partial class Plugin {
         if(now > stringUntil && !stringFalling) { stringSpot = -1; return; }
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { stringSpot = -1; return; }
         var me = self.Address;
-        if(MyHole(stringSpot) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
-        var outward = SafeNormal(-way, -Vector3.UnitY);
-        var mouth = opening + outward * 0.003f;
+        Vector3 outward, mouth;
+        if(stringSpot == 2) {
+            // (the tip: hanging off it as it points)
+            if(!PenisTipWorld(me, true, out var tipAt, out var tipDir)) return;
+            outward = SafeNormal(tipDir, -Vector3.UnitY);
+            mouth = tipAt;
+        } else {
+            if(MyHole(stringSpot) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
+            outward = SafeNormal(-way, -Vector3.UnitY);
+            mouth = opening + outward * 0.003f;
+        }
         if(float.IsNaN(stringFloor)) {
             var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
             stringFloor = CumFloor(mouth, ground);
@@ -148,7 +158,7 @@ public sealed partial class Plugin {
         if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
             if(shown->IsVisible != ready) shown->IsVisible = ready;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = Math.Clamp(config.DripSolid, 0.05f, 1f);
+            var fade = CumSolid;
             if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
         }
         PlaceStandIn(actor, skeleton, mouth, 3f);

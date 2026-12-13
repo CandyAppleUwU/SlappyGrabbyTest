@@ -167,7 +167,7 @@ public sealed partial class Plugin {
                     // it with one of your own: you shoot, from the moment you come)
                     if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
                     if(taking) ReceiverClimaxStart();
-                    if(taking && !giving && config.HasPenis && PenisZone >= 0) ClimaxStart();
+                    if(taking && !giving && MeHasPenis) ClimaxStart();
                     // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
                     if(testClone != 0)
                         foreach(var (from, on, which, _) in dpsNow)

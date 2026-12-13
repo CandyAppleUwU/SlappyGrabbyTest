@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         // (it creeps a little toward where the drops fall - as a puddle being fed would)
         pool.Centre = Vector3.Lerp(pool.Centre, at, 0.06f);
         // (its widest as set - cm across, the blob model's own size being a centimetre; growing as fast toward a bigger one)
-        var most = Math.Clamp(config.CumPuddleMost, 5f, 60f);
+        var most = CumPuddleMost;
         pool.Wants = MathF.Min(most, 2.4f + 4.2f * (most / DripPoolMost) * MathF.Sqrt(pool.Volume));
     }
 
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
         }
         foreach(var (hole, pool) in new List<KeyValuePair<int, DripPool>>(dripPools)) {
             if(!KeptStillHas(pool)) { dripPools.Remove(hole); continue; }
-            if(config.CumStays || now - pool.LastAt < 12) continue;
+            if(CumStays || now - pool.LastAt < 12) continue;
             if(keptGroups.TryGetValue(pool.Key, out var g)) {
                 g.Blobs.Remove(pool.Blob);
                 keptOrder.RemoveAll(e => e.Item == pool.Blob);

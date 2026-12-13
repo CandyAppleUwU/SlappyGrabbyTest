@@ -111,7 +111,7 @@ public sealed partial class Plugin {
             var age = now - s.Born;
             if(age > 11) { s.On = false; continue; }
             // (staying: kept once it's all down - or, still hanging somewhere, after a while)
-            if(config.CumStays && age > 3.5) {
+            if(CumStays && age > 3.5) {
                 var settled = true;
                 for(var i = 0; i < s.Count; i++) if(s.P[i].State is 0 or 1) settled = false;
                 if(settled || age > 7) { KeepStrand(s); s.On = false; continue; }

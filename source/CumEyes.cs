@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             c.Want[side] = MathF.Max(c.Want[side], shut);
             c.HitAt[side] = now;
             // (staying: shut till it's cleaned off; not: as long as the piece lies there)
-            c.Until = config.CumStays ? double.MaxValue : now + 9;
+            c.Until = CumStays ? double.MaxValue : now + 9;
         }
     }
 

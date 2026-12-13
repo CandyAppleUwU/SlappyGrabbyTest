@@ -50,6 +50,9 @@ public sealed partial class Plugin {
     }
 
     private sealed class RemotePlayer {
+        public int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)
+        public (bool Softens, bool Shrinks)? PenisSoft;     // (after coming: their shaft softens, their balls draw in)
+        public int? PenisMode;                               // (their penis now: -1 none, 0 erect, 1 flaccid)
         public CumStyle? CumStyle;                           // (how they come - their Cum settings)
         public int ClimaxCount = -1;
         public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
@@ -105,6 +108,8 @@ public sealed partial class Plugin {
         public float? Throat;                                // (...and their throat's swell: 0 off)
         public (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
         public (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
+        public (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
+        public float BellyFill;                     // (how full their belly is - 0..1)
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
         public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
         public (bool On, float Strength)? Faces;                       // (their reactive faces - Faces.cs)
@@ -290,7 +295,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(CleanSyncState()).Append('}').ToString();
     }
 
     private void SendHands() {
@@ -412,6 +417,9 @@ public sealed partial class Plugin {
         ReceiveDpsSpeed(remote, d);
         ReceiveClimaxSync(remote, d);
         ReceiveCumStyle(remote, d);
+        ReceivePenisMode(remote, d);
+        ReceivePenisSoft(remote, d);
+        ReceiveCleanSync(remote, d);
         ReceiveUndress(remote, d);
         ReceiveHug(remote, d);
         try { ReceiveDps(remote, d); } catch(Exception) { }

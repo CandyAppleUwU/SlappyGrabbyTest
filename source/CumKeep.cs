@@ -15,9 +15,19 @@ public sealed partial class Plugin {
     private static readonly nint[] KeptSlots = { 20, 21, 22, 23, 24, 25 };   // (each: 34 blobs and 6 strands - the one cum model)
     private const float KeptShowWithin = 25f, KeptHideBeyond = 35f, KeptFloorCell = 4f;
     private const int KeptBlobsMost = 600, KeptStrandsMost = 120;
+    // (each one's own: past these, their oldest let go - however much they come, it never piles up past it)
+    private const int KeptBlobsEach = 200, KeptStrandsEach = 24;
+    // (someone's not in a DPS with you: seen only if you were this close as they came; gone after five minutes - or at
+    // once, your character this far from it; each time they come again, what's left of theirs shrinks to a tenth)
+    private const float ForeignSeen = 15f, ForeignGone = 25f;
+    private const double ForeignLasts = 300, ForeignLeast = 10;
+    private readonly HashSet<nint> foreignShooters = new();   // (the bone update's: who's coming that isn't with you)
     private const uint KeptCloneOwner = uint.MaxValue;
 
     private sealed class KeptBlob {
+        public nint Shooter;                     // (whose it is)
+        public double ExpireAt = double.MaxValue;   // (someone's not in your DPS group: gone then - 5 minutes)
+        public Vector3 Where;                    // (where it was kept - walk away from it: gone)
         public string? Look;                     // (whose look - their colour; none: yours)
         public bool OnSkin;
         public Vector3 Centre, Stretch;          // (on the floor: as it lies - for good)
@@ -40,6 +50,9 @@ public sealed partial class Plugin {
     }
 
     private sealed class KeptStrand {
+        public nint Shooter;
+        public double ExpireAt = double.MaxValue;
+        public Vector3 Where;
         public string? Look;                     // (whose look - their colour; none: yours)
         public int Count, Points;
         public bool Shown;
@@ -67,6 +80,7 @@ public sealed partial class Plugin {
     internal volatile int KeptCount;   // (for the settings: how many kept - counted by the bone update)
     internal void CleanUpCum() => keptClearAsked = true;
     internal void CleanSelfCum() => keptCleanSelfAsked = true;
+    private volatile bool keptOnMe;   // (some of it kept on your own body)
     private volatile bool keptCleanSelfAsked;
 
     private static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
@@ -83,7 +97,23 @@ public sealed partial class Plugin {
     private static string FloorKey(Vector3 at) => $"f{(int)MathF.Floor(at.X / KeptFloorCell)},{(int)MathF.Floor(at.Z / KeptFloorCell)}";
 
     private void KeptAdded(string key, object item) {
+        // (whose: theirs not in your group - lasts five minutes)
+        var now = clock.Elapsed.TotalSeconds;
+        if(item is KeptBlob kb) { if(foreignShooters.Contains(kb.Shooter)) kb.ExpireAt = now + ForeignLasts; }
+        else if(item is KeptStrand ks) { if(foreignShooters.Contains(ks.Shooter)) ks.ExpireAt = now + ForeignLasts; }
         keptOrder.Add((key, item));
+        // (each one's own most: their oldest let go)
+        var shooter = item is KeptBlob b0 ? b0.Shooter : ((KeptStrand)item).Shooter;
+        var isBlob = item is KeptBlob;
+        var mineCount = 0;
+        foreach(var (_, it) in keptOrder) if(isBlob ? it is KeptBlob x && x.Shooter == shooter : it is KeptStrand y && y.Shooter == shooter) mineCount++;
+        var most = isBlob ? KeptBlobsEach : KeptStrandsEach;
+        while(mineCount > most) {
+            var i = keptOrder.FindIndex(e => isBlob ? e.Item is KeptBlob x && x.Shooter == shooter : e.Item is KeptStrand y && y.Shooter == shooter);
+            if(i < 0) break;
+            RemoveKeptAt(i);
+            mineCount--;
+        }
         // (past the most: the oldest let go)
         var blobs = 0; var strands = 0;
         foreach(var (_, it) in keptOrder) if(it is KeptBlob) blobs++; else strands++;
@@ -99,12 +129,40 @@ public sealed partial class Plugin {
         }
     }
 
+    private void RemoveKeptAt(int i) {
+        var (g, it) = keptOrder[i];
+        keptOrder.RemoveAt(i);
+        if(!keptGroups.TryGetValue(g, out var group)) return;
+        if(it is KeptBlob b) group.Blobs.Remove(b); else if(it is KeptStrand s) group.Strands.Remove(s);
+        if(group.Blobs.Count == 0 && group.Strands.Count == 0) keptGroups.Remove(g);
+    }
+
+    /// <summary>(The bone update) the kept cum of someone not with you: gone when its time's up - or your character's walked
+    /// away from it.</summary>
+    private void ExpireKept(nint me, double now) {
+        if(!Root(me, out var meAt, out _, out _)) return;
+        for(var i = keptOrder.Count - 1; i >= 0; i--) {
+            var it = keptOrder[i].Item;
+            var (until, where) = it is KeptBlob b ? (b.ExpireAt, b.Where) : it is KeptStrand s ? (s.ExpireAt, s.Where) : (double.MaxValue, default);
+            if(until == double.MaxValue) continue;
+            if(now >= until || Vector3.Distance(meAt, where) > ForeignGone) RemoveKeptAt(i);
+        }
+    }
+
+    /// <summary>Someone not with you came again: what's left of theirs shrinks to a tenth (ten seconds at least).</summary>
+    private void ShrinkForeign(nint shooter, double now) {
+        foreach(var (_, it) in keptOrder) {
+            if(it is KeptBlob b && b.Shooter == shooter && b.ExpireAt != double.MaxValue) b.ExpireAt = now + Math.Max(ForeignLeast, (b.ExpireAt - now) * 0.1);
+            else if(it is KeptStrand s && s.Shooter == shooter && s.ExpireAt != double.MaxValue) s.ExpireAt = now + Math.Max(ForeignLeast, (s.ExpireAt - now) * 0.1);
+        }
+    }
+
     /// <summary>A blob settled on the floor: kept as it lies (a strand's piece: a flat line to the one behind it).</summary>
     private void KeepFloorBlob(ShotPiece p, ShotPiece? behind) {
         var flat = p.Size * 0.1f;
         var gap = behind != null ? behind.At - p.At : Vector3.Zero;
         gap.Y = 0;
-        var b = new KeptBlob { Look = CumLookOf(p.From) };
+        var b = new KeptBlob { Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At };
         if(behind != null && p.Strand >= 0 && behind.Strand == p.Strand && gap.Length() is > 0.002f and < 0.35f) {
             var half = gap.Length() / 2f;
             var w = p.Size * 1.25f;
@@ -127,7 +185,7 @@ public sealed partial class Plugin {
         var owner = KeptOwnerOf(p.OnActor);
         if(owner == 0 || !skins.TryGetValue(p.OnActor, out var cloud) || !cloud.Done) return false;
         var b = new KeptBlob {
-            Look = CumLookOf(p.From),
+            Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At,
             OnSkin = true, Vertex = p.OnVertex, Around = p.OnAround, Lay = p.OnLay, Size = p.Size, Streak = p.Streak, Points = cloud.Vertices.Count,
         };
         if(behind != null && p.Strand >= 0 && behind.Strand == p.Strand && behind.OnActor == p.OnActor && behind.OnVertex >= 0 &&
@@ -156,7 +214,7 @@ public sealed partial class Plugin {
         var rootTurn = Quaternion.Identity;
         var size = 1f;
         if(body != 0 && Root(body, out _, out var turnNow, out var scaleNow)) { hasRoot = true; rootTurn = turnNow; size = MathF.Max(scaleNow.Y, 0.01f); }
-        var k = new KeptStrand { Look = CumLookOf(s.From), Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Points = cloud?.Vertices.Count ?? 0 };
+        var k = new KeptStrand { Look = CumLookOf(s.From), Shooter = ShooterOf(s.From), Where = s.P[0].At, Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Points = cloud?.Vertices.Count ?? 0 };
         for(var i = 0; i <= last; i++) {
             var p = s.P[i];
             var kp = new KeptPoint { Width = p.Width, Normal = p.Normal, At = p.At, State = 3 };
@@ -218,9 +276,19 @@ public sealed partial class Plugin {
             keptTerritory = territory;
             foreach(var p in shotPieces) if(p.Stage == 6) p.Stage = 0;
         }
-        { var n = 0; foreach(var g in keptGroups.Values) n += g.Blobs.Count + g.Strands.Count; KeptCount = n; }
         if(SelfActor() is not { } self || !CameraPosition(out var camera)) return;
         var now = clock.Elapsed.TotalSeconds;
+        ExpireKept(self.Address, now);
+        { var n = 0; foreach(var g in keptGroups.Values) n += g.Blobs.Count + g.Strands.Count; KeptCount = n; }
+        // (someone cleaned themselves: off them here too)
+        while(cleanAsked.TryDequeue(out var cleaned)) {
+            if(cleaned.Owner == 0) continue;
+            var theirs = $"b{KeptOwnerOf(cleaned.Owner)}";
+            if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
+            foreach(var p in shotPieces) if(p.OnActor == cleaned.Owner && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
+            ClearCumEyes(cleaned.Owner);
+        }
+        keptOnMe = keptGroups.ContainsKey($"b{KeptOwnerOf(self.Address)}");
         // (wiped clean: everything on your own body - kept, and still settling - gone)
         if(keptCleanSelfAsked) {
             keptCleanSelfAsked = false;
@@ -234,7 +302,7 @@ public sealed partial class Plugin {
         if(keptGroups.Count == 0) {
             if(keptOwnersWanted.Length > 0) keptOwnersWanted = Array.Empty<uint>();
             keptMade = 0;
-            if(config.CumStays && now < cumShotUntil && Root(self.Address, out var meAt0, out _, out _)) {
+            if(CumStays && now < cumShotUntil && Root(self.Address, out var meAt0, out _, out _)) {
                 keptMade = 1;
                 WarmKept(self.Address, KeptSlots[0], meAt0, now);
             }
@@ -297,7 +365,7 @@ public sealed partial class Plugin {
         }
         // (while a shot's still going: the next stand-in of each made ahead, nothing on it - so what's kept next shows at
         // once, not after a gap while one's made)
-        var shooting = config.CumStays && now < cumShotUntil;
+        var shooting = CumStays && now < cumShotUntil;
         if(shooting) keptMade = Math.Max(keptMade, actors + 1);
         // (while any of it's near: every stand-in made so far kept, nothing on the spare ones - the shot's own too, between
         // shots - so none is taken away and made again: one made where another was just taken away can come out with

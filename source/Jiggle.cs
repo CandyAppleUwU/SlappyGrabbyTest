@@ -88,6 +88,7 @@ public sealed partial class Plugin {
         public bool Taken;                 // (being entered, the last we knew: the bigger twists, the belly by depth)
         public float Depth = -1f;          // (how deep the shaft is in, 0 to 1, this frame - -1: not being entered)
         public float Swell, Pulse, PulseSpeed;
+        public float Fill;                 // (full of it: the belly swollen this much more - BellyFill.cs)
         public readonly float[] PulsePush = new float[4];
         public int PulseHead;
         public readonly JigglePart[] Parts = new JigglePart[JiggleSpecs.Length];
@@ -108,7 +109,7 @@ public sealed partial class Plugin {
         if(!config.DpsOn || SelfLalafell) return string.Empty;
         var s = JiggleSettings(config);
         var (from, to) = BellyDepths(config);
-        return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}]");
+        return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent:0.##}");
     }
 
     private static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
@@ -145,7 +146,12 @@ public sealed partial class Plugin {
                     At(10) is { } gagVolume ? Math.Clamp(gagVolume, 0f, 2f) : Math.Clamp(bjVolume, 0f, 2f));
         }
         remote.Holes = null;
-        if(d.TryGetProperty("ho", out var ho) && ho.ValueKind == JsonValueKind.Array && ho.GetArrayLength() == 4 && ho.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number) &&
+        remote.Gapes = null;
+        remote.BellyFill = d.TryGetProperty("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1f) : 0f;
+        if(d.TryGetProperty("hg", out var gapes) && gapes.ValueKind == JsonValueKind.Array && gapes.GetArrayLength() == 2 &&
+           gapes[0].ValueKind == JsonValueKind.Number && gapes[1].ValueKind == JsonValueKind.Number && gapes[0].TryGetInt32(out var pg) && gapes[1].TryGetInt32(out var bg))
+            remote.Gapes = (pg != 0, bg != 0);
+        if(d.TryGetProperty("ho", out var ho) && ho.ValueKind == JsonValueKind.Array && ho.GetArrayLength() >= 4 && ho.EnumerateArray().Take(4).All(v => v.ValueKind == JsonValueKind.Number) &&
            ho[1].TryGetSingle(out var pussy) && float.IsFinite(pussy) && ho[3].TryGetSingle(out var butt) && float.IsFinite(butt))
             remote.Holes = (ho[0].TryGetInt32(out var pOn) && pOn != 0, Math.Clamp(pussy, 0f, 2f), ho[2].TryGetInt32(out var bOn) && bOn != 0, Math.Clamp(butt, 0f, 2f));
         remote.BellyDepth = null;
@@ -436,14 +442,16 @@ public sealed partial class Plugin {
         run.PulseSpeed += (-w * w * run.Pulse - 2 * Math.Clamp(JiggleBellyDamp * bellyStyle.Damp, 0.05f, 0.95f) * w * run.PulseSpeed) * dt;
         run.Pulse += run.PulseSpeed * dt;
         if(!float.IsFinite(run.Pulse + run.PulseSpeed + run.Swell)) { run.Pulse = run.PulseSpeed = run.Swell = 0f; }
-        if(setting <= 0.001f) return;
         // (only the one being entered: nothing's inside the giver to swell them)
-        if(!run.Taken) return;
-        var amount = MathF.Max(run.Swell + run.Pulse * 0.25f, 0f) * JiggleBellyTaken;
-        amount *= JiggleBellyMost * setting;
-        if(amount < 1e-4f || !float.IsFinite(amount)) return;
+        var amount = 0f;
+        if(setting > 0.001f && run.Taken) amount = MathF.Max(run.Swell + run.Pulse * 0.25f, 0f) * JiggleBellyTaken * JiggleBellyMost * setting;
+        if(!float.IsFinite(amount)) amount = 0f;
         // (forward as far as it's set; to the sides never past what 300% gives)
         var across = MathF.Min(amount * 0.6f, JiggleBellyAcross);
+        // (full of it: more on top - and a little more to the sides)
+        var fill = Math.Clamp(run.Fill, 0f, 1f);
+        if(fill > 0f) { amount += fill * BellyFillMost * (1f + run.Pulse * 0.1f); across += fill * BellyFillMost * 0.45f; }
+        if(amount < 1e-4f || !float.IsFinite(amount)) return;
         amount = MathF.Min(amount, 6f);
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;

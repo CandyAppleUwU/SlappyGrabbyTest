@@ -10,10 +10,10 @@ public sealed partial class Plugin {
     private sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid);
 
     private CumStyle MyCumStyle() => new(
-        Math.Clamp(config.CumThickness, 0.4f, 2.5f), Math.Clamp(config.CumAmount, 0.25f, 3f),
+        Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
         Math.Clamp(MathF.Min(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f), Math.Clamp(MathF.Max(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f),
-        Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 2f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 2f),
-        config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, Math.Clamp(config.DripSolid, 0.05f, 1f));
+        Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
+        config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, CumSolid);
 
     // (each look's see-through: as its owner set it - the stand-ins of that look faded so)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> cumLookSolid = new();
@@ -27,7 +27,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How solid a look is drawn: its owner's Solid (yours if unknown).</summary>
-    private float CumSolidOf(string? look) => look != null && cumLookSolid.TryGetValue(look, out var solid) ? solid : Math.Clamp(config.DripSolid, 0.05f, 1f);
+    private float CumSolidOf(string? look) => CumSolid;   // (the same for everyone - see CumSolid)
+
+    // (how it looks - the same for everyone, not a setting: a little glow of its own, a little see-through)
+    private const float CumGlow = 0.10f, CumSolid = 0.60f;
+    // (the same for everyone too: the puddle's biggest (cm); how long a hole's used before it drips (s); it always stays -
+    // who sees it how long: the keep rules)
+    private const float CumPuddleMost = 60f, CumDripAfter = 120f;
+    private const bool CumStays = true;
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
     private CumStyle CumStyleOf(nint from) {

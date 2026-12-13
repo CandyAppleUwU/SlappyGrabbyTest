@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         if(phone) look.LeatherRough = 0.38f;   // (a phone case: a little shiny)
         if(CumType(TypePart(id))) {
             look.LeatherRough = 0.08f;   // (the drips: wet - very shiny - and glowing in their colour as set)
-            look.LeatherGlow = look.Leather * Math.Clamp(config.CumGlow, 0f, 1f) * 2f;
+            look.LeatherGlow = look.Leather * CumGlow * 2f;
         }
         File.WriteAllBytes(file, BuildSkinMaterial(look, phone, CumType(TypePart(id))));
         return file;
