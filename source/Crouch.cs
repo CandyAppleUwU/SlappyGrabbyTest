@@ -61,10 +61,30 @@ public sealed partial class Plugin {
         crouchedEarly.Clear();
         var now = DateTime.UtcNow;
         static bool Stroking(HandHold?[]? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
-        if(SelfActor() is { } self && Stroking(hands)) { CrouchOne(self.Address, crouchLevel, now); crouchedEarly.Add(self.Address); }
+        if(SelfActor() is { } self && Stroking(hands)) { NoteCrouchPosed(self.Address, CrouchOne(self.Address, crouchLevel, now, true)); crouchedEarly.Add(self.Address); }
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) { CrouchOne(remote.Owner, remote.Crouch, now); crouchedEarly.Add(remote.Owner); }
+            if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) { NoteCrouchPosed(remote.Owner, CrouchOne(remote.Owner, remote.Crouch, now, true)); crouchedEarly.Add(remote.Owner); }
     }
+
+    // (each one put back as the game had them and crouched from there, before the hands this frame - the hands start from
+    // the bones as they are then: put back again "as the game had them" - by the crouch's own record - the arm went back
+    // to standing height on a crouched body. And which bones the crouch moved: their record's under them)
+    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> crouchPosed = new();
+
+    private void NoteCrouchPosed(nint who, bool posed) {
+        if(!posed) return;   // (nothing put back or crouched: the hands start as ever)
+        if(!crouchPosed.TryGetValue(who, out var had)) {
+            if(crouchPosed.Count > 32) crouchPosed.Clear();
+            had = (0, new HashSet<int>());
+        }
+        had.Bones.Clear();
+        if(BodyFor(who).KissPosedFrame == renderFrame) had.Bones.UnionWith(kissTouched);
+        crouchPosed[who] = (renderFrame, had.Bones);
+    }
+
+    /// <summary>(The hands) whether this one was put back and crouched just now, before them - and the bones the crouch
+    /// moved (none: put back only). Null: not.</summary>
+    private HashSet<int>? CrouchedJustNow(nint who) => crouchPosed.TryGetValue(who, out var had) && had.Frame == renderFrame ? had.Bones : null;
 
     private unsafe void ApplyCrouch() {
         var now = DateTime.UtcNow;
@@ -74,30 +94,38 @@ public sealed partial class Plugin {
         if(crouchSeen.Count > 64) crouchSeen.Clear();
     }
 
-    private unsafe void CrouchOne(nint who, float level, DateTime now) {
+    /// <summary><paramref name="fromStart"/> (before the hands): every bone put back as the game had it first - a pose the
+    /// game didn't pose again (paused GPose) is last frame's crouch and hands, else, and the hands would start from those.
+    /// True: put back (and crouched).</summary>
+    private unsafe bool CrouchOne(nint who, float level, DateTime now, bool fromStart = false) {
         if(level > 0.001f) crouchSeen[who] = now;
-        else if(!crouchSeen.TryGetValue(who, out var last)) return;
-        else if((now - last).TotalSeconds > 2.0) { crouchSeen.Remove(who); return; }
-        if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return;
+        else if(!crouchSeen.TryGetValue(who, out var last)) return false;
+        else if((now - last).TotalSeconds > 2.0) { crouchSeen.Remove(who); return false; }
+        if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return false;
         if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {
             // (the legs were put where they are already this frame - under a kiss, a grab: where the wheel has them, for the next)
             if(level > 0.001f) { stance.From = stance.To = CrouchLegs(level); stance.KissedFrame = renderFrame; stance.Held = false; }
-            return;
+            return false;
         }
         var pose = Pose(who, out _);
-        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
         var body = HandBody(who);
         var head = BoneIndex(body, pose, "j_kao");
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
-        if(head < 0 || count <= 0 || count > 4096 || head >= count) return;
+        if(head < 0 || count <= 0 || count > 4096 || head >= count) return false;
         var unit = KissUnit(body, pose, count);
-        if(unit <= 0f) return;
+        if(unit <= 0f) return false;
         kissBefore.Clear();
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return;
+            if(bone == null) return false;
             kissBefore[i] = StartOf(body, i, *bone);
         }
+        if(fromStart)
+            for(var i = 0; i < count; i++) {
+                var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone != null) *bone = kissBefore[i];
+            }
         kissTouched.Clear();
         ArmsNote(body, pose, count);
         kissLegsManual = CrouchLegs(level);
@@ -105,5 +133,6 @@ public sealed partial class Plugin {
         finally { kissLegsManual = null; }
         ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);
         if(kissTouched.Count > 0) KissDone(who, body, pose, count);
+        return fromStart;
     }
 }

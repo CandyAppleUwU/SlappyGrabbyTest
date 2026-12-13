@@ -54,6 +54,10 @@ public sealed partial class Plugin {
     private const float GapeFlutter = 8f;       // (s: open, clenching now and then - then it closes, slowly)
     // (someone came - inside whatever they're in: it stays open after)
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> holeCameIn = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint, int)> holeGapeTest = new();
+
+    /// <summary>/slappy test gape: your pussy (0) or butthole (1) left open as after being used.</summary>
+    internal void HoleGapeTest(int which) { if(SelfActor() is { } me) holeGapeTest.Enqueue((me.Address, which)); }
     private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = new();
     // (a skeleton: the hip bone's directions as the shapes have them, against its own - and how big)
     private readonly Dictionary<nint, (double[,] Turn, float Big)?> holeFits = new();
@@ -73,15 +77,17 @@ public sealed partial class Plugin {
     }
 
     private (bool On, float Strength) HoleSettingsOf(nint actor, int which) {
-        if(SelfActor() is { } me && me.Address == actor) return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
-        if(RemoteFor(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        if(MineFor(actor)) return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
+        if(StyleFor(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        if(PairSentNone(actor)) return (false, 0f);
         return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
     }
 
     /// <summary>Whether that hole of theirs stays open a while after (their own setting).</summary>
     private bool HoleGapesOf(nint actor, int which) {
-        if(SelfActor() is { } me && me.Address == actor) return which == 0 ? config.PussyGapes : config.ButtholeGapes;
-        if(RemoteFor(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
+        if(MineFor(actor)) return which == 0 ? config.PussyGapes : config.ButtholeGapes;
+        if(StyleFor(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
+        if(PairSentNone(actor)) return false;
         return which == 0 ? config.PussyGapes : config.ButtholeGapes;
     }
 
@@ -112,6 +118,19 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         List<(nint, int)>? gone = null;
         // (someone came: the hole they're in now is filled - it'll stay open after)
+        // (/slappy test gape: yours left open as if it was just used - came in, pulled out)
+        while(holeGapeTest.TryDequeue(out var test)) {
+            if(!holeStates.TryGetValue(test, out var t)) {
+                if(holeStates.Count > 32) holeStates.Clear();
+                holeStates[test] = t = new HoleState();
+            }
+            t.WasIn = false; t.Want = 0f; t.Seen = now - 1;
+            t.Open = MathF.Max(t.Open, 0.9f);
+            t.GapeAt = now;
+            t.GapeSize = 0.6f;
+            t.GapeClose = 40f + random.NextSingle() * 20f;
+            t.GapeSeed = random.NextSingle() * 6.283f;
+        }
         while(holeCameIn.TryDequeue(out var came))
             foreach(var (from, on, which, _) in dpsNow)
                 if(from == came && which is 0 or 1 && holeStates.TryGetValue((on, which), out var filled) && now - filled.Seen < 1.0) filled.Filled = true;

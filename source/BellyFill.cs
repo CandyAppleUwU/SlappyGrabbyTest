@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // the belly's depth swelling is (Jiggle.cs). Sent along: the others see yours, you see theirs.
 public sealed partial class Plugin {
     private const float BellyFillEach = 0.45f;      // (each time: this much of full)
-    private const float BellyFillMost = 0.5f;       // (full: this much wider forward)
+    private const float BellyFillMost = 0.22f;      // (full: this much wider forward)
     private const float BellyFillDrains = 900f;     // (s: full to empty by itself)
     private volatile float bellyFillWant;           // (yours: how full, 0..1)
     private readonly Dictionary<nint, float> bellyShown = new();   // (the bone update's: as it looks now, eased)

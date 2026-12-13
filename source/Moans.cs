@@ -37,8 +37,8 @@ public sealed partial class Plugin {
     private int MyMoanVoice() => MyVoiceMale() ? MoanFemaleCount + Math.Clamp(config.MoanVoiceMale, 0, MoanFamilies.Length - MoanFemaleCount - 1) : Math.Clamp(config.MoanVoice, 0, MoanFemaleCount - 1);
     /// <summary>Whether someone's voice is a man's: yours as picked, a pair's by the voice they've picked (or their body).</summary>
     private bool VoiceMaleOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return MyVoiceMale();
-        return RemoteFor(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
+        if(MineFor(actor)) return MyVoiceMale();
+        return StyleFor(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
     }
 
     private sealed class MoanVoice {
@@ -49,8 +49,8 @@ public sealed partial class Plugin {
     private readonly ConcurrentQueue<(nint Actor, float Speed)> moanImpacts = new();
 
     private (bool On, int Voice, float Volume, float Rate) MoanSettingsOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return (config.MoanOn, MyMoanVoice(), config.MoanVolume, config.MoanRate);
-        return RemoteFor(actor)?.Moan ?? (false, 0, 1f, 0.5f);
+        if(MineFor(actor)) return (config.MoanOn, MyMoanVoice(), config.MoanVolume, config.MoanRate);
+        return StyleFor(actor)?.Moan ?? (false, 0, 1f, 0.5f);
     }
 
     private string MoanState() => !config.DpsOn || SelfLalafell || !config.MoanOn ? string.Empty :
@@ -91,8 +91,12 @@ public sealed partial class Plugin {
         if(statsUnsaved && (now - impactsSavedAt > 30 || dpsNow.Length == 0)) { statsUnsaved = false; impactsSavedAt = now; Save(); }
         var inIt = new HashSet<nint>();
         // (the one with it in their mouth: no moans from that - their sucks and gags are its sounds)
-        foreach(var (from, on, which, _) in dpsNow) { inIt.Add(from); if(which is not (2 or DpsLeftHand or DpsRightHand)) inIt.Add(on); }
-        foreach(var (from, _, _) in handStrokesNow) inIt.Add(from);
+        // (fingering her - or maybe, not known yet: from the fingers really in her, not the hand on its way - HandDps.cs)
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(!DpsHand(which) || Fingered(from) == false || fingersInNow.Contains(from)) inIt.Add(from);
+            if(which is not (2 or DpsLeftHand or DpsRightHand)) inIt.Add(on);
+        }
+        foreach(var (from, _, _, finger) in handStrokesNow) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);
         if(DpsPropWorking() is 0 or 1 && SelfActor() is { } propOn) inIt.Add(propOn.Address);   // (the test prop in you)   // (a stroke this game wasn't told the DPS of: a pair on themselves)
         while(moanImpacts.TryDequeue(out var hit)) {
             if(!inIt.Contains(hit.Actor) || !moanVoices.TryGetValue(hit.Actor, out var v)) continue;
@@ -132,7 +136,7 @@ public sealed partial class Plugin {
             v.LastStart = now;
             v.BusyUntil = now + length + (0.25 + random.NextDouble() * 0.9) / often;
             v.NextIdle = v.BusyUntil + (2.0 + random.NextDouble() * 3.5) / often;
-            PlaySound(name, HeadWorld(actor), Math.Clamp(volume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(actor).Echo, voice: true);
+            if(DpsSoundHeard(actor)) PlaySound(name, HeadWorld(actor), Math.Clamp(volume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(actor).Echo, voice: true);
         }
     }
 

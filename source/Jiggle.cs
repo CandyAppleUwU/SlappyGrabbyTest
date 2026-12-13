@@ -42,7 +42,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whose jiggle style a part has: yours on you, a pair's on them (as they sent it) - anyone else, yours.</summary>
     private int JiggleStyleIndex(nint actor, int part) {
-        var styles = SelfActor() is { } me && me.Address == actor ? JigglePartStyles(config) : RemoteFor(actor)?.JiggleStyle ?? JigglePartStyles(config);
+        var styles = MineFor(actor) ? JigglePartStyles(config) : StyleFor(actor)?.JiggleStyle ?? JigglePartStyles(config);
         return Math.Clamp(part >= 0 && part < styles.Length ? styles[part] : 0, 0, JiggleStyles.Length - 1);
     }
 
@@ -184,8 +184,8 @@ public sealed partial class Plugin {
 
     /// <summary>Whose settings a body jiggles by: yours on you, a pair's on them (as they sent them) - anyone else, yours.</summary>
     private float[] JiggleSettingsOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return JiggleSettings(config);
-        return RemoteFor(actor)?.Jiggle ?? JiggleSettings(config);
+        if(MineFor(actor)) return JiggleSettings(config);
+        return StyleFor(actor)?.Jiggle ?? JiggleSettings(config);
     }
 
     /// <summary>From the shaft's bend, every frame it's bent: how far its base is from the opening (m) - one impact each
@@ -205,9 +205,11 @@ public sealed partial class Plugin {
         // the start as much as pushed in since)
         // (from where they've set it to start, swelling on to where it's all the way: the one entered's own settings)
         if(which != 2) {
-            var (start, full) = SelfActor() is { } me && me.Address == on ? BellyDepths(config) : RemoteFor(on)?.BellyDepth ?? BellyDepths(config);
+            var (start, full) = MineFor(on) ? BellyDepths(config) : StyleFor(on)?.BellyDepth ?? BellyDepths(config);
             if(full <= start + 0.005f) full = start + 0.01f;
-            taken.Depth = MathF.Max(taken.Depth, Math.Clamp((length - far - start) / (full - start), 0f, 1f) * weight);
+            var deep = Math.Clamp((length - far - start) / (full - start), 0f, 1f) * weight;
+            taken.Depth = MathF.Max(taken.Depth, deep);
+            ToyDepthNote(from, on, deep);   // (your toy: how deep - yours, or in you)
         }
         if(float.IsNaN(t.FarWas) || MathF.Abs(far - t.FarWas) > 0.5f) { t.FarWas = far; t.Top = far; t.Fastest = 0f; return; }
         var closing = (t.FarWas - far) / dt;
@@ -226,6 +228,7 @@ public sealed partial class Plugin {
                 ReactImpact(on, taken, true, way, t.Fastest);
                 if(!prop && jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
                 PlayPlap(on, holeAt, t.Fastest);
+                ToyHitNote(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 MoanImpact(on, t.Fastest);
                 if(!prop) { CountImpact(from, on); MoanImpact(from, t.Fastest); }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");

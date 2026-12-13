@@ -30,6 +30,8 @@ public sealed partial class Plugin {
         var grow = b != null ? new Vector3(b->Scale.X, b->Scale.Y, b->Scale.Z) : Vector3.One;
         var model = boneAt + Vector3.Transform(local * grow, boneTurn);
         at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
+        // (the bone update's read is from before Customize+ moved the shaft: moved as it's really drawn)
+        if(OnBoneThread && tipFixes.TryGetValue(me, out var fix)) at += Vector3.Transform(fix.Delta * rootScale, rootTurn);
         return float.IsFinite(at.X + at.Y + at.Z);
     }
 

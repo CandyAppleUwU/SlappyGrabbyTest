@@ -12,6 +12,7 @@ public sealed class HandStroke {
     public float Amount = 0.6f;   // how much of the shaft each goes along (0.1 - 1)
     public int From;              // where round it: 0 the side (where the arm comes from), 1 the top, 2 underneath
     public float Left, Up;        // moved off the shaft: left / right, up / down of it (metres)
+    public float FingerLeft, FingerHigh, FingerForward;   // fingering, moved off her pussy: toward her left / right, up / down her, her front / her back (metres, 5 cm at most)
     public float Thick;           // the shaft taken as this much thicker for the grip (metres, on its radius)
     public int Thumb;             // the thumb toward: 0 the tip, 1 the base
 }
@@ -175,6 +176,7 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("DPS", dpsFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Dps(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Walking")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sound")) { ImGui.BeginDisabled(!config.Enabled); changed |= Sound(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();
             }
             if(changed) plugin.Save();
@@ -422,12 +424,26 @@ public sealed partial class Plugin {
                 changed |= plugin.DrawKnot();
                 ImGui.Unindent();
             }
-            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2))) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
+            if(DpsSection(14, "Climax###dpsclimax", plugin.ClimaxOn, isNew: true)) {
+                ImGui.Indent();
+                changed |= ImGui.Checkbox("Enable Climax UI##climaxui", ref config.ClimaxUi);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("The heart button: cum, settings, clean up, push out - and the DPS speed on its wheel.");
+                if(!config.ClimaxUi) ImGui.BeginDisabled();
+                ImGui.SetNextItemWidth(220 * Scale);
+                var heartSize = (int)MathF.Round(config.HeartScale * 100f);
+                if(ImGui.SliderInt("Climax UI Size##climaxui", ref heartSize, 50, 200, "%d%%")) { config.HeartScale = Math.Clamp(heartSize / 100f, 0.5f, 2f); changed = true; }
+                ImGui.SetNextItemWidth(220 * Scale);
+                var heartOpacity = (int)MathF.Round(config.HeartOpacity * 100f);
+                if(ImGui.SliderInt("Climax UI Opacity##climaxui", ref heartOpacity, 10, 100, "%d%%")) { config.HeartOpacity = Math.Clamp(heartOpacity / 100f, 0.1f, 1f); changed = true; }
+                if(!config.ClimaxUi) ImGui.EndDisabled();
+                ImGui.Unindent();
+            }
+            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2), isNew: true)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(13, "Penis###dpspenis", plugin.ClimaxOn)) {
+            if(DpsSection(13, "Penis###dpspenis", plugin.ClimaxOn, isNew: true)) {
                 ImGui.Indent();
                 changed |= PenisSettings(config);
                 ImGui.Unindent();
@@ -443,13 +459,13 @@ public sealed partial class Plugin {
         // (the DPS window's settings as a list on the left and the one picked on the right: just that one's settings drawn,
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
-        internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis" };
-        internal readonly bool[] dpsSectionLit = new bool[14];
+        internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax" };
+        internal readonly bool[] dpsSectionLit = new bool[15];
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>
-        internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null) {
-            if(index is >= 0 and < 14) dpsSectionLit[index] = lit;
+        internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
+            if(index is >= 0 and < 15) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {
@@ -458,6 +474,14 @@ public sealed partial class Plugin {
             }
             var open = ImGui.CollapsingHeader(label);
             if(lit) ImGui.PopStyleColor(2);
+            // (new: a yellow "NEW!" at the bar's far right)
+            if(isNew) {
+                const string tag = "NEW!";
+                var min = ImGui.GetItemRectMin();
+                var max = ImGui.GetItemRectMax();
+                var size = ImGui.CalcTextSize(tag);
+                ImGui.GetWindowDrawList().AddText(new Vector2(max.X - size.X - ImGui.GetStyle().FramePadding.X * 2, min.Y + (max.Y - min.Y - size.Y) / 2), 0xFF33DDFF, tag);
+            }
             return open;
         }
 
@@ -520,9 +544,6 @@ public sealed partial class Plugin {
             ImGui.BeginDisabled(plugin.KeptCount == 0);
             if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
             ImGui.EndDisabled();
-            ImGui.SetNextItemWidth(220 * Scale);
-            var heartSize = (int)MathF.Round(config.HeartScale * 100f);
-            if(ImGui.SliderInt("Heart size##cum", ref heartSize, 50, 200, "%d%%")) { config.HeartScale = Math.Clamp(heartSize / 100f, 0.5f, 2f); changed = true; }
             return changed;
         }
 
@@ -853,6 +874,12 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Kiss sounds##snd", ref config.SoundKiss);
             changed |= ImGui.Checkbox("DPS (18+) sounds##snd", ref config.SoundDps);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moans, impacts, sucks and gags.");
+            ImGui.Indent();
+            ImGui.BeginDisabled(!config.SoundDps);
+            changed |= ImGui.Checkbox("Other people's DPS sounds##snd", ref config.SoundDpsOthers);
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The DPS sounds of other pairs' DPS near you - ones you're not part of.\nOff: only the scene you're in is heard - you, the ones in a DPS with you, and the ones in a DPS with them.");
+            ImGui.EndDisabled();
+            ImGui.Unindent();
             ImGui.Spacing();
             ImGui.SetNextItemWidth(220 * Scale);
             var percent = (int)MathF.Round(config.SoundVolume * 100);
@@ -862,8 +889,7 @@ public sealed partial class Plugin {
             var meters = (int)MathF.Round(config.SoundDistance);
             if(ImGui.SliderInt("Distance (Away from camera)##snd", ref meters, 5, 35, "%d m")) { config.SoundDistance = meters; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far from your camera sounds can still be heard - they fade with distance and are silent beyond this.");
-            changed |= ImGui.Checkbox("Mute while tabbed out##snd", ref config.SoundsMutedTabbedOut);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("No sounds while the game isn't the window in front.");
+            ImGui.TextDisabled("Tabbed out: muted when the game mutes its own sound (System Configuration, Sound).");
             return changed;
         }
 
@@ -874,6 +900,9 @@ public sealed partial class Plugin {
         private bool Undress(Settings config) {
             var changed = false;
             plugin.LoadWearables();
+            ImGui.Spacing();
+            changed |= ImGui.Checkbox("Allow partial undressing", ref config.PartialUndress);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Only the piece under the hand comes off, when your mod has an option for it.");
             ImGui.Spacing();
             // the two layers: a button each (top left) - the one shown, highlighted
             foreach(var (label, underwear) in new[] { ("Naked Layer", false), ("Underwear Layer", true) }) {

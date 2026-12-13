@@ -38,7 +38,7 @@ public sealed partial class Plugin {
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
     private CumStyle CumStyleOf(nint from) {
-        if(from != 0 && from != (SelfActor()?.Address ?? 0) && RemoteFor(from)?.CumStyle is { } theirs) return theirs;
+        if(from != 0 && !MineFor(from) && StyleFor(from)?.CumStyle is { } theirs) return theirs;
         return MyCumStyle();
     }
 

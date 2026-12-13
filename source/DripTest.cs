@@ -125,7 +125,7 @@ public sealed partial class Plugin {
                         s.Stage = DripStage.Snap; s.At = now;
                         s.Drop = s.Tail;
                         s.DropSpeed = s.TailSpeed * 0.5f;
-                        s.Floor = CumFloor(s.Drop, rootAt.Y);
+                        s.Floor = CumFloor(s.Drop, self.Address);
                     }
                     break;
                 }

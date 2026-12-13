@@ -133,7 +133,7 @@ public sealed partial class Plugin {
                 p.State = 1;
                 if(float.IsNaN(s.Floor)) {
                     var ground = Root(s.From != 0 ? s.From : me, out var rootAt, out _, out _) ? rootAt.Y : tip.Y - 1f;
-                    s.Floor = CumFloor(tip, ground);
+                    s.Floor = CumFloor(tip, s.From != 0 ? s.From : me);
                 }
             }
             // the pinned ones go with the skin they're on
@@ -207,6 +207,7 @@ public sealed partial class Plugin {
                 if(!float.IsNaN(s.Floor) && p.At.Y <= s.Floor + StrandModelRadius * p.Width) {
                     p.State = 3;
                     p.At = new Vector3(p.At.X, s.Floor + StrandModelRadius * p.Width * 0.38f, p.At.Z);
+                    if(floorDebugOn) floorLandings.Enqueue(("rope", p.At, s.Floor));
                     p.Normal = Vector3.UnitY;
                     p.Speed = Vector3.Zero;
                     continue;

@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     private void SoftNearbyUpdate() {
         if((DateTime.UtcNow - softNearbyAt).TotalSeconds < 1) return;
         softNearbyAt = DateTime.UtcNow;
-        if(!config.Enabled || !config.PenisRests || !CameraPosition(out var camera)) { softNearby = Array.Empty<nint>(); return; }
+        if(!config.Enabled || (!config.PenisRests && !Client.IsGPosing) || !CameraPosition(out var camera)) { softNearby = Array.Empty<nint>(); return; }
         var found = new List<(nint, float)>();
         foreach(var obj in Objects) {
             if(obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || obj.Address == 0) continue;
@@ -60,14 +60,17 @@ public sealed partial class Plugin {
     private int penisHardCount;                  // (/slappy hard: sent)
     private volatile float penisSoftSent = -1f;  // (yours: how soft it's going - sent, -1 not known yet)
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softHard = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softSnapHard = new();   // (hard at once - no easing: lining up for a hole)
+    private readonly HashSet<nint> softInHoleWas = new();   // (last frame: who had theirs in a hole's DPS)
     private readonly Dictionary<nint, SoftState> softStates = new();   // (the bone update's)
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softCame = new();
     private readonly HashSet<int> softTouched = new();
     private readonly Dictionary<HandHold, (float GripT, bool Slapped)> softHands = new();   // (each hand on a shaft: where it was along it, its slap counted)
 
     private (bool Softens, bool Shrinks) PenisSoftOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return (config.PenisSoftens, config.BallsShrink);
-        if(RemoteFor(actor)?.PenisSoft is { } theirs) return theirs;
+        if(MineFor(actor)) return (config.PenisSoftens, config.BallsShrink);
+        if(StyleFor(actor)?.PenisSoft is { } theirs) return theirs;
+        if(PairSentNone(actor)) return (false, false);
         return (config.PenisSoftens, config.BallsShrink);
     }
 
@@ -121,11 +124,21 @@ public sealed partial class Plugin {
             var s = SoftStateOf(who, now);
             s.CameAt = now;
             // (come so many times: goes soft - firms up again after a while more of it)
-            if(++s.Cums >= Math.Clamp(config.PenisSoftAfterCums, 1, 10)) {
+            if(++s.Cums >= Math.Clamp(SettingsFor(who).PenisSoftAfterCums, 1, 10)) {
                 s.Cums = 0; s.SpentAt = now; s.Stim = 0f; s.Spent = true;
                 s.FirmAfter = 10f + random.NextSingle() * 10f;
                 s.Stroked = false;
             }
+        }
+        // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
+        // lined up and go in by its hard shape. A hand's starts as it is)
+        var inHoleNow = new HashSet<nint>();
+        foreach(var (from, _, which, _) in dpsNow) if(!DpsHand(which)) inHoleNow.Add(from);
+        foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
+        softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
+        while(softSnapHard.TryDequeue(out var snap)) {
+            var f = SoftStateOf(snap, now);
+            f.Hard = 1f; f.Soft = 0f; f.Spent = false; f.Stroked = false; f.Stim = 0f; f.Held = false; f.TouchedAt = now;
         }
         while(softHard.TryDequeue(out var firm)) {
             var f = SoftStateOf(firm, now);
@@ -142,12 +155,13 @@ public sealed partial class Plugin {
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Owner != me) SoftStateOf(remote.Owner, now);
-        // (and everyone else about: soft unless touched - room kept for those touched)
-        if(config.PenisRests) foreach(var near in softNearby) if(softStates.Count < 24 && near != me) SoftStateOf(near, now);
+        // (nobody else's touched outside GPose - a pair's is as they have it set up, sent; in GPose, the actors you pose:
+        // as you've set them)
+        if(Client.IsGPosing) foreach(var near in softNearby) if(softStates.Count < 24 && near != me && GposePenisOn(near)) SoftStateOf(near, now);
         // (each hand on a shaft - yours or anyone's: a stroke's worth of sliding along it, or a slap, makes it harder)
         var touches = new Dictionary<nint, float>();
         void Hand(HandHold? hold) {
-            if(hold == null || hold.Releasing || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
+            if(hold == null || hold.Releasing || hold.Finger || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
             softHands.TryGetValue(hold, out var was);
             var gain = 0.03f * dt * FirmByStrokes;   // (just held: slowly)
             if(hold.Slap) { if(!was.Slapped) gain += 0.12f * FirmBySlaps; }
@@ -160,10 +174,12 @@ public sealed partial class Plugin {
         foreach(var set in gposeHands.Values) foreach(var h in set) Hand(h);
         if(softHands.Count > 16) foreach(var old in softHands.Keys.Where(k => k.Releasing).ToList()) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
-        foreach(var (_, on, _) in handStrokesNow) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
+        foreach(var (_, on, _, finger) in handStrokesNow) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
         List<nint>? gone = null;
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
+            // (GPose: an actor's only while it has it on - its own, or yours on your own character there)
+            if(Client.IsGPosing && actor != me && RemoteFor(actor) == null && !GposePenisOn(actor)) { (gone ??= new()).Add(actor); continue; }
             var (softens, shrinks) = PenisSoftOf(actor);
             var after = (float)(now - s.CameAt - ClimaxLength);
             var spentFor = (float)(now - s.SpentAt - ClimaxLength);
@@ -191,10 +207,10 @@ public sealed partial class Plugin {
                 } else if(s.Stroked) s.Spent = false;
                 else s.Hard = MathF.Min(s.Hard, decay);
             } else {
-                s.Hard = config.PenisRests ? MathF.Min(1f, s.Hard + touch) : 1f;   // (not dynamic: hard but for coming)
+                s.Hard = SettingsFor(actor).PenisRests ? MathF.Min(1f, s.Hard + touch) : 1f;   // (not dynamic: hard but for coming)
                 // (left alone a good while: goes soft, slowly)
                 var idle = (float)(now - s.TouchedAt);
-                if(config.PenisRests && idle > Math.Clamp(config.PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
+                if(SettingsFor(actor).PenisRests && idle > Math.Clamp(SettingsFor(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
             }
             var want = s.Held ? 1f : 1f - s.Hard;
             if(actor == me) penisSoftSent = want;
@@ -203,6 +219,8 @@ public sealed partial class Plugin {
                 want = theirs;
                 if(!s.Seen) s.Soft = theirs;   // (first seen - a new zone: as they have it, not easing over from hard)
             }
+            // (anyone else - a pair whose plugin doesn't send it, someone who's no pair: left as their model has it)
+            else if(!Client.IsGPosing) want = 0f;
             s.Seen = true;
             s.Soft += (want - s.Soft) * (1 - MathF.Exp(-dt * (want < s.Soft ? 1.2f : 1.5f)));
             // (in someone: the shaft goes where it's put - the droop eased off, not snapped)
@@ -238,7 +256,7 @@ public sealed partial class Plugin {
         for(var i = 1; i < softGripPoints.Count; i++) total += Vector3.Distance(softGripPoints[i - 1], softGripPoints[i]);
         if(total < 1e-4f) return;
         void Fit(HandHold? hold) {
-            if(hold == null || hold.Actor != actor || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
+            if(hold == null || hold.Actor != actor || hold.Finger || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
             if(!ShaftCurveAt(softGripPoints, hold.GripT, out var gripAt, out var gripDir)) return;
             hold.GripPointWorld = gripAt;
             hold.ShaftDirWorld = gripDir;
@@ -300,8 +318,8 @@ public sealed partial class Plugin {
     /// <summary>A pair's soft shaft: how far up and down it may swing off where it'd point hard (deg), how loose it is,
     /// and the gap kept from balls and legs (m) - none kept: off. Yours as set.</summary>
     private (float Up, float Down, float Loose, float Gap, bool Clear) PenisSwingOf(nint actor) {
-        if(SelfActor() is not { } me || me.Address != actor) {
-            if(RemoteFor(actor) is { PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true);
+        if(!MineFor(actor)) {
+            if(StyleFor(actor) is { PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true);
         }
         return (Math.Clamp(config.PenisSwingUp, 0f, 180f), Math.Clamp(config.PenisSwingDown, 0f, 180f), SoftLoose, SoftGap, true);
     }
@@ -317,7 +335,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether this one's shaft has its physics on (theirs as they've set it).</summary>
     private bool PenisPhysicsOf(nint actor) =>
-        (SelfActor()?.Address ?? 0) != actor && RemoteFor(actor) is { PenisPhysicsOn: { } theirs } ? theirs : config.PenisPhysicsOn;
+        MineFor(actor) ? config.PenisPhysicsOn : StyleFor(actor) is { PenisPhysicsOn: { } theirs } ? theirs : !PairSentNone(actor) && config.PenisPhysicsOn;
 
     private unsafe void SoftSwing(nint actor, Body body, hkaPose* pose, SoftState s, float eased, float dt, float free, bool physics = true) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
@@ -419,7 +437,8 @@ public sealed partial class Plugin {
     /// <summary>Someone's balls: on, how far toward the ground (0..1), the most off where they'd hang (deg), how much
     /// lower when soft (m) - a pair's as they've set it, yours as you have.</summary>
     private (bool On, float Droop, float Most, float Lower) BallsOf(nint actor) {
-        if((SelfActor()?.Address ?? 0) != actor && RemoteFor(actor)?.Balls is { } theirs) return theirs;
+        if(!MineFor(actor) && StyleFor(actor)?.Balls is { } theirs) return theirs;
+        if(!MineFor(actor) && PairSentNone(actor)) return (false, 0f, 0f, 0f);
         return (config.BallPhysics, Math.Clamp(config.BallDroop, 0f, 100f) / 100f, Math.Clamp(config.BallDroopMost, 0f, 120f), Math.Clamp(config.BallLower, 0f, 3f) / 100f);
     }
     internal static readonly SwingProfile[] SwingProfiles = {

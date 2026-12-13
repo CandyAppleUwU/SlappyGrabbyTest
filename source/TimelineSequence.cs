@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         seqPart = -1;
         seqSpeeds.Clear();
         var total = 0.0; foreach(var part in TestSequence) total += part.Length;
-        if(IsDev()) CaptureStart(total + 2);   // (the dev's: every frame of it written down - to see what went wrong)
+        if(IsDev() && LoggingOn) CaptureStart(total + 2);   // (the dev's, logging on: every frame of it written down - to see what went wrong)
     }
 
     internal unsafe void SequenceStop() {
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
         var part = 0;
         var partStart = 0.0;
         while(part < TestSequence.Length && t >= partStart + TestSequence[part].Length) { partStart += TestSequence[part].Length; part++; }
-        if(part >= TestSequence.Length) { SequenceStop(); Say("[Slappy & Grabby] sequence done."); return; }
+        if(part >= TestSequence.Length) { SequenceStop(); if(LoggingOn) Log.Debug("[climax] sequence done"); return; }
         var p = TestSequence[part];
         var into = t - partStart;
         SequenceMood(who, p, part, now);
@@ -166,7 +166,7 @@ public sealed partial class Plugin {
                     // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
                     // it with one of your own: you shoot, from the moment you come)
                     if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
-                    if(taking) ReceiverClimaxStart();
+                    if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
                     if(taking && !giving && MeHasPenis) ClimaxStart();
                     // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
                     if(testClone != 0)

@@ -62,6 +62,7 @@ public sealed partial class Plugin {
         ImGui.SetNextWindowSize(windowSize, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));   // (the Climax UI's opacity - its pictures and words)
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         if(ImGui.Begin("##slappyclimaxheart", flags)) {
@@ -116,13 +117,15 @@ public sealed partial class Plugin {
                 // (the speed, under it - only while the wheel's there to change it)
                 var text = $"{MathF.Round(config.DpsSpeed * 100f)}%";
                 var size = ImGui.CalcTextSize(text);
-                draw.AddText(centre + new Vector2(-size.X / 2, heart * 0.5f + 2f * scale), 0xFFFFFFFF, text);
+                draw.AddText(centre + new Vector2(-size.X / 2, heart * 0.5f + 2f * scale), ImGui.GetColorU32(Vector4.One), text);
             }
             // the little ones - out of the heart, each to its corner
             var dirty = KeptCount > 0 && CumOnMe(me);
             var filled = holeFilled[0] || holeFilled[1];
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
+            var penis = MeHasPenis;
             for(var b = 0; b < 4; b++) {
+                if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
                 // (clean up: out by itself while you've cum on you)
                 var open = b == 2 && dirty ? 1f : heartOpen;
                 if(open < 0.02f) continue;
@@ -144,13 +147,13 @@ public sealed partial class Plugin {
                     var pillAt = at + new Vector2(0, (corners[b].Y < 0 ? -1 : 1) * (small / 2 + pill.Y / 2 + 2f * scale));
                     var wrap = HeartTexture("pill", pill.X).GetWrapOrEmpty();
                     draw.AddImage(wrap.Handle, pillAt - pill / 2, pillAt + pill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
-                    draw.AddText(pillAt - textSize / 2, usable ? 0xFFFFFFFF : 0xFFB0B0B0, label);
+                    draw.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
                 }
                 if(ImGui.IsItemClicked() && usable && ease > 0.8f) HeartButton(b, me, inDps, now);
             }
         }
         ImGui.End();
-        ImGui.PopStyleVar(2);
+        ImGui.PopStyleVar(3);
         // (the solo climax: its beats - faces and moans, harder)
         while(soloBeatNext < soloBeats.Length && now >= soloAt + soloBeats[soloBeatNext]) {
             FaceDrive(me, 1f, 1);
@@ -191,12 +194,18 @@ public sealed partial class Plugin {
             if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
             if(on == me && !DpsHand(which)) taking = true;
         }
-        if(taking) ReceiverClimaxStart();
+        if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         else if((taking && MeHasPenis) || (!giving && !taking)) ClimaxStart();
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;
         soloBeatNext = 0;
+    }
+
+    /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
+    private bool FingeredNow(nint me) {
+        foreach(var (from, _, _, finger) in handStrokesNow) if(from == me && finger) return true;
+        return false;
     }
 
     /// <summary>Some of the cum is on you - kept on your body, or still settling there.</summary>

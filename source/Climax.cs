@@ -238,6 +238,13 @@ public sealed partial class Plugin {
             var length = 0f;
             for(var i = 1; i < points.Count; i++) length += Vector3.Distance(points[i - 1], points[i]);
             if(length < 0.01f || !ShaftCurveAt(points, 1f, out var end, out var way)) continue;
+            // (the bone update: read before Customize+ & co change the shaft - so moved to where it's really drawn, as
+            // measured on the last frame; the UI reads it as drawn already)
+            if(drawn && OnBoneThread) {
+                var inv = Quaternion.Inverse(rootTurn);
+                tipPosed[actor] = (Vector3.Transform(end - rootAt, inv) / rootScale, length, clock.Elapsed.TotalSeconds);
+                if(tipFixes.TryGetValue(actor, out var fix)) { end += Vector3.Transform(fix.Delta * rootScale, rootTurn); length *= fix.Ratio; }
+            }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
             if(skinTip) {
@@ -297,13 +304,15 @@ public sealed partial class Plugin {
     private bool StrokingYourself() {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return false;
-        foreach(var (from, on, _) in handStrokesNow) if(from == me && on == me) return true;
+        foreach(var (from, on, _, finger) in handStrokesNow) if(from == me && on == me && !finger) return true;
         return false;
     }
 
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
     private void UpdateClimax() {
         SoftNearbyUpdate();
+        UpdateTipFixes();
+        DrawFloorDebug();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();
@@ -329,12 +338,12 @@ public sealed partial class Plugin {
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) { Log.Warning("[climax] the pair pressed the heart - the sequence"); SequenceStart(); }
         var inDps = DpsSpeedGroup().Count > 0;
         if(!stroking && !inDps && !(ClimaxOn && cumSource == 0) && !SequenceOn) return;
-        DrawClimaxHeart(self.Address, inDps);
+        if(config.ClimaxUi) DrawClimaxHeart(self.Address, inDps);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
     internal void ClimaxStart(bool inside = false) {
-        if(ClimaxOn || SelfLalafell) return;
+        if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
         cumSource = 0;
         climaxInside = inside;
         climaxStartCount++;
@@ -455,7 +464,7 @@ public sealed partial class Plugin {
                 var style = CumStyleOf(due.From);
                 var thick = style.Thickness * (0.85f + 0.15f * style.Amount);
                 var ground = Root(due.From, out var rootAt, out _, out _) ? rootAt.Y : tip.Y - 1f;
-                var floorHere = CumFloor(tip, ground);
+                var floorHere = CumFloor(tip, due.From != 0 ? due.From : me);
                 var index = FreeShotPieceIndex();
                 var piece = shotPieces[index];
                 // (the strand's pieces almost the same way - a loose drop more scattered)
@@ -515,6 +524,7 @@ public sealed partial class Plugin {
                     if(p.At.Y <= p.Floor + 0.001f || now - p.Since > 4) {
                         p.Lay = SafeNormal(new Vector3(p.Speed.X, 0, p.Speed.Z), Vector3.UnitZ);
                         p.At = new Vector3(p.At.X, p.Floor + 0.0012f, p.At.Z);
+                        if(floorDebugOn) floorLandings.Enqueue(("shot", p.At, p.Floor));
                         p.Stage = 2;
                         p.Since = now;
                     }

@@ -74,11 +74,11 @@ public sealed partial class Plugin {
         // (what it lands on, under the opening: looked at again every half second - you move, you get on the bed)
         var groundNow = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
         if(float.IsNaN(stringFloor)) {
-            stringFloor = CumFloor(mouth, groundNow);
+            stringFloor = CumFloor(mouth, me);
             stringFloorAt = now;
             NewString(mouth, true);
         } else if(now - stringFloorAt > 0.5) {
-            stringFloor = CumFloor(mouth, groundNow);
+            stringFloor = CumFloor(mouth, me);
             stringFloorAt = now;
         }
         if(dt > 0) {
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
             // the falling piece: down, still a string - to the floor, a puddle there
             if(stringFalling) {
                 // (where the piece that snapped off lands: under where it is now)
-                if(float.IsNaN(stringFallFloor)) stringFallFloor = CumFloor(stringFall[^1].At, groundNow);
+                if(float.IsNaN(stringFallFloor)) stringFallFloor = CumFloor(stringFall[^1].At, me);
                 Verlet(stringFall, dt, 0.995f);
                 for(var pass = 0; pass < 4; pass++) for(var i = 0; i + 1 < stringFall.Length; i++) Tie(stringFall[i], stringFall[i + 1], stringFallSeg, false);
                 var lowest = float.MaxValue;

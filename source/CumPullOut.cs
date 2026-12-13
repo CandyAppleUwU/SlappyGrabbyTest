@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     private void PullMess(nint me, Vector3 mouth, Vector3 outward, double now) {
         var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f);
         var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
-        var floor = CumFloor(mouth, ground);
+        var floor = CumFloor(mouth, me);
         var side = SafeNormal(Vector3.Cross(outward, Vector3.UnitY), Vector3.UnitX);
         var up = SafeNormal(Vector3.Cross(side, outward), Vector3.UnitY);
         for(var k = 0; k < 3; k++) {

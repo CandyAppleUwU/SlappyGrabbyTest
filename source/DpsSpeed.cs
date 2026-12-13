@@ -11,13 +11,18 @@ namespace GrabbySlappy;
 // from it - already going fast, it comes on fast.
 public sealed partial class Plugin {
     private readonly Dictionary<nint, float> dpsSpeedOwn = new();   // (each animation's own speed, before ours)
+    // (the speed's one for the whole group: whoever changes it last, everyone in it goes by - and sees it. Each change
+    // counted and sent; a pair's newer change taken on as yours. Back to 100% as a DPS starts and ends)
+    private int dpsSpeedSeq;
+    private float dpsSpeedSeen = 1f;
+    private bool dpsSpeedInGroup;
 
     /// <summary>The speed the DPS goes at now: yours - or, left at 100%, a partner's who set one.</summary>
     private float DpsSpeedNow(List<nint> group) {
         var mine = Math.Clamp(config.DpsSpeed, 0f, 2f);
         if(MathF.Abs(mine - 1f) > 0.005f) return mine;
         foreach(var actor in group)
-            if(RemoteFor(actor) is { } remote && MathF.Abs(remote.DpsSpeed - 1f) > 0.005f) return remote.DpsSpeed;
+            if(StyleFor(actor) is { } remote && MathF.Abs(remote.DpsSpeed - 1f) > 0.005f) return remote.DpsSpeed;
         return 1f;
     }
 
@@ -36,8 +41,23 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI - after the sequence) the DPS played at the speed set; back as it was when it's over.</summary>
     private unsafe void UpdateDpsSpeed() {
-        if(SequenceOn) return;   // (the sequence has the speed - it starts from this one)
         var group = config.Enabled ? DpsSpeedGroup() : new List<nint>();
+        // (a DPS started or over: 100% again)
+        if((group.Count > 0) != dpsSpeedInGroup) {
+            dpsSpeedInGroup = group.Count > 0;
+            if(MathF.Abs(config.DpsSpeed - 1f) > 0.005f) { config.DpsSpeed = 1f; Save(); }
+            dpsSpeedSeen = 1f;
+            foreach(var r in remotes.Values) r.DpsSpeedSeqSeen = r.DpsSpeedSeq;   // (their changes before this: not taken on)
+        }
+        // (changed here - the slider, the heart's wheel: counted, sent)
+        if(MathF.Abs(config.DpsSpeed - dpsSpeedSeen) > 0.0001f) { dpsSpeedSeq++; dpsSpeedSeen = config.DpsSpeed; }
+        // (a pair in it with you changed it since: theirs taken on - shown here too)
+        foreach(var actor in group)
+            if(RemoteFor(actor) is { DpsSpeedSeq: >= 0 } r && r.DpsSpeedSeq != r.DpsSpeedSeqSeen) {
+                r.DpsSpeedSeqSeen = r.DpsSpeedSeq;
+                if(MathF.Abs(config.DpsSpeed - r.DpsSpeed) > 0.0001f) { config.DpsSpeed = r.DpsSpeed; dpsSpeedSeen = r.DpsSpeed; }
+            }
+        if(SequenceOn) return;   // (the sequence has the speed - it starts from this one)
         var speed = group.Count > 0 ? DpsSpeedNow(group) : 1f;
         var controls = new HashSet<nint>();
         foreach(var actor in group) {
@@ -76,10 +96,14 @@ public sealed partial class Plugin {
         return group.Count > 0 ? DpsSpeedNow(group) : 1f;
     }
 
-    private string DpsSpeedState() => !config.DpsOn || MathF.Abs(config.DpsSpeed - 1f) <= 0.005f ? string.Empty :
-        FormattableString.Invariant($",\"dsp\":{Math.Clamp(config.DpsSpeed, 0f, 2f):0.##}");
+    private string DpsSpeedState() => !config.DpsOn ? string.Empty :
+        (MathF.Abs(config.DpsSpeed - 1f) <= 0.005f ? string.Empty : FormattableString.Invariant($",\"dsp\":{Math.Clamp(config.DpsSpeed, 0f, 2f):0.##}")) +
+        FormattableString.Invariant($",\"dsq\":{dpsSpeedSeq}");
 
     private static void ReceiveDpsSpeed(RemotePlayer remote, JsonElement d) {
         remote.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.TryGetSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 2f) : 1f;
+        var seq = d.TryGetProperty("dsq", out var q) && q.TryGetInt32(out var n) ? n : -1;
+        if(remote.DpsSpeedSeqSeen < 0 && seq >= 0 && remote.DpsSpeedSeq < 0) remote.DpsSpeedSeqSeen = seq;   // (first heard: not a change)
+        remote.DpsSpeedSeq = seq;
     }
 }
