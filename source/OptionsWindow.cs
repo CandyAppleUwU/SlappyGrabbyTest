@@ -422,7 +422,7 @@ public sealed partial class Plugin {
                 changed |= plugin.DrawKnot();
                 ImGui.Unindent();
             }
-            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn)) {
+            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2))) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
@@ -521,9 +521,6 @@ public sealed partial class Plugin {
             if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
             ImGui.EndDisabled();
             ImGui.SetNextItemWidth(220 * Scale);
-            if(ImGui.SliderFloat("Bed / couch height##cum", ref config.CumSurfaceOffset, -15f, 15f, "%.1f cm")) changed = true;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On furniture: lower this if cum floats above it, raise it if it sinks in.");
-            ImGui.SetNextItemWidth(220 * Scale);
             var heartSize = (int)MathF.Round(config.HeartScale * 100f);
             if(ImGui.SliderInt("Heart size##cum", ref heartSize, 50, 200, "%d%%")) { config.HeartScale = Math.Clamp(heartSize / 100f, 0.5f, 2f); changed = true; }
             return changed;
@@ -534,19 +531,65 @@ public sealed partial class Plugin {
         /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
         private bool PenisSettings(Settings config) {
             var changed = false;
-            plugin.penisSettingsSeenAt = Environment.TickCount64;
+            changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Goes soft when left alone, hard when touched.");
+            changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
             var mode = SelfActor() is { } self ? plugin.PenisModeOf(self.Address) : PenisNone;
             if(SelfActor() is { } me) plugin.RequestSkin(me.Address);
             ImGui.TextUnformatted(mode switch { PenisErect => "You have an erect penis on.", PenisFlaccid => "You have a flaccid penis on.", _ => "No penis on - taking it, you won't shoot." });
             if(mode == PenisNone) return false;
-            changed |= ImGui.Checkbox("Goes soft after coming##penissoftens", ref config.PenisSoftens);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Firms up again after 30-60 s more.");
-            changed |= ImGui.Checkbox("Balls draw in after coming##ballsshrink", ref config.BallsShrink);
+            if(mode == PenisErect) {
+                changed |= ImGui.Checkbox("Goes soft after cumming after##penissoftens", ref config.PenisSoftens);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Still stroked, it only goes half soft - and 10-20 s after that it firms up again. /slappy soft | hard | penis 0-100 to set it yourself.");
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(90 * Scale);
+                var cums = config.PenisSoftAfterCums;
+                if(ImGui.InputInt("##penissoftcums", ref cums)) { config.PenisSoftAfterCums = Math.Clamp(cums, 1, 10); changed = true; }
+                ImGui.SameLine();
+                ImGui.TextUnformatted(config.PenisSoftAfterCums == 1 ? "time" : "times");
+                if(config.PenisRests) {
+                    ImGui.SetNextItemWidth(220 * Scale);
+                    changed |= ImGui.SliderFloat("Stays hard for##penisstays", ref config.PenisStaysHard, 0.5f, 30f, "%.1f minutes");
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Left alone this long, it starts to go soft. Touching, stroking or slapping it firms it up again.");
+                }
+                ImGui.TextDisabled("Soft:");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Toward the tummy##penisup", ref config.PenisSwingUp, 0f, 180f, "%.0f\u00b0");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far toward your upper body it may go, off where it'd point hard - standing or lying.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Toward the legs##penisdown", ref config.PenisSwingDown, 0f, 180f, "%.0f\u00b0");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far down toward your legs it may go, off where it'd point hard.");
+            }
+            ImGui.Spacing();
+            ImGui.TextDisabled("Balls:");
+            changed |= ImGui.Checkbox("Ball physics##ballphysics", ref config.BallPhysics);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("They swing as you move and droop toward the ground lying down or bent over.");
+            if(config.BallPhysics) {
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Droop##balldroop", ref config.BallDroop, 0f, 100f, "%.0f%%");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far they fall toward the ground when you lie down or bend over.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Droop limit##balldroopmost", ref config.BallDroopMost, 0f, 120f, "%.0f\u00b0");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("The furthest they may go off where they'd normally hang.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Hang lower when soft##balllower", ref config.BallLower, 0f, 3f, "%.1f cm");
+            }
+            changed |= ImGui.Checkbox("Draw in after cumming##ballsshrink", ref config.BallsShrink);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Back to normal after 3 minutes.");
             ImGui.Spacing();
-            ImGui.TextUnformatted(mode == PenisFlaccid ? "Tip opening (flaccid)" : "Tip opening (erect)");
+            if(!ImGui.TreeNode(mode == PenisFlaccid ? "Tip opening (flaccid)###penistip" : "Tip opening (erect)###penistip")) return changed;
+            plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
+            // (the very end: clicked on your model - where drips come out)
+            var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
+            if(ImGui.Button(plugin.penisTipPicking ? "Click the tip on your character...##picktip" : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) plugin.penisTipPicking = !plugin.penisTipPicking;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click the very end of your penis on your character: drips come out there (blue dot).");
             ImGui.SameLine();
+            if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("Clear##cleartip")) { config.PenisTipSetF = false; changed = true; } }
+            else if(ImGui.Button("Default##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }
+            ImGui.TextDisabled("Drip after cumming, moved from the tip (blue dot):");
+            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##driptip", ref config.DripTipAlong, -5f, 5f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##driptip", ref config.DripTipUp, -3f, 3f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##driptip", ref config.DripTipSide, -3f, 3f, "%.1f cm");
+            if(ImGui.Button("Reset##driptip")) { config.DripTipAlong = 1.5f; config.DripTipUp = -0.8f; config.DripTipSide = -0.2f; changed = true; }
+            ImGui.Separator();
+            ImGui.TextDisabled("Where the shots come out (pink dot):");
             changed |= ImGui.Checkbox("Show it##cumtip", ref config.CumShowTip);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pink dot where the shots come out - with a line the way they go. Only while this is open.");
             if(mode == PenisFlaccid) {
@@ -562,8 +605,9 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##cumtip", ref config.CumTipSide, -3f, 3f, "%.1f cm");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim down / up##cumtip", ref config.CumTipPitch, -180f, 180f, "%.0f\u00b0");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim left / right##cumtip", ref config.CumTipYaw, -180f, 180f, "%.0f\u00b0");
-                if(ImGui.Button("Reset##cumtip")) { config.CumTipAlong = config.CumTipUp = config.CumTipSide = config.CumTipPitch = config.CumTipYaw = 0; changed = true; }
+                if(ImGui.Button("Reset##cumtip")) { config.CumTipAlong = config.CumTipSide = config.CumTipPitch = config.CumTipYaw = 0; config.CumTipUp = 0.5f; changed = true; }
             }
+            ImGui.TreePop();
             return changed;
         }
 

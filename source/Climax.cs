@@ -215,7 +215,7 @@ public sealed partial class Plugin {
     /// <summary>Where the opening of a shaft's tip is (world) and which way it points: past the chain's last joint by about
     /// a tenth of its length, then moved as set (along / up / to the side - cm). <paramref name="drawn"/>: read from the
     /// bones as posed this frame (the bone update) - else as the game last drew them (the UI).</summary>
-    private unsafe bool PenisTipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false) {
+    private unsafe bool PenisTipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false) {
         at = dir = default;
         if(PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { Length: > 0 } chains) return false;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -240,6 +240,20 @@ public sealed partial class Plugin {
             if(length < 0.01f || !ShaftCurveAt(points, 1f, out var end, out var way)) continue;
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
+            if(skinTip) {
+                // (yours, clicked: right there)
+                if(mine && ClickedTipWorld(actor, out at)) return true;
+                // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
+                // so a soft, shorter one's tip is still where its skin ends)
+                var past = dpsTips.TryGetValue(actor, out var tips) ? tips[chain == chains[0] ? 0 : 1] : 0f;
+                if(past <= 0f) past = 0.12f;
+                // (its length hard - as drawn, Customize+ and all: a soft one's shortened, so taken back out of that)
+                var restLength = length;
+                if(softStates.TryGetValue(actor, out var softNow) && softNow.Soft * (1f - softNow.InBlend) >= 0.002f)
+                    restLength = length / (1f - (1f - SoftLength) * SmoothStep(Math.Clamp(softNow.Soft * (1f - softNow.InBlend), 0f, 1f)));
+                at = end + dir * past * restLength;
+                return float.IsFinite(at.X + at.Y + at.Z);
+            }
             var up = Vector3.Transform(Vector3.UnitY, rootTurn);
             up = SafeNormal(up - dir * Vector3.Dot(up, dir), Vector3.UnitY);
             var side = Vector3.Cross(dir, up);
@@ -289,8 +303,10 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
     private void UpdateClimax() {
+        SoftNearbyUpdate();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         // (the marker: only while the DPS window's open on the Penis dropdown)
+        if(penisSettingsSeen) DrawClickedTip();
         if(config.CumShowTip && penisSettingsSeen && PenisTipWorld(self.Address, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
@@ -303,6 +319,7 @@ public sealed partial class Plugin {
         var stroking = StrokingYourself();
         if(testClone != 0) RequestSkin(testClone);
         if(stroking || ClimaxOn) RequestSkin(self.Address);
+        if(tipDripAt > 0 || stringSpot == 2) DpsLearnTip(self.Address);   // (the drip off the tip: where its skin ends)
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in DpsSpeedGroup()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)

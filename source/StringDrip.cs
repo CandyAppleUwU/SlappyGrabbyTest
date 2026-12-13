@@ -19,7 +19,8 @@ public sealed partial class Plugin {
     private int stringSpot = -1;                  // (0 pussy, 1 anus - -1 off)
     internal bool stringLoop;
     private double stringLastAt, stringUntil;
-    private float stringSeg, stringSnapAt, stringFloor = float.NaN, stringMass;
+    private float stringSeg, stringSnapAt, stringFloor = float.NaN, stringMass, stringFallFloor = float.NaN;
+    private double stringFloorAt;
     private readonly StringBit[] stringRope = MakeStringBits(StringPoints);
     private readonly StringBit[] stringFall = MakeStringBits(5);
     private float stringFallSeg, stringFallMass;
@@ -58,18 +59,27 @@ public sealed partial class Plugin {
         Vector3 outward, mouth;
         if(stringSpot == 2) {
             // (the tip: hanging off it as it points)
-            if(!PenisTipWorld(me, true, out var tipAt, out var tipDir)) return;
+            if(!PenisTipWorld(me, true, out var tipAt, out var tipDir, skinTip: true)) return;
             outward = SafeNormal(tipDir, -Vector3.UnitY);
-            mouth = tipAt;
+            // (moved as set: along the shaft, up / down, left / right of it - cm)
+            var tipUp = Root(me, out _, out var tipTurn, out _) ? Vector3.Transform(Vector3.UnitY, tipTurn) : Vector3.UnitY;
+            tipUp = SafeNormal(tipUp - outward * Vector3.Dot(tipUp, outward), Vector3.UnitY);
+            var tipSide = Vector3.Cross(outward, tipUp);
+            mouth = tipAt + outward * (config.DripTipAlong / 100f) + tipUp * (config.DripTipUp / 100f) + tipSide * (config.DripTipSide / 100f);
         } else {
             if(MyHole(stringSpot) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
             outward = SafeNormal(-way, -Vector3.UnitY);
             mouth = opening + outward * 0.003f;
         }
+        // (what it lands on, under the opening: looked at again every half second - you move, you get on the bed)
+        var groundNow = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
         if(float.IsNaN(stringFloor)) {
-            var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
-            stringFloor = CumFloor(mouth, ground);
+            stringFloor = CumFloor(mouth, groundNow);
+            stringFloorAt = now;
             NewString(mouth, true);
+        } else if(now - stringFloorAt > 0.5) {
+            stringFloor = CumFloor(mouth, groundNow);
+            stringFloorAt = now;
         }
         if(dt > 0) {
             // the string: held at the opening, the rest hanging and swinging - drawing out as its weight pulls on it
@@ -82,18 +92,23 @@ public sealed partial class Plugin {
                 stringRope[0].At = mouth;
                 for(var i = 0; i + 1 < StringPoints; i++) Tie(stringRope[i], stringRope[i + 1], stringSeg, i == 0);
             }
+            // (hanging down to the bed / floor: it lies on it, not through it)
+            for(var i = 1; i < StringPoints; i++)
+                if(stringRope[i].At.Y < stringFloor + 0.001f) { stringRope[i].At.Y = stringFloor + 0.001f; stringRope[i].Was.Y = stringRope[i].At.Y; }
             // (it's heavy at its end: grown at the bead a little while it hangs)
             stringMass = MathF.Min(1.4f, stringMass + dt * 0.12f);
             if(stretch >= stringSnapAt) Snap(mouth);
             // the falling piece: down, still a string - to the floor, a puddle there
             if(stringFalling) {
+                // (where the piece that snapped off lands: under where it is now)
+                if(float.IsNaN(stringFallFloor)) stringFallFloor = CumFloor(stringFall[^1].At, groundNow);
                 Verlet(stringFall, dt, 0.995f);
                 for(var pass = 0; pass < 4; pass++) for(var i = 0; i + 1 < stringFall.Length; i++) Tie(stringFall[i], stringFall[i + 1], stringFallSeg, false);
                 var lowest = float.MaxValue;
                 foreach(var b in stringFall) lowest = MathF.Min(lowest, b.At.Y);
-                if(!float.IsNaN(stringFloor) && lowest <= stringFloor + 0.002f) {
+                if(!float.IsNaN(stringFallFloor) && lowest <= stringFallFloor + 0.002f) {
                     var at = stringFall[^1].At;
-                    StringPuddle(new Vector3(at.X, stringFloor + 0.0012f, at.Z), stringFallMass);
+                    StringPuddle(new Vector3(at.X, stringFallFloor + 0.0012f, at.Z), stringFallMass);
                     stringFalling = false;
                 }
             }
@@ -116,6 +131,7 @@ public sealed partial class Plugin {
         stringFallSeg = stringSeg;
         stringFallMass = stringMass;
         stringFalling = true;
+        stringFallFloor = float.NaN;
         // (what's left: back up to the opening - quick, as a stretched string does)
         var keep = stringRope[from].At;
         for(var i = from; i < StringPoints; i++) { stringRope[i].At = keep; stringRope[i].Was = keep + (mouth - keep) * 0.35f; }

@@ -17,6 +17,7 @@ public sealed partial class Plugin {
     [PluginService] public static ITextureProvider Textures { get; private set; } = null!;
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
+    private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
     private double groupClimaxReadyAt;      // (the group climax again from then)
     private bool sequenceWasOn;             // (the climax sequence playing last frame - its end starts the wait)
@@ -69,9 +70,13 @@ public sealed partial class Plugin {
             var draw = ImGui.GetWindowDrawList();
             var mouse = ImGui.GetMousePos();
             var dt = MathF.Min(ImGui.GetIO().DeltaTime, 0.1f);
-            // (the little buttons out while the mouse is round the heart - eased)
-            var near = Vector2.Distance(mouse, centre) < pad + small * 0.2f && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-            heartOpen += ((near ? 1f : 0f) - heartOpen) * (1f - MathF.Exp(-dt * 12f));
+            // (the little buttons: out once the heart itself is hovered - and kept out while the mouse goes on from it to
+            // them; away from round the heart, they go back in. Coming at them from outside doesn't bring them out)
+            var windowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+            var onHeart = windowHovered && Vector2.Distance(mouse, centre) < heart * 0.45f;
+            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * 0.2f;
+            heartArmed = onHeart || (heartArmed && near);
+            heartOpen += ((heartArmed ? 1f : 0f) - heartOpen) * (1f - MathF.Exp(-dt * 12f));
             // the heart
             ImGui.SetCursorScreenPos(centre - new Vector2(heart / 2));
             ImGui.InvisibleButton("##climaxheart", new Vector2(heart));
