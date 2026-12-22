@@ -16,3 +16,7 @@ To go back: uninstall it and install the normal one again.
 ## Source
 
 The plugin's source for this build is in `source/` (GPL-3.0).
+
+## Credits
+
+Shutter sound: ["Camera Shutter, Fast, A.wav"](https://freesound.org/people/InspectorJ/sounds/360329/) by InspectorJ ([www.jshaw.co.uk](https://www.jshaw.co.uk)) of Freesound.org, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, made mono, and its volume changed.
