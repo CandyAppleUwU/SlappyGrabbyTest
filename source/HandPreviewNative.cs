@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -108,6 +109,15 @@ public sealed partial class Plugin {
         Volatile.Write(ref nativeGhostFrame, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
     }
 
+    /// <summary>(For the log) which overlays are in the game, and whether anybody's on these already: a function that starts with a jump is taken.</summary>
+    private static unsafe string NeighboursOf(nint targets, nint present, nint resize) {
+        string[] known = ["RTSSHooks64.dll", "GameOverlayRenderer64.dll", "DiscordHook64.dll", "graphics-hook64.dll", "nvspcap64.dll", "nvpresent64.dll", "ReShade64.dll", "SpecialK64.dll"];
+        using var game = Process.GetCurrentProcess();
+        var there = game.Modules.Cast<ProcessModule>().Select(module => module.ModuleName).Where(name => known.Contains(name, StringComparer.OrdinalIgnoreCase)).ToArray();
+        static string On(string name, nint at) => $"{name} {Convert.ToHexString(new ReadOnlySpan<byte>((void*)at, 12))}{(*(byte*)at is 0xE9 or 0xEB or 0xFF ? " (taken)" : "")}";
+        return $"Overlays: {(there.Length > 0 ? string.Join(", ", there) : "none known")}. {On("targets", targets)}, {On("present", present)}, {On("resize", resize)}";
+    }
+
     private const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";
 
     private bool NativeGhostTimedOut(long now, long lastDraw) {
@@ -171,21 +181,18 @@ public sealed partial class Plugin {
         return new GhostSkinMesh { Bones = new (int, string, Matrix4x4)[bones.Length], Vertices = made, Indices = mesh.Indices.ToArray() };
     }
 
+    // Only the setting of targets is hooked. Present and ResizeBuffers aren't: overlays (RivaTuner, Steam, OBS) sit on exactly those, and
+    // a hook put over theirs in the middle of the game doesn't go well. Dalamud's there from the start and tells of both.
     private sealed unsafe class NativeGhostHost : IDisposable {
         private delegate void SetTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth);
-        private delegate int Present(IDXGISwapChain* chain, uint sync, uint flags);
-        private delegate int Resize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags);
 
         private static readonly Guid Texture2DIid = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
         private readonly Plugin plugin;
         private readonly nint contextAddress, chainAddress;
         private readonly object gate = new();
         private Hook<SetTargets>? targetHook;
-        private Hook<Present>? presentHook;
-        private Hook<Resize>? resizeHook;
+        private bool told;                                 // (Dalamud's telling us)
         private readonly HookOriginal<SetTargets> setTargets = new();
-        private readonly HookOriginal<Present> present = new();
-        private readonly HookOriginal<Resize> resize = new();
         private NativeGhostGpu? gpu;
         private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
         private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
@@ -214,12 +221,12 @@ public sealed partial class Plugin {
             var chain = (IDXGISwapChain*)device->SwapChain->DXGISwapChain;
             var host = new NativeGhostHost(plugin, (nint)context, (nint)chain);
             try {
-                // omsetrendertargets, present and resizebuffers in the d3d11/dxgi interfaces
+                if(LoggingOn) Log.Warning($"[hands] preview starting. {NeighboursOf((nint)context->lpVtbl[33], (nint)chain->lpVtbl[8], (nint)chain->lpVtbl[13])}");
+                Interface.UiBuilder.Draw += host.OnPresent;
+                Interface.UiBuilder.ResizeBuffers += host.OnResize;
+                host.told = true;
+                // omsetrendertargets in the d3d11 interface
                 host.targetHook = Hooked(host.setTargets, (nint)context->lpVtbl[33], host.OnTargets);
-                host.presentHook = Hooked(host.present, (nint)chain->lpVtbl[8], host.OnPresent);
-                host.resizeHook = Hooked(host.resize, (nint)chain->lpVtbl[13], host.OnResize);
-                host.resizeHook.Enable();
-                host.presentHook.Enable();
                 host.targetHook.Enable();
                 return host;
             } catch {
@@ -351,34 +358,25 @@ public sealed partial class Plugin {
             } finally { recording = false; }
         }
 
-        private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
+        /// <summary>(Dalamud draws, right before the picture's shown) the frame's over.</summary>
+        private void OnPresent() {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null || plugin.PourNow != null || plugin.MoodNow != null || plugin.SurfaceWanted != null ||
-                Volatile.Read(ref backbufferAddress) != 0 || looked)) lock(gate) {
+            if(Volatile.Read(ref backbufferAddress) != 0 || looked || resizing) lock(gate) {
                 backbufferAddress = 0;
                 passes.EndFrame();
                 looked = false;
+                if(resizing) (resizing, logged) = (false, false);
             }
-            return present.Wait()?.Invoke(chain, sync, flags) ?? 0;
         }
 
-        private int OnResize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags) {
-            var original = resize.Wait();
-            if(original == null) return 0;
-            if((nint)chain != chainAddress) return original(chain, count, width, height, format, flags);
+        /// <summary>(Right before the game makes its pictures at another size) all of them let go of. Nothing's drawn till the next one's shown.</summary>
+        private void OnResize() {
             lock(gate) {
                 resizing = true;
                 backbufferAddress = 0;
                 passes.EndFrame();
                 Volatile.Write(ref lastDraw, 0);
                 gpu?.ReleaseTargets();   // (all but the game's own pictures stays: on with it right after)
-            }
-            try { return original(chain, count, width, height, format, flags); }
-            finally {
-                lock(gate) {
-                    resizing = false;
-                    logged = false;
-                }
             }
         }
 
@@ -387,9 +385,11 @@ public sealed partial class Plugin {
                 if(disposed) return;
                 disposed = true;
             }
+            if(told) {
+                Interface.UiBuilder.Draw -= OnPresent;
+                Interface.UiBuilder.ResizeBuffers -= OnResize;
+            }
             targetHook?.Dispose();
-            presentHook?.Dispose();
-            resizeHook?.Dispose();
             lock(gate) {
                 gpu?.Dispose();
                 gpu = null;
