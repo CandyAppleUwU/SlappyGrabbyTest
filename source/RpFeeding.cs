@@ -267,7 +267,7 @@ public sealed partial class PropScene
         if(!f.On&&yes&&!leaves&&!f.Enough&&f.Goes<f.Told&&breath<=0&&age>OfferThere*.8f)
         {
             if(!Feeds(p))f.Enough=true;
-            else{(f.On,f.Waits,f.Mouthfuls)=(true,0,0);f.Goes=Math.Max(f.Goes+1,f.Told);f.Draws=f.Drawn=double.NaN;f.Drags=0;f.LongHeld=false;f.Sips=drink?new DrinkSips(p.Rig,p.Capacity,p.ByStraw?GlassTops.StrawTilt(p.Rig):0):null;if(drink)f.Gulp=new(RpGulp.Pace.Sip,p.Strength);j.Heard=0;}
+            else{(f.On,f.Waits,f.Mouthfuls)=(true,0,0);f.Goes=Math.Max(f.Goes+1,f.Told);f.Draws=f.Drawn=double.NaN;f.Drags=0;f.LongHeld=false;f.Sips=drink?new DrinkSips(p.Rig,p.Capacity,p.ByStraw?GlassTops.StrawTilt(p.Rig):0):null;if(drink)f.Gulp=new(RpGulp.Pace.Sip,Strongly(p));j.Heard=0;}
         }
         if(f.On)f.Idle=double.NaN;else if(double.IsNaN(f.Idle))f.Idle=clock;
         if(!leaves&&(!there||Flat(Mid(b)-Mid(a)).Length()>ShareFar*1.3f||!yes&&age>OfferFor||!f.On&&yes&&breath<=0&&(f.Enough||!Feeds(p)||f.Goes>=f.Told&&clock-f.Idle>FeedStays))){s.Leaves=clock;leaves=true;f.On=false;}
@@ -310,7 +310,7 @@ public sealed partial class PropScene
             p.Open=p.Uncapped?1:p.Open;p.Tilt=f.Tilt;
             if(f.On)
             {
-                var way=RpGulp.Of(j.Held&&f.Mouthfuls>1?RpGulp.Pace.Gulps:RpGulp.Pace.Sip,p.Strength);
+                var way=RpGulp.Of(j.Held&&f.Mouthfuls>1?RpGulp.Pace.Gulps:RpGulp.Pace.Sip,Strongly(p));
                 float had=p.Fill;p.Fill=f.Sips.Step(dt,at_||f.Sips.Ending||f.Mouthfuls>0&&to>.9f?1:MathF.Min(to,.96f),seen?tipped:f.Tilt,p.Fill,j.Held&&!f.Enough,way);
                 if(p.Ml<.5f)p.Fill=0;if(had>p.Fill)Drank?.Invoke(p,(had-p.Fill)*p.Capacity);
                 if(f.Sips.Swallow>0)f.Mouthfuls++;

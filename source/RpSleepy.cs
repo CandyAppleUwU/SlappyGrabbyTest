@@ -8,17 +8,20 @@ internal sealed class RpSleepy {
     internal const float From = 1.12f;                     // (how drunk before it starts: "Hammered". 12 drinks or so)
     private const float WaveIn = 1.15f, WaveLong = 2.7f;   // (seconds: a wave's top, and all of it)
     private const float RestAfter = 120;                   // (seconds awake again before it comes back)
-    private const float KeyTime = 1.2f;                    // (a movement key held so long wakes you)
+    internal const float OutFor = 60;                      // (seconds, from the moment they go down, till they may get up)
+    private const float Shaken = 4;                        // (seconds of being shaken awake: that's all of it)
     internal Stage Now { get; private set; }
     /// <summary>0 to 1: at 1 it's over.</summary>
     internal float Tired { get; private set; }
     /// <summary>Seconds in this stage.</summary>
     internal float For { get; private set; }
-    private float wave = -1, waveSize, next = 20, fought, rest, woken, sleeps;
+    private float wave = -1, waveSize, next = 20, fought, rest, down;
     private int waves;
 
+    /// <summary>Seconds till they may get up. 0: whenever they like.</summary>
+    internal float Left => Now is Stage.Going or Stage.Out ? MathF.Max(0, OutFor - down) : 0;
     /// <summary>How fast it comes: seconds from fine to gone, standing about.</summary>
-    internal static float Takes(float drunk) => 480 * MathF.Pow(55f / 480, Math.Clamp((drunk - From) / (2 - From), 0, 1));
+    internal static float Takes(float drunk) => 120 * MathF.Pow(25f / 120, Math.Clamp((drunk - From) / (2 - From), 0, 1));
     private static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     /// <summary>The wave there is right now, 0 to 1: the eyes go, the knees too.</summary>
     internal float Wave => Now != Stage.Awake || wave < 0 ? 0 : waveSize * (wave < WaveIn ? Ease(wave / WaveIn) : 1 - Ease((wave - WaveIn) / (WaveLong - WaveIn)));
@@ -27,23 +30,22 @@ internal sealed class RpSleepy {
     /// <param name="may">Off, a fight, a duty: nothing comes on, and whoever's out gets up.</param>
     /// <param name="moves">A movement key's held.</param>
     /// <param name="sits">Sitting or leaning on something: it comes on quicker.</param>
-    /// <param name="wakes">Woken by someone, so much of it this frame: 1 is awake.</param>
-    /// <param name="sleepsFor">Seconds out, if nobody wakes them. Under 0: till someone does, or a key.</param>
+    /// <param name="wakes">Shaken by someone, so many seconds of it this frame: sooner over.</param>
     /// <param name="falls">How long going down takes, and getting up.</param>
-    internal void Step(float dt, float drunk, bool may, bool moves, bool sits, float wakes, float sleepsFor, float falls, float rises) {
-        Go(dt, drunk, may, moves, sits, wakes, sleepsFor, falls, rises);
+    internal void Step(float dt, float drunk, bool may, bool moves, bool sits, float wakes, float falls, float rises) {
+        Go(dt, drunk, may, moves, sits, wakes, falls, rises);
         // (whichever way it goes from one to the next: gone over to, never in one go)
         var to = Screen(falls, rises); var k = 1 - MathF.Exp(-dt * 5);
         Shown = new(Shown.Blur + (to.Blur - Shown.Blur) * k, Shown.Dark + (to.Dark - Shown.Dark) * k, Shown.Shut + (to.Shut - Shown.Shut) * k);
         if(to == default && Shown.Blur + Shown.Dark + Shown.Shut < .003f) Shown = default;
     }
-    private void Go(float dt, float drunk, bool may, bool moves, bool sits, float wakes, float sleepsFor, float falls, float rises) {
+    private void Go(float dt, float drunk, bool may, bool moves, bool sits, float wakes, float falls, float rises) {
         For += dt;
         rest = MathF.Max(0, rest - dt);
         switch(Now) {
             case Stage.Awake:
                 if(!may || drunk < From || rest > 0) { Tired = MathF.Max(0, Tired - dt / (may ? 45 : 4)); if(wave >= 0) wave = (wave += dt) > WaveLong ? -1 : wave; return; }
-                Tired = Math.Clamp(Tired + dt / Takes(drunk) * (moves ? .5f : sits ? 1.25f : 1) - wakes * .35f, 0, 1);
+                Tired = Math.Clamp(Tired + dt / Takes(drunk) * (moves ? .5f : sits ? 1.25f : 1) - wakes * .15f, 0, 1);
                 if(wave >= 0) {
                     // (fought off: a key pressed in it, once. It buys time, it doesn't save anyone)
                     if(moves && fought <= 0 && Tired < 1) { fought = 1; Tired = MathF.Max(0, Tired - .045f); wave = MathF.Max(wave, WaveIn); }
@@ -58,16 +60,18 @@ internal sealed class RpSleepy {
                     waveSize = Tired >= 1 ? 1 : .35f + .55f * far;
                     (wave, fought) = (0, 0);
                     // (closer together the nearer it is, never quite the same time apart)
-                    next = Math.Clamp(Takes(drunk) * (.20f - .12f * far), 5, 60) * (.8f + .4f * RpTipsy.Hash((uint)++waves * 7919));
+                    next = Math.Clamp(Takes(drunk) * (.20f - .12f * far), 4, 60) * (.8f + .4f * RpTipsy.Hash((uint)++waves * 7919));
                 }
                 return;
             case Stage.Going:
                 if(!may) { To(Stage.Waking); return; }
-                if(For >= falls) { To(Stage.Out); (woken, sleeps) = (0, sleepsFor); }
+                down += dt;
+                if(For >= falls) To(Stage.Out);
                 return;
             case Stage.Out:
-                woken = moves ? woken + dt / KeyTime : wakes > 0 ? woken + wakes : MathF.Max(0, woken - dt * .1f);
-                if(!may || woken >= 1 || sleeps >= 0 && For >= sleeps) To(Stage.Waking);
+                // (never up by themselves: they say so, once it's over - RpOutBubble.cs. A fight, a duty: that gets anyone up)
+                down += dt + wakes * OutFor / Shaken;
+                if(!may) To(Stage.Waking);
                 return;
             default:
                 if(For >= rises) { To(Stage.Awake); Tired = 0; rest = RestAfter; next = 20; wave = -1; }
@@ -76,9 +80,10 @@ internal sealed class RpSleepy {
     }
     /// <summary>Down, now: because they say so.</summary>
     internal void GoNow() { if(Now == Stage.Awake) To(Stage.Going); }
-    internal void WakeNow() { if(Now is Stage.Out or Stage.Going) To(Stage.Waking); }
-    internal void Clear() { Now = Stage.Awake; For = Tired = rest = woken = 0; wave = -1; next = 20; Shown = default; }
-    private void To(Stage stage) { Now = stage; For = 0; }
+    /// <summary>Up. False: not yet.</summary>
+    internal bool GetUp() { if(Now != Stage.Out || Left > 0) return false; To(Stage.Waking); return true; }
+    internal void Clear() { Now = Stage.Awake; For = Tired = rest = down = 0; wave = -1; next = 20; Shown = default; }
+    private void To(Stage stage) { Now = stage; For = 0; if(stage == Stage.Going) down = 0; }
 
     // ---------------------------------------------------------------- your own screen
 

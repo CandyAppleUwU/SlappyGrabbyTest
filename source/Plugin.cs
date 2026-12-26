@@ -68,7 +68,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpBreaks = true; public float RpShards = 25;   // (glass that's thrown breaks; how long its pieces lie there, seconds. RpBreaking.cs)
     public bool RpTumble = true, RpKick = true, RpCatch = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
     public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
-    public float RpSleepFor = 45, RpScreenOut = 1;   // (seconds out, if nobody wakes you; under 0: till somebody does. How dark it gets)
+    public float RpSleepFor = 45, RpScreenOut = 1;   // (the first: not asked any more, it's a minute. How dark it gets)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
     public float RpScreenDrunk = 1, RpScreenHigh = 1;     // (...and your own screen: how much)
     public bool RpScreen = true;                  // (...once a switch for both: read over into them as it loads)
@@ -1696,7 +1696,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("toybox", UpdateToybox);
         Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); UpdateRpTumble(); UpdateLeans(); UpdateTipsy(); UpdatePassOut(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); outBodies.Clear(); sleepy.Clear(); outMine = null; });
         Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); });
-        Step("prop bubbles", () => { DrawPropBubbles(); DrawRpOffers(); }, () => bubbles.Clear());
+        Step("prop bubbles", () => { DrawPropBubbles(); DrawRpOffers(); DrawOutBubble(); }, () => bubbles.Clear());
         Step("face pose export", UpdateFacePoseExport);
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || OutNow || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);

@@ -97,7 +97,7 @@ public sealed partial class PropScene
                 {
                     case "rp_brush":yield return Use.Brush;break;
                     case "rp_mirror":yield return Use.CheckMirror;break;
-                    case "rp_pressmic":yield return Use.Talk;yield return Use.Interview;break;
+                    case "rp_mic":case "rp_pressmic":yield return Use.Talk;yield return Use.Interview;break;
                 }
                 break;
         }
@@ -222,7 +222,7 @@ public sealed partial class PropScene
             Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake=>3.0f,Use.Brush=>2.2f,_=>1.55f};
         var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,
             Hold=hold,LastTarget=t?.Grip.At??default,Flow=r.Action==Use.Pour?new():null};
-        if(r.Action is Use.Sip or Use.Finish){job.Gulp=new(r.Action==Use.Sip?RpGulp.Pace.Sip:r.Fast?RpGulp.Pace.Chug:RpGulp.Pace.Gulps,p.Strength);job.Held=r.Action==Use.Finish;p.Near=p.Tipped=0;}
+        if(r.Action is Use.Sip or Use.Finish){job.Gulp=new(r.Action==Use.Sip?RpGulp.Pace.Sip:r.Fast?RpGulp.Pace.Chug:RpGulp.Pace.Gulps,Strongly(p));job.Held=r.Action==Use.Finish;p.Near=p.Tipped=0;}
         if(r.Action==Use.Puff)Draws(job);
         if(r.Action==Use.Pour)
         {
@@ -248,6 +248,8 @@ public sealed partial class PropScene
         // (out of what somebody holds out: after that's been held out, each frame)
         if(r.Action==Use.TakeFrom&&t.Side!=null&&t.Owner!=r.Actor)jobs.Insert(0,job);else jobs.Add(job);return true;
     }
+    /// <summary>How strong it is to whoever drinks it: water under 0 (RpGulp.Of).</summary>
+    internal static float Strongly(Prop p)=>p.Strength<.005f&&(p.Type=="rp_water"||p.Of=="water")?-1:p.Strength;
     /// <summary>Its cap or its ring is as it was made.</summary>
     internal static bool Shut(Prop p)=>p.Rig.Kind=="drink"&&!p.Uncapped&&(p.Rig.Cap.Length>0||p.Rig.Tab.Length>0);
     /// <summary>Whether someone's hand is at something the scene knows nothing of: on somebody, on a phone.</summary>

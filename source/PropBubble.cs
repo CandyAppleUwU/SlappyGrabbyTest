@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     private static Use BubbleMain(Prop p) => p.Rig.Kind switch {
         "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" when PropScene.BurntOut(p) => p.Mouth ? Use.TakeOut : Use.Toss, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
         "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" or "bag" => Use.TakeFrom, "food" => p.Fill > .001f ? Use.Bite : Use.PutDown, "console" => Use.Play, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "dumbbell" => Use.Curl, "ball" or "dart" => Use.Throw, "book" => p.Pose == 2 ? Use.Leaf : Use.Read, "bubbles" => Use.Blow, "fan" => Use.Fan, "towel" => p.Worn > 0 ? Use.TakeOff : Use.Wipe, "cutter" or "ashtray" or "hookah" or "pistol" => Use.PutDown, "purse" => p.Worn > 0 ? Use.TakeOff : Use.PutDown,
-        _ => p.Type switch { "rp_pressmic" => Use.Talk, _ => Use.Smell },
+        _ => p.Type switch { "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
 
     private static bool BubbleGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Talk or Use.Film or Use.Play;

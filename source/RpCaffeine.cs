@@ -90,8 +90,9 @@ internal sealed class RpCaffeine {
         float wired = S(.10f, .45f, level), shaky = S(.42f, .95f, level);
         // the hands: hardly to be seen when wired, plain to see at the end of it
         var tremble = .7f * wired + 2.8f * shaky;
-        // a heel going up and down, a knee with it: one leg, for a while, then not - or the other
-        float Heel(uint k, float rate) { var on = Bout(t, seed + k, 11, 4, 9, (k > 0 ? .62f : .92f) * S(.12f, .65f, level)); return on <= 0 ? 0 : on * (.5f - .5f * Sin(t, rate)) * (.65f + .35f * shaky); }
+        // a heel going up and down, a knee with it: one leg, for a while, then not - or the other. Never the both of them
+        var restless = Bout(t, seed, 11, 4, 9, .95f * S(.12f, .65f, level)); var which = RpTipsy.Hash(seed * 47 + (uint)(long)Math.Floor(t / 11) * 6151u) < .5f;
+        var heel = restless <= 0 ? 0 : restless * (.5f - .5f * Sin(t, which ? 5.1f : 4.6f)) * (.65f + .35f * shaky);
         // breath: quick and shallow, up in the shoulders
         var breath = Sin(t, .58f);
         // a start, now and then: at nothing
@@ -116,7 +117,7 @@ internal sealed class RpCaffeine {
             new Vector3(late.X * .35f, late.Y * .30f, 0) + small,
             new Vector3(look.X * .65f - 4 * start, look.Y * .62f, look.Y * -.05f) + small,
             Tremble(t, seed) * tremble, Tremble(t + 100, seed + 3) * tremble,
-            new Vector2(up, up), new Vector2(Heel(0, 5.1f), Heel(8, 4.6f)), shift,
+            new Vector2(up, up), which ? new Vector2(heel, 0) : new Vector2(0, heel), shift,
             new Vector2(Bout(t, seed + 21, 8, 1.5f, 4, .7f * S(.25f, .8f, level)), Bout(t, seed + 27, 8, 1.5f, 4, .7f * S(.25f, .8f, level))),
             (.25f * wired + .30f * shaky + .3f * start) * (1 - .6f * Math.Clamp(drunk, 0, 1)), Math.Clamp(blink + (left ? jump : 0), 0, 1), Math.Clamp(blink + (left ? 0 : jump), 0, 1));
     }
@@ -124,11 +125,11 @@ internal sealed class RpCaffeine {
     internal static float Drum(double t, int finger, float much) => much <= 0 ? 0 : -15 * much * MathF.Max(0, Sin(t, 2.6f, -.95f * finger));
 
     // ---- your own screen
-    [Flags] internal enum Looks { Sharp = 1, Eyes = 2, Heart = 4, Rush = 8, Scrawl = 16, Lid = 32, Shiver = 64, All = 127 }
+    [Flags] internal enum Looks { Sharp = 1, Eyes = 2, Heart = 4, Rush = 8, Lid = 32, Shiver = 64, All = 111 }
     internal static readonly (Looks Which, string Name, string Tip)[] Ways = {
         (Looks.Sharp, "Too sharp", "Hard edges, cold light."), (Looks.Eyes, "Restless eyes", "Sharp only where your eyes are, and they jump."),
         (Looks.Heart, "Heartbeat", "Every beat goes out through the picture."), (Looks.Rush, "Rushing", "Thin streaks run in from the sides."),
-        (Looks.Scrawl, "Shaky outlines", "Everything drawn over and over by a hand that shakes."), (Looks.Lid, "Twitchy eyelid", "One corner jumps now and then."),
+        (Looks.Lid, "Twitchy eyelid", "One corner jumps now and then."),
         (Looks.Shiver, "Shivers", "The picture trembles for a moment."),
     };
 
@@ -139,9 +140,9 @@ internal sealed class RpCaffeine {
 
     /// <summary>Your own eyes and heart, from one frame to the next.</summary>
     internal sealed class Edge {
-        private float beat, slip, snap; private Vector2 eyes = new(.5f), wasTo = new(.5f); private bool slipping;
-        /// <summary>How far the drink's come through again just now, 0 to 1.</summary>
-        internal float Slip => slip;
+        private float beat; private Vector2 eyes = new(.5f), wasTo = new(.5f);
+        /// <summary>A beat begins, this frame: how hard, 0 to 1 (0: none).</summary>
+        internal float Beats { get; private set; }
         internal float Pulse { get; private set; } = 70;
 
         /// <param name="much">0 to 1: the setting.</param>
@@ -149,26 +150,16 @@ internal sealed class RpCaffeine {
         internal Screen Step(float dt, double t, uint seed, float level, float much, float drunk, float high, Looks on, bool calm) {
             dt = Math.Clamp(dt, 0, .1f); level = Math.Clamp(level, 0, 1); much = Math.Clamp(much, 0, 1);
             var up = S(.05f, .60f, level) * much;                 // (how awake it keeps you)
-            // with drink in you as well: awake, so there's less of that to see. Then it slips through, all of it, bit by bit -
-            // and you've caught yourself again, at once
+            // (with drink in you as well: there's a little less to see of either, and it stays so. It used to go from the one to the other and back)
             var both = MathF.Min(1, drunk / .35f) * MathF.Min(1, up / .35f);
-            var n = Math.Floor(t / 8.5); var k = seed * 71 + (uint)(long)n * 2741u; var at = (float)(t - n * 8.5) - 3.4f * RpTipsy.Hash(k);
-            var lasts = 2.6f + 1.6f * RpTipsy.Hash(k + 1);
-            var to = calm || both <= 0 || at <= 0 || at >= lasts ? 0 : S(0, 1.7f, at);
-            var was = slipping; slipping = to > 0;
-            if(was && !slipping && both > .3f) { snap = 1; }
-            slip = to > slip ? to : MathF.Max(to, slip - dt / .16f);
-            snap = MathF.Max(0, snap - dt / .55f);
-            var through = slip * both;
-            float shown = drunk * (1 - .60f * up * (1 - .92f * through)), left = 1 - .80f * through;
-            up *= left; level *= left;
+            float shown = drunk * (1 - .35f * up), left = 1 - .25f * both;
             float Has(Looks which) => (on & which) != 0 ? much * left : 0;
 
             // the heart: 70 a minute to 150. A beat goes out, and is gone before the next
             Pulse = 70 + 80 * S(.15f, 1, level);
-            beat += dt * Pulse / 60; if(beat >= 1) beat -= MathF.Floor(beat);
+            beat += dt * Pulse / 60; Beats = 0; if(beat >= 1) { beat -= MathF.Floor(beat); Beats = S(.30f, .85f, level) * Has(Looks.Heart); }
             var out_ = beat / .62f;
-            var thump = calm ? 0 : (.75f * S(.30f, .85f, level) + .5f * snap) * S(0, .10f, out_) * (1 - S(.55f, 1, out_)) * Has(Looks.Heart);
+            var thump = calm ? 0 : (.75f * S(.30f, .85f, level)) * S(0, .10f, out_) * (1 - S(.55f, 1, out_)) * Has(Looks.Heart);
 
             // the eyes: off to somewhere, there in a tenth of a second
             var look = Look(t, seed + 101, .15f + .8f * S(.15f, .8f, level));
@@ -176,13 +167,13 @@ internal sealed class RpCaffeine {
             if(calm) aim = new(.5f);
             var way = aim - wasTo; wasTo = aim;
             eyes = aim;
-            var dart = (.75f * S(.22f, .75f, level) + .25f * snap) * Has(Looks.Eyes);
+            var dart = (.75f * S(.22f, .75f, level)) * Has(Looks.Eyes);
             var smear = calm || dt <= 0 ? 0 : MathF.Min(1, way.Length() / dt / 3);
 
             var rays = calm ? 0 : Bout(t, seed + 131, 7, 2.2f, 5.5f, .25f + .75f * S(.45f, .9f, level), .6f) * S(.40f, .90f, level) * Has(Looks.Rush);
             var twitch = calm ? 0 : Bout(t, seed + 140, 9, .55f, 1.2f, .95f * S(.50f, .8f, level), .06f) * S(.10f, .8f, .5f + .5f * Sin(t, 2.7f)) * Has(Looks.Lid);
             var shiver = calm ? 0 : Bout(t, seed + 151, 6.5f, .5f, 1.4f, .95f * S(.60f, .95f, level), .12f) * Has(Looks.Shiver);
-            return new((.55f * up + .30f * snap * MathF.Min(1, both)) * Has(Looks.Sharp) / MathF.Max(left, .2f), eyes, dart, smear, out_ * 1.25f, thump, rays, S(.45f, .95f, level) * .85f * Has(Looks.Scrawl), twitch,
+            return new(.55f * up * Has(Looks.Sharp), eyes, dart, smear, out_ * 1.25f, thump, rays, 0, twitch,
                 new Vector2(Sin(t, 9.1f) + .5f * Sin(t, 11.7f, 1), Sin(t, 10.3f, 2) + .5f * Sin(t, 8.2f, 3)) * (.0016f * shiver), shown, high * (1 - .35f * up));
         }
     }

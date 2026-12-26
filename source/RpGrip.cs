@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         "rp_joint" => new(RpHoldKind.Between, .0046f), "rp_cigarette" => new(RpHoldKind.Between, .0039f),
         "rp_lighter" => new(RpHoldKind.Strike, .0072f), "rp_pack" => new(RpHoldKind.Box, .0278f),
         "rp_newscam" => new(RpHoldKind.Wrap, .0215f, true),
-        "rp_pressmic" => new(RpHoldKind.Wrap, .0134f),
+        "rp_mic" or "rp_pressmic" => new(RpHoldKind.Wrap, .0134f),
         // (a bag by its strap, by its handle; a flat one along the fingers)
         "rp_basketball" => new(RpHoldKind.Ball, .1195f, true), "rp_volleyball" => new(RpHoldKind.Ball, .1055f, true), "rp_dart" => new(RpHoldKind.Pinch, .0036f, Upended: true),
         "rp_pistol" => new(RpHoldKind.Pistol, .0149f, true, Points: true),

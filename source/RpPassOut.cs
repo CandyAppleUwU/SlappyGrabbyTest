@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     private OutBody? outMine;
     private readonly Dictionary<nint, OutBody> outBodies = new();
     private bool outKey;
+    private RpSleepy.Stage outWas;
 
     /// <summary>Out cold, or on the way there or back: nothing's started with them, nothing goes on.</summary>
     private bool PassedOut(nint who) => who != 0 && outBodies.ContainsKey(who);
@@ -36,10 +37,12 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(lastDt, 0, .1f);
         var me = SelfActor()?.Address ?? 0;
         var may = config.Enabled && config.RpPassOut && me != 0 && !tipsyOffNow && !InDuty && !Client.IsGPosing && !fightMe.Down;
-        var was = sleepy.Now;
+        // (as it was the last time it was looked at: told to go in between, it had gone already by now, and nobody fell)
+        var was = outWas;
         sleepy.Step(dt, tipsy.Drunk, may, outKey, me != 0 && (Seated(me) || leanBodies.TryGetValue(me, out var leaning) && leaning.On), OutWoken(me, dt),
-            config.RpSleepFor, outMine == null ? 3 : RpOutPose.Falls(outMine.Way), outMine == null ? 5 : RpOutPose.Rises(outMine.Way));
+            outMine == null ? 3 : RpOutPose.Falls(outMine.Way), outMine == null ? 5 : RpOutPose.Rises(outMine.Way));
         if(sleepy.Now != was) {
+            outWas = sleepy.Now;
             if(sleepy.Now == RpSleepy.Stage.Going) OutBegins(me);
             if(sleepy.Now == RpSleepy.Stage.Waking) tipsy.SetDrunk(MathF.Min(tipsy.Drunk, .9f));   // (slept some of it off: "Wasted", not worse)
             if(outMine != null) (outMine.Stage, outMine.At) = (sleepy.Now, RpClock);
@@ -60,12 +63,13 @@ public sealed partial class Plugin {
 
     private void OutBegins(nint me) {
         // (nothing goes on with someone who's out: all of it over, and pairs told so)
-        DpsStopAll();
-        EndKissFromUi();
+        try { DpsStopAll(); } catch(Exception) { }
+        try { EndKissFromUi(); } catch(Exception) { }
         try { EndGrab(); } catch(Exception) { }
         try { RpPutAway(me); } catch(Exception) { }   // (what's in the hands: gone. With loose props it would fall)
-        if(!Root(me, out var at, out var turn, out var scale)) return;
-        var round = OutRound(me, at, turn, MathF.Max(scale.Y, .05f), out var shift);
+        // (whatever's found out about where they are: down they go)
+        var shift = Vector2.Zero; var round = new RpOutPose.Round { FreeAhead = 1.5f, FreeBack = 1.5f, FreeLeft = 1.2f, FreeRight = 1.2f, WallBehind = 9, TableAhead = 9 };
+        try { if(Root(me, out var at, out var turn, out var scale)) round = OutRound(me, at, turn, MathF.Max(scale.Y, .05f), out shift); } catch(Exception ex) { Log.Warning($"[out] {ex.Message}"); }
         // (over the way they're swaying)
         var sway = RpTipsy.Body(RpClock, (uint)tipsySeed, MathF.Max(tipsy.Drunk, 1), 0).Hips;
         var lean = new Vector2(sway.X, sway.Z) / .03f;
@@ -102,18 +106,18 @@ public sealed partial class Plugin {
         return r;
     }
 
-    /// <summary>Shaken, slapped, a hand on them: how much of waking up it is, this frame.</summary>
+    /// <summary>Shaken, slapped, a hand on them: so many seconds of it, this frame.</summary>
     private float OutWoken(nint me, float dt) {
         if(me == 0) return 0;
         var much = 0f;
         foreach(var remote in remotes.Values) foreach(var hold in remote.Hands) {
             if(hold is not { Releasing: false } || hold.Actor != me) continue;
-            much += hold.Slap ? dt * 4 : ZoneDef.All[hold.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Ears ? dt / 2.5f : 0;
+            much += hold.Slap ? dt * 6 : ZoneDef.All[hold.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Ears ? dt : 0;
         }
         return much;
     }
 
-    /// <summary>(The framework's update, before the game reads its keys) out: they don't walk off in their sleep - but a movement key held wakes them.</summary>
+    /// <summary>(The framework's update, before the game reads its keys) out: they don't walk off in their sleep. (And all else that walks, WalkDetour)</summary>
     private void PassOutKeysTick() {
         outKey = false;
         if(!config.Enabled || typingNow || !GameInFront()) return;

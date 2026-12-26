@@ -74,11 +74,12 @@ public sealed partial class Plugin {
     private void RpDrank(Prop p, float ml) {
         if(SelfActor()?.Address != RpWhoHas(p)) return;
         CaffeineDrank(p, ml);
-        if(RpWater(p)) { var bottle = ml / (p.Type == "rp_water" ? p.Capacity : 400); tipsy.Water(bottle); caffeine.Water(bottle); }
+        if(RpWater(p)) { var bottle = WaterDoes * ml / (p.Type == "rp_water" ? p.Capacity : 400); tipsy.Water(bottle); caffeine.Water(bottle); }
         else if(p.Strength >= .005f) tipsy.Drank(1, RpStrength.Drinks(ml, p.Strength, 2 * config.RpHead));
         // (coffee doesn't sober anyone up: it only feels like it. RpCaffeine.Edge)
         else if(p.Wakes <= 0) tipsy.Sobers(RpStrength.Sobers(ml, p.Strength));
     }
+    private const float WaterDoes = 3.2f;                  // (a quarter of a bottle, and it's all gone)
     /// <summary>Water: a bottle of it, or a glass of something as clear, with nothing in it.</summary>
     private static bool RpWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
 

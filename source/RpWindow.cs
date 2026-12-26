@@ -33,20 +33,14 @@ public sealed partial class Plugin {
         (RpTab.Smokes, "Smoking", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "Cigarette"), ("rp_joint", "Joint"), ("rp_lighter", "Lighter"), ("rp_torch", "Blowtorch"), ("rp_pack", "Cigarette pack"), ("rp_vape", "Pod vape"), ("rp_vapepen", "Vape pen") }),
         (RpTab.Smokes, "They burn down", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "Burning cigarette"), ("rp_burn_joint", "Burning joint"), ("rp_burn_cigar", "Burning cigar") }),
         (RpTab.Smokes, "Cigars", FontAwesomeIcon.Fire, new[] { ("rp_cigar", "Cigar"), ("rp_cigarbox", "Cigar box"), ("rp_cutter", "Cigar cutter"), ("rp_matchbox", "Matches"), ("rp_ashtray", "Glass ashtray"), ("rp_ashtray_big", "Marble ashtray") }),
-        (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
-        (RpTab.More, "Dressing table", FontAwesomeIcon.PaintBrush, new[] { ("rp_lipstick", "Lipstick") }),
-        (RpTab.More, "Posing", FontAwesomeIcon.Portrait, new[] { ("rp_pistol", "Pistol") }),
-        (RpTab.More, "Ball games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball") }),
-        (RpTab.More, "Darts", FontAwesomeIcon.Bullseye, new[] { ("rp_dart", "Dart"), ("rp_dartboard", "Dart board") }),
+        (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "Microphone"), ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
+        (RpTab.More, "Games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball"), ("rp_dart", "Dart"), ("rp_dartboard", "Dart board") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
-        (RpTab.More, "Bubbles", FontAwesomeIcon.Magic, new[] { ("rp_bubbles", "Soap bubbles") }),
-        (RpTab.More, "Hot day", FontAwesomeIcon.Fan, new[] { ("rp_fan", "Hand fan") }),
+        (RpTab.More, "Little things", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_fan", "Hand fan"), ("rp_bubbles", "Soap bubbles"), ("rp_pistol", "Pistol") }),
     };
 
-    // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
-    private static bool RpDevOnly(string type) => type is "rp_burn_cigarette" or "rp_burn_joint" or "rp_burn_cigar"
-        or "rp_lipstick" or "rp_torch" or "rp_vape"
-        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_pizzabox" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel" or "rp_bubbles" or "rp_basketball" or "rp_volleyball" or "rp_hoop" or "rp_dart" or "rp_dartboard";
+    // (what only the dev would see till it's ready: nothing, just now)
+    private static bool RpDevOnly(string type) => false;
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -640,13 +634,11 @@ public sealed partial class Plugin {
             void Feeling() {
                 if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true)) return;
                 ImGui.TextDisabled(p.CaffeineFeels());
-                if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. The more you drink of it, the more sober you are.")) SoberUp();
+                if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. A few mouthfuls and you're sober.")) SoberUp();
                 PanelOutline(false);
                 ImGui.SameLine();
                 if(OptionsWindow.ToolButton("Effects", FontAwesomeIcon.SlidersH, half, PanelAccent, hint: "What it does to you and your screen.")) ImGui.OpenPopup("##rpeffects");
                 PanelOutline(false);
-                if(p.mainConfig.RpPassOut && !p.OutNow && ImGui.Selectable("Pass out now")) p.sleepy.GoNow();
-                if(p.OutNow && ImGui.Selectable("Wake up")) p.sleepy.WakeNow();
                 if(!PluginTip.BeginPopup("##rpeffects")) return;
                 var save = false;
                 var wide = 22 * em;
@@ -666,10 +658,8 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("Only the colours and the blur: nothing swims, doubles or trails.");
                 Gap();
                 save |= UiToggle("Pass out", ref p.mainConfig.RpPassOut);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Way too much, and you're out. Hold a movement key to get up.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Way too much, and you're out for a minute. Then a click on the bubble gets you up.");
                 ImGui.BeginDisabled(!p.mainConfig.RpPassOut);
-                var out_ = p.mainConfig.RpSleepFor < 0 ? 185 : p.mainConfig.RpSleepFor;
-                if(PanelSlider("Out for", ref out_, 10, 185, 45, out_ > 180 ? "till woken" : "%.0f s", "Or until a pair shakes you awake.", wide, ref save)) p.mainConfig.RpSleepFor = out_ > 180 ? -1 : out_;
                 var dark = p.mainConfig.RpScreenOut * 100;
                 if(PanelSlider("Blackout", ref dark, 0, 100, 100, dark < .5f ? "off" : "%.0f%%", "How dark and blurry your screen gets.", wide, ref save)) p.mainConfig.RpScreenOut = dark / 100;
                 ImGui.EndDisabled();
@@ -698,7 +688,7 @@ public sealed partial class Plugin {
                 var to = hand < 2 && p.RpFreeHand(me.Address, hand) ? hand : p.RpFreeHand(me.Address, 1) ? 1 : p.RpFreeHand(me.Address, 0) ? 0 : -1;
                 if(to < 0) { p.rpSaid = "Your hands are full. Water needs one."; return; }
                 if(p.RpEquip(me.Address, to, "rp_water", 1, out p.rpSaid) == null) return;
-                (hand, p.rpSaid) = (to, "Drink it: water sobers you up.");
+                (hand, p.rpSaid) = (to, "Drink it: a few mouthfuls sober you up.");
             }
 
             void Take(string type, float fill) {
