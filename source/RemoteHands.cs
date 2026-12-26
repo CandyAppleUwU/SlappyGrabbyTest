@@ -63,6 +63,7 @@ public sealed partial class Plugin {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
         public float Drunk, High, Wired;       // (how drunk, how high they are, how much caffeine's in them: RpDrunk.cs)
         public int TipsySeed = 1;
+        public int Status;                     // (what's over their name: CharacterStatus.cs)
         public OutBody? Out;                   // (passed out: RpPassOut.cs)
         public float OutWave;                  // (...or about to)
         public (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
@@ -409,6 +410,7 @@ public sealed partial class Plugin {
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());
+        text.Append(StatusState());
         text.Append(AnimState());
         if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
         if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
@@ -625,6 +627,7 @@ public sealed partial class Plugin {
         ReceiveMoan(remote, d);
         ReceiveFaceMood(remote, d);
         ReceiveIdleFace(remote, d);
+        ReceiveStatus(remote, d);
         ReceiveDpsSpeed(remote, d);
         ReceiveRates(remote, d);
         ReceiveClimaxSync(remote, d);
