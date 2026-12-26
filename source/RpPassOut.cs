@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using System.Text.Json;
+using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+
+namespace GrabbySlappy;
+
+// Passed out: too many of them (RpSleepy.cs), or because they say so. Yours decides itself, a pair's says it. How it's drawn: the falls in
+// RpOutPose.cs, over whatever the game plays; where someone is stays the game's. While they're out nobody starts anything with them but
+// waking them up, a hand on the shoulder, carrying them off.
+public sealed partial class Plugin {
+    private readonly RpSleepy sleepy = new();
+    /// <summary>One person's, as it's shown.</summary>
+    private sealed class OutBody {
+        public RpSleepy.Stage Stage;
+        public RpOutPose.Way Way;
+        public bool Mirror;
+        public double At;                                        // (when this stage began, RpClock)
+        public Vector2 Shift;                                    // (gone over to what they lie on, or lean against: x to their left, y ahead. Metres of a body whose hips stand 1 m high)
+        public int Seen;
+    }
+    private OutBody? outMine;
+    private readonly Dictionary<nint, OutBody> outBodies = new();
+    private bool outKey;
+
+    /// <summary>Out cold, or on the way there or back: nothing's started with them, nothing goes on.</summary>
+    private bool PassedOut(nint who) => who != 0 && outBodies.ContainsKey(who);
+    private bool OutNow => sleepy.Now != RpSleepy.Stage.Awake;
+
+    /// <summary>(The UI, every frame, after UpdateTipsy) yours comes on, goes, and everyone's is shown.</summary>
+    private void UpdatePassOut() {
+        var dt = Math.Clamp(lastDt, 0, .1f);
+        var me = SelfActor()?.Address ?? 0;
+        var may = config.Enabled && config.RpPassOut && me != 0 && !tipsyOffNow && !InDuty && !Client.IsGPosing && !fightMe.Down;
+        var was = sleepy.Now;
+        sleepy.Step(dt, tipsy.Drunk, may, outKey, me != 0 && (Seated(me) || leanBodies.TryGetValue(me, out var leaning) && leaning.On), OutWoken(me, dt),
+            config.RpSleepFor, outMine == null ? 3 : RpOutPose.Falls(outMine.Way), outMine == null ? 5 : RpOutPose.Rises(outMine.Way));
+        if(sleepy.Now != was) {
+            if(sleepy.Now == RpSleepy.Stage.Going) OutBegins(me);
+            if(sleepy.Now == RpSleepy.Stage.Waking) tipsy.SetDrunk(MathF.Min(tipsy.Drunk, .9f));   // (slept some of it off: "Wasted", not worse)
+            if(outMine != null) (outMine.Stage, outMine.At) = (sleepy.Now, RpClock);
+            if(sleepy.Now == RpSleepy.Stage.Awake) outMine = null;
+        }
+        // whose is shown
+        var frame = renderFrame;
+        void Shown(nint who, OutBody? o) { if(who == 0 || o == null || o.Stage == RpSleepy.Stage.Awake || !config.Enabled || !ObjectAlive(who)) return; o.Seen = frame; outBodies[who] = o; }
+        Shown(me, outMine);
+        foreach(var remote in remotes.Values) if(!SelfLalafell) Shown(remote.Owner, remote.Out);
+        List<nint>? gone = null;
+        foreach(var (who, o) in outBodies) if(o.Seen != frame) (gone ??= new()).Add(who);
+        if(gone != null) foreach(var who in gone) outBodies.Remove(who);
+        // (what LalaGuard goes by: a new set only when it's another)
+        outColdMe = OutNow;
+        if(!outCold.SetEquals(outBodies.Keys)) outCold = new HashSet<nint>(outBodies.Keys);
+    }
+
+    private void OutBegins(nint me) {
+        // (nothing goes on with someone who's out: all of it over, and pairs told so)
+        DpsStopAll();
+        EndKissFromUi();
+        try { EndGrab(); } catch(Exception) { }
+        try { RpPutAway(me); } catch(Exception) { }   // (what's in the hands: gone. With loose props it would fall)
+        if(!Root(me, out var at, out var turn, out var scale)) return;
+        var round = OutRound(me, at, turn, MathF.Max(scale.Y, .05f), out var shift);
+        // (over the way they're swaying)
+        var sway = RpTipsy.Body(RpClock, (uint)tipsySeed, MathF.Max(tipsy.Drunk, 1), 0).Hips;
+        var lean = new Vector2(sway.X, sway.Z) / .03f;
+        var (way, mirror) = RpOutPose.Pick(round, lean, (uint)tipsySeed + (uint)(RpClock / 60));
+        outMine = new OutBody { Stage = RpSleepy.Stage.Going, Way = way, Mirror = mirror, At = RpClock, Shift = way is RpOutPose.Way.Wall or >= RpOutPose.Way.Table ? shift : default };
+    }
+    /// <summary>What's round you: a few looks, once.</summary>
+    private RpOutPose.Round OutRound(nint me, Vector3 at, Quaternion turn, float size, out Vector2 shift) {
+        shift = default;
+        var r = new RpOutPose.Round { Sits = Seated(me), WallBehind = 9, TableAhead = 9 };
+        float Look(float up, Vector3 way, float far) {
+            var from = at + Vector3.UnitY * (up * size); way = Vector3.Normalize(Vector3.Transform(way, turn));
+            return BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far * size) ? Vector3.Distance(from, hit.Point) / size : far;
+        }
+        // (room to lie: at the height of someone lying, and is there floor out there)
+        float Free(Vector3 way, float far) {
+            var free = Look(.35f, way, far);
+            var there = at + Vector3.Transform(way, turn) * (MathF.Min(free, far) * .8f * size) + Vector3.UnitY * (.6f * size);
+            return BGCollisionModule.RaycastMaterialFilter(there, -Vector3.UnitY, out var under, 1.2f * size) && MathF.Abs(under.Point.Y - at.Y) < .12f * size ? free : .3f;
+        }
+        (r.FreeAhead, r.FreeBack, r.FreeLeft, r.FreeRight) = (Free(Vector3.UnitZ, 1.5f), Free(-Vector3.UnitZ, 1.5f), Free(Vector3.UnitX, 1.2f), Free(-Vector3.UnitX, 1.2f));
+        float low = Look(.45f, -Vector3.UnitZ, .6f), high = Look(1.15f, -Vector3.UnitZ, .6f);
+        if(high < .6f && MathF.Abs(low - high) < .08f) { r.WallBehind = high; shift.Y = -(high - .15f); }
+        // (a top ahead: something in the way low down, and nothing over it)
+        for(var ahead = .20f; ahead <= .50f; ahead += .1f) {
+            var over = at + Vector3.Transform(new Vector3(0, 0, ahead), turn) * size + Vector3.UnitY * (1.35f * size);
+            if(!BGCollisionModule.RaycastMaterialFilter(over, -Vector3.UnitY, out var top, 1.3f * size)) continue;
+            var up = (top.Point.Y - at.Y) / size;
+            if(up is < .55f or > 1.2f) continue;
+            (r.TableAhead, r.TableTop) = (ahead - .05f, up);
+            shift.Y = r.TableAhead - (r.Sits ? .28f : .19f);
+            break;
+        }
+        return r;
+    }
+
+    /// <summary>Shaken, slapped, a hand on them: how much of waking up it is, this frame.</summary>
+    private float OutWoken(nint me, float dt) {
+        if(me == 0) return 0;
+        var much = 0f;
+        foreach(var remote in remotes.Values) foreach(var hold in remote.Hands) {
+            if(hold is not { Releasing: false } || hold.Actor != me) continue;
+            much += hold.Slap ? dt * 4 : ZoneDef.All[hold.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Ears ? dt / 2.5f : 0;
+        }
+        return much;
+    }
+
+    /// <summary>(The framework's update, before the game reads its keys) out: they don't walk off in their sleep - but a movement key held wakes them.</summary>
+    private void PassOutKeysTick() {
+        outKey = false;
+        if(!config.Enabled || typingNow || !GameInFront()) return;
+        try {
+            foreach(var key in FightMoveKeys) {
+                if((GetAsyncKeyState((int)key) & 0x8000) != 0) outKey = true;
+                if(OutNow && Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+            }
+        } catch(Exception ex) { Log.Warning($"[out] keys: {ex.Message}"); }
+    }
+
+    // ---------------------------------------------------------------- the body
+
+    private static readonly int[] outLikes = { 0, 1, 2, 2, 0, 0, 2, 2, 2, 2, 2 };   // (fingers and tail: as one of the fight's floor poses has them)
+    private readonly Dictionary<nint, (int Count, sbyte[] Mine, sbyte[] Other)> outSkeletons = new();
+
+    /// <summary>(The bone update, after TipsyBodies, before the hands.)</summary>
+    private void OutBodies() {
+        if(outBodies.Count == 0) return;
+        foreach(var (who, o) in outBodies) {
+            if(!ObjectAlive(who) || FarFromCamera(who)) continue;
+            OutBodyPose(who, o);
+        }
+    }
+
+    private unsafe void OutBodyPose(nint who, OutBody o) {
+        var pose = Pose(who, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        var body = HandBody(who);
+        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
+        if(count <= 0 || count > 1024) return;
+        var info = FightSkeletonOf(pose, count);
+        var key = (nint)pose->Skeleton;
+        if(!outSkeletons.TryGetValue(key, out var map) || map.Count != count) {
+            if(outSkeletons.Count > 32) outSkeletons.Clear();
+            map = (count, new sbyte[count], new sbyte[count]);
+            for(var i = 0; i < count; i++) { map.Mine[i] = (sbyte)Array.IndexOf(RpOutPose.Names, pose->Skeleton->Bones[i].Name.String ?? string.Empty); map.Other[i] = map.Mine[i] < 0 ? (sbyte)-1 : (sbyte)RpOutPose.Other[map.Mine[i]]; }
+            outSkeletons[key] = map;
+        }
+        var t = (float)Math.Clamp(RpClock - o.At, 0, 1e6);
+        var up = o.Stage == RpSleepy.Stage.Waking;
+        float rises = RpOutPose.Rises(o.Way), falls = RpOutPose.Falls(o.Way);
+        Span<Quaternion> turns = stackalloc Quaternion[RpOutPose.Bones];
+        RpOutPose.Sample(o.Way, up, o.Stage == RpSleepy.Stage.Out ? falls : t, o.Mirror, turns, out var hips);
+        RpOutPose.Alive(o.Way, turns, RpClock, (uint)Math.Max(1, who == (SelfActor()?.Address ?? 0) ? tipsySeed : RemoteFor(who)?.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
+        // (into it from whatever the game has them doing, and out of it into that again)
+        var w = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / .45f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + .7f) / .7f, 0, 1)) : 1;
+        if(w <= 0) return;
+        var there = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / 1.2f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + 1.6f) / 1.6f, 0, 1)) : 1;
+        hips += new Vector3(o.Shift.X, 0, o.Shift.Y) * there;
+
+        var parents = pose->Skeleton->ParentIndices;
+        var reference = pose->Skeleton->ReferencePose;
+        // (how high the hips stand at rest: gone up the chain for it. The root's own axes can be upside down, its number alone came out under the floor)
+        var size = 1f;
+        if(info.Hara >= 0) {
+            var high = ToVector(reference[info.Hara].Translation);
+            for(int p = parents[info.Hara], guard = 0; p >= 0 && guard < 8; p = parents[p], guard++) {
+                var r = reference[p].Rotation;
+                high = ToVector(reference[p].Translation) + Vector3.Transform(high, Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)));
+            }
+            size = Math.Clamp(high.Y, .35f, 1.7f);
+            if(!float.IsFinite(size)) size = 1;
+        }
+        var like = FightData.Deaths[outLikes[(int)o.Way]];
+        kissBefore.Clear();
+        kissTouched.Clear();
+        for(var i = 0; i < count; i++) {
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return;
+            kissBefore[i] = StartOf(body, i, *bone);
+        }
+        Span<Quaternion> rest = stackalloc Quaternion[count], startDelta = stackalloc Quaternion[count], newDelta = stackalloc Quaternion[count], newTurn = stackalloc Quaternion[count], startTurn = stackalloc Quaternion[count];
+        Span<Vector3> newAt = stackalloc Vector3[count];
+        for(var i = 0; i < count; i++) {
+            int parent = parents[i];
+            var linked = parent >= 0 && parent < i;
+            var local = reference[i].Rotation;
+            var localTurn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W));
+            rest[i] = linked ? Quaternion.Normalize(rest[parent] * localTurn) : localTurn;
+            var start = kissBefore[i];
+            startTurn[i] = Quaternion.Normalize(new Quaternion(start.Rotation.X, start.Rotation.Y, start.Rotation.Z, start.Rotation.W));
+            var startAt = ToVector(start.Translation);
+            startDelta[i] = Quaternion.Normalize(startTurn[i] * Quaternion.Inverse(rest[i]));
+            if(!linked || !float.IsFinite(startTurn[i].W)) { newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt; continue; }
+            var from = Quaternion.Normalize(Quaternion.Inverse(startDelta[parent]) * startDelta[i]);
+            var at = o.Mirror ? info.Mirror[i] : info.Data[i];
+            var to = map.Mine[i] >= 0 ? turns[map.Mine[i]] : at >= 0 && like[at].LengthSquared() > .5f ? FightTurn(like[at], o.Mirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
+            newDelta[i] = Quaternion.Normalize(newDelta[parent] * Quaternion.Slerp(from, to, w));
+            newTurn[i] = Quaternion.Normalize(newDelta[i] * rest[i]);
+            var off = Vector3.Transform(startAt - ToVector(kissBefore[parent].Translation), Quaternion.Inverse(startTurn[parent]));
+            newAt[i] = i == info.Hara ? Vector3.Lerp(startAt, hips * size, w) : newAt[parent] + Vector3.Transform(off, newTurn[parent]);
+            if(!float.IsFinite(newTurn[i].W + newAt[i].X + newAt[i].Y + newAt[i].Z)) { newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt; continue; }
+            var put = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            put->Translation.X = newAt[i].X; put->Translation.Y = newAt[i].Y; put->Translation.Z = newAt[i].Z;
+            put->Rotation.X = newTurn[i].X; put->Rotation.Y = newTurn[i].Y; put->Rotation.Z = newTurn[i].Z; put->Rotation.W = newTurn[i].W;
+            kissTouched.Add(i);
+        }
+        if(kissTouched.Count > 0) KissDone(who, body, pose, count);
+    }
+
+    /// <summary>A wave going over you, still up: the knees give a little, the head drops. On top of the drunk's sway.</summary>
+    private float OutWave(nint who) => who == (SelfActor()?.Address ?? 0) ? sleepy.Wave : RemoteFor(who)?.OutWave ?? 0;
+
+    // ---------------------------------------------------------------- pairs
+    private string PassOutState() {
+        var wave = sleepy.Wave;
+        if(outMine is not { } o) return wave < .05f ? string.Empty : string.Create(CultureInfo.InvariantCulture, $",\"rpo\":[0,{wave:0.#}]");
+        return string.Create(CultureInfo.InvariantCulture, $",\"rpo\":[{(int)o.Stage},{(int)o.Way},{(o.Mirror ? 1 : 0)},{RpClock - o.At:0.#},{o.Shift.Y:0.##}]");
+    }
+    private static void ReceivePassOut(RemotePlayer remote, JsonElement d) {
+        if(!d.TryGetProperty("rpo", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 2 || !list[0].NumInt32(out var stage) || stage is < 0 or > 3) { remote.Out = null; remote.OutWave = 0; return; }
+        if(stage == 0) { remote.Out = null; remote.OutWave = list[1].NumSingle(out var wave) && float.IsFinite(wave) ? Math.Clamp(wave, 0, 1) : 0; return; }
+        remote.OutWave = 0;
+        if(list.GetArrayLength() < 5 || !list[1].NumInt32(out var way) || way is < 0 or > (int)RpOutPose.Way.HighBar || !list[2].NumInt32(out var mirror) || !list[3].NumSingle(out var age) || !list[4].NumSingle(out var shift) || !float.IsFinite(age + shift)) return;
+        // (the same one going on: it keeps its own time, so a late message doesn't make it jump)
+        var at = RpClock - Math.Clamp(age, 0, 1e5f);
+        if(remote.Out is { } had && had.Stage == (RpSleepy.Stage)stage && had.Way == (RpOutPose.Way)way && Math.Abs(had.At - at) < 1.5) return;
+        remote.Out = new OutBody { Stage = (RpSleepy.Stage)stage, Way = (RpOutPose.Way)way, Mirror = mirror != 0, At = at, Shift = new Vector2(0, Math.Clamp(shift, -.6f, .6f)) };
+    }
+}

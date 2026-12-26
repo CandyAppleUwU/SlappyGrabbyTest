@@ -610,14 +610,17 @@ public sealed partial class Plugin {
 
     /// <summary>Lalafell (as they're drawn) - or you one: grabs, slaps and hand holding, yes; but nothing of the breasts,
     /// butt, thighs, penis or balls, or the skin round the hips.</summary>
-    private static bool LalaGuard(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell;
+    private static bool LalaGuard(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell || outCold.Contains(actor) || outColdMe;
+    /// <summary>Passed out, nobody starts any of that with them either - nor they with anyone: no DPS, no kiss, nothing below a shoulder or a hand (RpPassOut.cs).</summary>
+    private static volatile System.Collections.Generic.HashSet<nint> outCold = new();
+    private static volatile bool outColdMe;
     /// <summary>...or the one whose hands the mouse has instead of yours (Actor Hands; GPose: your target there).</summary>
     private static bool ActingLalafell => (selfScoped != null || GposePuppetOn) && SelfActor() is { } acting && DrawnLalafell(acting.Address);
     private static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
 
     private static unsafe bool Allowed(IGameObject obj) {
         if(obj is not ICharacter || IsMinion(obj.Address)) return false;   // (minions: no body like ours - only petted and kissed, Pet.cs)
-        return !DrawnLalafell(obj.Address);
+        return !DrawnLalafell(obj.Address) && !outCold.Contains(obj.Address) && !outColdMe;
     }
 
     /// <summary>Drawn as a Lalafell - or as a child, of any race: by the body it's drawn with (its skeleton's race - 1101 /

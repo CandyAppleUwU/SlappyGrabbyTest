@@ -49,19 +49,19 @@ namespace GrabbySlappy {
         private readonly List<SkinVertex> rpRoomOf = new();
 
         /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
-        private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" => 1, _ => 0 };
+        private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" or "purse" or "dumbbell" or "towel" => 1, _ => 0 };
 
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
         private void RpRoomsStep() {
             var now = Environment.TickCount64;
             foreach(var item in rpItems.Values) {
-                if(item.P.Side == null || item.P.Placed || RpBulky(item.P.Rig) == 0) continue;
+                if(item.P.Placed || item.P.Side == null && item.P.Worn == 0 || RpBulky(item.P.Rig) == 0) continue;
                 var who = (nint)item.P.Owner;
                 if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !ObjectAlive(who)) continue;
                 if(rpBulkAt.Count > 64) { rpBulkAt.Clear(); rpRooms.Clear(); }
                 rpBulkAt[who] = now;
                 RequestSkin(who);
-                if(skins.TryGetValue(who, out var cloud) && cloud.Done) RpRoomOf(who, cloud);
+                if(skins.TryGetValue(who, out var cloud) && cloud.Done) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel") RpTorsoOf(who, cloud); }
                 return;                                      // (one a frame)
             }
         }
@@ -98,6 +98,7 @@ namespace GrabbySlappy {
 
         /// <summary>Where one that's only held is held - off the shoulder, arm lengths, x to its own side - clear of them.</summary>
         private Vector3 RpHeldClear(nint who, int side, Prop p, Vector3 put, float outward, float arm, float scale, Vector3 shoulder) {
+            if(p.Rig.Kind == "purse") return RpPurseClear(who, side, p, put, outward, arm, scale, shoulder);
             var how = RpBulky(p.Rig);
             if(how == 0 || p.Held != null || !rpRooms.TryGetValue(who, out var room)) return put;
             var turn = PropScene.IdleTurn(p, outward);

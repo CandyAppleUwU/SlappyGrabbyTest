@@ -37,6 +37,7 @@ public sealed partial class Plugin {
     private void RpWhoseIsIt() {
         foreach(var item in rpItems.Values) if(item.From.Length == 0) RpNote(item.Key, (item.Touched, item.Host));
         foreach(var remote in remotes.Values) foreach(var said in remote.RpProps) RpNote(said.Key, (said.Touched, said.Host));
+        RpPassedOn();
         foreach(var item in rpItems.Values.Where(i => i.From.Length == 0 && !RpStill(i.Key, i.Touched, i.Host)).ToArray()) {
             // (there with them, from where it was: no two of it for a moment)
             if(rpHeldOn == item.P.Id) rpHeldOn = 0;
@@ -65,7 +66,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || rpScene is not { } scene) return;
         if(!RpFreeHand(me.Address, side)) { rpSaid = "Your hands are full."; return; }
         if(!RpAdopt(item)) return;
-        if(!asGripped) item.P.AsGripped = null;
+        if(!asGripped || item.P.Rig.Kind == "drink" && item.P.Pose > 0) item.P.AsGripped = null;
         rpSaid = scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason;
         item.Resize = !asGripped;
     }
@@ -121,7 +122,7 @@ public sealed partial class Plugin {
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         var all = new List<RpItem>();
         foreach(var item in rpItems.Values)
-            if(item.P is { Placed: true, Busy: false } && item.Shown && RpModelOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < PropScene.PutReach) all.Add(item);
+            if(item.P is { Placed: true, Busy: false, Fly: null } && item.Shown && RpModelOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < PropScene.PutReach) all.Add(item);
         var boxes = all.Select(i => new RpPlacedPick.Box(i.P.Grip.At - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.P.Grip.Turn), i.P.Grip.Turn,
             new Vector3(i.P.Rig.Box[0], i.P.Rig.Box[1], i.P.Rig.Box[2]) * i.P.Size, new Vector3(i.P.Rig.Box[3], i.P.Rig.Box[4], i.P.Rig.Box[5]) * i.P.Size)).ToArray();
         var on = RpPlacedPick.On(camera, way, .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1), boxes);

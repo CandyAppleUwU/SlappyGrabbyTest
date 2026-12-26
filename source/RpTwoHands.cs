@@ -21,6 +21,7 @@ public sealed partial class PropScene
         internal static readonly Meet FromSix=new(new(0.0151f,-0.0679f,0.2847f),new(-0.2792f,0.6496f,0.6496f,0.2792f),new(-0.3628f,-0.8660f,0.3440f),new(-0.7071f,0.0000f,0.0000f,0.7071f),new(0.8660f,0.0000f,-0.5000f));   // (0 and 1)
         internal static readonly Meet FromBox=new(new(0.0636f,-0.2001f,0.1902f),new(0.1590f,0.6890f,0.6890f,-0.1590f),new(-0.5000f,0.0000f,0.8660f),new(0.2249f,0.0000f,0.9744f,-0.0000f),new(0.8989f,0.0000f,-0.4382f));   // (17 and 0)
         internal static readonly Meet Pop=new(new(0.0387f,-0.0851f,0.2693f),new(-0.7069f,0.0002f,-0.0002f,0.7073f),new(-0.8660f,0.0007f,-0.5000f),new(-0.8878f,0.3704f,-0.2519f,0.1052f),new(0.7861f,0.3827f,0.4854f));   // (0 and 0)
+        internal static readonly Meet FromBag=new(new(0.0300f,-0.2350f,0.2750f),new(-0.7071f,0.0000f,0.0000f,0.7071f),new(-0.8660f,0.0000f,-0.5000f),new(-0.7071f,0.0000f,0.0000f,0.7071f),new(0.8660f,0.0000f,-0.5000f));
         // Where what's only held is held (off the shoulder, arm lengths, x to its own side), and how it's turned there.
         internal static readonly System.Collections.Generic.Dictionary<string,(Vector3 At,Quaternion Turn)> Idle=new()
         {
@@ -36,6 +37,20 @@ public sealed partial class PropScene
         ["rp_six_lager"]=(new(0.163f,-0.950f,0.144f),new(-0.5042f,0.4957f,0.4957f,0.5042f)),
         ["rp_six_dry"]=(new(0.163f,-0.950f,0.144f),new(-0.5042f,0.4957f,0.4957f,0.5042f)),
         ["rp_six_stout"]=(new(0.163f,-0.950f,0.144f),new(-0.5042f,0.4957f,0.4957f,0.5042f)),
+        // (food: up and back a little, its top ahead - as it is at the mouth, an elbow's bend away)
+        ["rp_sandwich"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_burger"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_donut"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_cookie"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_onigiri"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_chocolate"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_crisp"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_popcorn_bit"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_fry"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
+        ["rp_pizza"]=(new(.030f,-.270f,.610f),Ahead(12,26)),
+        ["rp_hotdog"]=(new(.030f,-.420f,.560f),Onto(Z,-Y,new(-.85f,.20f,.45f),Y)),
+        ["rp_apple"]=(new(.030f,-.400f,.600f),Rot(Y,-2.62f)*Upright),
+        ["rp_console"]=(new(.070f,-.560f,.420f),Before(40)),
         ["rp_hookah"]=(new(0.039f,-0.420f,0.660f),new(-0.7071f,0.0000f,0.0000f,0.7071f)),
         };
     }

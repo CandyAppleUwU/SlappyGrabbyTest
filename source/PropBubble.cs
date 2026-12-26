@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private enum BubbleOut { None, Held, Colour, Tops }
 
     /// <summary>One little one. Off: why it can't now. Out: what fans out of it.</summary>
-    private readonly record struct BubbleButton(string Name, FontAwesomeIcon Icon, string Glass = "cum_base", string Off = "", Action? Tap = null, Action? Hold = null, BubbleOut Out = BubbleOut.None, bool On = false, bool Cog = false);
+    private readonly record struct BubbleButton(string Name, FontAwesomeIcon Icon, string Glass = "cum_base", string Off = "", Action? Tap = null, Action? Hold = null, BubbleOut Out = BubbleOut.None, bool On = false, bool Cog = false, bool With = false);
 
     private sealed class PropBubble {
         public long Id;
@@ -52,12 +52,12 @@ public sealed partial class Plugin {
 
     /// <summary>What you'd do most with it.</summary>
     private static Use BubbleMain(Prop p) => p.Rig.Kind switch {
-        "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
-        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" => Use.TakeFrom, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "cutter" or "ashtray" or "hookah" => Use.PutDown,
+        "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" when PropScene.BurntOut(p) => p.Mouth ? Use.TakeOut : Use.Toss, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
+        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" or "bag" => Use.TakeFrom, "food" => p.Fill > .001f ? Use.Bite : Use.PutDown, "console" => Use.Play, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "dumbbell" => Use.Curl, "fan" => Use.Fan, "towel" => p.Worn > 0 ? Use.TakeOff : Use.Wipe, "cutter" or "ashtray" or "hookah" or "purse" or "pistol" => Use.PutDown,
         _ => p.Type switch { "rp_brush" => Use.Brush, "rp_mirror" => Use.CheckMirror, "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
 
-    private static bool BubbleGoesOn(Use use) => use is Use.Flick or Use.Talk or Use.Film;
+    private static bool BubbleGoesOn(Use use) => use is Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Talk or Use.Film or Use.Play;
 
     private (string Name, string Hold, string Off, Action? Tap, Action? HoldOn) BubbleMainOf(PropBubble b) {
         var item = b.Item;
@@ -150,7 +150,7 @@ public sealed partial class Plugin {
                 default: Put(1, new(RpUse(use).Name, RpUse(use).Icon, Off: busy, Tap: Press(use))); break;
             }
         }
-        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; });
+        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0 && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; });
         to[4] = new("More", FontAwesomeIcon.Cog, "settings_base", Tap: () => RpShowWindow(b.Slot == 0 ? 0 : b.Slot == 1 ? 2 : 1), Cog: true);
         to[5] = new("Put away", FontAwesomeIcon.Times, "settings_base", Tap: () => RpLetGo(p.Id));
     }
@@ -163,7 +163,7 @@ public sealed partial class Plugin {
     private (BubbleButton Button, PropBubble Of)? BubbleTogether(nint me) {
         PropBubble? left = null, right = null;
         foreach(var b in bubbles) if(b.Gone < 0) { if(b.Slot == 0) left = b; else if(b.Slot == 2) right = b; }
-        if(left == null || right == null || left.Item.P.Busy || right.Item.P.Busy) return null;
+        if(left == null || right == null || left.Item.P.Busy || right.Item.P.Busy) return BubbleWithThem();
         for(var way = 0; way < 2; way++) {
             var (one, other) = way == 0 ? (left, right) : (right, left);
             Prop p = one.Item.P, o = other.Item.P;
@@ -173,7 +173,7 @@ public sealed partial class Plugin {
             if(p.Rig.Kind == "lighter" && o is { Rig.Kind: "smoke", Lit: false, Pack: null }) return (new("Light it", FontAwesomeIcon.Fire, "heart_base", Tap: () => RpDo(other.Item, Use.LightUp, p.Id)), one);
             if(p.Rig.Kind == "lipstick" && o.Type == "rp_mirror") return (new("Put it on in the mirror", FontAwesomeIcon.Magic, Tap: () => RpDo(one.Item, Use.Apply, o.Id)), one);
         }
-        return null;
+        return BubbleWithThem();
     }
 
     // ---- which there are, and where
@@ -492,7 +492,7 @@ public sealed partial class Plugin {
         float middle = 0; var lips = false;
         foreach(var b in bubbles) if(b.Gone < 0) { if(b.Slot == 1) lips = true; else middle += b.X / 2; }
         var out_ = BubbleEase(bubbleLinkOut);
-        var at = centre + new Vector2(middle, -(lips ? 44 : 21) * k);
+        var at = centre + (l.Button.With ? new Vector2(l.Of.X, -52 * k) : new Vector2(middle, -(lips ? 44 : 21) * k));
         var over = out_ > .7f && Vector2.Distance(mouse, at) < BubbleLink * k * .5f;
         var size = BubbleLink * k * (over ? 1.12f : 1) * (.4f + .6f * out_);
         Image(draw, l.Button.Glass, at, size, out_);

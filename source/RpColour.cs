@@ -31,6 +31,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) one whose colour's changed since it was made: its tables made anew, a few times a second.</summary>
     private void RpLiveColour(RpItem item, bool arrived = false) {
         var p = item.P;
+        if(p.Rig.Zones.Length == 4) { if(!rpLiveBroken && (arrived || item.Shown && !item.Hidden)) { if(RpModelOf((nint)p.Owner, item.Slot) is var there and not 0) { if(item.LiveOn == there && item.LiveMade != 0 && RpTableThere(there) != item.LiveMade) item.LiveOn = 0; RpLiveDye(item, there); } else item.LiveOn = 0; } return; }
         if(rpLiveBroken || p.Rig.Kind != "drink" || p.Rig.Can || !arrived && (!item.Shown || item.Hidden)) return;
         var stand = RpModelOf((nint)p.Owner, item.Slot);
         if(stand == 0) { item.LiveOn = 0; return; }
@@ -113,7 +114,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Null: not yet - its tables aren't made till it's all there.</summary>
-    private unsafe bool? RpRetint(nint stand, string type, PropRig rig, in DrinkPaint paint) {
+    private bool? RpRetint(nint stand, string type, PropRig rig, in DrinkPaint paint) { var with = paint; return RpRetint(stand, type, (table, solid) => DrinkTables.Write(table, rig, solid, with)); }
+    private unsafe bool? RpRetint(nint stand, string type, Action<byte[], bool> write) {
         var draw = (DrawObject*)stand;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var model = (CharacterBase*)draw;
@@ -129,7 +131,7 @@ public sealed partial class Plugin {
             if(RpMaterialOf(material->FileName.ToString(), type) is not { } solid || had->ActualWidth != 8 || had->ActualHeight != 32 || had->TextureFormat != TextureFormat.R16G16B16A16_FLOAT) return false;
             if(RpTableOf(type, solid) is not { } table) return false;
             var mine = (byte[])table.Clone();
-            DrinkTables.Write(mine, rig, solid, paint);
+            write(mine, solid);
             var fresh = Texture.CreateTexture2D(8, 32, 1, TextureFormat.R16G16B16A16_FLOAT, TextureFlags.TextureType2D | TextureFlags.Managed | TextureFlags.Immutable, 7);
             if(fresh == null) return false;
             bool filled;

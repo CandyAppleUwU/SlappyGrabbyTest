@@ -62,8 +62,11 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowCircles;
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
     public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
+    public Dictionary<string, string>? RpDyes;   // (RP props: a bag's four colours, by its kind)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
+    public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
+    public float RpSleepFor = 45, RpScreenOut = 1;   // (seconds out, if nobody wakes you; under 0: till somebody does. How dark it gets)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
     public float RpScreenDrunk = 1, RpScreenHigh = 1;     // (...and your own screen: how much)
     public bool RpScreen = true;                  // (...once a switch for both: read over into them as it loads)
@@ -71,6 +74,9 @@ public sealed class Settings : IPluginConfiguration {
     public Dictionary<string, bool> RpSections = new();   // (...which of its sections are open, by their names)
     public bool RpScreenCalm;                     // (...without anything on it moving about)
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
+    public bool RpLetIn = true;                   // (what you smoke, the glass you hold: your pairs may light it, pour into it. RpSharing.cs)
+    public float RpBurnsFor = 6, RpTossStays = 6;  // (smokes that burn down: how long, in minutes; how long a tossed one lies there. RpTossing.cs)
+    public bool RpTossSpent, RpRealSmokes;         // (...tossed by itself once it\'s burnt down; the ones out of a pack too)
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)
     public bool RpLoose = true;                                  // (the props' models with no character to them: RpWeapon.cs)
@@ -1677,11 +1683,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
         Step("toybox", UpdateToybox);
-        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); });
+        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); UpdatePassOut(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); outBodies.Clear(); sleepy.Clear(); outMine = null; });
         Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); });
-        Step("prop bubbles", DrawPropBubbles, () => bubbles.Clear());
+        Step("prop bubbles", () => { DrawPropBubbles(); DrawRpOffers(); }, () => bubbles.Clear());
         Step("face pose export", UpdateFacePoseExport);
-        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
+        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || OutNow || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
@@ -1769,6 +1775,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadTrace("physics");
             CrouchBeforeHands();
             using(Time("tipsy")) TipsyBodies();
+            using(Time("passed out")) OutBodies();
             HeadTrace("crouch-first");
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();

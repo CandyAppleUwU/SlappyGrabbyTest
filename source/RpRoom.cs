@@ -65,13 +65,13 @@ public sealed partial class Plugin {
 
     // ---- yours, from one place to the next: the game takes every object away between them
 
-    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false, Vector3? Liquid = null, float Strength = 0, bool Ice = true, bool Open = false);
+    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false, Vector3? Liquid = null, float Strength = 0, bool Ice = true, bool Open = false, int Worn = 0);
     private List<RpKept>? rpKept;
     private long rpKeptAt;
 
     private void RpKeepMine() {
         var mine = rpItems.Values.Where(i => i.From.Length == 0 && !i.Going && !i.Lent && !i.P.Placed && i.P.Pack == null)
-            .Select(i => new RpKept(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, i.Auto, i.P.Liquid, i.P.Strength, i.P.IceOn, i.P.Uncapped)).ToList();
+            .Select(i => new RpKept(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, i.Auto, i.P.Liquid, i.P.Strength, i.P.IceOn, i.P.Uncapped, i.P.Side == null ? i.P.Worn : 0)).ToList();
         if(mine.Count > 0) (rpKept, rpKeptAt) = (mine, Environment.TickCount64);
     }
 
@@ -82,7 +82,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || !ObjectAlive(me.Address) || !RpReady() || !RpTrack(me.Address)) return;
         rpKept = null;
         // (the one between the lips first: it's taken in a hand to get there)
-        foreach(var one in kept.OrderByDescending(k => k.Mouth)) {
+        foreach(var one in kept.OrderByDescending(k => k.Mouth || k.Worn > 0)) {
             if(RpHas(me.Address, one.Side) != null || toyInHand[one.Side] >= 0 || RpEquip(me.Address, one.Side, one.Type, one.Fill, out _) is not { } item) continue;
             if(item.P.Capacity > 0 && one.Liquid is { } liquid) {
                 rpScene!.SetColour(item.P.Id, liquid);
@@ -93,6 +93,7 @@ public sealed partial class Plugin {
                 RpLookOf(item);
             }
             if(one.Mouth) rpScene!.PutInMouth(item.P.Id);
+            if(one.Worn > 0) rpScene!.Wear(item.P.Id, one.Worn);
             if(one.Lit) rpScene!.SetLit(me.Address, item.P.Id, true);
             RpAutoSet(item, one.Auto);
         }

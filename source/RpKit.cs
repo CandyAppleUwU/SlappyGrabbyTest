@@ -17,6 +17,8 @@ public sealed partial class PropScene
         dt=Math.Clamp(dt,0,.25f);
         switch(p.Rig.Kind)
         {
+            case "dumbbell" or "fan" or "towel":GymLives(p,dt);break;
+            case "smoke" when BurnsDown(p):Smoulders(p,dt);break;
             case "smoke" when p.Rig.Burns.Length==3:
                 if(p.Lit&&p.Pack==null)
                 {
@@ -32,6 +34,7 @@ public sealed partial class PropScene
             case "match":
                 if(p.Lit){p.Fill=MathF.Max(0,p.Fill-dt/MatchLasts);if(p.Fill<=0)Light(p,false);}
                 break;
+            case "food":if(p.Fell>=0){p.Fell+=dt;if(p.Fell>.65f)p.Fell=-1;}break;
             case "sweet":
                 if(p.Mouth&&p.Side==null)p.Fill=MathF.Max(.06f,p.Fill-dt/SweetLasts);
                 break;
@@ -43,7 +46,7 @@ public sealed partial class PropScene
     internal static Vector3 TipOf(Prop p)
     {
         var r=p.Rig;
-        if(r.Burns.Length==3)return new(0,0,r.Burns[1]+(r.Burns[0]-r.Burns[1])*p.Fill);
+        if(r.Burns.Length==3)return new(0,0,r.Burns[1]+(r.Burns[0]-r.Burns[1])*p.Fill+p.Pushed);
         if(r.Kind=="match"){var (x,z)=Burnt(p);return new(x*.6f,0,MathF.Min(z+.013f,r.Tip[2]-.002f*(1-p.Fill)));}
         return r.Tip.Length==3?new(r.Tip):default;
     }
@@ -60,6 +63,7 @@ public sealed partial class PropScene
         Vector3 Down(float t)=>Vector3.Transform(-Y*(4.9f*t*t/p.Size),Quaternion.Inverse(p.Grip.Turn));
         switch(r.Kind)
         {
+            case "smoke" when r.Thins.Length>0:SampleBurn(p);break;
             case "smoke" when r.Burns.Length==3:
             {
                 float foot=TipOf(p).Z,off=foot-r.Burns[0],full=r.Burns[2];var by=Z*off;var at=new Vector3(0,0,r.Burns[0]);
@@ -80,6 +84,7 @@ public sealed partial class PropScene
                 b[2]=Part.Move(Z*(z-m[0]));b[3]=Part.Move(new(x,0,-x*.35f));b[4]=p.Lit||p.Fill<.999f?Part.Move(new(x,0,-x*.35f)):Gone(new(0,0,m[1]));
                 break;
             }
+            case "fan":SampleGym(p);break;
             case "cutter":b[2]=Part.Move(X*(-r.Travel*p.Action));b[3]=Part.Move(X*(r.Travel*p.Action));break;
             case "matchbox":b[2]=Part.Move(Z*(r.Slide*Ease(p.Open)));break;
             case "box":
@@ -88,6 +93,7 @@ public sealed partial class PropScene
                 Left(p,3);break;
             }
             case "crate":Left(p,2);break;
+            case "food":case "bag":case "console":SampleSnack(p);break;
             case "sweet":
             {
                 float s=MathF.Cbrt(.10f+.90f*p.Fill);var at=new Vector3(0,0,r.Sweet[2]-r.Sweet[3]*.40f);b[2]=Part.Map(at,at,Quaternion.Identity,new(s));
@@ -280,7 +286,7 @@ public sealed partial class PropScene
         if(age>=1.12f&&p.Ash>.05f){t.Fill=MathF.Min(1,t.Fill+.10f*p.Ash);p.Ash=.03f;}
         if(age>=1.45f&&p.Lit)Light(p,false);
         // (let go of, there: it's one of those in it now)
-        if(age>=1.98f&&(j.Heard&2)==0){j.Heard|=2;p.Spent=true;Leave(t,p.Rig.Kind=="match"?'m':p.Rig.Burns.Length==3?'g':'c');t.Fill=MathF.Min(1,t.Fill+.05f);}
+        if(age>=1.98f&&(j.Heard&2)==0){j.Heard|=2;p.Spent=true;Leave(t,p.Rig.Kind=="match"?'m':Fat(p.Rig)?'g':'c');t.Fill=MathF.Min(1,t.Fill+.05f);}
         if(p.Spent)p.Show=0;
         Watches(p.Owner,Use.StubOut,t.World(new(0,0,t.Rig.Floor)),near*.8f);
         return age>=leaves+go?"complete":null;
@@ -294,6 +300,7 @@ public sealed partial class PropScene
     public void SetMore(long id,float fill,int count,bool cut,float ash,string ends)
     {
         if(!items.TryGetValue(id,out var p)||p.Busy||p.Rig.Kind is "drink" or "shaker")return;
+        if(BurnsDown(p)){HearBurn(p,fill,cut,ash);return;}
         if(fill>=0)p.Fill=fill;if(count>=0&&p.Rig.Holds>0)p.Count=Math.Min(count,p.Rig.Holds);p.Cut=cut;p.Ash=ash;if(p.Rig.Kind=="ashtray")p.Ends=ends??"";
     }
     public void Refill(long id){if(items.TryGetValue(id,out var p)&&!p.Busy&&p.Rig.Holds>0)p.Count=p.Rig.Holds;}
@@ -306,7 +313,7 @@ public sealed partial class PropScene
     // As it lies in there: its burning end in over the ash, a little down.
     static Pose InNotch(Prop p,Prop t,int notch)
     {
-        var n=t.Rig.Rests[notch];bool fat=p.Rig.Burns.Length==3;float foot=TipOf(p).Z,on=MathF.Max(foot-(fat?.046f:.040f),foot*.30f),thick=fat?p.Rig.Thick:.0040f,dip=.10f;
+        var n=t.Rig.Rests[notch];bool fat=Fat(p.Rig);float foot=TipOf(p).Z,on=MathF.Max(foot-(fat?.046f:.040f),foot*.30f),thick=fat?p.Rig.Thick:.0040f,dip=.10f;
         var (sin,cos)=MathF.SinCos(n[3]);var way=new Vector3(-cos*MathF.Cos(dip),-sin*MathF.Cos(dip),-MathF.Sin(dip));
         // (so deep in it as it's wide)
         float deep=MathF.Sqrt(MathF.Max(0,1-MathF.Min(1,(thick/t.Rig.CutR)*(thick/t.Rig.CutR))));

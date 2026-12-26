@@ -77,7 +77,7 @@ public sealed partial class Plugin {
     private static bool RpWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
 
     private void RpDragged(Prop p) {
-        if(SelfActor()?.Address == (nint)p.Owner && p.Type == "rp_joint") tipsy.Drag(.28f * config.RpHead);
+        if(SelfActor()?.Address == (nint)p.Owner && p.Like == "rp_joint") tipsy.Drag(.28f * config.RpHead);
     }
 
     // ---- what pairs are told: how drunk, how high, whose sway, whether they walk with it
@@ -94,7 +94,13 @@ public sealed partial class Plugin {
     }
 
     // ---- the lids: heavier the more there is in you
-    private float TipsyLids(nint actor) => tipsies.TryGetValue(actor, out var t) ? t.Lids * MathF.Max(t.Weight, t.Top) : 0;
+    private float TipsyLids(nint actor) => outBodies.TryGetValue(actor, out var o) ? OutLids(o) : tipsies.TryGetValue(actor, out var t) ? t.Lids * MathF.Max(t.Weight, t.Top) : 0;
+
+    /// <summary>Passed out: shut, and up again a little before they are.</summary>
+    private static float OutLids(OutBody o) {
+        var t = (float)(RpClock - o.At);
+        return o.Stage switch { RpSleepy.Stage.Going => Math.Clamp(.4f + t / 1.2f, 0, 1), RpSleepy.Stage.Out => 1, _ => Math.Clamp(1.1f - t / 3, .35f, 1) };
+    }
 
     /// <summary>A face with heavy lids: on whatever there is of one.</summary>
     private SignExpression TipsyFace(nint actor, SignExpression face) {

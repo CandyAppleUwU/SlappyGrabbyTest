@@ -15,7 +15,7 @@ public sealed partial class Plugin {
         foreach(var who in leanBodies.Keys) if(!tipsies.ContainsKey(who) && (leanBodies[who].On || leanBodies[who].Stays || RemoteFor(who) is { } pair && (pair.Stance != null || pair.Legs != null) || leans.ContainsKey((who, 0)) || leans.ContainsKey((who, 1)))) tipsies[who] = new Tipsy { OnlyLeans = true, Weight = leanBodies[who].On ? 1 : 0 };
         if(tipsies.Count == 0) return;
         foreach(var (who, t) in tipsies) {
-            if(!ObjectAlive(who)) { t.Weight = t.Top = 0; continue; }
+            if(!ObjectAlive(who) || PassedOut(who)) { t.Weight = t.Top = 0; continue; }
             var dt = Math.Clamp(lastDt, 0, .1f);
             // (down by hand: crouched just now, before this. Seen to early for a hand that strokes, standing up: nothing's been done to them)
             var crouched = CrouchLevelOf(who) > .001f || crouchSeen.ContainsKey(who);
@@ -24,9 +24,9 @@ public sealed partial class Plugin {
             var leant = t.Leant = !early && leanBodies.TryGetValue(who, out var leaning) && leaning.On;
             var drink = t.Drunk > 0 || t.High > 0;
             var busy = CrowdBusy(who, handsToo: false);
-            // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand: the
-            // legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
-            var free = (leant || drink) && (!tipsyStill || leant) && !busy && !crouched && !Mounted(who) && !LeashedBy(who) && !(tipsySwims && SelfActor()?.Address == who);
+            // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand, sat
+            // on a chair or the ground: the legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
+            var free = (leant || drink) && (!tipsyStill || leant) && !busy && !crouched && !Mounted(who) && !Seated(who) && !LeashedBy(who) && !(tipsySwims && SelfActor()?.Address == who);
             // (theirs at once, where they pose the same bones)
             if(early || !TipsyLater(who) && kissStances.ContainsKey(who) || phoneWeight.ContainsKey(who)) (t.Weight, t.Leg0) = (0, false);
             else t.Weight = Math.Clamp(t.Weight + (free ? leant && !drink ? 8 : 1 : -1) * dt / .6f, 0, 1);
@@ -117,6 +117,12 @@ public sealed partial class Plugin {
         walk.Step(Math.Clamp(lastDt, .0005f, .1f), now, seed, t.Walks ? t.Drunk * w : 0, rootAt, rootTurn, feet[0] * scale, feet[1] * scale, hips * scale, upright, scale * unit);
         var sway = RpTipsy.Body(now, seed, t.Drunk, t.High);
         t.Lids = sway.Lids;
+        // (too much of it: the knees give, the head drops - and up again. RpSleepy.cs)
+        var fades = OutWave(who);
+        if(fades > 0) {
+            sway = sway with { Hips = sway.Hips - Vector3.UnitY * (.055f * fades), Waist = sway.Waist + new Vector3(5 * fades, 0, 0), Chest = sway.Chest + new Vector3(6 * fades, 0, 0), Neck = sway.Neck + new Vector3(9 * fades, 0, 0), Head = sway.Head + new Vector3(12 * fades, 0, 4 * fades) };
+            t.Lids = MathF.Max(t.Lids, fades);
+        }
         // (lying, bent right over: the head, still)
         float low = walk.HipShare * w, top = walk.TopShare * v * SmoothStep(t.Back) * (1 - .5f * held), nod = MathF.Max(walk.TopShare, .6f) * v * (1 - held);
         var toModel = Quaternion.Inverse(rootTurn);

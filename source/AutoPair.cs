@@ -62,6 +62,7 @@ public sealed partial class Plugin {
         StandInKindsBack();   // (first: before the game's own update - LeashActor.cs)
         UpdateLoose();        // (the props' models: RpWeapon.cs)
         EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
+        PassOutKeysTick();    // (passed out: you don't walk off in your sleep - RpPassOut.cs)
         FightKeysTick();      // (a fight's keys: read, and kept from the game, before it reads them)
         PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)
         ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)

@@ -21,7 +21,9 @@ public sealed partial class Plugin {
         if(drunk <= 0 && moodDrunk < .004f) moodDrunk = 0;
         if(high <= 0 && moodHigh < .004f) moodHigh = 0;
         // (hardly there: nothing's drawn, so nothing's paid for)
-        if(moodDrunk < .02f && moodHigh < .02f || SelfActor() is not { } me || !CameraPosition(out var camera) || !Root(me.Address, out var mine, out _, out var size)) {
+        var faint = off ? default : sleepy.Shown;
+        var much = Math.Clamp(config.RpScreenOut, 0, 1);
+        if(moodDrunk < .02f && moodHigh < .02f && faint.Blur < .01f || SelfActor() is not { } me || !CameraPosition(out var camera) || !Root(me.Address, out var mine, out _, out var size)) {
             moodShown = null;
             if(moodFrame != null) Volatile.Write(ref moodFrame, null);
             return;
@@ -39,7 +41,7 @@ public sealed partial class Plugin {
         var shut = moodDrunk > .5f ? Math.Clamp((RpTipsy.Body(RpClock, (uint)tipsySeed, MathF.Min(tipsy.Drunk, 1), 0).Lids - .42f) / .5f, 0, 1) * .5f * Math.Clamp((moodDrunk - .5f) / .3f, 0, 1) : 0;
         moodShut += (shut - moodShut) * (1 - MathF.Exp(-MathF.Min(dt, .1f) * 6));
         moodShown = (moodDrunk, moodHigh, t);
-        Volatile.Write(ref moodFrame, new ScreenMood(moodDrunk, moodHigh, t, moodFocus, moodShut, config.RpScreenCalm ? 1 : 0, near, now));
+        Volatile.Write(ref moodFrame, new ScreenMood(moodDrunk, moodHigh, t, moodFocus, MathF.Max(moodShut, faint.Shut * much), config.RpScreenCalm ? 1 : 0, near, now, faint.Blur * much, faint.Dark * much));
     }
 
     /// <summary>Where the mouse is in the world as it's drawn: through the same bend as the picture.</summary>

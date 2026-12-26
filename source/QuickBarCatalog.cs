@@ -158,7 +158,7 @@ public sealed partial class Plugin {
     private static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
-    private static bool QuickGoesOn(Use use) => use is Use.Film or Use.Talk or Use.Interview or Use.Flick;
+    private static bool QuickGoesOn(Use use) => use is Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
 
     private string QuickPropPressName(string type) {
         if(SelfActor() is not { } me || QuickHeld(me.Address, type) is not { } item) return "Hold";

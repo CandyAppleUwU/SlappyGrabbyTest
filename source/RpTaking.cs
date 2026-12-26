@@ -14,8 +14,9 @@ public sealed partial class PropScene
     /// <summary>Put in there, to be taken out of it.</summary>
     public bool TuckIn(long id,long from,int slot)
     {
-        if(!items.TryGetValue(id,out var p)||!items.TryGetValue(from,out var t)||p.Busy||p.Side==null||t.Rig.Gives!=p.Type&&!(t.Rig.Kind=="hookah"&&p.Rig.Kind=="hose"))return false;
+        if(!items.TryGetValue(id,out var p)||!items.TryGetValue(from,out var t)||p.Busy||p.Side==null||t.Rig.Gives!=p.Like&&!(t.Rig.Kind=="hookah"&&p.Rig.Kind=="hose")&&!(t.Rig.Kind=="pack"&&p.Like=="rp_cigarette"))return false;
         if(t.Rig.Kind=="hookah"){if(slot<0||slot>1||p.On!=t&&(t.Taken>>slot&1)!=0)return false;}
+        else if(t.Rig.Kind=="pack")slot=0;
         else{if(t.Count<=0)return false;slot=t.Rig.Slots.Length>0?t.Count-1:0;}
         p.Pack=t;p.Slot=slot;p.On=t.Rig.Kind=="hookah"?t:null;p.Notch=slot;Rest(p);return true;
     }
@@ -24,6 +25,8 @@ public sealed partial class PropScene
     static Pose InSlot(Prop p,Prop t,Pose at)
     {
         var r=t.Rig;Quaternion own;Vector3 spot;
+        // (somebody's pack: as it stands in there, one pushed up a little)
+        if(r.Kind=="pack"){var was=p.Pack;p.Pack=t;var stands=InPack(p,at);p.Pack=was;return stands with {At=stands.At+at.Axis(Z)*(.030f*t.Size*t.Open)};}
         switch(r.Kind)
         {
             case "hookah":
@@ -33,18 +36,19 @@ public sealed partial class PropScene
             }
             case "box":own=Rot(X,-MathF.PI/2);spot=new(r.Slots[p.Slot]);break;
             case "matchbox":own=Quaternion.Identity;spot=new Vector3(.004f,.0024f,.0026f+r.Slide*Ease(t.Open));break;
+            case "bag":own=InBag(Sign(p.Side));spot=new(r.Slots[p.Slot%Math.Max(1,r.Slots.Length)]);break;   // (its near end up, leant to the hand that comes for it)
             default:own=Quaternion.Identity;spot=new(r.Slots[p.Slot]);break;
         }
         var turn=Quaternion.Normalize(at.Turn*own);
         return new(at.At+at.Axis((spot-r.Anchor)*t.Size)+Vector3.Transform(p.Rig.Anchor*p.Size,turn),turn);
     }
     // (which way out of there, how far till it's clear)
-    static (Vector3 Way,float Far) OutOf(Prop t)=>t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?(Z,.150f):(-Z,.075f),"box"=>(Z,.055f),"matchbox"=>(Z,.050f),_=>(new Vector3(0,-.6f,.8f),.045f)};
+    static (Vector3 Way,float Far) OutOf(Prop t)=>t.Rig.Kind switch{"pack"=>(Z,.075f),"crate"=>t.Rig.Neck>0?(Z,.150f):(-Z,.075f),"box"=>(Z,.055f),"matchbox"=>(Z,.050f),"bag"=>(Z,.085f),_=>(new Vector3(0,-.6f,.8f),.045f)};
     internal const float HadAt=1.42f;
     string RunTakeFrom(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;if(t==null||!items.ContainsKey(t.Id))return "gone";
-        bool lid=t.Rig.Kind=="box",held=t.Side!=null,slides=t.Rig.Kind=="matchbox";
+        bool lid=t.Rig.Kind=="box",held=t.Side!=null&&t.Owner==p.Owner,slides=t.Rig.Kind=="matchbox";
         // (called off before it's had: put back. A lid's opened first)
         float end=j.Hold;bool stop=age>=end;float v=stop?end:age,opens=0;if(lid){opens=v;const float more=.60f;age=age<more?0:age-more;end-=more;v=stop?MathF.Max(end,0):age;}
         const float reach=.72f,outBy=.62f,home=.85f;float clear=HadAt+outBy,done=clear+home;
@@ -54,14 +58,14 @@ public sealed partial class PropScene
         if(held)
         {
             // up before them, to where both hands have it easy
-            var m=t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?TwoHands.FromSix:TwoHands.FromCans,"box"=>TwoHands.FromBox,_=>TwoHands.FromMatches};
+            var m=t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?TwoHands.FromSix:TwoHands.FromCans,"box"=>TwoHands.FromBox,"bag"=>TwoHands.FromBag,_=>TwoHands.FromMatches};
             var o=FrontOf(a,t.Side);float near=Smooth((lid?opens:v)/.85f)*(1-Smooth((stop?gone:age-clear+.10f)/.85f));
             // (clear of their chest, however much of it there is)
             var there=o.At(m.At);var turned=o.Turn(m.One);
             if(a.Room!=null&&!slides){var off=Vector3.Transform(there-o.Middle,Quaternion.Inverse(o.Chest));there=o.Middle+Vector3.Transform(a.Room.Clear(t.Rig,t.Size,Quaternion.Normalize(Quaternion.Inverse(o.Chest)*turned),off,a.RoomScale,-1),o.Chest);}
             Bring(t,new(there,turned),o.Way(m.OneSide),near);side=o.Way(m.TwoSide);
         }
-        t.Open=lid?Turn(opens,.72f,1.12f)*(1-Smooth((stop?gone:age-clear)/.45f)):slides?Turn(v,.55f,.85f)*(1-Ease((stop?gone:age-clear-.05f)/.22f)):0;
+        if(t.Rig.Kind!="pack")t.Open=lid?Turn(opens,.72f,1.12f)*(1-Smooth((stop?gone:age-clear)/.45f)):slides?Turn(v,.55f,.85f)*(1-Ease((stop?gone:age-clear-.05f)/.22f)):0;
         if(lid&&opens>.05f&&opens<1.14f&&!stop)
         {
             // (its lid lifted first, by its front edge)
@@ -69,6 +73,8 @@ public sealed partial class PropScene
             var at=pin+Vector3.Transform(edge-pin,Rot(X,-1.80f*Ease(t.Open)));
             caps[(p.Owner,p.Side.Value)]=new(t.Id,t.World(at),t.Grip.Axis(Vector3.Transform(X,Quaternion.Identity)),f.Way(Unit(new(-.3f,-.35f,.9f),Z)),t.Size){Local=at,How="lid"};
         }
+        // (a cigarette out of somebody's pack: by the end that shows, from over it)
+        if(!held&&p.Rig.Kind=="smoke"&&(stop||age<clear+.05f))p.Out=t.Rig.Kind=="pack"?2:1;
         p.Reaching=!stop&&(lid?opens>.05f:v>reach-.42f);p.Placing=true;if(side is {} sd)p.HandWay=sd;p.HoldOpen=1-Ease((v-HadAt+.24f)/.22f);
         if(!stop&&age>=HadAt)
         {
@@ -76,16 +82,25 @@ public sealed partial class PropScene
             {
                 // (from here on where that was, by the chest: what it came out of goes back down)
                 var was=InSlot(p,t,t.Grip);j.Out=new(Vector3.Transform(was.At-f.Middle,Quaternion.Inverse(f.Chest)),Quaternion.Normalize(Quaternion.Inverse(f.Chest)*was.Turn));j.OutWay=Vector3.Transform(t.Grip.Axis(OutOf(t).Way),Quaternion.Inverse(f.Chest));
-                p.Pack=null;if(t.Rig.Kind=="hookah")t.Taken|=1<<p.Slot;else t.Count=Math.Max(0,t.Count-1);
+                p.Pack=null;if(t.Rig.Kind=="hookah")t.Taken|=1<<p.Slot;else if(t.Rig.Kind!="pack")t.Count=Math.Max(0,t.Count-1);
                 Hear(j,1,0,"take",p.Grip.At);
             }
             // clear of it, then to where it's held
             var own=new Pose(f.Middle+Vector3.Transform(j.Out.At,f.Chest),Quaternion.Normalize(f.Chest*j.Out.Turn));var far=OutOf(t).Far;
             var up=Vector3.Transform(j.OutWay,f.Chest)*(far*t.Size*Smooth((age-HadAt)/outBy));
             float back=Smooth((age-clear+.22f)/(home+.22f));
+            if(p.Rig.Small!=0)
+            {
+                // (small enough to go straight in, a crisp: from there to the mouth, not down first)
+                float t0=age-clear+.34f;string eaten=t0>0?RunBite(j,a,t0):null;
+                if(t0<BiteThere){var mouth=t0>0?p.ToBe.Value:own;p.ToBe=Pose.Blend(own with {At=own.At+up},mouth,Smooth(t0/BiteThere));p.Grip=p.ToBe.Value;p.Away=1;p.HoldOpen=0;}
+                p.HandWay=p.ToBe?.Axis(-Y);
+                if(t0<=.1f)Watches(p.Owner,Use.TakeFrom,t.Grip.At+Y*.08f,1-Ease(t0/.1f));
+                return eaten;
+            }
             p.ToBe=own with {At=own.At+up};p.Grip=Pose.Blend(p.ToBe.Value,p.Grip,back);p.Away=1-back;p.HoldOpen=0;
         }
-        else {p.Pack=t;p.Grip=InSlot(p,t,t.Grip);p.ToBe=p.Grip;p.Away=1;}
+        else {p.Pack=t;p.Grip=InSlot(p,t,t.Grip);p.ToBe=p.Grip;p.Away=1;if(p.Rig.Small!=0)p.HandWay=p.Grip.Axis(-Y);}
         Watches(p.Owner,Use.TakeFrom,t.Grip.At+Y*.08f,Ease((lid?opens:v)/.5f)*(1-Ease((stop?gone:age-clear)/.5f)));
         if(stop)return gone>.95f?"put back":null;
         return age>=done?"complete":null;

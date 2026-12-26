@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         if(from.P.Busy) { rpSaid = "Finish this first."; return false; }
         if(hookah ? slot < 0 : from.P.Count <= 0) { rpSaid = hookah ? "Both hoses are taken." : "It's empty."; return false; }
         if(!RpFreeHand(me.Address, side)) { rpSaid = "Your hand is full."; return false; }
-        if(RpEquip(me.Address, side, hookah ? "rp_hose" : rig.Gives, 1, out rpSaid) is not { } one) return false;
+        if(RpEquip(me.Address, side, hookah ? "rp_hose" : RpSmokeOf(rig.Gives), 1, out rpSaid) is not { } one) return false;
         // (seen in there first, then taken)
         if(!scene.TuckIn(one.P.Id, from.P.Id, slot)) { RpRemove(one.P.Id); return false; }
         rpWithNext = (one.P.Id, from.P.Id, Use.TakeFrom, false, clock.Elapsed.TotalSeconds);
@@ -78,6 +78,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || rpScene is not { } scene) return false;
         var p = held.P;
         switch(use) {
+            case Use.Eat when p.Rig.Kind == "bag": rpMunch = rpMunch == p.Id ? 0 : p.Id; return true;
             case Use.TakeFrom: if(RpTakeFrom(held, 1 - hand)) hand = 1 - hand; return true;
             case Use.Snip: RpWith(held, use, "rp_cutter", q => q.Rig.Kind == "cutter"); return true;
             case Use.Strike: RpWith(held, use, "rp_matchbox", q => q.Rig.Kind == "matchbox"); return true;
@@ -91,6 +92,7 @@ public sealed partial class Plugin {
             case Use.Tap: RpDo(held, use, RpTrayNear(me.Address)?.P.Id ?? 0); return true;
             case Use.StubOut: if(RpTrayNear(me.Address) is { } tray) RpDo(held, use, tray.P.Id); else { rpSaid = "No ashtray in reach."; if(p.Rig.Kind == "smoke") scene.SetLit(me.Address, p.Id, false); } return true;
             case Use.RestOn: RpRest(held); return true;
+            case Use.Toss: RpTossIt(held); return true;
             case Use.Stir when p.Rig.Kind == "spoon":
                 if(RpHeldAs(me.Address, RpStirs, out var glass) || RpPlacedNear(me.Address, RpStirs) is { } there && (glass = there) != null) RpDo(held, use, glass.P.Id); else rpSaid = "Hold a drink in the other hand.";
                 return true;
@@ -143,6 +145,8 @@ public sealed partial class Plugin {
     /// <summary>What's left hanging on a cigarette burns down with it: a moment on, every frame (the UI).</summary>
     private void RpMoreStep(float dt) {
         RpStepOn();
+        RpSharingStep(dt);
+        if(rpScene != null) RpTossStep(rpScene);
         RpBarOn();
         RpAddOn(dt);
         RpMakingOn();
@@ -164,6 +168,7 @@ public sealed partial class Plugin {
                 else if(SelfActor() is { } me && (RpCanLight(me.Address) || !rpItems.Values.Any(i => i.Lent))) { rpCutNext = 0; RpLightThenPuff(cigar); }
             }
         }
+        RpMunchOn();
         // (stubbed out, burnt down, hung up again: nothing of it left)
         foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Spent: true, Busy: false }).Select(i => i.Key).ToArray()) RpRemove(id);
         foreach(var hose in rpItems.Values.Where(i => i.From.Length == 0 && i.P is { Rig.Kind: "hose", Busy: false, Pack: null }).ToArray()) {
@@ -186,7 +191,7 @@ public sealed partial class Plugin {
                 if(!p.Lit && RpHeldAs(me, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) return ("Light it", () => RpDo(flame, Use.Kindle, p.Id));
                 if(!p.Lit && free >= 0) return ("Light it", () => RpKindle(item, free));
                 return free >= 0 ? ("Take a hose", () => RpTakeFrom(item, free)) : null;
-            case "crate" or "box" or "matchbox": return free >= 0 && p.Count > 0 ? ("Take one", () => RpTakeFrom(item, free)) : null;
+            case "crate" or "box" or "matchbox" or "bag": return free >= 0 && p.Count > 0 ? ("Take one", () => RpTakeFrom(item, free)) : null;
             case "ashtray":
                 if(RpHeldAs(me, q => q is { Rig.Kind: "smoke", Lit: true }, out var lit)) return ("Tap the ash off", () => RpDo(lit, Use.Tap, p.Id));
                 if(RpHeldAs(me, q => q.Rig.Kind == "match" && q.Fill < .9f, out var match)) return ("Put it in", () => RpDo(match, Use.StubOut, p.Id));
@@ -216,7 +221,7 @@ public sealed partial class Plugin {
                 if(!p.Lit) Line("Light the coals", free >= 0 || RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => RpKindle(item, free));
                 else Line("Put the coals out", true, () => { if(RpAdopt(item)) rpScene?.SetLit(me, p.Id, false); });
                 break;
-            case "crate" or "box" or "matchbox":
+            case "crate" or "box" or "matchbox" or "bag":
                 Line("Take one", free >= 0 && p.Count > 0, () => RpTakeFrom(item, free));
                 Line("Fill it up", p.Count < p.Rig.Holds, () => { if(RpAdopt(item)) rpScene?.Refill(p.Id); });
                 break;
@@ -233,6 +238,8 @@ public sealed partial class Plugin {
     // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
     private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
+        if(p.Rig.Kind == "purse") return RpPurseParts(item, at, turn);
+        if(p.Rig.Kind == "towel") return RpTowelParts(item, at, turn);
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
         if(p.Rig.Kind != "hose") return item.DrinkParts;
@@ -265,11 +272,13 @@ public sealed partial class Plugin {
         void Add(char what, string v) => text.Append(text.Length == 0 ? "~" : ";").Append(what).Append(v);
         string N(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
         if(p.Rig.Kind is not ("drink" or "shaker")) {
-            Add('f', N(p.Fill));
+            Add('f', N(PropScene.FillSaid(p)));
             if(p.Rig.Holds > 0) Add('c', p.Count.ToString(CultureInfo.InvariantCulture));
             if(p.Cut) Add('x', "1");
             if(p.Ash > .05f) Add('a', N(MathF.Round(p.Ash * 5) / 5));
             if(p.Ends.Length > 0) Add('e', p.Ends);
+            if(p.Rig.Zones.Length == 4 && item.Dyes.Length > 0) Add('k', item.Dyes);
+            RpTossSay(item, Add);
         }
         // (a drink's being made in it; lent for one)
         if(p.GoesBack && !p.Placed) Add('s', "1");           // (had up from where it stood, and back there)
@@ -278,6 +287,9 @@ public sealed partial class Plugin {
         if(p.On != null && rpItems.TryGetValue(p.On.Id, out var on) && on.Key.Length > 0) Add('o', $"{on.Key}:{p.Notch}");
         // (what's not yours has no number of yours: it's called what it's called everywhere)
         if(target != 0 && rpItems.TryGetValue(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
+        // (light it, pour into it: they may; who it's done with - an ident)
+        if(config.RpLetIn) Add('n', "1");
+        if(rpScene?.WithWhom(p.Id) is > 0 and var other && IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
         // (what's poured, how much of it if that's settled, and whether slowly)
         if(p.Of.Length > 0) Add('h', p.Of);
         if(p.Of.Length > 0 && p.Gently) Add('l', "1");
@@ -286,7 +298,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false);
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, string With = "", float Lasts = 0, float[]? Toss = null);
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -300,15 +312,20 @@ public sealed partial class Plugin {
                 case 'f' when is_: said = said with { Fill = Math.Clamp(n, 0, 1) }; break;
                 case 'c' when is_: said = said with { Count = (int)Math.Clamp(n, 0, 99) }; break;
                 case 'x': said = said with { Cut = true }; break;
+                case 'd' when is_: said = said with { Lasts = Math.Clamp(n, .5f, 60) }; break;
+                case 'j': said = said with { Toss = RpTossRead(v) }; break;
                 case 'a' when is_: said = said with { Ash = Math.Clamp(n, 0, 1) }; break;
                 case 'e' when v.Length <= 16 && v.All(c => c is 'c' or 'g' or 'm'): said = said with { Ends = v }; break;
                 case 'o' when v.Split(':') is [{ Length: > 0 and < 24 } key, { } notch] && int.TryParse(notch, NumberStyles.None, CultureInfo.InvariantCulture, out var at): said = said with { On = key, Notch = Math.Clamp(at, 0, 9) }; break;
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
                 case 's': said = said with { Back = true }; break;
+                case 'k' when RpDyesFit(v): said = said with { Dyes = v }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
                 case 'l': said = said with { Slowly = true }; break;
+                case 'n': said = said with { Lets = true }; break;
+                case 'u' when v.Length <= 40: said = said with { With = v }; break;
                 case 'm' when is_: said = said with { Ml = Math.Clamp(n, 0, 2000) }; break;
                 case 'p' when is_: said = said with { Top = (int)n }; break;
             }
@@ -323,6 +340,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
     private void RpHearMore(RpItem item, string more, in RpMoreSaid said) {
+        if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
         if(rpScene is not { } scene || item.P.Busy) return;
         // (only what's new: what's been seen done here since is ahead of what was said)
         if(item.SaidMore != more) {
