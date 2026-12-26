@@ -9,7 +9,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow }
 public enum Access { PourInto, Receive, PickUp, Interview, Light }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
@@ -34,7 +34,7 @@ public sealed class Prop
 {
     internal Prop(long id,string type,PropRig rig,long owner,Hand hand,float size,float fill)
     {
-        Id=id; Type=type; Like=PropScene.LikeOf(type); Rig=rig; Owner=owner; Side=hand; Size=size; Fill=fill;
+        Parts=new Part[rig.Kind=="book"?PropScene.BookBones:16];Id=id; Type=type; Like=PropScene.LikeOf(type); Rig=rig; Owner=owner; Side=hand; Size=size; Fill=fill;
         // (a cigar, a match, a sweet: whole. An ashtray: empty)
         if(rig.Burns.Length>0||rig.Kind is "match" or "sweet" or "bong" or "food")Fill=1;
         Cut=rig.Thins.Length>0&&rig.Sleeve>0;               // (nothing to cut off it)
@@ -117,6 +117,8 @@ public sealed class Prop
     public Prop On {get;internal set;}                          // the ashtray it lies in; a hose's hookah
     public int Notch {get;internal set;}                        // ...where in its rim; which of its hoses
     public int Slot {get;internal set;}                         // which one it is of what it's taken out of
+    public int Ring {get;internal set;}                         // a pizza's: which of its slices is had next, which way round the others lie from there
+    internal int RingBy=1;internal bool Hole;                   // ...one's just gone from there
     public int Taken {get;internal set;}                        // a hookah's: which of its hoses are out
     public float Drawn {get;internal set;}                      // ...how hard it's being drawn on
     public bool Spent {get;internal set;}                       // done with: nothing left of it to hold
@@ -131,12 +133,22 @@ public sealed class Prop
     public float Turns {get;internal set;}                      // stirring: how far round
     public float Stirred {get;internal set;}                    // ...being stirred
     public float StrawAt {get;set;}                             // which way round its straw is, as drawn
+    internal float HeapIs;internal double HeapAt=double.NaN;    // (how high what's in it lies by now)
     internal float Fell=-1,FellFrom,Snipped=-1,Flung=-1;        // (its ash on its way down; its end; a crown)
     public bool Lipping=>Rig.Kind=="smoke"||Rig.Kind=="sweet"&&Rig.Bulky==0;   // can be left between the lips
     public Vector3 Tip=>PropScene.TipOf(this);                  // where it burns
+    // ---- (RpBooks.cs)
+    public float Turning {get;internal set;}                    // a leaf on its way over: 0 to 1 forward, 0 to -1 back; how many lay on the left as it was taken
+    internal int TurnFrom;
+    internal float SpreadV,ShareV;                              // (how fast it's opening, how fast those go over)
+    internal float Share;                                       // (how much of the book's on the left)
+    public Part Wand {get;internal set;}                        // the bubbles' wand: where that is, by the bottle; out of it; how hard it's being blown through
+    public bool WandOut {get;internal set;}
+    public float Blows {get;internal set;}
     public bool Uncapped {get;internal set;}                    // its cap's off, and stays off
     internal float CapTurn,CapUp;                               // (a cap on its way: how far round, how far up)
     internal bool CapHeld;
+    internal (double At,float Open,float Action,float CapUp,float CapTurn,bool Held) Broke=(-1e9,0,0,0,0,false);   // (how it was open as something it was at ended: over to how it is from there)
     public float Action {get;internal set;}
     public bool ByHand {get;internal set;}                      // its arm's taken to the lips and back by the host (RpCarry.cs): here only when
     public bool AtLips {get;internal set;}                      // ...on its way there, or there
@@ -169,6 +181,8 @@ public sealed class Prop
     public float? Turned {get;set;}                             // one with a handle: which way round it is in a left hand (degrees; the host's hold)
     public bool Placing {get;internal set;}                     // moved by the scene for all that: poured from, put down
     public Prop Pack {get;internal set;}                        // still in a pack: that one
+    internal float ByIt;                                       // held beside something wide that's in the other hand: how far over there
+    internal bool Above;                                       // ...the hand comes to it from over it, its thumb on top
     public bool Reaching {get;internal set;}                    // ...a hand on its way to it, or there
     public Pose? Goal {get;internal set;}                       // ...where it's taken hold of, and pulled up to
     public float Rise {get;internal set;}                       // ...how far up out of it
@@ -176,10 +190,12 @@ public sealed class Prop
     public bool Leaving {get;internal set;}
     public float Show {get;internal set;}=1;                    // how much of it there is to see: nothing of it, in a pocket
     public Pose? Held {get;internal set;}                       // where its hand has it: off the shoulder, as the chest's turned
+    internal int LidBy;                                        // a box's lid in their other hand: which side of it that's on (0: in nobody's)
+    internal bool Offered;                                     // held out to be looked at
     public bool Second {get;internal set;}                      // the other hand's on it too
     public Vector3 PutAt {get;internal set;}                    // the spot it was put down on, and which way round
     public float PutYaw {get;internal set;}
-    public Part[] Parts {get;}=new Part[16];
+    public Part[] Parts {get;}
     // ---- (RpGym.cs)
     public ArmAt? Arm {get;internal set;}                       // the whole arm that has it, if the scene has that worked out
     internal ArmAt? PosedFrom;internal double PosedAt=-9;       // (over from another pose: how it was, since when)
@@ -283,7 +299,12 @@ public sealed partial class PropScene
             return new(point+Vector3.Transform((rig.Anchor-new Vector3(0,0,foot))*size,stands),stands);
         }
         // (flat on the side its hand's at, what it points with ahead)
-        if(rig.Flank!=0&&rig.Box.Length==6)
+        if(rig.Kind=="book"&&yaw<=MathF.Tau*12)
+        {
+            // (shut: on its back, its title to who put it there)
+            var shut=Rot(Y,yaw)*Aimed(-Z,-X);return new(point+Vector3.Transform((rig.Anchor-new Vector3(rig.Box[3],(rig.Box[1]+rig.Box[4])/2,(rig.Box[2]+rig.Box[5])/2))*size,shut),shut);
+        }
+        if(rig.Flank!=0&&rig.Kind!="book"&&rig.Box.Length==6)
         {
             bool over=yaw>MathF.Tau*4;var side=Rot(Y,yaw)*Rot(Z,over?0:MathF.PI)*new Quaternion(.5f,.5f,.5f,.5f);
             return new(point+Vector3.Transform((rig.Anchor-new Vector3(rig.Box[over?0:3],(rig.Box[1]+rig.Box[4])/2,(rig.Box[2]+rig.Box[5])/2))*size,side),side);
@@ -295,7 +316,7 @@ public sealed partial class PropScene
         return new(point+Vector3.Transform((rig.Anchor-new Vector3(0,back,middle))*size,q),q);
     }
     /// <summary>Which way round it's put down there; what lies on its side has which one in that too (eight turns more: a left hand's).</summary>
-    public static float PutWay(Prop p,float yaw)=>p.Rig.Flank==0?yaw:MathF.IEEERemainder(yaw,MathF.Tau)+(Sign(p.Side)>0?MathF.Tau*8:0);
+    public static float PutWay(Prop p,float yaw)=>p.Rig.Flank==0?yaw:p.Rig.Kind=="book"?p.Pose==2?MathF.IEEERemainder(yaw,MathF.Tau)+MathF.Tau*16+MathF.PI:MathF.IEEERemainder(yaw-.95f*Sign(p.Side),MathF.Tau):MathF.IEEERemainder(yaw,MathF.Tau)+(Sign(p.Side)>0?MathF.Tau*8:0);
     public const float PutReach=3.2f;
     // Anything but a balloon, anywhere near: the hand goes toward the spot and lets go of it there.
     public bool Place(long actor,long id,Vector3 point,float yaw=0)
@@ -435,24 +456,37 @@ public sealed partial class PropScene
     void RestBy(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
-        p.Goal=null;p.Reaching=false;p.Leaving=false;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.Show=p.Brought||p.Spent?0:1;p.HoldOpen=0;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
+        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.Show=p.Brought||p.Spent?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
         if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
         if(p.Placed){if(p.Fly!=null)p.Grip=FlyGrip(p);else if(p.On!=null&&p.Rig.Kind=="smoke"&&!p.Busy)p.Grip=InNotch(p,p.On,p.Notch);return;}
         if(p.Side==null&&p.Worn>0){p.Grip=WornPose(p);return;}
         if(p.Side==null){p.Grip=LipsPose(p);return;}
-        if(Gym(p)&&!p.Busy)p.Arm=GymRest(p);
+        if((Gym(p)||BagArm(p))&&!p.Busy)p.Arm=GymRest(p);
         var a=actors[p.Owner];
         // (as the chest is: the head looks round without it)
         var chest=a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest;
         if(p.Held is {} held){p.Grip=new(a.Shoulder(p.Side.Value)+Vector3.Transform(held.At,chest),Quaternion.Normalize(chest*held.Turn));return;}
         var turn=Facing(Vector3.Transform(Z,chest));
-        if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(idle.Turn,Sign(p.Side))));return;}
+        if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(p.ByIt>0&&p.Rig.Kind=="food"?Rot(Y,.55f*Smooth(p.ByIt))*idle.Turn:idle.Turn,Sign(p.Side))));return;}   // (out to the side, past a box: its far end no longer across them)
         p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="pistol"?turn*PistolTurn(p.Pose,Sign(p.Side)):p.Rig.Kind=="purse"?turn*Rot(X,p.Rig.Lugs.Length==1?-.36f:0)*Rot(Y,Sign(p.Side)*MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*FromTo(new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*FromTo(new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
+    // (stopped half way open, or with its cap off: shut from there, not shut at once)
+    const float Mends=.30f;
+    void Broken(Prop p)=>p.Broke=(clock,p.Open,p.Action,p.CapUp,p.CapTurn,p.CapHeld);
     void Sample(Prop p)
     {
-        p.Rig.Sample(p.Parts,(float)clock,p.Fill,p.Open,p.Action);
+        float since=(float)(clock-p.Broke.At);
+        if(since is <0 or >=Mends||p.Busy){SampleAs(p);return;}
+        var (open,action,up,round,held)=(p.Open,p.Action,p.CapUp,p.CapTurn,p.CapHeld);
+        float s=Smooth(since/Mends);var b=p.Broke;
+        (p.Open,p.Action,p.CapUp,p.CapTurn,p.CapHeld)=(b.Open+(open-b.Open)*s,b.Action+(action-b.Action)*s,b.CapUp+(up-b.CapUp)*s,b.CapTurn+(round-b.CapTurn)*s,held||b.Held);
+        SampleAs(p);
+        (p.Open,p.Action,p.CapUp,p.CapTurn,p.CapHeld)=(open,action,up,round,held);
+    }
+    void SampleAs(Prop p)
+    {
+        p.Rig.Sample(p.Parts.AsSpan(0,16),(float)clock,p.Fill,p.Open,p.Action);
         // Stow detached caps after the lift to avoid a floating cap beside the face.
         int cap=p.Rig.Kind switch { "drink" when p.Rig.Cap.Length>0=>14,"shaker" or "lipstick"=>3,_=>-1 };
         if(cap>=0 && p.Open>.55f)

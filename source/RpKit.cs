@@ -17,7 +17,7 @@ public sealed partial class PropScene
         dt=Math.Clamp(dt,0,.25f);
         switch(p.Rig.Kind)
         {
-            case "dumbbell" or "fan" or "towel":GymLives(p,dt);break;
+            case "dumbbell" or "fan" or "towel" or "book" or "bubbles":GymLives(p,dt);break;
             case "smoke" when BurnsDown(p):Smoulders(p,dt);break;
             case "smoke" when p.Rig.Burns.Length==3:
                 if(p.Lit&&p.Pack==null)
@@ -27,7 +27,7 @@ public sealed partial class PropScene
                     if(p.Fill<=0)Light(p,false);
                 }
                 // (more than hangs on: it falls off by itself)
-                if(p.Ash>1)Drop(p);
+                if(p.Ash>1)DropAsh(p);
                 if(p.Fell>=0){p.Fell+=dt;if(p.Fell>.55f)p.Fell=-1;}
                 if(p.Snipped>=0){p.Snipped+=dt;if(p.Snipped>.7f)p.Snipped=-1;}
                 break;
@@ -41,6 +41,7 @@ public sealed partial class PropScene
         }
     }
     /// <summary>Its ash off.</summary>
+    void DropAsh(Prop p){float had=MathF.Min(p.Ash,1);Drop(p);Fell_?.Invoke(p,had*.6f);}
     static void Drop(Prop p){p.FellFrom=MathF.Min(p.Ash,1);p.Fell=0;p.Ash=.03f;}
     /// <summary>Where it burns: that end of it, however short it is by now.</summary>
     internal static Vector3 TipOf(Prop p)
@@ -55,6 +56,8 @@ public sealed partial class PropScene
 
     static readonly Vector3 None=new(.0001f);
     static Part Gone(Vector3 at)=>Part.Map(at,at,Quaternion.Identity,None);
+    // (a lid in the other hand: where that has it by now)
+    static Vector3 LidOff(Prop p){float o=Ease(p.Open);return new(p.LidBy*.060f*o*o,0,(.045f+.35f*p.Rig.Lid[2])*o);}
     /// <summary>What of it moves, over what its rig does by itself.</summary>
     void SampleMore(Prop p)
     {
@@ -84,13 +87,23 @@ public sealed partial class PropScene
                 b[2]=Part.Move(Z*(z-m[0]));b[3]=Part.Move(new(x,0,-x*.35f));b[4]=p.Lit||p.Fill<.999f?Part.Move(new(x,0,-x*.35f)):Gone(new(0,0,m[1]));
                 break;
             }
+            case "gift":
+            {
+                // (a ring's box: its lid back on its hinge. A big one: lifted off by the other hand - or tipped back too, if that's got something in it)
+                float o=Ease(p.Open);
+                if(p.LidBy==0){var pin=new Vector3(0,r.Box[4]-.002f,r.Lid[2]);b[2]=Part.Map(pin,pin,Rot(X,-1.75f*o),Vector3.One);}
+                else b[2]=Part.Move(LidOff(p));
+                break;
+            }
             case "fan":SampleGym(p);break;
+            case "book":SampleBook(p);break;
+            case "bubbles":SampleSoap(p);break;
             case "cutter":b[2]=Part.Move(X*(-r.Travel*p.Action));b[3]=Part.Move(X*(r.Travel*p.Action));break;
             case "matchbox":b[2]=Part.Move(Z*(r.Slide*Ease(p.Open)));break;
             case "box":
             {
                 var pin=new Vector3(r.Hinge);b[2]=Part.Map(pin,pin,Rot(X,-1.80f*Ease(p.Open)),Vector3.One);
-                Left(p,3);break;
+                if(Round(p))SlicesLeft(p,3);else Left(p,3);break;
             }
             case "crate":Left(p,2);break;
             case "food":case "bag":case "console":SampleSnack(p);break;
@@ -167,6 +180,8 @@ public sealed partial class PropScene
     // One brought there and back. (near: how far)
     void Bring(Prop p,Pose goal,Vector3? way,float near,bool round=true)
     {
+        // (not begun with yet: which way round the hand has it there is looked for as it sets off, not where that was going to be a moment ago)
+        if(near<=0&&p.Up==null){p.Placing=true;p.Away=0;p.Lipped=false;return;}
         if(p.Round&&round)goal=goal with {Turn=Quaternion.Normalize(goal.Turn*Rot(Z,MathF.PI))};
         if(way is {} hand&&p.Rig.Kind=="drink")goal=goal with {Turn=HandleTo(p,goal.Turn,hand)};
         // (held up for a drink that's being made: from there, not from where it's only held)
@@ -242,6 +257,14 @@ public sealed partial class PropScene
         var way=ahead*MathF.Cos(down)-Y*MathF.Sin(down);
         return AtSocket(p,TipOf(p),spot,Quaternion.Normalize(Between(Z,way)));
     }
+    // How steeply down it goes in there to have its ash tapped off, to be stubbed out, and which way its other end is up, off facing whoever has it (a right
+    // hand's): by how it's held, the way that wrist has it easiest. Worked out offline ("Grip fixes") - its end to them whatever the hold, it was folded double.
+    static (float Tap,float Stub,float Way) TrayWay(Prop p)
+    {
+        const float d=MathF.PI/180;float s=-Sign(p.Side);
+        var (tap,stub,way)=p.Rig.Kind=="match"?(32f,40f,150f):p.Pose switch{2 or 4=>(50f,62f,178f),3=>(28f,48f,-36f),1=>(50f,66f,-6f),_=>(50f,66f,-14f)};
+        return (tap*d,stub*d,way*d*s);
+    }
     string RunTap(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);
@@ -251,7 +274,7 @@ public sealed partial class PropScene
         if(t!=null)
         {
             if(!items.ContainsKey(t.Id))return "tray gone";
-            goal=InTray(p,t,new(0,0,t.Rig.Floor+.040f+Hang(p)),.62f,-f.S*.35f,a);
+            var way=TrayWay(p);goal=InTray(p,t,new(0,0,t.Rig.Floor+.040f+Hang(p)),way.Tap,way.Way,a);
         }
         // (none near: out to the side, onto the ground)
         else goal=AtSocket(p,TipOf(p),f.At(new(.27f,-.42f,.30f)),Between(Z,f.Way(Vector3.Normalize(new(.35f,-.62f,.70f)))));
@@ -259,6 +282,7 @@ public sealed partial class PropScene
         var over=Vector3.Transform(X,goal.Turn);
         goal=goal with {Turn=Quaternion.Normalize(Rot(Unit(Vector3.Cross(Vector3.Transform(Z,goal.Turn),-Y),over),.16f*tap)*goal.Turn)};
         Bring(p,goal,null,near);
+        if(age>=1.06f&&(j.Heard&4)==0){j.Heard|=4;Fell_?.Invoke(p,(p.Rig.Burns.Length==3?p.Ash:.18f)*.3f);}
         if(age>=1.31f&&(j.Heard&2)==0)
         {
             j.Heard|=2;float had=p.Rig.Burns.Length==3?p.Ash:.18f;
@@ -280,7 +304,7 @@ public sealed partial class PropScene
         const float come=.80f,leaves=2.05f,go=.80f;
         float near=There(age,come,leaves,go),down=Smooth((age-.62f)/.45f)*(1-Smooth((age-leaves)/.30f)),grind=Ease((age-1.10f)/.12f)*(1-Ease((age-1.90f)/.12f)),turns=MathF.Sin((age-1.10f)*9.5f)*grind;
         var spot=new Vector3(.010f*turns,.006f*MathF.Cos((age-1.10f)*9.5f)*grind,t.Rig.Floor+.050f*(1-down)+.006f-.003f*grind+Hang(p)*(1-down));
-        var goal=InTray(p,t,spot,1.02f,-f.S*.35f,a);
+        var way=TrayWay(p);var goal=InTray(p,t,spot,way.Stub,way.Way,a);
         goal=goal with {Turn=Quaternion.Normalize(Rot(Vector3.Transform(Z,goal.Turn),.7f*turns)*goal.Turn)};
         Bring(p,goal,null,near);
         if(age>=1.12f&&p.Ash>.05f){t.Fill=MathF.Min(1,t.Fill+.10f*p.Ash);p.Ash=.03f;}

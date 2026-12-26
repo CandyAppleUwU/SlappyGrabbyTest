@@ -123,7 +123,9 @@ public sealed partial class Plugin {
         var textures = model->ColorTableTexturesSpan;
         var materials = model->MaterialsSpan;
         var made = 0;
-        for(var i = 0; i < Math.Min(2, Math.Min(textures.Length, materials.Length)); i++) {
+        // (a glass has two materials, most things one: with one of theirs done, that's all of it)
+        var all = RpTableOf(type, true) == null ? 1 : 2;
+        for(var i = 0; i < Math.Min(all, Math.Min(textures.Length, materials.Length)); i++) {
             Texture* had = textures[i];
             var material = materials[i].Value;
             if(had == null || material == null) return made > 0 ? false : null;

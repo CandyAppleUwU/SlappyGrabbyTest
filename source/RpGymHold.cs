@@ -15,8 +15,8 @@ public sealed partial class Plugin {
     private void RpGymHand(RpArm arm, RpItem item, ArmAt at, float scale, float outward) {
         var p = item.P;
         var type = RpHoldType(p);
-        // (from how else it was held: over to this)
-        if(arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) { arm.Was = (arm.WristOwn, RpFrame(arm.Fingers, arm.Palm), arm.ShapeNow ?? arm.Hold.Shape); arm.Turned = 0; if(item.Shown) item.Over = 0; }
+        // (a bag, from how else it was held: over to this. Anything else goes with the hand)
+        if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Over = 0;
         var own = arm.HandLength * scale;
         if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength)
             (arm.Hold, arm.HoldFor, arm.HoldPalm) = (RpGripFor(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z), (p.Size, scale, arm.Form), arm.HandLength);
@@ -25,10 +25,20 @@ public sealed partial class Plugin {
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
         var wrist = at.Wrist;
-        if(p.Pose == 0 && p.Rig.Kind != "fan") {
-            var low = Math.Clamp((-wrist.Y - .70f) / .22f, 0, 1);
+        if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind == "bubbles") {
+            var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
             var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;
-            wrist += sway + Vector3.UnitX * (RpGymClear(p, arm, scale, outward, wrist) * low);
+            // (over to the side in a moment: it isn't pushed there)
+            var beside = RpGymClear(p, arm, scale, outward, wrist) * low;
+            arm.Beside = arm.Weight <= 0 ? beside : arm.Beside + (beside - arm.Beside) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
+            wrist += sway + Vector3.UnitX * arm.Beside;
+            if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
+        }
+        if(p.Rig.Kind == "book") {
+            // (against the chest: as far off as theirs is, whoever has it)
+            var close = p.Pose == 1 ? RpBookClose(p, arm, scale, wrist, hold) : 0;
+            arm.Ahead = arm.Weight <= 0 ? close : arm.Ahead + (close - arm.Ahead) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
+            wrist += Vector3.UnitZ * arm.Ahead;
             if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
         }
         var edit = RpEditOf(item);
@@ -38,7 +48,6 @@ public sealed partial class Plugin {
         if(edit.Turn != Quaternion.Identity) { var by = OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
         arm.WristOwn = OwnSide(at.Wrist, outward);
         (arm.Fingers, arm.Palm) = (OwnSide(f, outward), OwnSide(n, outward));
-        RpOverTo(arm);
         // (what the hand's in now, all of it by that)
         var frame = arm.FrameWorld;
         (f, n) = (OwnSide(arm.Fingers, outward), OwnSide(arm.Palm, outward));
@@ -50,7 +59,10 @@ public sealed partial class Plugin {
         var up = World(hold.Axis);
         var across = SafeNormal(World(hold.Side) - up * Vector3.Dot(World(hold.Side), up), Vector3.UnitX);
         if(hold.Press != Vector3.Zero && Vector3.Dot(Vector3.Cross(up, across), World(hold.Press)) < 0) across = -across;
-        p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(across, Vector3.Cross(up, across), up)));
+        // (a bag's, by a bar across it: that along the hold's instead, the bag down from it)
+        if(hold.How.Barred) { var level = SafeNormal(Vector3.UnitY - up * up.Y, across); p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(up, Vector3.Cross(level, up), level))); }
+        else p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(across, Vector3.Cross(up, across), up)));
+        if(p.Rig.Kind == "book") { p.Grip = p.Grip with { At = p.Grip.At - Vector3.Transform(RpBookOff(p) * p.Size, p.Grip.Turn) }; arm.GripWorld = p.Grip.At; }
         p.Held = new SlappyProps.Pose(Vector3.Transform(p.Grip.At - arm.ShoulderWorld, Quaternion.Inverse(frame)), Quaternion.Normalize(Quaternion.Inverse(frame) * p.Grip.Turn));
         arm.HeldTurn = p.Grip.Turn;
         // (nothing gripped, a towel only lying on the arm: the hand easy)
@@ -105,17 +117,20 @@ public sealed partial class Plugin {
         var p = item.P;
         if(p.Rig.Tail.Length != 4) return p.Parts;
         var tail = item.Tassel ??= new FanTassel();
-        item.DrinkParts ??= new Part[p.Parts.Length];
+        if(item.DrinkParts == null) { item.DrinkParts = new Part[p.Rig.Many != 0 ? DrinkLevel.Bones : p.Parts.Length]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
         float l1 = (p.Rig.Tail[1] - p.Rig.Tail[2]) * p.Size, l2 = p.Rig.Tail[3] * p.Size, dt = Math.Clamp(lastDtRp, 0, .05f);
         Vector3 from = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Tail[1]) - p.Rig.Anchor) * p.Size, turn), floor = p.Placed ? p.PutAt : default;
         if(!tail.Set || Vector3.DistanceSquared(from, tail.Root) > 1) (tail.A, tail.B, tail.Va, tail.Vb, tail.Set) = (from - Vector3.UnitY * l1, from - Vector3.UnitY * (l1 + l2), Vector3.Zero, Vector3.Zero, true);
+        // (most of how it goes it goes along with: PurseSwing.Feel)
+        var goes = (from - tail.Root) * (1 - PurseSwing.Feel);
+        if(!p.Placed) { tail.A += goes; tail.B += goes; tail.Root += goes; }
         var steps = Math.Max(1, (int)MathF.Ceiling(dt * 200));
         var h = dt / steps;
         for(var k = 1; k <= steps && h > 0; k++) {
             var root = Vector3.Lerp(tail.Root, from, k / (float)steps);
             Vector3 a = tail.A, b = tail.B;
-            tail.Va = (tail.Va - Vector3.UnitY * (9.8f * h)) * (1 - 2.2f * h); tail.Vb = (tail.Vb - Vector3.UnitY * (9.8f * h)) * (1 - 2.6f * h);
+            tail.Va = (tail.Va - Vector3.UnitY * (9.8f * h)) * (1 - 4.5f * h); tail.Vb = (tail.Vb - Vector3.UnitY * (9.8f * h)) * (1 - 5f * h);
             tail.A += tail.Va * h; tail.B += tail.Vb * h;
             for(var i = 0; i < 2; i++) {
                 tail.A = root + SafeNormal(tail.A - root, -Vector3.UnitY) * l1;

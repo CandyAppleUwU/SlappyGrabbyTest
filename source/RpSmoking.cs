@@ -19,8 +19,8 @@ public sealed partial class PropScene
 
     public bool SetPose(long actor,long id,int pose)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind is not ("smoke" or "purse" or "pistol" or "dumbbell" or "fan" or "towel" or "drink")||pose<0||pose>=(p.Rig.Kind=="purse"?2:p.Rig.Kind=="pistol"?PistolPoses.Length:Gym(p)?GymPoses(p.Rig.Kind):SmokePoses))return false;
-        if(Gym(p)&&p.Pose!=pose)GymPosed(p);
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind is not ("smoke" or "purse" or "pistol" or "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "drink")||pose<0||pose>=(p.Rig.Kind=="purse"?BagPoses(p.Rig):p.Rig.Kind=="pistol"?PistolPoses.Length:Gym(p)?GymPoses(p.Rig.Kind):SmokePoses))return false;
+        if(Gym(p)&&p.Pose!=pose)GymPosed(p);else if(p.Rig.Kind=="purse"&&p.Pose!=pose){if(pose==OnStrap&&!Slings(p.Rig))return false;BagPosed(p,pose);}
         if(p.Rig.Kind=="drink"&&pose>0&&(pose>2||TopHold.Of(p.Type,p.Rig)==null))return false;
         p.Pose=pose;return true;
     }

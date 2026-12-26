@@ -78,7 +78,7 @@ public sealed class TorsoShape
 public sealed class TowelCloth
 {
     public const int Bones=64;const int First=2;
-    const float G=9.8f,Air=1.5f,LagTurn=.30f;
+    const float G=9.8f,Air=2.2f,LagTurn=.16f;const float Feel=PurseSwing.Feel;
     readonly int nu,nv,n;readonly float du,dv,wide,tall;
     readonly Vector3[] at,go,was,pin,pinWas,own;readonly float[] low,held,hard,gu,gv;
     bool set;float since,still,folds=.8f;Vector3 rootWas,wind;Quaternion rootTurn=Quaternion.Identity;TowelOn on;int looks;
@@ -196,7 +196,7 @@ public sealed class TowelCloth
         {
             if(moved.Length()<2.5f)
             {
-                wind+=(Limit(moved/dt,9)-wind)*(1-MathF.Exp(-dt/.18f));var lag=moved*(.26f/(1+wind.Length()/2.5f));float l=lag.Length(),far=.9f*dt;if(l>far)lag*=far/l;
+                wind+=(Limit(moved/dt,9)-wind)*(1-MathF.Exp(-dt/.18f));var lag=moved*(.14f/(1+wind.Length()/2.5f));float l=lag.Length(),far=.9f*dt;if(l>far)lag*=far/l;
                 for(int i=0;i<n;i++)at[i]-=lag*(1-held[i]);
             }
             else wind=default;
@@ -206,6 +206,14 @@ public sealed class TowelCloth
                 for(int i=0;i<n;i++){at[i]=Vector3.Transform(at[i],most);go[i]=Vector3.Transform(go[i],most);pinWas[i]=Vector3.Transform(pinWas[i],turned);}
             }
         }
+        // (a hand that goes: most of that the cloth goes along with)
+        var by=PivotOf(hold.On,hold);if(hold.Over>0&&hold.Next!=hold.On)by=Vector3.Lerp(by,PivotOf(hold.Next,hold),hold.Over);
+        if(!free&&on==hold.On&&overWas==hold.Over)
+        {
+            var go_=by-pivot;if(MathF.Abs(turned.W)<.99999f)go_=by-Vector3.Transform(pivot,turned);
+            if(go_.Length()<.5f){go_*=1-Feel;for(int i=0;i<n;i++){at[i]+=go_;pinWas[i]+=go_;}}
+        }
+        pivot=by;overWas=hold.Over;
         if(on!=hold.On)
         {
             on=hold.On;since=0;still=0;
@@ -232,23 +240,27 @@ public sealed class TowelCloth
         }
         // (on somebody it lies flatter than it hangs)
         var where=hold.Over>.5f?hold.Next:hold.On;folds+=((where is TowelOn.Shoulder or TowelOn.Neck?.30f:where==TowelOn.Arm?.50f:where==TowelOn.Down?.11f:where==TowelOn.Flying?.45f:.80f)-folds)*(1-MathF.Exp(-dt*6));
-        int steps=Math.Clamp((int)MathF.Ceiling(dt*240),1,16);float h=dt/steps;
+        int steps=Math.Clamp((int)MathF.Ceiling(dt*240),1,16);float h=dt/steps;for(int i=0;i<n;i++)had[i]=at[i];
         for(int k=0;k<6;k++){looks=(looks+7)%n;low[looks]=ground==null?-1e6f:ground(at[looks]);}
         if(ground!=null&&(since<.6f&&free||hold.On==TowelOn.Flying)){float f=ground(hold.Middle);for(int i=0;i<n;i++)if(low[i]<-1e5f)low[i]=f;}
         for(int k=1;k<=steps;k++)Go(h,k/(float)steps,hold,size,limbs,lies);
         for(int i=0;i<n;i++)if(held[i]>0)pinWas[i]=pin[i];
         Apart(size);
+        // (a corner behind their leg as that comes forward: over to where it's to be, not there at once)
+        if(!free){float far=(hold.Over>0||hold.Lay<1||since<.8f?8f:1.9f)*dt*size;for(int i=0;i<n;i++)if(held[i]<.5f)at[i]=had[i]+Limit(at[i]-had[i],far);}
         float quick=0;for(int i=0;i<n;i++)quick=MathF.Max(quick,go[i].LengthSquared());still=lies&&since>.8f?quick<.0025f*size?still+dt:MathF.Max(0,still-dt*.5f)+dt*.15f:0;
     }
+    Vector3 pivot;float overWas;Vector3[] had=new Vector3[Bones];
+    static Vector3 PivotOf(TowelOn on,in TowelHold h)=>on switch{TowelOn.Hand or TowelOn.Palm=>h.Hand.At,TowelOn.Arm=>(h.Elbow+h.Wrist)/2,TowelOn.Shoulder or TowelOn.Neck=>h.Chest.At,_=>h.Middle};
     (TorsoShape,TowelOn,int,float,float,float,float) laysAs;readonly Vector3[] laysAt=new Vector3[Bones];readonly float[] laysFirm=new float[Bones];
     Vector3 laid;Vector2 ways=Vector2.One;
 
     void Go(float h,float t,in TowelHold hold,float size,ReadOnlySpan<PurseLimb> limbs,bool lies)
     {
-        float drag=Air+MathF.Min(wind.Length(),6)*.35f;bool body=hold.Torso!=null&&(hold.On is TowelOn.Shoulder or TowelOn.Neck or TowelOn.Arm or TowelOn.Palm||hold.Over>0);
+        float drag=Air+MathF.Min(wind.Length(),6)*.25f;float most=hold.On is TowelOn.Flying or TowelOn.Down||since<.8f||hold.Over>0?9:2.2f;var aside=PivotOf(hold.On,hold);bool body=hold.Torso!=null&&(hold.On is TowelOn.Shoulder or TowelOn.Neck or TowelOn.Arm or TowelOn.Palm||hold.Over>0);
         for(int i=0;i<n;i++)
         {
-            was[i]=at[i];var v=go[i];v.Y-=G*h;v-=(v+wind*.62f)*(drag*h);v=Limit(v,9);
+            was[i]=at[i];var v=go[i];v.Y-=G*h;v-=(v+wind*.10f)*(drag*h);v=Limit(v,most);
             // (laid out as it's put down: the hand that lets go of it draws it straight)
             if(lies&&since<.9f&&!thrown){float x=(i%nu-(nu-1)/2f)*du*.97f*size*ways.X,z=(i/nu-(nv-1)/2f)*dv*.97f*size*ways.Y;var (s,c)=MathF.SinCos(hold.Yaw);var spot=hold.Middle+new Vector3(c*x+s*z,at[i].Y-hold.Middle.Y,-s*x+c*z);var d=spot-at[i];v+=(d*11-v with {Y=0})*(MathF.Min(1,14*h)*(1-Ease(since/.9f)));}
             at[i]+=v*h;
@@ -272,7 +284,12 @@ public sealed class TowelCloth
                 foreach(var l in limbs)
                 {
                     var ab=l.B-l.A;float u=Math.Clamp(Vector3.Dot(p-l.A,ab)/MathF.Max(ab.LengthSquared(),1e-6f),0,1);var c=l.A+ab*u;float r=l.Ra+(l.Rb-l.Ra)*u+skin;var d=p-c;float e=d.LengthSquared();
-                    if(e<r*r&&e>1e-9f){float m=MathF.Sqrt(e);way=d/m;p+=way*(r-m);touch=1;}
+                    if(e<r*r&&e>1e-9f)
+                    {
+                        // (out on the side it hangs down: never through between their legs)
+                        float m=MathF.Sqrt(e);way=d/m;if(!lies&&hold.On is TowelOn.Hand){var to=Off(aside-c,Unit(ab,Vector3.UnitY));to=Unit(new(to.X,0,to.Z),way);float w=Vector3.Dot(way,to);if(w<.35f)way=Unit(way+to*(.7f-w),to);}
+                        p+=way*(lies?r-m:MathF.Min(r-m,.0040f*size));touch=1;
+                    }
                 }
                 if(body&&pass!=1)
                 {
@@ -292,7 +309,7 @@ public sealed class TowelCloth
             if(a<0)continue;float l=0;for(int j=b+1;j<nv;j++){l+=dv*gv[j-1]*size;var d=at[j*nu+i]-at[b*nu+i];float m=d.Length();if(m>l*1.01f)at[j*nu+i]-=d*((m-l*1.01f)/m);}
             l=0;for(int j=a-1;j>=0;j--){l+=dv*gv[j]*size;var d=at[j*nu+i]-at[a*nu+i];float m=d.Length();if(m>l*1.01f)at[j*nu+i]-=d*((m-l*1.01f)/m);}
         }
-        float keep=1-(lies?5f:1.1f)*h;for(int i=0;i<n;i++)go[i]=(at[i]-was[i])*(keep/h);
+        float keep=1-(lies?5f:hold.On==TowelOn.Flying?1.1f:3.2f)*h;for(int i=0;i<n;i++)go[i]=(at[i]-was[i])*(keep/h);
     }
     internal bool thrown;
     void Pull(int a,int b,float l,float k)

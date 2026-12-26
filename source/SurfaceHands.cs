@@ -725,7 +725,6 @@ public sealed partial class Plugin {
         var type = bar ? "lean round" : "lean";
         // (put somewhere anew while it still comes off where it was: over there from here, too)
         if(arm.Type != type || anew && arm.Weight > .05f) {
-            if(arm.Weight > (anew ? .05f : .2f) && arm.Hold != null) { arm.Was = (arm.WristOwn, RpFrame(arm.Fingers, arm.Palm), arm.ShapeNow ?? arm.Hold.Shape); arm.Turned = 0; }
             arm.Placed.Arm.Reset();
             arm.Placed.Solved = false;
             (arm.NaturalPalm, arm.WasAway, arm.Off) = (Vector3.Zero, 0, Vector3.Zero);
@@ -735,7 +734,6 @@ public sealed partial class Plugin {
         arm.WristOwn = OwnSide(wrist, b.Outward) / (arm.Length * b.Scale);
         arm.Fingers = OwnSide(f, b.Outward);
         arm.Palm = OwnSide(n, b.Outward);
-        RpOverTo(arm);
         arm.ShapeNow = RpShapeNow(arm, hold, 0);
         arm.GripWorld = spot;
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (b.Shoulder + World(wrist), World(f), World(n));

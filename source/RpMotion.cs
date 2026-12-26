@@ -68,7 +68,7 @@ internal sealed class PropMotion {
 
     /// <summary>The arm for a hand there, as near as may be to one it's near (<paramref name="keep"/>: how much that counts).
     /// Looked for all over: for once, not for every frame.</summary>
-    internal static float Solve(Vector3 wrist, Vector3 fingers, Vector3 palm, ReadOnlySpan<float> near, float keep, Span<float> best) {
+    internal static float Solve(Vector3 wrist, Vector3 fingers, Vector3 palm, ReadOnlySpan<float> near, float keep, Span<float> best, bool rough = false) {
         Span<float> row = stackalloc float[HandPlace.Columns], q = stackalloc float[N];
         var at = wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut;
         var least = float.MaxValue;
@@ -76,7 +76,7 @@ internal sealed class PropMotion {
         for(var table = 0; table < 2; table++) {
             // (right at the face neither table has a place: from the ones round it, then)
             if(any && !HandPlace.Near(table, at)) continue;
-            for(var corner = -1; corner < 8; corner++) {
+            for(var corner = -1; corner < (rough ? 0 : 8); corner++) {
                 if(corner < 0) HandPlace.Look(table, at, null, row); else HandPlace.Corner(table, at, corner).CopyTo(row);
                 row[..3].Clear();                              // (the arm by itself: the body's the animation's)
                 HandPlace.Give(at, row, fingers, palm, 180 * D, 0, 0, q, out _);

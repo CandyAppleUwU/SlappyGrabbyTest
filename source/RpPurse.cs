@@ -12,10 +12,31 @@ public struct PurseHold
     public Vector3 Bar;                                     // along the bar; across the arm, level: to the bag's right
     public float Round;                                     // half how thick the arm is
     public float Arm;                                       // how much it's on that already: 0 in a fist, 1 on the arm
+    public StrapWay Way;                                    // over a shoulder: how it lies on them, either half of it. Null: from At straight down
+    public int Caught;                                      // on the shoulder, a hand on the strap in front: which half of it (-1, 1; 0: none)
+    public Vector3 Fist;                                    // ...where that is
+    public Vector3 Back,Behind;                             // over a shoulder: a spot on their back, the way out of that (none: not to be had)
+    public Pose? Thrown;                                    // over a shoulder, back from there: the bag itself, this moment (its middle, how it's turned)
     public bool Hangs;                                      // or else the bag itself is somewhere: in the hand, put down
     public bool Stands;                                     // ...put down
     public Pose Body;                                       // ...there
     public float Floor;                                     // ...on something this high
+}
+
+/// <summary>A strap over somebody's shoulder: spots along either half of it from its middle on, down their front, down their back; which way is off them there.</summary>
+public sealed class StrapWay
+{
+    public const int Most=16;
+    public readonly Vector3[][] At={new Vector3[Most],new Vector3[Most]},Off={new Vector3[Most],new Vector3[Most]};public readonly float[][] Far={new float[Most],new float[Most]};public int Count,Least;
+    public readonly int[] Leaves=new int[2];
+    /// <summary>How long it is by now; where it goes off them, for something that hangs there.</summary>
+    public void Measure(){for(int h=0;h<2;h++){Far[h][0]=0;for(int i=1;i<Count;i++)Far[h][i]=Far[h][i-1]+Vector3.Distance(At[h][i-1],At[h][i]);}}
+    /// <summary>Drawn tight to that spot: it's on them as far as it would go into them otherwise.</summary>
+    public int Taut(int h,Vector3 to,float most)
+    {
+        int k=Least;while(k<Count-1&&Far[h][k+1]<most&&Vector3.Dot(Off[h][k],to-At[h][k])<0)k++;return Leaves[h]=k;
+    }
+    public Vector3 On(int h,float d){int k=1;while(k<Count-1&&Far[h][k]<d)k++;float a=Far[h][k-1],b=Far[h][k];return Vector3.Lerp(At[h][k-1],At[h][k],Math.Clamp((d-a)/MathF.Max(b-a,1e-6f),0,1));}
 }
 
 /// <summary>A leg, a hip: something it can't go through.</summary>
@@ -26,9 +47,12 @@ public readonly record struct PurseLimb(Vector3 A,Vector3 B,float Ra,float Rb);
 public sealed class PurseSwing
 {
     public const int Bones=64;
-    const float G=9.8f,Air=.22f,LagTurn=.28f;               // (how much of the wind it feels; of being turned)
-    /// <summary>How much of somebody setting off or stopping it feels: a runner here's at full speed at once, all of that would have it over their head.</summary>
-    float Lag=>.30f/(1+wind.Length()/2.5f);
+    const float G=9.8f,Air=.22f,LagTurn=.15f;               // (how much of the wind it feels; of being turned)
+    /// <summary>How much of what moves it a thing that hangs feels - a bag, a towel, a tassel: with all of a runner's arm in it it'd be up by their
+    /// elbow every step. The rest it simply goes along with.</summary>
+    public const float Feel=.20f;
+    /// <summary>...of somebody setting off or stopping: a runner here's at full speed at once, all of that would have it over their head.</summary>
+    float Lag=>now.Way!=null?0:.16f/(1+wind.Length()/2.5f);
     readonly PropRig r;readonly Vector3 mid,half,inertia;readonly Vector3 lugL,lugR;readonly bool stiff,loop;
     readonly int n;readonly float whole;readonly Vector3[] at,go,was;readonly float[] low;
     readonly int m;readonly float drape;readonly Vector3[] sat,sgo,swas;readonly Vector3 swagL,swagR;
@@ -61,6 +85,18 @@ public sealed class PurseSwing
         float fist=r.Strap[3]>0?.036f*size:0,l=whole*size/2,a=MathF.Sqrt(MathF.Max(.0001f,(l-fist)*(l-fist)-(side-fist)*(side-fist))),b=MathF.Sqrt(MathF.Max(.0001f,(l-round*1.45f)*(l-round*1.45f)-(side-round)*(side-round)));
         return a+(b-a)*arm;
     }
+    /// <summary>How far under a fist its rings are.</summary>
+    public float Hang(float size)=>Drop(size,0,0);
+    /// <summary>The bag as it hangs still from its rings, them there: its middle, how it's turned.</summary>
+    public Pose Still(Vector3 rings,Vector3 bar,float size)
+    {
+        var turn=Axes(Unit(new Vector3(bar.X,0,bar.Z),Vector3.UnitX),Vector3.UnitY);var to=new Vector3(loop?lugL.X:0,0,lugL.Z)-mid;
+        if(loop)turn=Quaternion.Normalize(turn*Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.Atan2(-to.X,to.Z)));
+        return new(rings-Vector3.Transform(to*size,turn),turn);
+    }
+    public float Deep=>half.Y;
+    /// <summary>Between its rings, the bag there.</summary>
+    public Vector3 Held(Vector3 middle,Quaternion turn,float size)=>middle+Vector3.Transform((new Vector3(loop?lugL.X:0,0,lugL.Z)-mid)*size,turn);
     float LoopDrop(float size,float round)
     {
         float l=whole*size,lo=round*1.001f,hi=l;
@@ -77,6 +113,7 @@ public sealed class PurseSwing
         if(!set||!float.IsFinite(x.LengthSquared()+q.LengthSquared()+v.LengthSquared()+w.LengthSquared())){Start(hold,root,facing,size,limbs,ground);return;}
         // (it stood there, whoever's it is now: off them it's somewhere else than it was)
         bool lay=stood;stood=hold.Stands;
+        now=hold;
         // they've gone on: most of that it goes along with, the rest is what makes it swing
         var moved=root-rootWas;var turned=Quaternion.Normalize(facing*Quaternion.Inverse(rootTurn));rootWas=root;rootTurn=facing;
         if(moved.Length()<2.5f)
@@ -100,6 +137,7 @@ public sealed class PurseSwing
             // (taken up, or over from one to the other: reeled in, not there at once)
             if(!hung){hung=true;since=0;reel=0;(atWas,barWas,armWas,roundWas)=(hold.At,hold.Bar,hold.Arm,hold.Round);v=w=default;reel=MathF.Max(0,Over(hold.At,hold.Bar,hold.Round,hold.Arm,size));}
             since+=dt;still=0;settle=0;
+            {var go_=(hold.At-atWas)*(1-Feel);x+=go_;atWas+=go_;for(int i=0;i<n;i++)at[i]+=go_;for(int i=0;i<hangs;i++)hat[i]+=go_;for(int i=0;i<m;i++)sat[i]+=go_;}
         }
         else
         {
@@ -119,7 +157,10 @@ public sealed class PurseSwing
             if(hold.Hangs)
             {
                 var bar=Unit(Vector3.Lerp(b0,hold.Bar,t),hold.Bar);var on=Vector3.Lerp(a0,hold.At,t);float round=r0+(hold.Round-r0)*t,arm=m0+(hold.Arm-m0)*t;
-                Swing(h,on,with,bar,round,arm,size,limbs,under);Rope(h,on,bar,round,arm,size,true,false);
+                if(hold.Way is {} way){way.Taut(0,World(lugL,size),whole*size*.44f);way.Taut(1,World(lugR,size),whole*size*.44f);}
+                if(hold.Thrown is {} thrown){x=Vector3.Lerp(b1.At,thrown.At,t);q=Quaternion.Normalize(Quaternion.Slerp(b1.Turn,thrown.Turn,t));v=w=default;grounded=held_=false;if(stiff){var o=Vector3.Transform(on-(World(lugL,size)+World(lugR,size))/2,Quaternion.Inverse(q));handle=MathF.Atan2(-o.Y,o.Z);handleBy=0;}}
+                else Swing(h,on,with,bar,round,arm,size,limbs,under);
+                Rope(h,on,bar,round,arm,size,true,false);
             }
             else
             {
@@ -148,7 +189,7 @@ public sealed class PurseSwing
     void Start(in PurseHold hold,Vector3 root,Quaternion facing,float size,ReadOnlySpan<PurseLimb> limbs,Func<Vector3,float> ground)
     {
         (rootWas,rootTurn,wind,v,w,reel,since,still,settle)=(root,facing,default,default,default,0,1,0,1);
-        hung=hold.Hangs;(atWas,barWas,armWas,roundWas)=(hold.At,hold.Bar,hold.Arm,hold.Round);
+        now=hold;hung=hold.Hangs;(atWas,barWas,armWas,roundWas)=(hold.At,hold.Bar,hold.Arm,hold.Round);
         if(hung)
         {
             var side=Unit(new Vector3(hold.Bar.X,0,hold.Bar.Z),Vector3.UnitX);q=Quaternion.Normalize(Axes(side,Vector3.UnitY));
@@ -164,6 +205,7 @@ public sealed class PurseSwing
         // (hanging already as it's first seen)
         for(int k=0;k<150;k++)
         {
+            if(hung&&hold.Way is {} way){way.Taut(0,World(lugL,size),whole*size*.44f);way.Taut(1,World(lugR,size),whole*size*.44f);}
             if(hung){Swing(1/150f,hold.At,default,hold.Bar,hold.Round,hold.Arm,size,limbs,-1e6f);v*=.97f;w*=.97f;Rope(1/150f,hold.At,hold.Bar,hold.Round,hold.Arm,size,true,false);}
             else{if(stiff)Flop(1/150f,size);Rope(1/150f,default,default,0,0,size,false,hold.Stands);}
             Dangle(1/150f,size,hold.Stands?hold.Floor:-1e6f);
@@ -180,7 +222,9 @@ public sealed class PurseSwing
     (Vector3 From,float Left) Side(int s,Vector3 p,Vector3 on,Vector3 bar,float round,float arm,float size)
     {
         if(stiff)return (on,MathF.Sqrt(r.Handle[1]*r.Handle[1]+lugR.X*lugR.X)*size);
-        float l=whole*size/2,fist=r.Strap[3]>0?.036f*size:0;var a=on+bar*(s*fist);if(arm<=0||round<=0)return (a,l-fist);
+        float l=whole*size/2,fist=r.Strap[3]>0?.036f*size:0;var a=on+bar*(s*fist);
+        if(now.Way is {} way){int h=s<0?0:1,k=way.Leaves[h];return (way.At[h][k],MathF.Max(l-way.Far[h][k],.03f*size));}
+        if(arm<=0||round<=0)return (a,l-fist);
         var up=Unit(Off(Vector3.UnitY,bar),Vector3.UnitY);float full=round+.0016f*size;var c=on-up*round;float t=Bent(s,p-c,bar,up,full);
         var b=c+(bar*(s*MathF.Sin(t))+up*MathF.Cos(t))*full;float lb=l-full*t;
         return arm>=1?(b,lb):(Vector3.Lerp(a,b,arm),l-fist+(lb-l+fist)*arm);
@@ -206,29 +250,37 @@ public sealed class PurseSwing
         // (put somewhere without being thrown)
         if(quiet){xw+=way*l;add=by*qw;qw=Quaternion.Normalize(new(qw.X+add.X,qw.Y+add.Y,qw.Z+add.Z,qw.W+add.W));}
     }
-    float sizeNow=1;bool grounded;
+    float sizeNow=1;bool grounded,held_;PurseHold now;
 
     void Swing(float h,Vector3 on,Vector3 with,Vector3 bar,float round,float arm,float size,ReadOnlySpan<PurseLimb> limbs,float under)
     {
         sizeNow=size;float slack=reel*(1-Ease(since/.38f));
-        v-=Vector3.UnitY*(G*h);v-=(v+wind*(1-Lag))*(Air*h);
+        v-=Vector3.UnitY*(G*h);v-=(v+wind*(now.Way!=null?.3f:1-Lag))*(Air*h);
         // (a hand, a sleeve it lies on: a little of how they go it goes along with. A runner holds on to it)
-        float wear=(stiff?4.4f-.6f*arm:loop?3.0f:1.7f+.4f*arm)+MathF.Min(wind.Length(),7)*.42f;v+=(with-v)*(wear*h);w*=1-(.9f*wear+.8f)*h;
+        float wear=(stiff?4.4f-.6f*arm:loop?3.0f:2.6f+.4f*arm)+MathF.Min(wind.Length(),7)*.30f+(now.Way!=null?5:0);v+=(with-v)*(wear*h);w*=1-(.9f*wear+.8f)*h;
         // (its strap's sewn on, not hinged: it keeps more or less in line with that)
-        {var on_=(World(lugL,size)+World(lugR,size))*.5f;var to=Unit(on-on_,Vector3.UnitY);var up=Vector3.Transform(Vector3.UnitZ,q);if(!loop)w+=Vector3.Cross(up,to)*(34*h);}
+        {var on_=(World(lugL,size)+World(lugR,size))*.5f;var to=now.Way!=null||now.Behind!=default?Vector3.UnitY:Unit(on-on_,Vector3.UnitY);var up=Vector3.Transform(Vector3.UnitZ,q);if(!loop)w+=Vector3.Cross(up,to)*((now.Way!=null?110:34)*h);}
         // (along the bar it's held by: the strap's two halves see to some of that, a fist to the rest)
         var right=Vector3.Transform(Vector3.UnitX,q);var level=Unit(new Vector3(bar.X,0,bar.Z),bar);
         if(stiff){var to=Vector3.Lerp(bar,level,arm);w+=Vector3.Cross(right,Unit(to,level))*((60-25*arm)*h);w-=Off(w,Unit(to,level))*(4*h);}
         else {float y=Vector3.Dot(Vector3.Cross(Unit(new Vector3(right.X,0,right.Z),level),level),Vector3.UnitY);w+=Vector3.UnitY*(y*(loop?5:16)*h);w-=Vector3.UnitY*(w.Y*2.2f*h);}
-        v=Limit(v,5);w=Limit(w,13);
+        v=Limit(v,now.Way!=null?1.6f:4);w=Limit(w,now.Way!=null?5:11);
         var xw=x;var qw=q;x+=v*h;{var by=new Quaternion(w*(h*.5f),0)*q;q=Quaternion.Normalize(new(q.X+by.X,q.Y+by.Y,q.Z+by.Z,q.W+by.W));}
         for(int k=0;k<2;k++)for(int s=-1;s<=1;s+=2)
         {
             var p=World(s<0?lugL:lugR,size);var (f,left)=Side(s,p,on,bar,round,arm,size);var d=f-p;float l=d.Length();left+=slack;
-            if(l<1e-5f||l<=left&&(!stiff||grounded))continue;Push(p,d/l,l-left,false,ref xw,ref qw);
+            if(l<1e-5f||l<=left&&(!stiff||grounded))continue;
+            // (held back by its strap: that much of a pull as swinging makes. More - pushed off them, the arm gone somewhere - only puts it there: no throw in that)
+            float pull=MathF.Min(l-left,held_?.0002f:.0012f);Push(p,d/l,pull,false,ref xw,ref qw);if(l-left>pull)Push(p,d/l,l-left-pull,true,ref xw,ref qw);
         }
         // legs, hips: out of them, and no further
         float touched=0;var box=half*size;float edge=.012f*size;var inner=box-new Vector3(edge);inner=Vector3.Max(inner,new(.001f));Vector3 stop=default;
+        // (down their back: against it, not in it)
+        if(now.Behind!=default)for(int k=0;k<8;k++)
+        {
+            var c=x+Vector3.Transform(new Vector3((k&1)==0?-box.X:box.X,(k&2)==0?-box.Y:box.Y,(k&4)==0?-box.Z:box.Z),q);float deep=Vector3.Dot(now.Back-c,now.Behind);
+            if(deep>0){Push(c,now.Behind,MathF.Min(deep*.6f,.0035f),true,ref xw,ref qw);touched=1;stop=now.Behind;}
+        }
         foreach(var limb in limbs)
         {
             float reach=box.Length()+MathF.Max(limb.Ra,limb.Rb);var ab=limb.B-limb.A;float u=Math.Clamp(Vector3.Dot(x-limb.A,ab)/MathF.Max(ab.LengthSquared(),1e-6f),0,1);
@@ -248,7 +300,8 @@ public sealed class PurseSwing
             grounded=true;Push(c,Vector3.UnitY,MathF.Min((under-c.Y)*.5f,.004f),true,ref xw,ref qw);touched=1;stop=Vector3.UnitY;
         }
         v=(x-xw)/h;{var dq=q*Quaternion.Inverse(qw);if(dq.W<0)dq=new(-dq.X,-dq.Y,-dq.Z,-dq.W);w=new Vector3(dq.X,dq.Y,dq.Z)*(2/h);}
-        if(touched>0){float into=Vector3.Dot(v,stop);if(into<0)v-=stop*into;v*=1-3f*h;w*=1-5f*h;}
+        held_=touched>0;
+        if(touched>0){float into=Vector3.Dot(v,stop);if(into<0)v-=stop*into;bool on_=now.Way!=null;v*=1-(on_?22:3f)*h;w*=1-(on_?34:5f)*h;}
         if(stiff){var up=on-(World(lugL,size)+World(lugR,size))/2;var o=Vector3.Transform(up,Quaternion.Inverse(q));handle=MathF.Atan2(-o.Y,o.Z);handleBy=0;}
     }
 
@@ -266,12 +319,15 @@ public sealed class PurseSwing
         float piece=whole*size/(n-1),fist=r.Strap[3]>0?.036f*size:0,full=round+.0016f*size;Vector3 l=World(lugL,size),r_=World(lugR,size);var up=held?Unit(Off(Vector3.UnitY,bar),Vector3.UnitY):default;var c=on-up*round;
         float bentL=0,bentR=0;if(held&&arm>0){bentL=Bent(-1,l-c,bar,up,full);bentR=Bent(1,r_-c,bar,up,full);}
         // (what's in the hand, or round the arm: just there)
+        float caught=-9;
         bool Pinned(int i,out Vector3 to)
         {
             to=default;if(i==0){to=l;return true;}if(i==n-1){to=r_;return true;}
-            if(!held)return false;float s=(i-(n-1)/2f)*piece;int k=s<0?0:1;float d=MathF.Abs(s),bent=k==0?bentL:bentR,b=arm>0?full*bent:0,wide=fist+(b-fist)*arm;if(d>wide)return false;
+            if(!held)return false;float s=(i-(n-1)/2f)*piece;int k=s<0?0:1;if(now.Caught!=0&&s*now.Caught>0){if(MathF.Abs(i-caught)<=.5f){to=now.Fist;return true;}if(now.Way!=null&&i>caught==s>0&&MathF.Abs(s)<=now.Way.Far[k][now.Way.Leaves[k]])return false;}if(now.Way is {} way){float far=MathF.Abs(s);if(far>way.Far[k][way.Leaves[k]])return false;to=way.On(k,far);return true;}float d=MathF.Abs(s),bent=k==0?bentL:bentR,b=arm>0?full*bent:0,wide=loop&&arm<=0?piece*.51f:fist+(b-fist)*arm;if(d>wide)return false;
             var a=on+bar*s;if(arm<=0){to=a;return true;}float t=MathF.Min(d/full,bent);var e=c+(bar*((k==0?-1:1)*MathF.Sin(t))+up*MathF.Cos(t))*full;to=Vector3.Lerp(a,e,arm);return true;
         }
+        // (a hand on it: whichever link comes to that by itself)
+        if(held&&now.Caught!=0){float best=1e9f;for(int i=2;i<n-2;i++){float s=(i-(n-1)/2f)*piece;if(s*now.Caught<=full*1.5f)continue;float reach=MathF.Abs(MathF.Abs(s)-Vector3.Distance(now.Fist,on)*1.04f);if(reach<best){best=reach;caught=i;}}}
         Span<bool> pin=stackalloc bool[n];float keep=1-(down?6f:2.2f)*h;
         for(int i=0;i<n;i++)
         {

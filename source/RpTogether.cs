@@ -39,7 +39,7 @@ public sealed partial class PropScene
     internal (long To,Hand? By)? OutFor(long item){foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.HandOver&&double.IsNaN(j.Shares.Leaves))return (j.Shares.With,j.Shares.By);return null;}
     internal long WithWhom(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Shares!=null)return j.Shares.With;return 0;}
     /// <summary>What can go from one hand to another's.</summary>
-    internal static bool Hands(Prop p)=>p.Pack==null&&!p.Placed&&!p.Brought&&p.Rig.Kind is not("hose" or "hookah" or "pistol" or "purse" or "fluid" or "flash" or "vapor" or "stream");
+    internal static bool Hands(Prop p)=>p.Pack==null&&!p.Placed&&!p.Brought&&p.Rig.Kind is not("hose" or "hookah" or "pistol" or "purse" or "book" or "fluid" or "flash" or "vapor" or "stream");
     /// <summary>...and one out of it, not all of it.</summary>
     internal static bool GivesOne(Prop p)=>p.Rig.Kind=="pack"||p.Rig.Kind is "box" or "crate" or "matchbox"&&p.Count>0;
 

@@ -40,7 +40,7 @@ public sealed partial class Plugin {
     private static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
         BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, RpNormal(hit, way)) : null;
 
-    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += RpTossKnocks; }
+    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += RpTossKnocks; RpAshReady(scene); }
 
     /// <summary>(The UI, every frame)</summary>
     private void RpTossStep(PropScene scene) {

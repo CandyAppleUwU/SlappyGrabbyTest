@@ -213,7 +213,7 @@ public sealed partial class PropScene
         // (it can't be got over there: let be, not poured beside it)
         if(f.LeftAt<0&&f.Sent<=0&&age>PourThere+3.2f){f.Ends=true;j.Missed=true;}
         if(f.Ends&&f.Falling.Count==0&&f.LeftAt<0&&f.Tilt<=back+.22f)f.LeftAt=age;
-        p.Open=p.Uncapped?1:Ease(age/.25f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt-.35f)/.22f));if(!p.Uncapped&&there&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
+        p.Open=p.Uncapped?1:Ease(age/.45f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt-.35f)/.22f));if(!p.Uncapped&&there&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
         float near=Smooth(age/PourThere)*(f.LeftAt<0?1:1-Smooth((age-f.LeftAt)/PourBack));
         // (a hand's breadth higher on its way there and off again: over the edge, not through it)
         f.Lip+=(MathF.Max(f.Rate,8)-f.Lip)*(1-MathF.Exp(-dt*14));float rate=f.Lip,over=f.Over+.030f*p.Size*(1-near);
@@ -291,12 +291,12 @@ public sealed partial class PropScene
         Vector3 Own(float x,float y,float z)=>Vector3.Transform(new Vector3(x*side,y,z),chest);
         var middle=(a.LeftShoulder+a.RightShoulder)/2;
         // (held up in front of them, leant a little to the hand that's coming and ahead)
-        var up=Unit(Own(-.2077f,.9559f,.2077f),Y);
+        var up=Unit(Own(-.36f,.93f,.11f),Y);
         var turn=p.Grip.Turn;var now=p.Grip.Axis(Z);
         var over=Quaternion.Normalize(Between(now,up)*turn);
         var tall=(new Vector3(p.Rig.Rim)-p.Rig.Anchor).Z*p.Size;
         // (the cap's about where both hands reach: the bottle held that much lower)
-        var goal=new Pose(middle+Own(.02f,-.03f,.255f)*size-up*tall,over);
+        var goal=new Pose(middle+Own(.03f,-.20f,.28f)*size-up*tall,over);   // (low enough for a hand to lie flat over it, the elbow down)
         p.Placing=true;p.Away=near;p.Lipped=false;
         if(!Move(p,goal,near,false))return "out of reach";
         // the cap: how far round, how far off
@@ -312,7 +312,7 @@ public sealed partial class PropScene
             var way=p.Grip.Axis(Z);
             // (over it from its own side, the fingers on across and ahead: half a turn either way of that is as far as a wrist goes)
             var spin=Rot(way,(round-back-(screws?35:0))*MathF.PI/180);
-            var toward=Vector3.Transform(Unit(Own(.64f,.25f,.73f),Z),spin);
+            var toward=Vector3.Transform(Unit(Own(.866f,0,.5f),Z),spin);
             caps[(p.Owner,Other(p.Side.Value))]=new(p.Id,p.World(new Vector3(p.Rig.Cap)+Z*(.014f+p.CapUp)),-way,toward,p.Size);
         }
         if(age<whole)return null;

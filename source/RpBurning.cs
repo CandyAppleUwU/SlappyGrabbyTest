@@ -35,7 +35,7 @@ public sealed partial class PropScene
         // (a pair's: as far down as they said, in a moment)
         if(p.BurnOff!=0){float by=p.BurnOff*(1-MathF.Exp(-dt*1.6f));if(MathF.Abs(p.BurnOff)<.0004f)by=p.BurnOff;p.BurnOff-=by;p.Fill=Math.Clamp(p.Fill+by,0,1);}
         // (as much as hangs on: it falls off by itself, never quite at the same length. A pair's does when theirs does)
-        if(!p.Told&&p.Ash>AshHolds(p)){p.Falls++;Drop(p);}
+        if(!p.Told&&p.Ash>AshHolds(p)){p.Falls++;DropAsh(p);}
         if(p.Fell>=0){p.Fell+=dt;if(p.Fell>AshFalls)p.Fell=-1;}
         if(p.Snipped>=0){p.Snipped+=dt;if(p.Snipped>.7f)p.Snipped=-1;}
     }
@@ -52,7 +52,7 @@ public sealed partial class PropScene
             float to=fill<=0?0:fill>=1?1:MathF.Min(fill+(p.Lit?.5f/FillSteps:0),.995f),off=to-p.Fill;
             if(fill<=0||MathF.Abs(off)>.09f){p.Fill=to;p.BurnOff=0;}else p.BurnOff=off;
         }
-        if(p.Ash-ash>.36f&&p.Fell<0)Drop(p);
+        if(p.Ash-ash>.36f&&p.Fell<0)DropAsh(p);
         if(p.Fell<0||ash>.05f)p.Ash=ash<=.05f?MathF.Min(p.Ash,.15f):MathF.Abs(p.Ash-ash)>.16f?ash:p.Ash;
     }
     float Thin(PropRig r,float z)

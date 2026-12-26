@@ -16,9 +16,9 @@ public sealed partial class Plugin {
     private long rpPlacing;                     // (the one being put down: the next click's where)
 
     // (which of its tabs each is on: RpTabs)
-    private enum RpTab { Bar, Cafe, Snacks, Smokes, Gifts, More }
+    private enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
-        (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.Gifts, "Gifts", FontAwesomeIcon.Gift), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
+        (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };
     private static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = {
         (RpTab.Bar, "Glasses", FontAwesomeIcon.GlassMartini, new[] { ("rp_rocks", "Whiskey"), ("rp_shot", "Shot"), ("rp_highball", "Highball"), ("rp_martini", "Martini"), ("rp_coupe", "Coupe"), ("rp_wine", "Wine"), ("rp_soda", "Tall glass") }),
@@ -29,27 +29,23 @@ public sealed partial class Plugin {
         (RpTab.Cafe, "Soft drinks", FontAwesomeIcon.Tint, new[] { ("rp_can_cola", "Cola"), ("rp_can_citrus", "Citrus soda"), ("rp_can_energy", "Energy drink"), ("rp_water", "Water") }),
         (RpTab.Snacks, "Food", FontAwesomeIcon.Hamburger, new[] { ("rp_sandwich", "Club sandwich"), ("rp_burger", "Burger"), ("rp_pizza", "Pizza slice"), ("rp_hotdog", "Hot dog"), ("rp_onigiri", "Rice ball"), ("rp_apple", "Apple") }),
         (RpTab.Snacks, "Sweet", FontAwesomeIcon.IceCream, new[] { ("rp_donut", "Donut"), ("rp_cookie", "Cookie"), ("rp_icecream", "Ice cream"), ("rp_chocolate", "Chocolate bar") }),
-        (RpTab.Snacks, "To share", FontAwesomeIcon.ShoppingBag, new[] { ("rp_crisps", "Bag of crisps"), ("rp_popcorn", "Popcorn"), ("rp_fries", "Fries") }),
-        (RpTab.More, "Games", FontAwesomeIcon.Gamepad, new[] { ("rp_console", "Handheld console") }),
-        (RpTab.Smokes, "Smoking", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "Cigarette"), ("rp_joint", "Joint"), ("rp_lighter", "Lighter"), ("rp_pack", "Cigarette pack"), ("rp_vape", "Pod vape"), ("rp_vapepen", "Vape pen") }),
+        (RpTab.Snacks, "To share", FontAwesomeIcon.ShoppingBag, new[] { ("rp_crisps", "Bag of crisps"), ("rp_popcorn", "Popcorn"), ("rp_fries", "Fries"), ("rp_pizzabox", "Pizza box") }),
+        (RpTab.Smokes, "Smoking", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "Cigarette"), ("rp_joint", "Joint"), ("rp_lighter", "Lighter"), ("rp_torch", "Blowtorch"), ("rp_pack", "Cigarette pack"), ("rp_vape", "Pod vape"), ("rp_vapepen", "Vape pen") }),
         (RpTab.Smokes, "They burn down", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "Burning cigarette"), ("rp_burn_joint", "Burning joint"), ("rp_burn_cigar", "Burning cigar") }),
         (RpTab.Smokes, "Cigars", FontAwesomeIcon.Fire, new[] { ("rp_cigar", "Cigar"), ("rp_cigarbox", "Cigar box"), ("rp_cutter", "Cigar cutter"), ("rp_matchbox", "Matches"), ("rp_ashtray", "Glass ashtray"), ("rp_ashtray_big", "Marble ashtray") }),
-        (RpTab.Smokes, "Hookah and glass", FontAwesomeIcon.Burn, new[] { ("rp_hookah", "Hookah"), ("rp_bong", "Bong"), ("rp_rig", "Dab rig"), ("rp_torch", "Blowtorch") }),
-        (RpTab.Gifts, "Sweets", FontAwesomeIcon.Cookie, new[] { ("rp_lolly", "Lollipop"), ("rp_lolly_swirl", "Swirl lollipop") }),
-        (RpTab.Gifts, "Flowers and gifts", FontAwesomeIcon.Gift, new[] { ("rp_rose", "Rose"), ("rp_bouquet", "Rose bouquet"), ("rp_flowers", "Daisies"), ("rp_gift", "Gift"), ("rp_ringbox", "Ring box") }),
-        (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "Microphone"), ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
+        (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
         (RpTab.More, "Dressing table", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_brush", "Hairbrush"), ("rp_mirror", "Hand mirror") }),
-        (RpTab.Gifts, "Party", FontAwesomeIcon.BirthdayCake, new[] { ("rp_balloon", "Balloon") }),
         (RpTab.More, "Posing", FontAwesomeIcon.Portrait, new[] { ("rp_pistol", "Pistol") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
+        (RpTab.More, "Books and bubbles", FontAwesomeIcon.BookOpen, new[] { ("rp_novel", "Novel"), ("rp_tome", "Old tome"), ("rp_letters", "Love letters"), ("rp_bubbles", "Soap bubbles") }),
         (RpTab.More, "Hot day", FontAwesomeIcon.Fan, new[] { ("rp_fan", "Hand fan") }),
         (RpTab.More, "Bags", FontAwesomeIcon.ShoppingBag, new[] { ("rp_heartbag", "Heart bag"), ("rp_batbag", "Batwing bag"), ("rp_clutch", "Wallet clutch") }),
     };
 
     // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
-    private static bool RpDevOnly(string type) => type is "rp_burn_cigarette" or "rp_burn_joint" or "rp_burn_cigar" or "rp_rose" or "rp_bouquet" or "rp_flowers" or "rp_gift" or "rp_ringbox" or "rp_mic"
-        or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_balloon" or "rp_hookah" or "rp_bong" or "rp_rig" or "rp_torch" or "rp_lolly" or "rp_lolly_swirl" or "rp_vape"
-        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_console" or "rp_heartbag" or "rp_batbag" or "rp_clutch" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel";
+    private static bool RpDevOnly(string type) => type is "rp_burn_cigarette" or "rp_burn_joint" or "rp_burn_cigar"
+        or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_torch" or "rp_vape"
+        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_pizzabox" or "rp_heartbag" or "rp_batbag" or "rp_clutch" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel" or "rp_novel" or "rp_tome" or "rp_letters" or "rp_bubbles";
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -60,7 +56,7 @@ public sealed partial class Plugin {
 
     private static string RpName(string type) {
         foreach(var group in RpGroups) foreach(var (id, name) in group.Props) if(id == type) return name;
-        return type switch { "rp_match" => "Match", "rp_hose" => "Hookah hose", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", _ => type };
+        return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", _ => type };
     }
 
     private static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
@@ -94,6 +90,10 @@ public sealed partial class Plugin {
         Use.PutDown => ("Put down", FontAwesomeIcon.ChevronCircleDown, string.Empty),
         Use.Curl => ("Curls", FontAwesomeIcon.Dumbbell, "Up and down until you stop. One in each hand takes turns."),
         Use.Press => ("Overhead", FontAwesomeIcon.ArrowUp, "Pressed up over your head until you stop."),
+        Use.Read => ("Read", FontAwesomeIcon.BookReader, "Page after page, until you stop."),
+        Use.Leaf => ("Next page", FontAwesomeIcon.ChevronRight, string.Empty),
+        Use.LeafBack => ("Page back", FontAwesomeIcon.ChevronLeft, string.Empty),
+        Use.Blow => ("Blow bubbles", FontAwesomeIcon.Soap, "With your other hand, until you stop."),
         Use.Fan => ("Fan yourself", FontAwesomeIcon.Fan, "Until you stop."),
         Use.Wipe => ("Wipe face", FontAwesomeIcon.Tint, "Across your brow, down your cheek and neck."),
         Use.Sling => ("On shoulder", FontAwesomeIcon.LevelUpAlt, "Over your shoulder, your hand's free again."),
@@ -556,19 +556,25 @@ public sealed partial class Plugin {
                 var prop = held.P;
                 Gap();
                 var wrist = RpOnWrist(prop);
-                for(var i = 0; i < 2; i++) {
-                    if(i > 0) ImGui.SameLine();
-                    if(PanelChoice(i == 0 ? "In the hand" : wrist ? "On the wrist" : "In the bend of the arm", half, prop.Pose == i, i == 0 ? FontAwesomeIcon.HandHolding : FontAwesomeIcon.ShoppingBag)) p.RpPoseSet(prop, i);
+                if(prop.Worn == 0) for(var i = 0; i < PropScene.BagPoses(prop.Rig); i++) {
+                    var (name, icon, tip) = i switch {
+                        0 => ("In the hand", FontAwesomeIcon.HandHolding, wrist ? "Held flat along your fingers." : "Down at your side."),
+                        1 => wrist ? ("On the wrist", FontAwesomeIcon.ShoppingBag, "By its loop, your hand free to look at.") : ("Bend of the arm", FontAwesomeIcon.ShoppingBag, "Your forearm up, the bag swinging from it."),
+                        2 => ("Over the shoulder", FontAwesomeIcon.LevelUpAlt, "Your hand up at your shoulder, the bag down your back."),
+                        _ => ("Hand on the strap", FontAwesomeIcon.GripLines, "On your shoulder, your hand on its strap. \"On shoulder\" leaves your hands free."),
+                    };
+                    if(i % 2 == 1) ImGui.SameLine();
+                    if(PanelChoice(name, half, prop.Pose == i, icon)) p.RpPoseSet(prop, i);
                     PanelOutline(prop.Pose == i);
-                    if(ImGui.IsItemHovered()) PluginTip.Text(i == 0 ? wrist ? "Held flat along your fingers." : "Down at your side." : wrist ? "By its loop, your hand free to look at." : "Your forearm up, the bag swinging from it.");
+                    if(ImGui.IsItemHovered()) PluginTip.Text(tip);
                 }
                 Dyes(held, RpDyeNames, RpDyeSets);
             }
 
-            // A dumbbell, a fan, a towel: how it's held, its four colours.
+            // A dumbbell, a fan, a towel, a book, bubbles: how it's held, its four colours.
             void Gym(RpItem held) {
                 var prop = held.P;
-                var (poses, tips, dyes, sets) = RpGymWords(prop.Rig.Kind);
+                var (poses, tips, dyes, sets) = RpShelfWords(prop.Type) ?? RpGymWords(prop.Rig.Kind);
                 Gap();
                 if(prop.Worn == 0) for(var i = 0; i < poses.Length; i++) {
                     if(i > 0) ImGui.SameLine();
@@ -785,6 +791,7 @@ public sealed partial class Plugin {
                     }
                     if(prop.Rig.Kind == "purse") Bag(held);
                     if(prop.Rig.Kind == "pistol") Pistol(held);
+                    if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
                     if(PropScene.Gym(prop)) Gym(held);
                     if(PropScene.BurnsDown(prop) && !prop.Mouth) {
                         Next();

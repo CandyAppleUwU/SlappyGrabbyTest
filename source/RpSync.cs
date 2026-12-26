@@ -149,6 +149,7 @@ public sealed partial class Plugin {
                     if(item == null) continue;
                     (item.From, item.Theirs, item.Said) = (remote.Uid, said.Number, said.Doing >= 0 ? said.Said - 1 : said.Said);
                     item.P.Liquid = said.Liquid;
+                    if(item.P.Rig.Kind == "book") item.P.Fill = said.Fill;   // (where they've got to in it)
                 }
                 var p = item.P;
                 if(!ReferenceEquals(item.Split, said.Drink)) { item.Split = said.Drink; item.Parted = RpSplit(said.Drink); item.Tells = RpReadMore(item.Parted.More); }
@@ -181,6 +182,7 @@ public sealed partial class Plugin {
                         if(p.Recipe.Length == 0 && Vector3.DistanceSquared(p.Liquid, said.Liquid) > 1e-5f) p.Liquid = said.Liquid;
                         if(said.Strength >= 0) p.Strength = said.Strength;
                     }
+                    if(p.Rig.Kind == "book" && said.Doing < 0 && !p.Busy && scene.Doing(p.Id) == null) p.Fill = said.Fill;
                     if(said.Doing < 0) RpHearMore(item, more, tells);
                     if(p.Uncapped != said.Uncapped && said.Doing < 0) scene.SetCap(p.Id, said.Uncapped);
                     if(p.Pose != said.Pose) scene.SetPose(p.Owner, p.Id, said.Pose);
@@ -238,7 +240,7 @@ public sealed partial class Plugin {
                     if(!began) { if(item.TriesFrom == 0) item.TriesFrom = now; if(now - item.TriesFrom < 1) continue; }
                     (item.TriesFrom, item.Said) = (0, said.Said);
                     if(said.Pace > 0 && !said.Held) scene.Release(p.Id);
-                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.HandOver }
+                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.HandOver }
                     // (a lighter they're lighting one with now: left burning for that)
                     && !remote.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == said.Number)) scene.Stop(p.Owner, p.Id);
                 // (over there well before it is here: they stopped it)

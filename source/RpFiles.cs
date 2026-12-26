@@ -19,7 +19,7 @@ public static class PropFiles
     {
         string id=look.Split('/')[0];
         if(!Regex.IsMatch(look, @"\A[a-z0-9_]+/[A-Za-z0-9_-]+(?:\|[a-fA-F0-9]{6})?\z")
-            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"||rig.Paths.Count==9&&rig.Many!=0?9:5))
+            || version<1 || !catalog.TryGetValue(id,out var rig) || (rig.Kind=="drink"?rig.Paths.Count!=9:rig.Paths.Count is not (5 or 9)))   // (nine: something of it's glass)
             throw new ArgumentException("Unknown prop or invalid look");
         var paths=new Dictionary<string,string>();
         string Add(string game,string name)

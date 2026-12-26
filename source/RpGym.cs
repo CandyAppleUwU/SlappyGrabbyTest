@@ -53,14 +53,14 @@ public readonly record struct ArmAt(Vector3 Upper,Quaternion Low,Quaternion Bend
 // For the gym, for a hot day: a dumbbell lifted, a fan fanned with, a towel. How the arm has each, moment by moment (how the hand's round it: RpGymHold.cs).
 public sealed partial class PropScene
 {
-    internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel";
-    internal static int GymPoses(string kind)=>kind switch{"dumbbell"=>3,"fan"=>3,"towel"=>2,_=>1};
+    internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel" or "book" or "bubbles";
+    internal static int GymPoses(string kind)=>kind switch{"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),_=>1};
 
     // ---- how each is held
     static readonly ArmAt[] Dumbbell={
         ArmAt.Of(new(.15f,-.985f,-.02f),new(.09f,-.985f,.11f),new(.05f,-.99f,.10f),new(-.985f,-.04f,.14f)),
         Curl(1),
-        ArmAt.Of(new(.30f,-.72f,.63f),new(-.03f,.93f,-.37f),new(-.02f,.96f,-.27f),new(-.97f,-.02f,.22f)),
+        ArmAt.Of(new(.34f,-.66f,.67f),new(-.03f,.95f,-.31f),new(-.02f,.96f,-.27f),new(-.97f,-.02f,.22f)),
     };
     /// <summary>A curl, so far up: the elbow stays by the side, the palm's turned up as it goes.</summary>
     static ArmAt Curl(float up)
@@ -79,11 +79,11 @@ public sealed partial class PropScene
     }
     // (looked for: the place, then the arm a hand has it there with most easily)
     static readonly ArmAt FanOpen=ArmAt.Of(new(.373f,-.882f,.288f),new(-.319f,.506f,.801f),new(-.277f,.499f,.821f),new(-.850f,.271f,-.451f)),
-        FanNear=ArmAt.Of(new(.355f,-.872f,.336f),new(-.406f,.653f,.640f),new(-.385f,.607f,.695f),new(-.897f,-.069f,-.437f)),
+        FanNear=ArmAt.Of(new(.428f,-.893f,.139f),new(-.413f,.324f,.851f),new(-.668f,.444f,.597f),new(-.617f,.119f,-.778f)),
         FanMouth=ArmAt.Of(new(.697f,-.677f,.237f),new(-.701f,.573f,.423f),new(-.897f,.286f,.337f),new(-.378f,-.103f,-.920f)),
         FanShut=ArmAt.Of(new(.12f,-.985f,.05f),new(-.25f,.10f,.96f),new(-.20f,.12f,.97f),new(-.95f,-.10f,-.20f)),
         TowelHand=ArmAt.Of(new(.13f,-.99f,-.02f),new(.10f,-.985f,.12f),new(.06f,-.99f,.12f),new(-.985f,-.04f,.16f)),
-        TowelArm=ArmAt.Of(new(.17f,-.97f,.14f),new(-.30f,.10f,.95f),new(-.32f,.02f,.95f),new(-.75f,-.60f,-.24f)),
+        TowelArm=ArmAt.Of(new(.17f,-.97f,.14f),new(-.30f,.10f,.95f),new(-.34f,-.40f,.85f),new(-.58f,-.72f,-.38f)),
         // (half way up to the face: the forearm out ahead, the palm on its way round)
         TowelHalf=ArmAt.Of(new(.14f,-.86f,.49f),new(-.12f,.08f,.99f),new(-.12f,.11f,.98f),new(-.80f,.59f,-.14f)),
         TowelBrow=ArmAt.Of(new(.131f,-.330f,.935f),new(-.311f,.921f,-.233f),new(-.468f,.866f,.176f),new(-.352f,0,-.936f)),
@@ -111,13 +111,15 @@ public sealed partial class PropScene
     }
     ArmAt GymPose(Prop p,int pose)=>p.Rig.Kind switch{
         "dumbbell"=>Dumbbell[Math.Clamp(pose,0,2)],
+        "book" or "bubbles"=>ShelfPose(p,pose),
         "fan"=>pose switch{1=>ByFace(p,FanMouth),2=>FanShut,_=>FanOpen},
+        "purse"=>BagAt(p,pose),
         _=>pose==1?TowelArm:TowelHand};
 
     /// <summary>The arm for one that's only held: over from how it was to how it's to be, never quite still.</summary>
     ArmAt GymRest(Prop p)
     {
-        var to=GymPose(p,p.Pose);float k=Smooth((float)(clock-p.PosedAt)/.62f);if(k<1&&p.PosedFrom is {} from)to=ArmAt.Turns(from,to)>2.4f?ArmAt.Between(from,p.Rig.Kind=="towel"?TowelHalf:Curl(.5f),to,k):ArmAt.Between(from,to,k);
+        var to=GymPose(p,p.Pose);float k=Smooth((float)(clock-p.PosedAt)/PoseTakes(p));if(k<1&&p.PosedFrom is {} from)to=ArmAt.Turns(from,to)>2.4f?ArmAt.Between(from,p.Rig.Kind is "towel" or "purse"?TowelHalf:Curl(.5f),to,k):ArmAt.Between(from,to,k);
         float t=(float)(clock%10000)+(p.Id&15)*.7f;
         return to.Round(Quaternion.CreateFromYawPitchRoll(.008f*MathF.Sin(t*.9f),.011f*MathF.Sin(t*1.45f),.006f*MathF.Sin(t*.67f+1)));
     }
@@ -136,7 +138,7 @@ public sealed partial class PropScene
     /// <summary>(Every moment) a fan on its way open or shut.</summary>
     void GymLives(Prop p,float dt)
     {
-        gymStep=dt;if(p.Rig.Kind!="fan")return;
+        gymStep=dt;ShelfLives(p,dt);if(p.Rig.Kind!="fan")return;
         float to=p.Placed?p.Spread>.5f?1:0:FanShuts(p)?0:1;if(!p.SpreadKnown){p.Spread=to;p.SpreadKnown=true;}
         p.Spread=to>p.Spread?MathF.Min(1,p.Spread+dt/.30f):MathF.Max(0,p.Spread-dt/.36f);
     }
@@ -149,7 +151,9 @@ public sealed partial class PropScene
     }
 
     // ---- lifted, up and down, till it's stopped: one arm, or the two in turn if there's one in each hand
-    const float LiftIn=.55f,LiftEvery=2.9f,LiftUp=.86f,LiftStay=.18f,LiftDown=1.30f;
+    const float LiftIn=.70f,LiftEvery=2.05f,LiftUp=.72f,LiftStay=.14f,LiftDown=1.02f;
+    /// <summary>How far down a curl goes between two lifts: the forearm just under level, the weight still on the arm.</summary>
+    const float LiftLow=.47f;
     static float Lifted(float t)=>t<=0?0:t<LiftUp?Smooth(t/LiftUp):t<LiftUp+LiftStay?1:1-Smooth((t-LiftUp-LiftStay)/LiftDown);
     string RunLift(Job j,ActorPose a,float age)
     {
@@ -162,7 +166,7 @@ public sealed partial class PropScene
             float end=last;var rest=GymRest(q);float gone=MathF.Max(0,t-end),into=Smooth((at+LiftIn)/LiftIn)*(1-Smooth(gone/.6f));
             float rep=MathF.Floor(MathF.Max(t,0)/every),u=t<0||t>=end?0:Lifted(t-rep*every);
             // (no two quite the same)
-            float some=MathF.Sin(rep*2.4f+(q.Id&7));u*=1-.035f-.035f*some;
+            float some=MathF.Sin(rep*2.4f+(q.Id&7));u*=1-.035f-.035f*some;if(!press)u=LiftLow+(1-LiftLow)*u;
             var lifted=(press?Pressed(u,wide):Curl(u)).Round(Rot(Z,.012f*some*u));
             // (off the shoulder and down again: out ahead, not back through the elbow)
             q.Arm=!press&&q.Pose==2?ArmAt.Between(rest,Curl(.5f),lifted,into):ArmAt.Between(rest,lifted,into);
@@ -175,22 +179,26 @@ public sealed partial class PropScene
         return at>=last+(two?every*.5f:0)+.6f?"complete":null;
     }
 
-    // ---- fanned: from the wrist, a little of it from the arm. Quicker, slower, a moment's rest
+    // ---- fanned: to the face and off it, most of it the forearm turning, some the wrist, a little the elbow. Quicker, slower, a moment's rest
     const float FanIn=.55f;
     string RunFan(Job j,ActorPose a,float age)
     {
         var p=j.P;bool stop=age>=j.Hold;float near=stop?MathF.Min(1,j.Hold/FanIn)*(1-Smooth((age-j.Hold)/FanIn)):Smooth(age/FanIn);p.Fanning=!stop;
-        bool mouth=p.Pose==1;float t=MathF.Max(0,age-FanIn*.6f);
-        float slow=.5f+.5f*MathF.Sin(t*.62f-1.2f),much=(mouth?.42f:1)*(.70f+.30f*slow)*near*Smooth(t/.4f);
-        float turn=MathF.Tau*(mouth?1.55f:2.05f)*(t+.10f*MathF.Sin(t*.62f)),s=MathF.Sin(turn),late=MathF.Sin(turn-.55f);
+        bool mouth=p.Pose==1;float t=MathF.Max(0,age-FanIn*.7f);
+        float slow=.5f+.5f*MathF.Sin(t*.55f-1.2f),much=(mouth?.34f:1)*(.80f+.20f*slow)*near*Smooth(t/.5f);
+        float turn=MathF.Tau*(mouth?.95f:1.45f)*(t+.10f*MathF.Sin(t*.55f));
+        // (on to the face a little quicker than back: the wrist after the arm, the elbow ahead of both)
+        float s=MathF.Sin(turn+.16f*MathF.Sin(turn)),late=MathF.Sin(turn-.45f),first=MathF.Sin(turn+.35f);
         var arm=ArmAt.Between(GymRest(p),mouth?ByFace(p,FanMouth):ByFace(p,FanNear),near);
-        // (about the way its thumb looks: to the face and off it. The forearm turns some with it)
-        var hand=arm.Hand;var thumb=Vector3.Transform(X,hand);
-        arm=arm with {Low=Quaternion.Normalize(Quaternion.CreateFromAxisAngle(arm.Fore,.10f*much*late)*arm.Low)};
-        p.Arm=arm.Turned(Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Transform(new Vector3(1,0,.25f),hand)),.30f*much*s)).Round(Rot(X,.035f*much*late));
+        // (its own up is along the hand to the thumb's side: turned about that it only twists. It's about the fingers that it goes to and fro)
+        var fingers=arm.Fingers;var thumb=Vector3.Transform(X,arm.Hand);
+        arm=arm with {Low=Quaternion.Normalize(Quaternion.CreateFromAxisAngle(arm.Fore,FanWay*FanArm*much*late)*arm.Low)};
+        arm=arm.Turned(Quaternion.CreateFromAxisAngle(fingers,FanWay*FanWrist*much*s)*Quaternion.CreateFromAxisAngle(thumb,FanFlex*much*late));
+        p.Arm=arm.To(arm.Wrist+new Vector3(-.10f,.03f,-.55f)*(FanElbow*much*first));
         faces.Add(new(p.Owner,Use.Fan,0,.06f*near,0,0,0,.20f*near,.22f*near,.8f*near));
         return stop&&age-j.Hold>=FanIn?"complete":null;
     }
+    const float FanWay=1,FanArm=.28f,FanWrist=.36f,FanFlex=.12f,FanElbow=.09f;
 
     // ---- a towel: over the face with it, over a shoulder, round the neck, off again
     const float WipeIn=.75f,WipeFor=3.6f;
@@ -206,25 +214,32 @@ public sealed partial class PropScene
         float shut=Ease((u+.2f)/.25f)*(1-Ease((u-2.0f)/.3f));faces.Add(new(p.Owner,Use.Wipe,0,.05f*near,0,0,0,.85f*shut+.1f*near,0,near));
         return u>=WipeFor+.8f?"complete":null;
     }
-    const float SlingUpFor=.62f,SlingLet=.98f,SlingDone=1.65f;
+    const float SlingUpFor=.74f,SlingLet=1.15f,SlingDone=2.0f;
     /// <summary>Which shoulder, or the neck: 1 the left one, 2 the right one, 3 round the neck.</summary>
     static int WornBy(Use use,Hand side)=>use==Use.Scarf?3:Sign(side)>0?1:2;
     string RunSling(Job j,ActorPose a,float age)
     {
-        var p=j.P;bool neck=j.R.Action==Use.Scarf;var up=neck?ScarfUp:SlingUp;var over=neck?ScarfOver:SlingOver;
+        var p=j.P;bool neck=j.R.Action==Use.Scarf;var up=neck?ScarfUp:SlingUp;p.PosedFrom=null;var over=neck?ScarfOver:SlingOver;
+        // (a bag that's on the shoulder already, a hand on its strap: let go of, that's all)
+        if(p.Rig.Kind=="purse"&&p.Pose==OnStrap)
+        {
+            p.Lays=1;p.LaysOn=WornBy(j.R.Action,p.Side.Value);p.HoldOpen=Ease(age/.14f);p.Arm=ArmAt.Between(BagStrap,BagDown,Smooth((age-.08f)/.52f));if(age<.62f)return null;
+            p.Worn=p.LaysOn;p.Side=null;p.Held=null;p.Arm=null;p.Pose=0;return "complete";
+        }
         var rest=GymRest(p);float back=Smooth((age-SlingLet-.05f)/(SlingDone-SlingLet-.05f));
         var at=ArmAt.Between(ArmAt.Between(rest,up,Smooth(age/SlingUpFor)),over,Smooth((age-SlingUpFor*.62f)/(SlingLet-SlingUpFor*.62f)));
-        p.Arm=ArmAt.Between(at,rest,back);p.Lays=Smooth((age-SlingUpFor+.08f)/.58f);p.HoldOpen=Ease((age-SlingLet)/.12f)*(1-back);p.LaysOn=WornBy(j.R.Action,p.Side.Value);
+        p.Arm=ArmAt.Between(at,rest,back);p.Lays=Smooth((age-SlingUpFor+.08f)/.64f);p.HoldOpen=Ease((age-SlingLet)/.12f)*(1-back);p.LaysOn=WornBy(j.R.Action,p.Side.Value);
         if(age<SlingDone)return null;
-        p.Worn=p.LaysOn;p.Side=null;p.Held=null;p.Arm=null;return "complete";
+        p.Worn=p.LaysOn;p.Side=null;p.Held=null;p.Arm=null;if(p.Rig.Kind=="purse")p.Pose=0;return "complete";
     }
-    const float OffThere=.62f,OffDone=1.65f;
+    const float OffThere=.80f,OffDone=2.0f;
     string RunTakeOff(Job j,ActorPose a,float age)
     {
         // (taken by its front end, drawn off over the shoulder)
-        var p=j.P;var grab=GrabFront;var rest=GymRest(p);
+        // (a bag: by its strap, off the shoulder it's on)
+        var p=j.P;var grab=p.Rig.Kind!="purse"?GrabFront:p.LaysOn==(Sign(p.Side.Value)>0?1:2)?SlingOver:BagAcross;var rest=GymRest(p);
         p.Arm=age<OffThere+.05f?ArmAt.Between(rest,grab,Smooth(age/OffThere)):ArmAt.Between(grab,rest,Smooth((age-OffThere-.05f)/(OffDone-OffThere-.05f)));
-        p.Lays=1-Smooth((age-OffThere)/.50f);p.HoldOpen=1-Ease((age-OffThere+.12f)/.14f);
+        p.Lays=1-Smooth((age-OffThere)/.58f);p.HoldOpen=1-Ease((age-OffThere+.12f)/.14f);
         if(age>=OffThere)p.Worn=0;
         return age>=OffDone?"complete":null;
     }
@@ -233,9 +248,9 @@ public sealed partial class PropScene
     /// <summary>(a pair's, one that's been kept: on already)</summary>
     public void Wear(long id,int where)
     {
-        if(!items.TryGetValue(id,out var p)||p.Busy||p.Rig.Kind!="towel"||where is <1 or >3)return;
+        if(!items.TryGetValue(id,out var p)||p.Busy||!Slings(p.Rig)||where<1||where>(p.Rig.Kind=="towel"?3:2))return;
         p.Side=null;p.Mouth=false;p.Held=null;p.Worn=where;p.LaysOn=where;p.Arm=null;Rest(p);
     }
     Pose WornPose(Prop p){var f=FrontOf(actors[p.Owner],null);return new(f.Middle,f.Chest);}
-    static bool GymGoesOn(Use use)=>use is Use.Curl or Use.Press or Use.Fan;
+    static bool GymGoesOn(Use use)=>use is Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow;
 }

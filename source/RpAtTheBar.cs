@@ -322,7 +322,7 @@ public sealed partial class Plugin {
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         if(!flat) { if(clicked >= 0) rpSaid = why; if(rpGhostFrame != null) DropRpGhost(); return clicked >= 0; }
         var toMe = rootAt - spot;
-        var yaw = MathF.Atan2(toMe.X, toMe.Z);
+        var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p);
         ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
         rpGrabPlaceAt = Environment.TickCount64;
         if(near) RpLookTo(me.Address, spot, .25f);

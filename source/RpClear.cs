@@ -61,7 +61,7 @@ namespace GrabbySlappy {
                 if(rpBulkAt.Count > 64) { rpBulkAt.Clear(); rpRooms.Clear(); }
                 rpBulkAt[who] = now;
                 RequestSkin(who);
-                if(skins.TryGetValue(who, out var cloud) && cloud.Done) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel") RpTorsoOf(who, cloud); }
+                if(skins.TryGetValue(who, out var cloud) && cloud.Done) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel" || item.P.Rig.Kind == "purse" && (item.P.Worn > 0 || item.P.Pose >= PropScene.OverShoulder)) RpTorsoOf(who, cloud); }
                 return;                                      // (one a frame)
             }
         }

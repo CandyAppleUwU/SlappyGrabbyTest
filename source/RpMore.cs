@@ -242,6 +242,7 @@ public sealed partial class Plugin {
         if(p.Rig.Kind == "towel") return RpTowelParts(item, at, turn);
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
+        if(p.Rig.Kind == "book") return RpFanParts(item, at, turn);   // (its ribbon hangs as a fan's tassel does)
         if(p.Rig.Kind != "hose") return item.DrinkParts;
         var rope = item.Rope ??= new HoseRope(p.Rig);
         if(p.On == null || p.Pack != null || !rpItems.TryGetValue(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;

@@ -54,6 +54,7 @@ public sealed class PropRig
     public float[] Burn { get; set; } = [];        // a match: where it's made charred from, its head, how far down it burns
     public int Holds { get; set; }                 // how many are in it...
     public string Gives { get; set; } = "";        // ...of what
+    public float[] Heap { get; set; } = [];         // a bag, a tub: what's in it as one leaf - its bone, how high that lies full and all but empty, how much narrower it is there (across, ahead)
     public float[][] Slots { get; set; } = [];     // ...and where each stands
     public float Neck { get; set; }                // (bottles: they're lifted out. Cans: pulled down off their plate)
     public float Slide { get; set; }               // a matchbox's tray: how far it goes
@@ -114,6 +115,11 @@ public sealed class PropRig
     public float Strength { get; set; }            // how much of it's alcohol, 0 to 1 (RpStrength.cs has the older ones')
     // ---- a fan, a towel (RpGym.cs, RpTowel.cs)
     public float[] Folds { get; set; } = [];       // a fan's sticks: the first one's bone, how many, how far open it is shut and as it's made (degrees)
+    // ---- books, bubbles (RpBooks.cs)
+    public float[] Book { get; set; } = [];        // a page: how wide, how high; the pages: how thick; a board: how thick; the hinge; how far the boards stand over
+    public float[] Leaves { get; set; } = [];      // the leaves that are turned: their first bone, how many, how many strips each; the ribbon's
+    public float[] Cuts { get; set; } = [];        // (where those strips begin, of a page's width)
+    public float[] Wand { get; set; } = [];        // where its ring's middle is, how wide; the lid: its foot, how high
     public float[] Tail { get; set; } = [];        // ...its tassel: the cord's bone, where that hangs from, where the tassel does, how long that is
     public float[] Net { get; set; } = [];         // a towel: how wide, how long, how many knots across and along
     public bool Lies { get; set; }             // put down on its back, not on its end
@@ -166,7 +172,7 @@ public sealed class PropRig
         float t=MathF.Max(0,seconds), a=Ease(action), o=Ease(open);
         switch(Kind)
         {
-            case "purse" or "pistol" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
+            case "purse" or "pistol" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
             case "drink":
                 // (the drink itself: DrinkLevel. Here: what floats in it)
                 var h=Surface(fill).z;

@@ -17,6 +17,11 @@ public sealed partial class PropScene
         return Quaternion.Normalize(Axes(toWay,toUp)*Quaternion.Inverse(Axes(way,up)));
     }
 
+    internal static Quaternion OntoIt2(Vector3 top,Vector3 back)=>Aimed(top,back);
+    internal static Quaternion BetweenIt(Vector3 way)=>Between(Z,way);
+    /// <summary>Lying flat, its top up, its far end that way.</summary>
+    internal static Quaternion OntoIt(Vector3 way)=>Onto(Z,-Y,way,Y);
+
     /// <summary>Held for a bite, down before them: its near end lowest, tipped back so far, its top ahead and a little in. (A left hand's)</summary>
     internal static Quaternion Ahead(float back,float in_)=>Rot(Y,-in_*MathF.PI/180)*Rot(X,-(90+back)*MathF.PI/180);
 
@@ -134,6 +139,13 @@ public sealed partial class PropScene
     }
 
     // ---- what of them moves
+    /// <summary>What's in a bag or a tub, one leaf of it: down it goes as it's eaten.</summary>
+    void Heaped(Prop p)
+    {
+        var r=p.Rig;int n=p.Count;foreach(var q in items.Values)if(q.Pack==p)n--;
+        float to=r.Holds>0?Math.Clamp(n/(float)r.Holds,0,1):0;if(double.IsNaN(p.HeapAt)||p.HeapAt>clock||clock-p.HeapAt>1)p.HeapIs=to;else p.HeapIs+=(to-p.HeapIs)*(1-MathF.Exp(-(float)(clock-p.HeapAt)*7));p.HeapAt=clock;
+        float u=p.HeapIs,s=1-u;var h=r.Heap;p.Parts[(int)h[0]]=n<=0?Gone(new(0,0,h[2])):Part.Map(new(0,0,h[1]),new(0,0,h[2]+(h[1]-h[2])*u),Quaternion.Identity,new(1+(h[3]-1)*s,1+(h[4]-1)*s,1));
+    }
     void SampleSnack(Prop p)
     {
         var r=p.Rig;var b=p.Parts;
@@ -154,7 +166,7 @@ public sealed partial class PropScene
                 }
                 break;
             }
-            case "bag":Left(p,2);break;
+            case "bag":if(r.Heap.Length==5)Heaped(p);else Left(p,2);break;
             case "console":Runner.Pose(p);break;
         }
     }

@@ -135,6 +135,7 @@ public sealed partial class Plugin {
         public Vector3 SkinSpot, SkinFacing;   // (where the hand last was on the skin and its facing there - target's model space)
         public bool HasSkinSpot;
         public Vector3 AnchorFacing;   // (the anchored skin's facing the last time it was clear - target's model space: SkinTrack.cs)
+        public EvenWrist? Evens;           // (a hand holding something: its turn never all at once - RpEven.cs)
         public bool OwnBody;                // resting on its owner's own body (then its own arm's skin isn't what it touches)            // the wheel: the elbow turned round (degrees) - to correct the arm
         public Quaternion Shoulder = Quaternion.Identity;   // the collarbone's turn toward the reach (eased)
         public int[]? Anchor, Near;         // breasts / butt: the skin points the hand landed on / the skin round them
@@ -1546,6 +1547,7 @@ public sealed partial class Plugin {
     private unsafe void WristLimited(Body body, hkaPose* pose, int side, int fore, int hand, Vector3 elbow, Vector3 wrist, Quaternion turn, HashSet<int> touched, HandHold hold) {
         var axis = SafeNormal(wrist - elbow, Vector3.UnitY);
         SplitWristTurn(axis, turn, hold, true, out var roll, out var bend);
+        if(hold.Evens != null && Read(pose, hand, out _, out var handTurn)) hold.Evens.Step(axis, handTurn, ref roll, ref bend);
         Quaternion Roll(float share) => Quaternion.CreateFromAxisAngle(axis, roll * share);
         var s = SideName[side];
         // the helpers start from the skeleton's rest (not the animation's twist)
@@ -4545,7 +4547,7 @@ public sealed partial class Plugin {
     /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
     /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
     private static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null,
-        Dictionary<int, (Quaternion Turn, int Frame)>? arcs = null, int frame = 0) {
+        Dictionary<int, (Quaternion Turn, int Frame)>? arcs = null, int frame = 0, Func<int, Quaternion, Quaternion>? then = null) {
         var parents = pose->Skeleton->ParentIndices;
         var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
@@ -4573,6 +4575,7 @@ public sealed partial class Plugin {
                 if(!touched.Contains(index)) { fromAt = toAt; fromTurn = toTurn; }   // (not ours: it just rides along)
                 var at = Vector3.Lerp(fromAt, toAt, w);
                 var turn = touched.Contains(index) ? ArcBlend(fromTurn, toTurn, w, arcs, index, frame) : Quaternion.Slerp(fromTurn, toTurn, w);
+                if(then != null) turn = then(index, turn);
                 var parentTurn = Quaternion.Normalize(TurnOf(parentNow));
                 result = to;
                 var modelAt = ToVector(parentNow.Translation) + Vector3.Transform(at, parentTurn);

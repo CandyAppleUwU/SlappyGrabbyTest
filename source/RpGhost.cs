@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
-    private static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f) {
+    private static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f, bool open = false) {
         int declarations = BitConverter.ToUInt16(data, 12), strings = 68 + 136 * declarations;
         var head = strings + 8 + BitConverter.ToInt32(data, strings + 4);
         var mesh = head + 56 + BitConverter.ToUInt16(data, head + 24) * 32 + 180;
@@ -37,7 +37,8 @@ public sealed partial class Plugin {
         var tables = mesh + 36 * declarations + 16 * U(head + 8) + 4 * U(head + 10) + 4 * U(head + 12);
         var parts = new Part[16];
         rig.Sample(parts, 0, 1);
-        var many = rig.Kind == "drink";   // (its bones as they're numbered; the drink's own left as it's made)
+        if(rig.Kind == "book") parts = PropScene.BookParts(rig, open);   // (its model's made lying open)
+        var many = rig.Kind is "drink" or "book";   // (its bones as they're numbered; the drink's own left as it's made)
         var points = new List<GhostSkinVertex>();
         var triangles = new List<int>();
         Vector3 least = new(float.MaxValue), most = new(float.MinValue);
@@ -53,7 +54,7 @@ public sealed partial class Plugin {
                 var sum = Vector3.Zero;
                 for(var k = 0; k < 4; k++) {
                     int weight = data[one + 28 * i + 12 + k], bone = many ? U(table + 2 * data[one + 28 * i + 20 + k]) : data[one + 28 * i + 20 + k];
-                    if(weight != 0) sum += (many ? bone < 16 && bone != 14 ? parts[bone] : Part.Identity : parts[bone switch { 14 => 0, 15 => 15, _ => Math.Min(bone + 1, 15) }]).Apply(at) * (weight / 255f);
+                    if(weight != 0) sum += (many ? bone < parts.Length && (bone != 14 || rig.Kind == "book") ? parts[bone] : Part.Identity : parts[bone switch { 14 => 0, 15 => 15, _ => Math.Min(bone + 1, 15) }]).Apply(at) * (weight / 255f);
                 }
                 sum += new Vector3(F(two + 28 * i), F(two + 28 * i + 4), F(two + 28 * i + 8)) * grow;
                 var made = new GhostSkinVertex { RestA = sum, Opacity = 1 };
@@ -70,11 +71,12 @@ public sealed partial class Plugin {
             Vertices = points.ToArray(), Indices = triangles.ToArray() };
     }
 
-    private GhostSkinMesh? RpGhostOf(string type) {
-        if(!rpGhosts.TryGetValue(type, out var work)) {
+    private GhostSkinMesh? RpGhostOf(string type, bool open = false) {
+        var key = open ? type + ".open" : type;
+        if(!rpGhosts.TryGetValue(key, out var work)) {
             if(rpRigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
             var file = Path.Combine(rpFolder, "assets", type, $"m8146b0001_{type}.mdl");
-            rpGhosts[type] = work = Task.Run(() => RpGhostFrom(File.ReadAllBytes(file), rig));
+            rpGhosts[key] = work = Task.Run(() => RpGhostFrom(File.ReadAllBytes(file), rig, open: open));
         }
         return work.IsCompletedSuccessfully ? work.Result : null;
     }
@@ -82,7 +84,7 @@ public sealed partial class Plugin {
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
     private bool ShowRpGhost(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now) || RpGhostOf(p.Type) is not { } mesh) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } mesh) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
         var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
@@ -138,7 +140,7 @@ public sealed partial class Plugin {
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         // (its front to you, to begin with)
         var toMe = rootAt - spot;
-        var yaw = MathF.Atan2(toMe.X, toMe.Z) + rpPlaceYaw;
+        var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p) + rpPlaceYaw;
         var can = flat && near && !p.Busy;
         if(near) RpLookTo(me, spot, .25f);
         if(!ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), can)) {
