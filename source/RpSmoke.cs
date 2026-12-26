@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         (rpSteamWanted, rpSteamWants) = (rpSteamWants, 0);
         if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && !RpUnseen((nint)cue.Actor) && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
             bool vape = false, joint = false;
-            foreach(var p in scene.Props.Values) if(p.Owner == cue.Actor && p.Busy) { vape |= p.Rig.Kind is "vape" or "hose" or "bong"; joint |= p.Like == "rp_joint" || p.Rig.Thick > .007f; }
+            foreach(var p in scene.Props.Values) if(p.Busy && RpWhoHas(p) == (nint)cue.Actor) { vape |= p.Rig.Kind is "vape" or "hose" or "bong"; joint |= p.Like == "rp_joint" || p.Rig.Thick > .007f; }
             RpBreathe(cue.Actor, mouth.Lips, mouth.Scale, cue.Exhale, vape, dt, joint);
         }
         RpSmokePublish();

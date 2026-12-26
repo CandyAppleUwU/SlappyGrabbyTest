@@ -261,6 +261,8 @@ internal sealed class PropLife(uint seed, PropLife.Kind kind) {
     internal float Much = 1;
     /// <summary>None of it for now (something's being done with it): let go of, and taken up again, bit by bit.</summary>
     internal bool Calm;
+    /// <summary>A hand that shakes: degrees - over, up and down, sideways. By itself, whatever the setting is.</summary>
+    internal Vector3 Shakes;
     /// <summary>A cigarette that burns: there's ash on it.</summary>
     internal bool Lit;
 
@@ -330,7 +332,8 @@ internal sealed class PropLife(uint seed, PropLife.Kind kind) {
     /// <summary>On an arm: <paramref name="free"/> of it.</summary>
     internal void On(Span<float> q, in RpHandGrip grip, float free) {
         var much = free * Much * fits * stirs * stirs * (3 - 2 * stirs);
-        if(much <= 0) return;
+        var shakes = Shakes * (D * free * fits);
+        if(much <= 0 && shakes == default) return;
         Span<float> eased = stackalloc float[HandPlace.Joints], put = stackalloc float[HandPlace.Joints];
         q.CopyTo(eased);
         // it sways: the big joints a little, the forearm and the wrist more
@@ -342,6 +345,9 @@ internal sealed class PropLife(uint seed, PropLife.Kind kind) {
         eased[HandPlace.Pronate] += Wave(4) * 4.0f * D * much * level;
         eased[HandPlace.Bend] += Wave(5) * 3.0f * D * much * level;
         eased[HandPlace.Sideways] += Wave(6) * 1.6f * D * much * level;
+        eased[HandPlace.Pronate] += shakes.X;
+        eased[HandPlace.Bend] += shakes.Y;
+        eased[HandPlace.Sideways] += shakes.Z;
         var ring = Vector3.Zero;
         var (what, t) = Habit();
         if(what > 0) switch(kind) {

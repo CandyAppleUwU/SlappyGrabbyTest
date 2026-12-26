@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     /// <summary>(The scene asks) whether somebody may do that to what's another one's. What's yours: as you've set it; a pair's: as they say.</summary>
     private bool RpAllows(long by, long whose, long id, Access op) => op switch {
         Access.PickUp => true,
-        Access.Receive => RpCanWith((nint)whose),
+        Access.Receive or Access.Feed => RpCanWith((nint)whose),
         Access.PourInto or Access.Light => rpItems.TryGetValue(id, out var item) && (item.From.Length == 0 ? config.RpLetIn && remotes.Values.Any(r => r.Owner == (nint)by) : item.LetsIn || item.P.Placed) && !RpAwayFrom((nint)whose),
         _ => false,
     };
@@ -79,6 +79,8 @@ public sealed partial class Plugin {
                 all.Add(($"Pour for {name}", "Into the glass they hold. As long as you hold the mouse down.", FontAwesomeIcon.FillDrip, null, () => RpDo(held, Use.Pour, glass.P.Id, fast: ImGui.GetIO().KeyShift, hold: true)));
             if(all.Count < most && gives && RpGives(held) && RpGiveTo()?.Who == who)
                 all.Add(($"Give to {name}", "Held out to them till they take it.", FontAwesomeIcon.HandHolding, () => RpHandOver(held, who), null));
+            if(all.Count < most && gives && RpFeedable(held) && RpGiveTo()?.Who == who)
+                all.Add((RpFeedWords(held.P, name), "Held to their lips. They say yes first.", RpFeedSign(held.P), () => RpFeed(held, who), null));
         }
         return all;
     }
@@ -219,11 +221,11 @@ public sealed partial class Plugin {
     private static void RpSharingHears(RemotePlayer remote, JsonElement d) {
         remote.RpShares = null;
         if(!d.TryGetProperty("rph", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 3 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key) return;
-        if(one[1].NumInt32(out var what) && one[2].NumInt32(out var n) && what is >= -1 and <= 2) remote.RpShares = (key, what, n);
+        if(one[1].NumInt32(out var what) && one[2].NumInt32(out var n) && what is >= -1 and <= 3) remote.RpShares = (key, what, n);
     }
 
     /// <summary>Whom something's done with - known to the scene from then on.</summary>
-    private nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && RpTrack(who) ? who : 0;
+    private nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && RpTrack(who) ? who : 0;
 
     /// <summary>(The UI, every frame.)</summary>
     private void RpSharingStep(float dt) {
@@ -233,6 +235,7 @@ public sealed partial class Plugin {
         foreach(var id in rpCaught.ToArray()) if(rpItems.TryGetValue(id, out var lit) && lit.From.Length == 0 && scene.CatchFire(lit.P.Owner, id)) lit.Said++;
         rpCaught.Clear();
         RpFlameNear(scene, me.Address, now);
+        RpFedStep(scene, me.Address);
         // a pair's hand on its way to something that's held out - or: not now
         foreach(var remote in remotes.Values) {
             if(remote.RpShares is not { } says) { remote.RpSharesAt = 0; continue; }
@@ -243,6 +246,9 @@ public sealed partial class Plugin {
                 remote.RpSharesSeen = says.N;
                 if(config.RpLetIn && rpItems.TryGetValue(id, out var burns) && burns.From.Length == 0 && PropScene.Catches(burns.P) && (burns.P.Rig.Kind != "smoke" || RpLightable(burns)) &&
                    rpItems.Values.Any(i => i.P.Owner == remote.Owner && !i.P.Placed && Vector3.Distance(i.DrawnAt, burns.DrawnAt) < .6f)) rpCaught.Add(id);
+            } else if(says.What == 3) {
+                // (yes, please: here as well as over there)
+                if(remote.RpSharesSeen != says.N && scene.TakesIt(id, remote.Owner)) remote.RpSharesSeen = says.N;
             } else if(says.What >= 0) {
                 if(remote.RpSharesSeen == says.N && remote.RpSharesAt == 0) continue;
                 if(!RpTrack(remote.Owner)) continue;
@@ -250,7 +256,8 @@ public sealed partial class Plugin {
                 if(scene.TakeHold(id, remote.Owner, RpHand(says.What))) (remote.RpSharesSeen, remote.RpSharesAt) = (says.N, 0); else remote.RpSharesAt = now;
             } else if(remote.RpSharesSeen != says.N) {
                 remote.RpSharesSeen = says.N;
-                if(scene.NotNow(id) && rpItems.TryGetValue(id, out var mine) && mine.From.Length == 0) rpSaid = $"{RpFirstName(remote.Owner)}: no, thanks.";
+                var had = scene.Fed(id) is { Yes: true };
+                if(scene.NotNow(id) && rpItems.TryGetValue(id, out var mine) && mine.From.Length == 0) rpSaid = $"{RpFirstName(remote.Owner)}: {(had ? "that's enough." : "no, thanks.")}";
             }
         }
         // (they've changed their mind on the way: the hand back)
@@ -376,7 +383,7 @@ public sealed partial class Plugin {
         var all = new List<RpItem>();
         foreach(var item in rpItems.Values) {
             if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > RpNearThem + 1) continue;
-            if(item.From.Length == 0 ? RpHoldsTo(item) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) : RpTheirsDoes(item, me.Address) != null) all.Add(item);
+            if(item.From.Length == 0 ? RpHoldsTo(item) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) || scene.Fed(item.P.Id) != null : RpTheirsDoes(item, me.Address) != null) all.Add(item);
         }
         if(all.Count == 0) { rpDragPressed = 0; return false; }
         var boxes = all.Select(i => new RpPlacedPick.Box(i.DrawnAt - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.DrawnTurn), i.DrawnTurn,
@@ -386,6 +393,7 @@ public sealed partial class Plugin {
         var here = on >= 0 ? all[on] : null;
         signGizmoBusy = true;
         ImGui.SetNextFrameWantCaptureMouse(true);
+        if(here is { From.Length: 0 } && rpDragPressed == 0 && scene.Fed(here.P.Id) != null) { RpFedHover(here); return true; }
         // (your own flame: taken hold of, and off with it)
         if(rpDragPressed != 0 || here is { From.Length: 0 }) {
             if(rpDragPressed == 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (rpDragPressed, rpDragFrom) = (here!.P.Id, io.MousePos);
@@ -410,6 +418,7 @@ public sealed partial class Plugin {
     /// <summary>What a click on something a pair holds does. Null: nothing.</summary>
     private RpTheirsAct? RpTheirsDoes(RpItem item, nint me) {
         if(rpScene is not { } scene || !RpCanWith((nint)item.P.Owner)) return null;
+        if(RpFedAct(item, me) is { } fed) return fed;
         var name = RpName(item.P.Type);
         // (held out to you)
         if(scene.OutFor(item.P.Id) is { } offer) {
@@ -427,22 +436,27 @@ public sealed partial class Plugin {
 
     // ---- held out to you: something to click where it is
     private readonly Dictionary<long, float> rpOffers = new();
+    private readonly HashSet<long> rpAsksLips = new();     // (which of them are held to your lips, not out to your hand)
     /// <summary>(The UI, every frame.)</summary>
     private void DrawRpOffers() {
         if(rpScene is not { } scene || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || rpItems.Count == 0) { rpOffers.Clear(); return; }
         var k = UiScale * BubbleUsual * Math.Clamp(config.RpBubbleScale, BubbleLeast, BubbleMost);
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f);
         foreach(var item in rpItems.Values.ToArray()) {
-            var out_ = item.From.Length > 0 && item.Shown && scene.OutFor(item.P.Id) is { } offer && offer.To == me.Address && offer.By == null && rpTaking == null;
+            var lips = item.From.Length > 0 && item.Shown && scene.Fed(item.P.Id) is { } fed && fed.To == me.Address && !fed.Yes;
+            var out_ = lips || item.From.Length > 0 && item.Shown && scene.OutFor(item.P.Id) is { } offer && offer.To == me.Address && offer.By == null && rpTaking == null;
+            if(lips) rpAsksLips.Add(item.P.Id); else if(out_) rpAsksLips.Remove(item.P.Id);
+            lips = rpAsksLips.Contains(item.P.Id);         // (what it was asked as, while it fades)
             var much = rpOffers.GetValueOrDefault(item.P.Id);
             much += ((out_ ? 1 : 0) - much) * (1 - MathF.Exp(-dt * 11));
-            if(much < .02f) { rpOffers.Remove(item.P.Id); continue; }
+            if(much < .02f) { rpOffers.Remove(item.P.Id); rpAsksLips.Remove(item.P.Id); continue; }
             rpOffers[item.P.Id] = much;
             if(!GameGui.WorldToScreen(item.DrawnAt + Vector3.UnitY * (.16f * item.P.Size), out var at)) continue;
             at -= new Vector2(0, BubbleSmall * .62f * k);
             var size = BubbleSmall * k * 1.25f;
-            var full = RpHandAcross(item) < 0;
-            var one = PropScene.GivesOne(item.P);
+            var full = !lips && RpHandAcross(item) < 0;
+            var one = !lips && PropScene.GivesOne(item.P);
+            var takes = lips ? item.P.Rig.Kind == "drink" ? "Drink" : "Take a puff" : one ? "Take one" : "Take it";
             ImGui.SetNextWindowPos(at - new Vector2(size * 1.6f), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(size * 3.2f), ImGuiCond.Always);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -454,11 +468,11 @@ public sealed partial class Plugin {
                 var draw = ImGui.GetWindowDrawList();
                 var beat = 1 + .06f * MathF.Max(0, MathF.Sin((float)clock.Elapsed.TotalSeconds * 4.2f));
                 Image(draw, "heart_base", at, size * (over ? 1.12f : beat) * (.5f + .5f * much), much * (full ? .5f : 1));
-                BubbleIcon(draw, at, FontAwesomeIcon.HandHolding, new(1, 1, 1, much * (full ? .5f : 1)), size * .46f);
-                BubbleWords(full ? "Your hands are full" : one ? "Take one" : "Take it", at + new Vector2(0, -size * .78f), 13 * k, 1, much);
+                BubbleIcon(draw, at, lips ? RpFeedSign(item.P) : FontAwesomeIcon.HandHolding, new(1, 1, 1, much * (full ? .5f : 1)), size * .46f);
+                BubbleWords(full ? "Your hands are full" : takes, at + new Vector2(0, -size * .78f), 13 * k, 1, much);
                 if(over && out_) {
-                    PluginTip.Show($"{RpFirstName((nint)item.P.Owner)} hands you: {RpName(item.P.Type).ToLowerInvariant()}", null, one ? new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") } : new[] { ("Take it", "LMB"), ("No, thanks", "RMB") });
-                    if(!full && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(one && !ImGui.GetIO().KeyShift) RpTakeOneOf(item); else RpTakeIt(item); }
+                    PluginTip.Show($"{RpFirstName((nint)item.P.Owner)} {(lips ? "holds it to your lips" : "hands you")}: {RpName(item.P.Type).ToLowerInvariant()}", null, one ? new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") } : new[] { (takes, "LMB"), ("No, thanks", "RMB") });
+                    if(!full && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(lips) RpYesPlease(item); else if(one && !ImGui.GetIO().KeyShift) RpTakeOneOf(item); else RpTakeIt(item); }
                     else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) RpNoThanks(item);
                 }
             }

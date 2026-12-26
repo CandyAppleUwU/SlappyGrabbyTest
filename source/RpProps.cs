@@ -136,7 +136,7 @@ public sealed partial class Plugin {
         public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it\'s thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
         public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
         public bool Test;                                 // (one of a lot, only here: RpPropTest.cs)
-        public bool Thrown; public double Lain; public int LainFor;   // (thrown, and since when nobody's done anything with it)
+        public bool Thrown; public double Lain, InBoard; public long ForBoard; public int LainFor;   // (thrown, and since when nobody's done anything with it)
         public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
         public BallAir? Air;                              // (a ball: off its hand, how it\'s rolled round)
         public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
@@ -175,6 +175,7 @@ public sealed partial class Plugin {
         public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
         public double WaitsFrom, DoneFrom, TriesFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
         public bool Resize;                                // (its holder's another body: as big as that has it)
+        public RpHabit? Habit;                             // (...and how it's smoked: RpHabit.cs)
         public bool Auto, AutoLit;                         // (puffed on by itself, now and then - RpAuto.cs; been lit since)
     }
 
@@ -263,7 +264,8 @@ public sealed partial class Plugin {
         rpScene.Permission = RpAllows;
         rpScene.Mine = p => rpItems.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || item.LetsIn);
         rpScene.Caught += RpCaught;
-        rpScene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) rpSaid = "Too far away. Step closer."; };
+        rpScene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) rpSaid = "Too far away. Step closer."; else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) rpSaid = $"{RpFirstName((nint)r.Interviewee)} didn't say yes."; };
+        rpScene.Strain = RpStrain;
         RpTossReady(rpScene);
         rpScene.Drank += RpDrank;
         rpScene.Dragged += RpDragged;
@@ -382,6 +384,7 @@ public sealed partial class Plugin {
     private void UpdateRpProps() {
         var me = SelfActor();
         if(rpHeldOn != 0 && !Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left)) { rpScene?.Release(rpHeldOn); rpHeldOn = 0; }
+        if(rpPuffHold && !RpMouseDown) rpPuffHold = false;
         var between = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
         if(!config.Enabled) rpKept = null; else if(!between) RpTakeKept();
         if(rpItems.Count == 0) return;
@@ -932,7 +935,8 @@ public sealed partial class Plugin {
             var there = RpFrame(World(f), World(n));
             var inHand = new SlappyProps.Pose(Vector3.Transform(World(grip - wrist), Quaternion.Inverse(there)), Quaternion.Normalize(Quaternion.Inverse(there) * to.Turn));
             // (it's the same both ways round, and held the other way from how it's to be had there: turned round itself instead)
-            if(first && (hold.How.Faces || hold.How.Barred) && !hold.How.Points && arm.Over.Turned(inHand) > 1.75f) p.Round = !p.Round;
+            arm.Over.Follows = rpScene?.FedTo(p.Id) is > 0;
+            if(first && !arm.Over.Follows && (hold.How.Faces || hold.How.Barred) && !hold.How.Points && arm.Over.Turned(inHand) > 1.75f) p.Round = !p.Round;
             var (w, h, own) = arm.Over.There(HandPlace.Shoulder + wrist * toTable, f, n, p.Away, lastDt, outward, inHand);
             (wrist, f, n) = ((w - HandPlace.Shoulder) / toTable, h.Fingers, h.Palm);
             // (one had by its end that's to be had by its other one: let turn round in the hand on the way, its middle past the fingers - not out in the air and back)
@@ -988,6 +992,7 @@ public sealed partial class Plugin {
         var toTable = HandPlace.Arm / (arm.Length * scale);
         var theirs = item.From.Length > 0;
         arm.Carry ??= new RpCarry();
+        arm.Carry.Shakes = CaffeineShakes(who, p.Side == Hand.Left);
         // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
         var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;
         // (back in sight: on to where it'd be by now)
@@ -1001,7 +1006,7 @@ public sealed partial class Plugin {
         // (how it really is, as it's drawn: a drink goes by that)
         p.Near = arm.Carry.Travel;
         p.Tipped = MathF.Acos(Math.Clamp(Vector3.Transform(Vector3.UnitZ, Quaternion.Normalize(arm.FrameWorld * held.Turn)).Y, -1, 1));
-        p.Leant = rpHeads.GetValueOrDefault(who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
+        p.Leant = rpHeads.GetValueOrDefault(rpScene?.FedTo(p.Id) is > 0 and var fed ? (nint)fed : who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
         if(!p.Mouth && !p.Placing && p.Pack == null) p.Grip = new SlappyProps.Pose(arm.ShoulderWorld + Vector3.Transform(held.At, arm.FrameWorld), Quaternion.Normalize(arm.FrameWorld * held.Turn));
     }
 
@@ -1344,7 +1349,7 @@ public sealed partial class Plugin {
             item.Stands = Math.Clamp(item.Stands + (p.Placed ? 4 : -6) * step, 0, 1);
             RpStrawTurns(item);
             // (its end to whoever's drinking, or about to: it swings round there)
-            if(p.ByStraw && !p.Placed && rpLips.TryGetValue((nint)p.Owner, out var mouth)) {
+            if(p.ByStraw && !p.Placed && rpLips.TryGetValue(RpWhoHas(p), out var mouth)) {
                 var to = Vector3.Transform(mouth.Lips.At - at, back);
                 if(to.X * to.X + to.Y * to.Y > 1e-4f) item.StrawBy = SwingBetween(item.StrawBy, GlassTops.StrawTo(to), 1 - MathF.Exp(-step * (p.Busy ? 14 : 4)));
             }

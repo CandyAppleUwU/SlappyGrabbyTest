@@ -25,6 +25,8 @@ public sealed partial class Plugin {
         private const float D = MathF.PI / 180;
         internal readonly PropMotion Motion = new();
         private PropLife? life;
+        /// <summary>What the hand shakes by just now (RpJittery.cs).</summary>
+        internal Vector3 Shakes;
         private string type = string.Empty;
         private (float Palm, float Size, RpHandForm? Form) worked;
         private int pushed;
@@ -208,6 +210,7 @@ public sealed partial class Plugin {
                 life.Much = Math.Clamp(much, 0, 2);
                 life.Calm = p.Busy && !p.Lipped || p.Mouth || settles > 0;
                 life.Lit = p.Lit;
+                life.Shakes = Shakes;
             }
             Motion.Step(dt, held, atLips, mouth, want, lips, Own(Vector3.UnitY), glass, heldUp, life, new PropLife.Body(b.Shoulder * b.ToTable, b.Chest, b.Arm, b.Time, p.Fill, o));
 

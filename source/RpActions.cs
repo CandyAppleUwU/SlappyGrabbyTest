@@ -22,7 +22,9 @@ public sealed partial class PropScene
         internal int Bit=-1,Was_;internal float From,Near,EndAt;internal bool Ends;   // (eating: which bite it is, since when; broken off)
         internal bool Triggered;
         internal Sharing Shares;                            // (with somebody else: RpTogether.cs)
+        internal Feeding Feeds;                             // (held to somebody's lips: RpFeeding.cs)
         internal bool Opening,Quick;                        // (shut still: opened first. Quick: that hand's own thumb, the other one's busy)
+        internal DragRun Drag;internal float LipsAt;        // (drawing on one: RpDrag.cs. LipsAt: how long it takes there)
         internal RpGulp Gulp;                               // (drinking: how it goes down)
         internal DrinkSips Sips;internal float LeftAt;internal bool Left;
         internal bool Held;                                 // (as long as it's held on: gone on with)
@@ -120,6 +122,8 @@ public sealed partial class PropScene
         if(r.Action==Use.HandOver)return HoldOut(r.Actor,r.Item,r.Interviewee,r.Sure);
         if(r.Action==Use.LightFor)return LightFor(r.Actor,r.Item,r.Target,r.Interviewee,r.Sure);
         if(r.Action==Use.Catch)return CatchFire(r.Actor,r.Item,r.Sure);
+        if(r.Action==Use.Feed)return Feed(r.Actor,r.Item,r.Interviewee,r.Hold,r.Sure);
+        if(!r.Sure&&r.Action is Use.Sip or Use.Finish or Use.Puff or Use.Bite or Use.Eat or Use.LightUp or Use.ToLips or Use.TakeOne&&FedWith(r.Actor)!=null)return Reject("Have this first");
         Reason="";
         // (a pair's: they got there. But not from the other end of the room)
         if(r.Sure&&r.Target!=0&&items.TryGetValue(r.Target,out var far)&&far.Side==null&&actors.TryGetValue(r.Actor,out var whose)&&Vector3.Distance(far.Grip.At,whose.Shoulder(Hand.Right))>SureReach)return Reject("Too far away");
@@ -214,11 +218,12 @@ public sealed partial class PropScene
         if(r.Action==Use.Interview && (r.Interviewee==r.Actor || !actors.ContainsKey(r.Interviewee)||
             !Allowed(r.Actor,r.Interviewee,p.Id,Access.Interview)))return Reject("Interview unavailable");
         float hold=r.Action switch {
-            Use.Puff=>2.05f,Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
+            Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
             Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake=>3.0f,Use.Brush=>2.2f,_=>1.55f};
         var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,
             Hold=hold,LastTarget=t?.Grip.At??default,Flow=r.Action==Use.Pour?new():null};
         if(r.Action is Use.Sip or Use.Finish){job.Gulp=new(r.Action==Use.Sip?RpGulp.Pace.Sip:r.Fast?RpGulp.Pace.Chug:RpGulp.Pace.Gulps,p.Strength);job.Held=r.Action==Use.Finish;p.Near=p.Tipped=0;}
+        if(r.Action==Use.Puff)Draws(job);
         if(r.Action==Use.Pour)
         {
             // (what they hold themselves comes up to it; what stands there, they've gone up to and bent down for: only what's out of the question)
@@ -261,9 +266,9 @@ public sealed partial class PropScene
     }
     public bool Burning(long lighter)=>BurningJob(lighter)!=null;
     // Let go of: the mouthful it's at is finished, no other begun. How it's being drunk: 0 not held on to, 1 gulped, 2 fast.
-    public void Release(long item){foreach(var j in jobs)if(j.P.Id==item){j.Held=false;if(GymGoesOn(j.R.Action)&&float.IsPositiveInfinity(j.Hold))j.Hold=(float)(clock-j.Start);}}
+    public void Release(long item){foreach(var j in jobs)if(j.P.Id==item){j.Held=false;j.Drag?.LetGo(AtLipsFor(j),GoesOn(j));if(GymGoesOn(j.R.Action)&&float.IsPositiveInfinity(j.Hold))j.Hold=(float)(clock-j.Start);}}
     // (put on what stands there: with which hand)
-    public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&GymGoesOn(j.R.Action))return (1,float.IsPositiveInfinity(j.Hold));foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.TakeFrom&&j.R.Fast)return (2,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.Dress&&j.P.Placed)return (j.R.Into==Hand.Left?2:1,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
+    public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Feeds!=null)return (1,j.Held);if(Drawing(item) is {} drag)return (1,drag.Drag.Held);foreach(var j in jobs)if(j.P.Id==item&&GymGoesOn(j.R.Action))return (1,float.IsPositiveInfinity(j.Hold));foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.TakeFrom&&j.R.Fast)return (2,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.Dress&&j.P.Placed)return (j.R.Into==Hand.Left?2:1,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
     /// <summary>How much is to be poured out of it, if that's settled (0: for as long as it's held).</summary>
     /// <summary>How much has run out of it so far, this pour; and how much there's to be, held or not.</summary>
     internal float PouredMl(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Flow!=null)return j.Flow.Sent;return 0;}
@@ -294,6 +299,8 @@ public sealed partial class PropScene
         // (a lighter's shut first)
         if(job.Opening){End(job,"stopped");return true;}
         if(StopShared(job))return true;
+        // (at the lips: no more of it, and what there is is breathed out)
+        if(job.Drag!=null&&AtLipsFor(job)>0){job.Drag.CutShort(AtLipsFor(job),GoesOn(job));job.Held=false;return true;}
         if(job.Gulp!=null&&clock-job.Start>There(job.P)){job.Held=false;return true;}
         if(job.Flow!=null&&clock-job.Start>PourThere){job.Held=false;if(job.Flow.Sent>0)job.Flow.Want=MathF.Min(job.Flow.Want,job.Flow.Sent);return true;}
         // (a mouthful finished, a game put away)
@@ -443,7 +450,7 @@ public sealed partial class PropScene
                 return "complete";
             }
             case Use.Pour:return RunPour(j,a,age);
-            case Use.HandOver:return RunHandOver(j,a,age);case Use.LightFor:return RunLightFor(j,a,age);case Use.Catch:return RunCatch(j,a,age);
+            case Use.HandOver:return RunHandOver(j,a,age);case Use.LightFor:return RunLightFor(j,a,age);case Use.Feed:return RunFeed(j,a,age);case Use.Catch:return RunCatch(j,a,age);
             case Use.Toss:return RunToss(j,a,age);
             case Use.Sip:case Use.Finish:
             {
@@ -476,26 +483,7 @@ public sealed partial class PropScene
                 faces.Add(new(p.Owner,j.R.Action,.20f*reach+.05f*swallow,.52f*reach,swallow,.10f*swallow,0,deep*Ease(u/.3f)*reach,.55f*after,Math.Max(reach,after),(j.R.Action==Use.Finish?.55f+.45f*(1-level):.62f)*reach));
                 return u>=j.Hold+go&&j.Gulp.Over?"complete":null;
             }
-            case Use.Puff:
-            {
-                bool vape=p.Rig.Kind=="vape";
-                var goal=vape?AtSocket(p,new Vector3(p.Rig.Mouth),face+forward*.003f,q*Rot(Y,side*-.11f)*Rot(X,-2.39f)):DragPose(p,m,forward);
-                float touch=Ease(age/Approach)*(1-Ease((u-.83f)/.46f));
-                p.AtLips=carried&&u<.83f;
-                if(p.Mouth)touch=1;
-                else if(!carried&&!Move(p,goal,touch,u>=0&&u<.83f))return "lost mouth contact";
-                p.Action=Ease((u+.05f)/.15f)*(1-Ease((u-.68f)/.16f));
-                float breath=Ease((u-1.23f)/.16f)*(1-Ease((u-2.10f)/.42f));
-                Hear(j,0,u-1.16f,"breath",m.At);
-                if(u>.68f&&(j.Heard&32)==0){j.Heard|=32;Dragged?.Invoke(p);}
-                float lips=Ease((late-.25f)/.35f)*(1-Ease((u-.83f)/.3f)), kept=Ease((u-.8f)/.2f)*(1-Ease((u-1.18f)/.12f));
-                float pucker=.42f*lips+.62f*breath+.10f*kept, show=Math.Max(Math.Max(lips,breath),Ease((late-.25f)/.35f)*(1-Ease((u-2.10f)/.42f)));   // (one face all through: from holding it to letting it out too)
-                // (hanging in the lips: they stay round it all along, a breath out goes past it)
-                bool hangs=p.Mouth&&p.Side==null;
-                if(hangs){pucker=Math.Max(pucker,HangPucker*(1-.6f*MathF.Abs(p.Aside)));show=Math.Max(show,HangShow);}
-                faces.Add(new(p.Owner,Use.Puff,.03f*lips+.30f*breath,pucker,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,show,.42f*breath,Round:hangs?LipsRound(p):(p.Mouth?p.Thick:Parted(p,come-age,u-.83f))*(1-breath)));
-                break;
-            }
+            case Use.Puff:return RunDrag(j,a,age);
             default:
                 if(!Gesture(j,a,hold,age,window,gate,active))return "gesture unavailable";
                 break;

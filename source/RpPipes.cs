@@ -57,7 +57,9 @@ public sealed partial class PropScene
         else p.Glow=0;
         // to the lips; the flame turned down onto the bowl; drawn on, the water going, the smoke coming up it - then cleared
         float v=age-hot,there=p.ByHand?SmokeThere:Approach,back=p.ByHand?SmokeBack:Return,u=v-there-(rig?0:Waits);
-        const float pulls=2.35f,clears=.80f,holds=.55f,blows=1.75f;float leaves=pulls+clears+.10f;
+        // (for as long as this one is: RpDrag.cs)
+        var d=j.Drag;j.LipsAt=age-u;d.Step(u);j.Held=d.Held;
+        const float clears=.80f;float pulls=d.Ends,holds=MathF.Max(.35f,d.OutAt-d.Ends-.5f),blows=d.Out,leaves=pulls+clears+.10f;
         p.AtLips=p.ByHand&&v>=0&&u<leaves;p.Lipped=p.ByHand&&v>=0;
         if(p.ByHand){if(v>=.30f){p.Placing=false;p.ToBe=null;}p.Away=v>=0&&!p.Placing?Ease(v/there)*(1-Ease((u-leaves)/back)):p.Away;}
         else if(v>=0&&!Move(p,Between(p,m,m.Turn*Rot(X,2.05f)),Ease(v/there)*(1-Ease((u-leaves)/back)),false))return "lost mouth contact";
@@ -80,11 +82,12 @@ public sealed partial class PropScene
             if(flame>.5f)p.Fill=MathF.Max(.02f,p.Fill-dt*.10f);
         }
         p.Action=Ease((u-.05f)/.20f)*(1-Ease((u-pulls-clears+.10f)/.15f));
-        p.Haze=Smooth((u-.25f)/(pulls-.25f))*(1-Smooth((u-pulls)/clears));p.Clearing=u>pulls;
-        float outAt=leaves+holds,lips=Ease((v-there+.35f)/.35f)*(1-Ease((u-leaves)/.3f)),kept=Ease((u-leaves+.1f)/.25f)*(1-Ease((u-outAt+.05f)/.12f)),breath=Ease((u-outAt)/.18f)*(1-Ease((u-outAt-blows+.35f)/.55f));
-        Hear(j,2,u-outAt+.05f,"breath",m.At);if(u>leaves&&(j.Heard&32)==0){j.Heard|=32;Dragged?.Invoke(p);}
+        p.Haze=Smooth((MathF.Min(u,pulls)-.25f)/2.1f)*(1-Smooth((u-pulls)/clears));p.Clearing=u>pulls;
+        float outAt=leaves+holds,lips=Ease((v-there+.35f)/.35f)*(1-Ease((u-leaves)/.3f)),kept=Ease((u-leaves+.1f)/.25f)*(1-Ease((u-outAt+.05f)/.12f)),breath;
+        (float smoke,breath)=d.Breath(u-outAt+d.OutAt);
+        Hear(j,2,u-outAt+.05f,"breath",m.At);if(u>leaves&&(j.Heard&32)==0){j.Heard|=32;p.Took=d.Much;Dragged?.Invoke(p);}
         // (the lips inside its rim: parted, not round anything)
-        faces.Add(new(p.Owner,Use.Puff,.16f*lips+.36f*breath,.22f*lips+.60f*breath+.10f*kept,0,.7f*p.Action,breath,.40f*lips+.45f*kept+.25f*breath,0,MathF.Max(MathF.Max(lips,breath),Ease((v-there+.35f)/.35f)*(1-Ease((u-outAt-blows)/.4f))),.45f*breath));
+        faces.Add(new(p.Owner,Use.Puff,.16f*lips+.36f*breath,.22f*lips+.60f*breath+.10f*kept,0,.7f*p.Action,smoke,.40f*lips+.45f*kept+.25f*breath,0,MathF.Max(MathF.Max(lips,breath),Ease((v-there+.35f)/.35f)*(1-Ease((u-outAt-blows)/.4f))),.45f*breath));
         return u>=MathF.Max(outAt+blows+.35f,leaves+back)?"complete":null;
     }
 }

@@ -17,7 +17,7 @@ public sealed partial class PropScene
     public static bool BurntOut(Prop p)=>BurnsDown(p)&&p.Fill<=.0005f&&!p.Lit;
     static bool Fat(PropRig r)=>r.Thick>.007f;
     public const float LastsUsual=6;                            // (minutes, a cigarette that's left to itself)
-    const float DragBurns=11, AshLeft=.80f, Dies=.55f, AshFalls=.55f;     // (a drag: so much faster. So much of what's burnt stays on as ash; s)
+    const float DragBurns=6, AshLeft=.80f, Dies=.55f, AshFalls=.55f;     // (a drag: so much faster. So much of what's burnt stays on as ash; s)
     /// <summary>Short by now, it's pushed on between the fingers: its coal's never at them.</summary>
     internal static float PushOf(Prop p)=>!BurnsDown(p)||p.Pack!=null?0:(Fat(p.Rig)?.0140f:.0180f)*Ease((.72f-p.Fill)/.56f);
     static Vector3 MouthOf(Prop p)=>new Vector3(p.Rig.Mouth)+Z*p.Pushed;

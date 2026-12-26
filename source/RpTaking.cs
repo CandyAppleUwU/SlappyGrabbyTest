@@ -242,15 +242,15 @@ public sealed partial class PropScene
     string RunDraw(Job j,ActorPose a,float age)
     {
         var p=j.P;if(p.On==null||!items.ContainsKey(p.On.Id))return "gone";
-        const float stays=2.5f,out_=3.15f;float come=p.ByHand?SmokeThere:Approach,go=p.ByHand?SmokeBack:Return,u=age-come;
+        float come=p.ByHand?SmokeThere:Approach,go=p.ByHand?SmokeBack:Return,u=age-come;var d=j.Drag;j.LipsAt=come;d.Step(u);j.Held=d.Held;float stays=d.Leaves,out_=d.OutAt;
         p.AtLips=p.ByHand&&u<stays;p.Lipped=p.ByHand;p.Away=Ease(age/come)*(1-Ease((u-stays)/go));
         if(!p.ByHand&&!Move(p,DragPose(p,a.Lips,a.Lips.Axis(Z)),p.Away,false))return "lost mouth contact";
-        p.Action=p.On.Lit?Ease((u-.05f)/.35f)*(1-Ease((u-stays+.35f)/.30f)):.35f*Ease((u-.05f)/.35f)*(1-Ease((u-stays+.35f)/.30f));
-        float lips=Ease((age-come+.35f)/.35f)*(1-Ease((u-stays)/.3f)),kept=Ease((u-stays+.1f)/.25f)*(1-Ease((u-out_+.05f)/.12f)),breath=Ease((u-out_)/.18f)*(1-Ease((u-out_-1.55f)/.60f));
-        if(!p.On.Lit)breath*=.0f;
-        Hear(j,0,u-out_+.05f,"breath",a.Lips.At);if(u>stays&&(j.Heard&32)==0){j.Heard|=32;Dragged?.Invoke(p);}
-        faces.Add(new(p.Owner,Use.Puff,.03f*lips+.34f*breath,.40f*lips+.60f*breath+.10f*kept,0,p.Action,breath,.32f*p.Action+.45f*kept+.25f*breath,0,MathF.Max(MathF.Max(lips,breath),Ease((age-come+.35f)/.35f)*(1-Ease((u-out_-1.55f)/.6f))),.45f*breath,Round:Parted(p,come-age,u-stays)*(1-breath)));
-        return u>=MathF.Max(stays+go,out_+2.2f)?"complete":null;
+        p.Action=d.Flow(u)*(p.On.Lit?1:.35f);
+        float lips=Ease((age-come+.35f)/.35f)*(1-Ease((u-stays)/.3f)),kept=Ease((u-stays+.1f)/.25f)*(1-Ease((u-out_+.05f)/.12f)),breath;(float smoke,breath)=d.Breath(u);
+        if(!p.On.Lit)smoke=breath=0;
+        Hear(j,0,u-out_+.05f,"breath",a.Lips.At);if(u>stays&&(j.Heard&32)==0){j.Heard|=32;p.Took=d.Much;Dragged?.Invoke(p);}
+        faces.Add(new(p.Owner,Use.Puff,.03f*lips+.34f*breath,.40f*lips+.60f*breath+.10f*kept,0,p.Action,smoke,.32f*p.Action+.45f*kept+.25f*breath,0,MathF.Max(MathF.Max(lips,breath),Ease((age-come+.35f)/.35f)*(1-Ease((u-out_-d.Out+.1f)/.6f))),.45f*breath,Round:Parted(p,come-age,u-stays)*(1-breath)));
+        return u>=MathF.Max(stays+go,out_+d.Out+.5f)?"complete":null;
     }
 
     // ---- stirred; a thing put on it

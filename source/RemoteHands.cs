@@ -61,7 +61,7 @@ public sealed partial class Plugin {
 
     private sealed class RemotePlayer {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
-        public float Drunk, High;              // (how drunk, how high they are: RpDrunk.cs)
+        public float Drunk, High, Wired;       // (how drunk, how high they are, how much caffeine's in them: RpDrunk.cs)
         public int TipsySeed = 1;
         public OutBody? Out;                   // (passed out: RpPassOut.cs)
         public float OutWave;                  // (...or about to)

@@ -18,6 +18,8 @@ public sealed partial class Plugin {
         /// <summary>Whether where it is now is known; how far it's gone over (0: as it's held).</summary>
         internal bool Known;
         internal float Much;
+        /// <summary>What's brought there goes on being turned and moved (a glass at somebody's lips): the whole arm goes along with that.</summary>
+        internal bool Follows;
 
         internal void From(ReadOnlySpan<float> joints, Vector3 wrist, Vector3 fingers, Vector3 palm, SlappyProps.Pose inHand, bool alone = false) {
             (this.wrist, this.fingers, this.palm, this.inHand, nowhere) = (wrist, fingers, palm, inHand, false);
@@ -117,9 +119,10 @@ public sealed partial class Plugin {
         internal (Vector3 Wrist, (Vector3 Fingers, Vector3 Palm) Hand, SlappyProps.Pose In) There(Vector3 wrist, Vector3 fingers, Vector3 palm, float much, float dt, float outward, SlappyProps.Pose inThere) {
             Much = much;
             Span<float> next = stackalloc float[HandPlace.Joints];
-            PropMotion.Put(there, wrist, fingers, palm, 0, next);
+            if(Follows) PropMotion.Solve(wrist, fingers, palm, there, .12f, next, true); else PropMotion.Put(there, wrist, fingers, palm, 0, next);
             // (never over to another way of having the arm there while it's on its way: what that leaves out is put on the hand below)
-            for(var i = 0; i < next.Length; i++) there[i] += Math.Clamp(Math.Clamp(next[i], first[i] - .45f, first[i] + .45f) - there[i], -9 * dt, 9 * dt);
+            var (room, rate) = Follows ? (9f, 3.5f) : (.45f, 9f);
+            for(var i = 0; i < next.Length; i++) there[i] += Math.Clamp(Math.Clamp(next[i], first[i] - room, first[i] + room) - there[i], -rate * dt, rate * dt);
             if(nowhere) much = 1;
             for(var i = 0; i < next.Length; i++) going[i] = from[i] + (there[i] - from[i]) * much;
             HandPlace.Posed at = HandPlace.Pose(going), a = HandPlace.Pose(from), b = HandPlace.Pose(there);

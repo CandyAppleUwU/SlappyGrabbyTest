@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         Use.Finish => ("Drink", FontAwesomeIcon.GlassCheers, "Click: a sip. Hold: keep drinking, Shift for faster."),
         Use.Uncap => ("Take cap off", FontAwesomeIcon.WineBottle, "With your other hand, if that's free. It stays off."),
         Use.Recap => ("Put cap on", FontAwesomeIcon.WineBottle, "Back on it."),
-        Use.Puff => ("Puff", FontAwesomeIcon.Wind, "A drag, then breathed out."),
+        Use.Puff => ("Puff", FontAwesomeIcon.Wind, "Click: one puff. Hold: for as long as you hold."),
         Use.Shake => ("Shake", FontAwesomeIcon.Blender, "With both hands, if the other one's empty."),
         Use.LightUp => ("Light", FontAwesomeIcon.Fire, "In your lips, a lighter under it. Needs your other hand empty, or a lighter in it."),
         Use.ToLips => ("To lips", FontAwesomeIcon.Kiss, "Left between your lips, your hands free."),
@@ -105,6 +105,7 @@ public sealed partial class Plugin {
         Use.TakeOff => ("Take it off", FontAwesomeIcon.HandHolding, "Into a free hand."),
         Use.HandOver => ("Holding it out", FontAwesomeIcon.HandHolding, "Till they take it."),
         Use.LightFor => ("Giving a light", FontAwesomeIcon.Fire, string.Empty),
+        Use.Feed => ("Held to their lips", FontAwesomeIcon.HandHolding, "Till they've had enough, or you have."),
         Use.Catch => ("Lit", FontAwesomeIcon.Fire, string.Empty),
         Use.Present => ("Offer", FontAwesomeIcon.HandHolding, "Held out to someone."),
         Use.Reveal => ("Open", FontAwesomeIcon.BoxOpen, "The lid lifted, then closed again."),
@@ -177,6 +178,7 @@ public sealed partial class Plugin {
     private long rpHeldOn;                                 // (the one drunk or poured from for as long as the mouse is down)
     private void RpDo(RpItem item, Use use, long target = 0, int side = 1, bool fast = false, bool hold = false, float ml = 0) {
         rpSaid = string.Empty;
+        if(use == Use.Puff && rpPuffHold) (hold, rpPuffHold) = (RpMouseDown, false);
         if(rpScene is not { } scene || SelfActor() is not { } me) return;
         // (something a pair holds: up to them)
         if(target != 0 && RpUpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left), ml))) return;
@@ -190,7 +192,7 @@ public sealed partial class Plugin {
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
         if(use == Use.Pour && scene.Props.TryGetValue(target, out var into) && into.Fill <= .001f) {
-            (into.Liquid, into.Strength) = (item.P.Liquid, item.P.Strength);
+            (into.Liquid, into.Strength, into.Wakes) = (item.P.Liquid, item.P.Strength, item.P.Wakes);
             if(rpItems.TryGetValue(target, out var glass)) { into.Fill = .002f; RpLookOf(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { rpSaid = scene.Reason; return; }
@@ -532,7 +534,7 @@ public sealed partial class Plugin {
                         ImGui.PushID(kept.Name);
                         ImGui.ColorButton("##of", new Vector4(kept.Colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(1.2f * em));
                         ImGui.SameLine();
-                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength); }
+                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength, kept.Wakes); }
                         if(ImGui.IsItemHovered()) PluginTip.Show(kept.Name, FormattableString.Invariant($"{kept.Strength * 100:0.#}% alcohol"), ("Use", "LMB"), ("Remove", "RMB"));
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) gone = kept;
                         ImGui.PopID();
@@ -547,7 +549,7 @@ public sealed partial class Plugin {
                     done |= ImGui.Button("Keep");
                     if(done && mixName.Trim().Length > 0) {
                         p.mainConfig.RpMixes.RemoveAll(m => m.Name == mixName.Trim());
-                        if(p.mainConfig.RpMixes.Count < 40) p.mainConfig.RpMixes.Add(new RpKeptMix { Name = mixName.Trim(), Colour = shown, Strength = prop.Strength });
+                        if(p.mainConfig.RpMixes.Count < 40) p.mainConfig.RpMixes.Add(new RpKeptMix { Name = mixName.Trim(), Colour = shown, Strength = prop.Strength, Wakes = prop.Wakes });
                         p.Save();
                         ImGui.CloseCurrentPopup();
                     }
@@ -637,7 +639,7 @@ public sealed partial class Plugin {
             // How it's gone to your head: by what you drink and smoke.
             void Feeling() {
                 if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true)) return;
-                ImGui.TextDisabled(RpTipsy.Feels(p.tipsy.Drunk, p.tipsy.High));
+                ImGui.TextDisabled(p.CaffeineFeels());
                 if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. The more you drink of it, the more sober you are.")) SoberUp();
                 PanelOutline(false);
                 ImGui.SameLine();
@@ -657,7 +659,8 @@ public sealed partial class Plugin {
                 if(PanelSlider("Drunk screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in cutscenes, PvP, and fights outside duties.", wide, ref save)) p.mainConfig.RpScreenDrunk = seen / 100;
                 seen = p.mainConfig.RpScreenHigh * 100;
                 if(PanelSlider("High screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in cutscenes, PvP, and fights outside duties.", wide, ref save)) p.mainConfig.RpScreenHigh = seen / 100;
-                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0);
+                p.CaffeineSettings(wide, em, ref save);
+                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0 && p.mainConfig.RpScreenCaffeine <= 0);
                 save |= UiToggle("Less motion on screen", ref p.mainConfig.RpScreenCalm);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Only the colours and the blur: nothing swims, doubles or trails.");
@@ -673,6 +676,8 @@ public sealed partial class Plugin {
                 Gap();
                 save |= UiToggle("Sway and heavy eyes", ref p.mainConfig.RpTipsyBody);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Pairs see it too.");
+                save |= UiToggle("Caffeine jitters", ref p.mainConfig.RpCaffeineBody);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Shaky hands, a knee that won't keep still. Pairs see it too.");
                 ImGui.BeginDisabled(!p.mainConfig.RpTipsyBody);
                 save |= UiToggle("Drunk walk", ref p.mainConfig.RpTipsyWalk);
                 ImGui.EndDisabled();
@@ -680,8 +685,9 @@ public sealed partial class Plugin {
                 Gap();
                 save |= UiToggle("Pairs can take what I put down", ref p.mainConfig.RpShare);
                 save |= UiToggle("Pairs can light and pour for me", ref p.mainConfig.RpLetIn);
-                save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
                 if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold.");
+                save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
+                save |= p.RpFedChoice();
                 if(save) p.Save();
                 PluginTip.EndPopup();
             }
@@ -714,7 +720,7 @@ public sealed partial class Plugin {
                 SettingsWindow.IconText(draw, (from + high) / 2, FontAwesomeIcon.SyncAlt, held.Auto ? new Vector4(1) : new Vector4(1, 1, 1, over ? .9f : .45f), .72f);
                 if(!over) return false;
                 if(pressed) { if(held.Auto) p.RpAutoSet(held, false); else p.RpAutoStart(held); }
-                PluginTip.Text(held.Auto ? "Auto puff is on. Click to stop it." : "Auto puff: a drag now and then, by itself. One in each hand takes turns.");
+                PluginTip.Text(held.Auto ? "Auto puff is on. Click to stop it." : "Auto puff: by itself, now a few in a row, now none for a while.");
                 return true;
             }
 
@@ -757,6 +763,8 @@ public sealed partial class Plugin {
                         if(sip && !chosen) p.RpDo(held, Use.Sip);
                         var fast = holds && ImGui.GetIO().KeyShift;
                         var loop = use == Use.Puff && Loop(held, chosen);
+                        // (held down: drawn on till it's let go of)
+                        if(use == Use.Puff && !loop && ImGui.IsItemActive() && RpMouseDown && ImGui.GetIO().MouseDownDuration[0] > .25f) p.RpPuffHeld(held, hand);
                         if(chosen && !loop) {
                             if(use == Use.Finish) p.RpDo(held, use, fast: fast, hold: true);
                             else if(use != Use.Pour) hand = p.RpUseIt(held, use, hand);
@@ -794,6 +802,14 @@ public sealed partial class Plugin {
                         if(PanelChoice("Rest it", third, false, FontAwesomeIcon.ChevronCircleDown)) p.RpUseIt(held, Use.RestOn, hand);
                         PanelOutline(false);
                         if(ImGui.IsItemHovered()) PluginTip.Text(RpUse(Use.RestOn).Tip);
+                    }
+                    if(held.Auto) {
+                        Gap();
+                        var often = p.config.RpPuffs * 100;
+                        var done = false;
+                        if(PanelSlider("How often", ref often, 40, 250, 100, "%.0f%%", "Auto puff. Real smokers are at about 50.", width, ref done)) p.config.RpPuffs = often / 100;
+                        if(done) p.Save();
+                        n = 0;
                     }
                     if(prop.Rig.Kind == "purse") Bag(held);
                     if(prop.Rig.Kind == "pistol") Pistol(held);
@@ -894,7 +910,7 @@ public sealed partial class Plugin {
                     if(!prop.Rig.Can) Colours(prop);
                     // (how much, how strong: by what's poured into it)
                     ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
-                    ImGui.TextUnformatted(prop.Fill <= .001f ? "Empty" : prop.Strength < .005f ? FormattableString.Invariant($"{prop.Fill * 100:0}% full, no alcohol") : FormattableString.Invariant($"{prop.Fill * 100:0}% full, {RpStrength.Name(prop.Strength).ToLowerInvariant()}, {prop.Strength * 100:0.#}% alcohol"));
+                    ImGui.TextUnformatted(prop.Fill <= .001f ? "Empty" : prop.Strength < .005f ? FormattableString.Invariant($"{prop.Fill * 100:0}% full, no alcohol") : FormattableString.Invariant($"{prop.Fill * 100:0}% full, {RpStrength.Name(prop.Strength).ToLowerInvariant()}, {prop.Strength * 100:0.#}% alcohol") + (prop.Wakes * prop.Ml < 1 ? string.Empty : FormattableString.Invariant($", {prop.Wakes * prop.Ml:0} mg caffeine")));
                     ImGui.PopStyleColor();
                 }
             }

@@ -286,6 +286,7 @@ public sealed partial class Plugin {
             if(p.Rig.Zones.Length == 4 && item.Dyes.Length > 0) Add('k', item.Dyes);
             RpTossSay(item, Add);
         }
+        if(p.Wakes > 0) Add('Y', N(MathF.Round(p.Wakes * 100) / 100));
         // (a drink's being made in it; lent for one)
         if(p.GoesBack && !p.Placed) Add('s', "1");           // (had up from where it stood, and back there)
         if(p.Making) Add('b', p.Kept ? "2" : "1");
@@ -296,16 +297,20 @@ public sealed partial class Plugin {
         // (light it, pour into it: they may; who it's done with - an ident)
         if(config.RpLetIn) Add('n', "1");
         if(rpScene?.WithWhom(p.Id) is > 0 and var other && IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
+        // (held to their lips: how many sips or puffs so far, how it's held)
+        if(rpScene?.FeedSaid(p.Id) is { } fed) Add('F', string.Create(CultureInfo.InvariantCulture, $"{fed.Goes}:{fed.Pick}"));
         // (what's poured, how much of it if that's settled, and whether slowly)
         if(p.Of.Length > 0) Add('h', p.Of);
         if(p.Of.Length > 0 && p.Gently) Add('l', "1");
         if(rpScene?.PourMl(p.Id) is > 0 and var ml) Add('m', N(MathF.Round(ml)));
+        // (a puff: how long it's drawn on - 0: as long as they hold it - and what the rest comes from)
+        if(rpScene?.DragOf(p.Id) is { Seed: > 0 } drag) Add('R', string.Create(CultureInfo.InvariantCulture, $"{(int)MathF.Round(drag.Pull * 100)}:{drag.Times}:{drag.Seed}"));
         if(rpScene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         RpTumbleSay(item, Add);                              // (fallen: how it lies, how it got there)
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, string With = "", float Lasts = 0, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -318,6 +323,7 @@ public sealed partial class Plugin {
             switch(one[0]) {
                 case 'f' when is_: said = said with { Fill = Math.Clamp(n, 0, 1) }; break;
                 case 'c' when is_: said = said with { Count = (int)Math.Clamp(n, 0, 99) }; break;
+                case 'Y' when is_: said = said with { Wakes = Math.Clamp(n, 0, 4) }; break;
                 case 'x': said = said with { Cut = true }; break;
                 case 'd' when is_: said = said with { Lasts = Math.Clamp(n, .5f, 60) }; break;
                 case 'j': said = said with { Toss = RpTossRead(v) }; break;
@@ -332,8 +338,12 @@ public sealed partial class Plugin {
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
                 case 'l': said = said with { Slowly = true }; break;
                 case 'n': said = said with { Lets = true }; break;
+                case 'F' when v.Split(':') is [{ } goes, { } so] && int.TryParse(goes, NumberStyles.None, CultureInfo.InvariantCulture, out var had) && int.TryParse(so, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var how): said = said with { Fed = Math.Clamp(had, 0, 9999), FedSo = Math.Clamp(how, -1, PropScene.FeedPicks - 1) }; break;
                 case 'u' when v.Length <= 40: said = said with { With = v }; break;
                 case 'm' when is_: said = said with { Ml = Math.Clamp(n, 0, 2000) }; break;
+                case 'R' when v.Split(':') is [{ } pull, { } times, { } seed] && int.TryParse(pull, NumberStyles.None, CultureInfo.InvariantCulture, out var hundredths) && int.TryParse(times, NumberStyles.None, CultureInfo.InvariantCulture, out var again) && int.TryParse(seed, NumberStyles.None, CultureInfo.InvariantCulture, out var from):
+                    said = said with { Drag = new(Math.Clamp(hundredths, 0, 1000) / 100f, Math.Clamp(again, 1, 3), Math.Clamp(from, 1, 10000)) };
+                    break;
                 case 'p' when is_: said = said with { Top = (int)n }; break;
                 case 'q' when v.Length == TumbleWords.Turned: said = said with { Lies = v }; break;
                 case 'v' when v.Length == TumbleWords.Thrown: said = said with { Flies = v }; break;

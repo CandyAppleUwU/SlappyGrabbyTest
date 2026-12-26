@@ -74,8 +74,11 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpScreen = true;                  // (...once a switch for both: read over into them as it loads)
     public int RpTab;                             // (the RP Props window: which tab)
     public Dictionary<string, bool> RpSections = new();   // (...which of its sections are open, by their names)
+    public bool RpCaffeineBody = true;            // (too much caffeine: the body jitters. RpJittery.cs)
+    public float RpScreenCaffeine = 1; public int RpCaffeineLooks = 127;   // (...and your own screen: how much, and which of its looks)
     public bool RpScreenCalm;                     // (...without anything on it moving about)
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
+    public int RpFed;                             // (a sip, a puff out of a pair's hand: 0 you're asked, 1 they may, 2 never. RpFeed.cs)
     public bool RpLetIn = true;                   // (what you smoke, the glass you hold: your pairs may light it, pour into it. RpSharing.cs)
     public float RpBurnsFor = 6, RpTossStays = 6;  // (smokes that burn down: how long, in minutes; how long a tossed one lies there. RpTossing.cs)
     public bool RpTossSpent, RpRealSmokes;         // (...tossed by itself once it\'s burnt down; the ones out of a pack too)
@@ -88,6 +91,7 @@ public sealed class Settings : IPluginConfiguration {
     public float RpLipAt;                         // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right)
     public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
+    public float RpPuffs = 1;                   // (RP props: how often one that's puffed on by itself is: 1 as it is, 2 twice as often)
     public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
     public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
@@ -659,7 +663,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.RpHolds = 1;
         }
         // (no switches for these any more: a hand's own little motion, smoke and all - always, as they come)
-        (config.RpLife, config.RpSmoke) = (1, true);
+        (config.RpLife, config.RpSmoke, config.RpPuffs) = (1, true, 1);
         // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
         if(config.RpHolds < 2) {
             config.RpPoses = null;
@@ -1180,6 +1184,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(TuningAllowed()) tuningWindow.Toggle(); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
+                else if(arg.Equals("caffeine", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("caffeine ", StringComparison.OrdinalIgnoreCase)) CaffeineCommand(arg[8..].Trim());
                 else if(arg.Equals("prop dev", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("prop dev ", StringComparison.OrdinalIgnoreCase)) LooseCommand(arg[8..].Trim());
                 else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
                 else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
@@ -1731,7 +1736,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(() => { RemoteStop(null); toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); remoteToyOnce.Clear(); remoteHold = null; });
         Try(LetGoAllHeld);
         Try(() => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } });
-        Try(() => { tipsy.Sober(); tipsies.Clear(); });
+        Try(() => { tipsy.Sober(); caffeine.Clear(); tipsies.Clear(); });
         Try(partners.Clear);
         Try(gposeHands.Clear);
         // (the listener stays on - it's never started again on login; what it learned about this character goes)

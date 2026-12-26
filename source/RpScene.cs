@@ -9,8 +9,8 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle }
-public enum Access { PourInto, Receive, PickUp, Interview, Light }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed }
+public enum Access { PourInto, Receive, PickUp, Interview, Light, Feed }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
     public Vector3 Axis(Vector3 axis)=>Vector3.Transform(axis,Turn);
@@ -28,7 +28,7 @@ public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pu
     Vector3 Look=default,float Looks=0,float Round=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much. Round: the lips round something so thick, half of it, metres)
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
-public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None,bool Sure=false);     // (Sure: a pair's, who got there whatever it looks like from here. Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
+public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None,bool Sure=false,DragSaid Drag=default);     // (Sure: a pair's, who got there whatever it looks like from here. Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
 
 public sealed partial class Prop
 {
@@ -41,7 +41,7 @@ public sealed partial class Prop
         Count=rig.Kind=="matchbox"?26:rig.Holds;Uncapped=rig.Can&&rig.Tab.Length==0;
         Capacity=rig.Kind is "drink" or "shaker"?EffectCues.CapacityMl(rig):0;
         if(Capacity>0) Liquid=Linear(rig.Kind=="shaker"?"ed9152":rig.Looks);
-        Strength=RpStrength.Of(type,rig.Strength);IceOn=rig.Ice.Length>0;
+        Strength=RpStrength.Of(type,rig.Strength);Wakes=RpWakes.In(type);IceOn=rig.Ice.Length>0;
         Tops=GlassTops.Usual(rig);Dress=DrinkDress.Usual;
         if(RpRecipes.Starts.TryGetValue(type,out var own)&&Capacity>0){Mix=RpMix.Full(RpRecipes.Things[own].Drink,Capacity);Liquid=Mixed=RpRecipes.Middle(Mix);if(fill>0)Mix.Be(Capacity*fill);else Mix=new();if(fill>0)Heated(RpRecipes.Heat(own));}
     }
@@ -69,6 +69,7 @@ public sealed partial class Prop
     public Vector3 Liquid {get;internal set;}
     internal Vector3 Mixed;                                     // (...and the colour that came to)
     internal RpMix Mix;                                         // (what's been poured together in it, while it's that)
+    public float Wakes {get;internal set;}                      // milligrams of caffeine in a millilitre of it (RpCaffeine.cs)
     public float Strength {get;internal set;}                   // how much of it is alcohol, 0 to 1
     public float Heat {get;internal set;}                       // how hot it is: 1 just made, cooler by and by, 0 cold (RpSteam.cs)
     internal void Heated(float heat){Heat=heat;if(Dress.Hot!=Heat>.35f)Dress=Dress with {Hot=Heat>.35f};}
@@ -150,6 +151,7 @@ public sealed partial class Prop
     internal bool CapHeld;
     internal (double At,float Open,float Action,float CapUp,float CapTurn,bool Held) Broke=(-1e9,0,0,0,0,false);   // (how it was open as something it was at ended: over to how it is from there)
     public float Action {get;internal set;}
+    public float Took {get;internal set;}=1;                    // the last drag on it: how much of a usual one that was
     public bool ByHand {get;internal set;}                      // its arm's taken to the lips and back by the host (RpCarry.cs): here only when
     public bool AtLips {get;internal set;}                      // ...on its way there, or there
     public bool Lipped {get;internal set;}                      // doing something at the lips
@@ -415,7 +417,7 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Capacity<=0||p.Type!=r.Glass)return false;
         var m=RpRecipes.Make(r,p.Rig,p.Capacity);
-        (p.Mix,p.Fill,p.Strength,p.Tops,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Tops&~(Top.Ice|Top.Fluff),m.Dress,r.Id);
+        (p.Mix,p.Fill,p.Strength,p.Tops,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Tops&~(Top.Ice|Top.Fluff),m.Dress,r.Id);p.Wakes=RpWakes.Made(r.Parts);
         p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.IceOn=(m.Tops&(Top.Ice|Top.Fluff))!=0;p.Heated(r.Hot?1:0);
         return true;
     }
@@ -424,7 +426,7 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Type!=r.Glass)return false;
         var m=RpRecipes.Make(r,p.Rig,p.Capacity);
-        (p.Mix,p.Fill,p.Strength,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Dress,r.Id);p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.Heated(r.Hot?1:0);
+        (p.Mix,p.Fill,p.Strength,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Dress,r.Id);p.Wakes=RpWakes.Made(r.Parts);p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.Heated(r.Hot?1:0);
         return true;
     }
     public bool SetTop(long actor,long id,Top top,bool on)
@@ -440,21 +442,22 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Can&&p.Rig.Solid==0||!RpRecipes.Things.TryGetValue(thing,out _))return false;
         ml=MathF.Min(ml,p.Capacity-p.Ml);if(ml<.5f)return Reject("It's full");
-        if(p.Ml<.3f){p.Mix=new();p.Strength=0;p.Dress=DrinkDress.Usual with {Straw=p.Dress.Straw};p.Mixed=p.Liquid;}
+        if(p.Ml<.3f){p.Mix=new();p.Strength=p.Wakes=0;p.Dress=DrinkDress.Usual with {Straw=p.Dress.Straw};p.Mixed=p.Liquid;}
         p.Heated(p.Ml,ml,RpRecipes.Heat(thing));
+        p.Wakes=RpStrength.Mixed(p.Ml,p.Wakes,ml,RpWakes.Of(thing));
         var mix=p.Inside;p.Strength=RpRecipes.Add(mix,p.Strength,thing,ml,slowly);p.Fill=Math.Clamp(p.Fill+ml/p.Capacity,0,1);p.Liquid=p.Mixed=RpRecipes.Middle(mix);p.Recipe="";return true;
     }
     /// <summary>A bottle of that, to be poured from. gently: down the side, so it stays in a layer.</summary>
     internal void Holds(long id,string thing,bool gently)
     {
         if(!items.TryGetValue(id,out var p)||p.Capacity<=0||!RpRecipes.Things.TryGetValue(thing,out var of))return;
-        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;p.Of=thing;p.Heated(RpRecipes.Heat(thing));
+        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Wakes=RpWakes.Of(thing);p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;p.Of=thing;p.Heated(RpRecipes.Heat(thing));
     }
     /// <summary>Stirred till it's all one.</summary>
     public bool StirIt(long actor,long id){if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Fill<=0)return false;p.Inside.Stir(4);p.Dress=p.Dress with {Art=Art.None};p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);return true;}
     // Another drink in it: that colour (as light goes), and nothing of what was mixed before.
     public void SetColour(long id,Vector3 linear){if(items.TryGetValue(id,out var p)&&!p.Busy&&p.Capacity>0&&Finite(linear)){p.Liquid=Vector3.Clamp(linear,default,Vector3.One);p.Mix=null;p.Recipe="";}}
-    public void SetStrength(long id,float strength){if(items.TryGetValue(id,out var p)&&float.IsFinite(strength))p.Strength=Math.Clamp(strength,0,1);}
+    public void SetStrength(long id,float strength,float wakes=0){if(items.TryGetValue(id,out var p)&&float.IsFinite(strength+wakes))(p.Strength,p.Wakes)=(Math.Clamp(strength,0,1),Math.Clamp(wakes,0,4));}
     // Local bar setup command. Use it to stock a shaker or replenish a bottle outside an action.
     public bool Stock(long actor,long id,float ml,Vector3 linearRgb)
     {

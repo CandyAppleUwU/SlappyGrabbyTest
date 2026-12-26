@@ -181,6 +181,7 @@ public sealed partial class Plugin {
                         if(saidDrink.Length > 0 && item.SaidDrink != saidDrink) { item.SaidDrink = saidDrink; RpRecipes.Hear(scene, p, saidDrink, said.Fill, said.Liquid); }
                         if(p.Recipe.Length == 0 && Vector3.DistanceSquared(p.Liquid, said.Liquid) > 1e-5f) p.Liquid = said.Liquid;
                         if(said.Strength >= 0) p.Strength = said.Strength;
+                        p.Wakes = tells.Wakes;
                     }
                     if(p.Rig.Kind == "book" && said.Doing < 0 && !p.Busy && scene.Doing(p.Id) == null) p.Fill = said.Fill;
                     if(said.Doing < 0) RpHearMore(item, more, tells);
@@ -230,21 +231,23 @@ public sealed partial class Plugin {
                             RpLookOf(glass);
                         }
                     // (into somebody else's, yours: the colour of what comes out of it)
-                    if((Use)said.Doing == Use.Pour && rpItems.TryGetValue(target, out var guest) && guest.From != remote.Uid && guest.P.Side != null && guest.P.Fill <= .001f) { (guest.P.Liquid, guest.P.Strength, guest.P.Fill) = (p.Liquid, p.Strength, .002f); RpLookOf(guest); }
+                    if((Use)said.Doing == Use.Pour && rpItems.TryGetValue(target, out var guest) && guest.From != remote.Uid && guest.P.Side != null && guest.P.Fill <= .001f) { (guest.P.Wakes, guest.P.Liquid, guest.P.Strength, guest.P.Fill) = (p.Wakes, p.Liquid, p.Strength, .002f); RpLookOf(guest); }
                     var act = (Use)said.Doing == Use.Sip && said.Pace > 0 ? Use.Finish : (Use)said.Doing;
                     var began = true;
                     if(act == Use.RestOn) began = scene.RestIn(p.Owner, p.Id, target);
                     else if(act == Use.Toss) began = RpTossBegins(scene, p, tells.Toss);
-                    else if(Enum.IsDefined(act) && act != Use.Interview) began = scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(act == Use.Dress && said.Side < 0 ? said.Pace == 2 ? 0 : 1 : said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held || act == Use.Dress, Top: (Top)tells.Top, Ml: act == Use.Pour ? tells.Ml : 0, Interviewee: RpWhoIs(tells.With, act), Sure: true));
+                    else if(Enum.IsDefined(act) && act != Use.Interview) began = scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(act == Use.Dress && said.Side < 0 ? said.Pace == 2 ? 0 : 1 : said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held || act == Use.Dress, Top: (Top)tells.Top, Ml: act == Use.Pour ? tells.Ml : 0, Interviewee: RpWhoIs(tells.With, act), Sure: true, Drag: tells.Drag));
                     // (not just now - what it's done with isn't here yet, say: tried again a moment, not left out)
                     if(!began) { if(item.TriesFrom == 0) item.TriesFrom = now; if(now - item.TriesFrom < 1) continue; }
                     (item.TriesFrom, item.Said) = (0, said.Said);
                     if(said.Pace > 0 && !said.Held) scene.Release(p.Id);
-                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.HandOver }
+                    if(act == Use.Feed) RpFedHears(scene, p.Id, tells, said.Held);
+                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.HandOver or Use.Feed }
                     // (a lighter they're lighting one with now: left burning for that)
                     && !remote.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == said.Number)) scene.Stop(p.Owner, p.Id);
+                else if(said.Doing == (int)Use.Feed) RpFedHears(scene, p.Id, tells, said.Held);
                 // (over there well before it is here: they stopped it)
-                else if(said.Pace > 0 && !said.Held && said.Doing >= 0) scene.Release(p.Id);
+                else if(said.Pace > 0 && !said.Held && said.Doing >= 0) { if(said.Doing == (int)Use.Puff) scene.LetGoAs(p.Id, tells.Drag.Pull); scene.Release(p.Id); }
                 else if(said.Doing < 0 && scene.Doing(p.Id) != null) {
                     if(item.DoneFrom == 0) item.DoneFrom = now;
                     else if(now - item.DoneFrom > .7) { item.DoneFrom = 0; scene.Stop(p.Owner, p.Id); }

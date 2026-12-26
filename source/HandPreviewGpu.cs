@@ -159,6 +159,7 @@ public sealed partial class Plugin {
             });
             return mood != null && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new MoodFrame {
                 Drunk = mood.Drunk, High = mood.High, Time = mood.Time, Focus = mood.Focus, Near = mood.Near, ViewProjection = matrix, Eyelids = mood.Shut, Calm = mood.Calm, Blur = mood.Blur, Dark = mood.Dark,
+                Sharp = mood.Wired.Sharp, Eyes = mood.Wired.Eyes, Dart = mood.Wired.Dart, Smear = mood.Wired.Smear, Ring = mood.Wired.Ring, Thump = mood.Wired.Thump, Rays = mood.Wired.Rays, Scrawl = mood.Wired.Scrawl, Twitch = mood.Wired.Twitch, Quake = mood.Wired.Shiver,
             }) || drew;
         }
 

@@ -127,7 +127,7 @@ public sealed partial class PropScene
         bool any=false;
         foreach(var j in jobs.ToArray())
         {
-            if(j.P.Id==id&&j.R.Action==Use.HandOver){if(double.IsNaN(j.Shares.Leaves))j.Shares.Leaves=clock;any=true;}
+            if(j.P.Id==id&&j.R.Action is Use.HandOver or Use.Feed){if(j.Feeds!=null)(j.Feeds.On,j.Feeds.Refused)=(false,true);if(double.IsNaN(j.Shares.Leaves))j.Shares.Leaves=clock;any=true;}
             else if(j.T?.Id==id&&j.P.Owner!=j.T.Owner&&j.R.Action is Use.Pour or Use.LightFor){Stop(j.P.Owner,j.P.Id);any=true;}
         }
         return any;
@@ -136,6 +136,9 @@ public sealed partial class PropScene
     bool StopShared(Job j)
     {
         if(j.Shares==null)return false;
+        // (a mouthful they're at: that's still had)
+        if(j.Feeds is {On:true} f){(f.Enough,j.Held)=(true,false);return true;}
+        if(j.Feeds!=null)j.Feeds.Refused=true;             // (called off, not left without an answer)
         if(double.IsNaN(j.Shares.Leaves))j.Shares.Leaves=clock;
         if(j.R.Action==Use.LightFor)j.Shares.Took=true;    // (called off, not missed)
         return true;

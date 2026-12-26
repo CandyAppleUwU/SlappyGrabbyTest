@@ -100,13 +100,12 @@ public sealed partial class Plugin {
     }
 
     private const double RpLiesFor = 15;                    // (seconds)
-    /// <summary>One that was thrown and nobody's touched since, for so long: it goes. Drunk from, moved, knocked about - from the start again. (Darts: as long as there's one after another)</summary>
+    /// <summary>One that was thrown and nobody's touched since, for so long: it goes. Drunk from, moved, knocked about - from the start again.</summary>
     private bool RpLeftLying(RpItem item) {
         var now = RpClock; var id = item.P.Id;
         if(item.P.Busy || rpLifted == id || rpSliding == id || item.Touched != item.LainFor || rpRun.Things.TryGetValue(id, out var t) && t.Moving) (item.Lain, item.LainFor) = (now, item.Touched);
-        var since = item.Lain;
-        if(item.P.Rig.Kind == "dart") foreach(var other in rpItems.Values) if(other.From.Length == 0 && other.Thrown && other.P.Rig.Kind == "dart") since = Math.Max(since, other.Lain);
-        return now - since > RpLiesFor;
+        // (in a board: not that long)
+        return item.InBoard > 0 && rpLifted != id ? now - item.InBoard > RpInBoard : now - item.Lain > RpLiesFor;
     }
 
     /// <summary>(Drawing) the one the mouse is on.</summary>

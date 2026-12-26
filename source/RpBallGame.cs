@@ -137,7 +137,7 @@ public sealed partial class Plugin {
         var p = item.P; var goal = s.Goal; if(goal.What == RpAt.Someone && ObjectAlive(goal.Who)) to = RpChestOf(goal.Who);
         var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsy.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
-        (item.PassTo, item.Row, item.Waits) = (goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty, goal.What == RpAt.Hoop ? goal.Item : 0, 0);
+        (item.PassTo, item.Row, item.Waits) = (goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty, goal.What == RpAt.Hoop ? goal.Item : 0, 0); item.ForBoard = goal.What == RpAt.Board ? goal.Item : 0;
         if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
         return RpPlaySpeed(p, goal, from, to, s.Arc);
     }
@@ -246,25 +246,39 @@ public sealed partial class Plugin {
 
     // ---- darts: three of them, one after the other
     /// <summary>One's come down somewhere: in a board, what it's worth - and what all of theirs in it are.</summary>
+    // (three darts are a round, whoever throws them: added up as they come in, they don't stay in the board that long. A miss counts for nothing, but it counts)
+    private readonly Dictionary<long, (List<int> Points, double At)> rpRounds = new(); private int rpDartsThrown; private double rpDartAt;
+    private const double RpInBoard = 10;                    // (seconds one stays in the board)
+    private void RpRound(RpItem dart, Vector3 top, int points) {
+        var who = dart.P.Owner; if(!rpRounds.TryGetValue(who, out var round) || RpClock - round.At > 60 || RpClock < round.At) round = (new List<int>(), RpClock);
+        round.Points.Add(points); rpRounds[who] = (round.Points, RpClock);
+        if(round.Points.Count < 3) return;
+        RpShoutAt(top + Vector3.UnitY * .22f, $"Total {round.Points.Sum()}", true); rpRounds.Remove(who);
+    }
     private void RpDartIn(RpItem dart) {
         foreach(var board in rpItems.Values) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
-            var (points, says) = BallShapes.Worth(at.X, at.Y); var all = rpItems.Values.Where(i => i.P.Rig.Kind == "dart" && i.P.Placed && !i.Going && i.P.Owner == dart.P.Owner).Select(i => RpDartOn(i, board)).Where(v => v != null).Select(v => BallShapes.Worth(v!.Value.X, v.Value.Y).Points).ToArray();
+            var (points, says) = BallShapes.Worth(at.X, at.Y); dart.InBoard = RpClock;
             var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size);
-            RpShoutAt(top, says, points >= 40); if(all.Length >= 3) RpShoutAt(top + Vector3.UnitY * .22f, $"Total {all.Sum()}", true);
+            RpShoutAt(top, says, points >= 40); RpRound(dart, top, points);
             return;
         }
+        // (beside it: a miss, if there's a board it was meant for)
+        foreach(var board in rpItems.Values) if(board.P.Rig.Kind == "dartboard" && board.P.Placed && (dart.ForBoard == board.P.Id || Vector3.Distance(board.P.Grip.At with { Y = 0 }, dart.P.Grip.At with { Y = 0 }) < 3)) { var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size); RpShoutAt(top, "Missed"); RpRound(dart, top, 0); return; }
     }
     private Vector2? RpDartOn(RpItem dart, RpItem board) => RpShape(dart.P) is { } s ? BallShapes.OnBoard(RpMiddle(dart.P, s, dart.P.Grip), dart.P.Grip.Turn, s.Tip, board.P.Grip.At, board.P.Grip.Turn, board.P.Size) : null;
     private int RpDartsOf(nint me) => rpItems.Values.Count(i => i.P.Rig.Kind == "dart" && !i.Going && i.From.Length == 0 && i.P.Owner == me && i.P.Placed);
     private void RpDartNext(int side, string dyes) {
         if(SelfActor() is not { } me) return;
-        if(RpDartsOf(me.Address) >= 3) { rpAimsAt_ = 0; rpSaid = "Click the board to take them out."; return; }
+        if(RpClock - rpDartAt > 60) rpDartsThrown = 0;
+        rpDartAt = RpClock;
+        if(++rpDartsThrown >= 3) { (rpDartsThrown, rpAimsAt_, rpSaid) = (0, 0, "That was three. Click the board for the next ones."); return; }
         if(RpHas(me.Address, side) != null || !RpFreeHand(me.Address, side) || RpEquip(me.Address, side, "rp_dart", 1, out rpSaid) is not { } one) { rpAimsAt_ = 0; return; }
         if(dyes.Length > 0) one.Dyes = dyes;
         if(rpAimsAt_ != 0) (rpAimsAt_, rpAimsSince) = (one.P.Id, RpClock);   // (still aiming: with that one)
     }
     private void RpDartsOut(nint me, int hand) {
+        rpDartsThrown = 0; rpRounds.Remove(me);
         foreach(var one in rpItems.Values.Where(i => i.P.Rig.Kind == "dart" && i.From.Length == 0 && i.P.Owner == me && i.P.Placed).ToArray()) RpRemove(one.P.Id);
         if(hand >= 0 && RpHas(me, 0)?.P.Rig.Kind != "dart" && RpHas(me, 1)?.P.Rig.Kind != "dart") RpEquip(me, hand, "rp_dart", 1, out rpSaid);
     }

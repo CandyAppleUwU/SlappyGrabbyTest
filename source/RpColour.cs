@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // made instead once it's still (RpLookOf).
 public sealed partial class Plugin {
     /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
-    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength; }
+    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
 
     internal static readonly (string Name, Vector3 Colour)[] RpColours = {
         ("Water", new(.83f, .90f, .93f)), ("Whisky", new(.64f, .38f, .06f)), ("Beer", new(.91f, .66f, .13f)), ("Champagne", new(.93f, .82f, .50f)), ("Red wine", new(.29f, .04f, .09f)), ("Cola", new(.17f, .06f, .03f)),
