@@ -50,8 +50,23 @@ public sealed partial class Plugin {
     /// <summary>What's to be seen of a pair's, that they let you do something to.</summary>
     private bool RpLetsMe(RpItem item) => item.From.Length > 0 && item.Key.Length > 0 && item.LetsIn && !item.Going && RpCanWith((nint)item.P.Owner);
 
-    /// <summary>What you can do for one of them with what you hold: light theirs, fill their glass - else, hand it over.</summary>
-    private List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3) {
+    /// <summary>The pair you've targeted, to give something to. Off: why it can't be now. Null: nobody's targeted that has the plugin.</summary>
+    private (nint Who, string Name, string Off)? RpGiveTo() {
+        var on = Targets?.Target?.Address ?? 0;
+        if(on == 0) return null;
+        if(PairOfCopy(on) is var real and not 0) on = real;
+        foreach(var remote in remotes.Values) {
+            if(remote.Owner != on || on == 0) continue;
+            var near = SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(on, out var there, out _, out _) && ((there - here) with { Y = 0 }).Length() <= RpNearThem && MathF.Abs(there.Y - here.Y) <= 1.6f;
+            return (on, RpFirstName(on), !RpCanWith(on) ? "They can't take it now." : near ? string.Empty : "Step closer to them.");
+        }
+        return null;
+    }
+    /// <summary>Something of yours that can be handed over, held and not at anything.</summary>
+    private static bool RpGives(RpItem held) => held.From.Length == 0 && held.P is { Placed: false, Busy: false, Side: not null } && PropScene.Hands(held.P);
+
+    /// <summary>What you can do for one of them with what you hold: light theirs, fill their glass; hand it over, if they're who you've targeted.</summary>
+    private List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3, bool gives = true) {
         var all = new List<(string, string, FontAwesomeIcon, Action?, Action?)>();
         if(held.P.Placed || held.P.Busy && rpScene?.Burning(held.P.Id) != true || held.From.Length > 0) return all;
         foreach(var friend in RpFriends()) {
@@ -62,7 +77,7 @@ public sealed partial class Plugin {
                 all.Add(($"Light {name}'s", $"{RpName(smoke.P.Type)}, with this flame.", FontAwesomeIcon.Fire, () => RpDo(held, Use.LightFor, smoke.P.Id), null));
             else if(RpPours(held.P) && RpTheirs(who, RpFillable) is { } glass)
                 all.Add(($"Pour for {name}", "Into the glass they hold. As long as you hold the mouse down.", FontAwesomeIcon.FillDrip, null, () => RpDo(held, Use.Pour, glass.P.Id, fast: ImGui.GetIO().KeyShift, hold: true)));
-            if(all.Count < most && !held.P.Busy && held.P.Side != null && PropScene.Hands(held.P))
+            if(all.Count < most && gives && RpGives(held) && RpGiveTo()?.Who == who)
                 all.Add(($"Give to {name}", "Held out to them till they take it.", FontAwesomeIcon.HandHolding, () => RpHandOver(held, who), null));
         }
         return all;
@@ -297,7 +312,7 @@ public sealed partial class Plugin {
         }
     }
 
-    // ---- taken hold of with the mouse, what's in your hand: brought where you like, let go of over somebody it's theirs
+    // ---- a lighter, a match in your hand, taken hold of with the mouse: held to whatever's to burn
     private (long Id, int Side, Vector3 Move, bool Goes)? rpDragged;
     private Vector2 rpDragFrom;
     private long rpDragPressed;
@@ -310,7 +325,6 @@ public sealed partial class Plugin {
         if(!rpItems.TryGetValue(drag.Id, out var item) || SelfActor() is not { } me || item.P.Owner != me.Address || item.P.Side is not { } hand || RpSide(hand) != drag.Side ||
            !rpArms.TryGetValue((me.Address, drag.Side), out var arm)) { rpDragged = null; return; }
         if(drag.Goes || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            if(!drag.Goes && RpDragOver() is { } them) RpHandOver(item, them);
             // (back to where it's held, softly)
             var left = drag.Move * MathF.Exp(-dt * 7);
             rpDragged = left.Length() < .004f ? null : drag with { Move = left, Goes = true };
@@ -348,16 +362,6 @@ public sealed partial class Plugin {
         return best;
     }
 
-    /// <summary>Whom it's over: their hands, their chest.</summary>
-    private nint? RpDragOver() {
-        var mouse = ImGui.GetIO().MousePos;
-        foreach(var friend in RpFriends()) {
-            if(!RpTrack(friend.Owner) || rpScene?.BodyOf(friend.Owner) is not { } body) continue;
-            foreach(var spot in body) if(GameGui.WorldToScreen(spot, out var on) && Vector2.Distance(on, mouse) < 70 * UiScale) return friend.Owner;
-        }
-        return null;
-    }
-
     // ---- what the mouse is on: something of theirs, something in your own hand
     /// <summary>(Drawing) True: it's on one, or has one.</summary>
     private bool RpTheirsHover() {
@@ -372,7 +376,7 @@ public sealed partial class Plugin {
         var all = new List<RpItem>();
         foreach(var item in rpItems.Values) {
             if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > RpNearThem + 1) continue;
-            if(item.From.Length == 0 ? item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id) : RpTheirsDoes(item, me.Address) != null) all.Add(item);
+            if(item.From.Length == 0 ? RpHoldsTo(item) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) : RpTheirsDoes(item, me.Address) != null) all.Add(item);
         }
         if(all.Count == 0) { rpDragPressed = 0; return false; }
         var boxes = all.Select(i => new RpPlacedPick.Box(i.DrawnAt - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.DrawnTurn), i.DrawnTurn,
@@ -382,12 +386,12 @@ public sealed partial class Plugin {
         var here = on >= 0 ? all[on] : null;
         signGizmoBusy = true;
         ImGui.SetNextFrameWantCaptureMouse(true);
-        // (your own: taken hold of, and off with it)
+        // (your own flame: taken hold of, and off with it)
         if(rpDragPressed != 0 || here is { From.Length: 0 }) {
             if(rpDragPressed == 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (rpDragPressed, rpDragFrom) = (here!.P.Id, io.MousePos);
             if(rpDragPressed != 0 && ImGui.IsMouseDown(ImGuiMouseButton.Left) && Vector2.Distance(io.MousePos, rpDragFrom) > 6 * UiScale && rpItems.TryGetValue(rpDragPressed, out var own) && own.P.Side is { } with) { rpDragged = (rpDragPressed, RpSide(with), Vector3.Zero, false); rpDragPressed = 0; return true; }
             if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) rpDragPressed = 0;
-            if(here != null) PluginTip.Show(RpName(here.P.Type), null, (here.P.Rig.Kind is "lighter" or "match" ? "Hold it to something, or give it" : "Give it to somebody", "LMB + drag"));
+            if(here != null) PluginTip.Show(RpName(here.P.Type), null, ("Hold it to something", "LMB + drag"));
             return true;
         }
         if(here == null || RpTheirsDoes(here, me.Address) is not { } does) return true;
@@ -397,6 +401,9 @@ public sealed partial class Plugin {
         else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) does.No?.Invoke();
         return true;
     }
+
+    /// <summary>One the mouse takes hold of where it is: a flame - and never while the window's open, that's when a hand's moved about.</summary>
+    private bool RpHoldsTo(RpItem item) => item.P.Rig.Kind is "lighter" or "match" && rpWindow is not { IsOpen: true };
 
     private readonly record struct RpTheirsAct(string Title, string Off, (string, string)[] Keys, Action Tap, Action? Other = null, Action? No = null);
 
@@ -464,7 +471,7 @@ public sealed partial class Plugin {
     private (BubbleButton Button, PropBubble Of)? BubbleWithThem() {
         foreach(var b in bubbles) {
             if(b.Gone >= 0 || b.Item.P.Placed || b.Item.P.Side == null) continue;
-            var all = RpForThem(b.Item, 1);
+            var all = RpForThem(b.Item, 1, false);
             if(all.Count == 0) continue;
             var (name, _, icon, tap, hold) = all[0];
             return (new(name, icon, icon == FontAwesomeIcon.Fire ? "heart_base" : icon == FontAwesomeIcon.FillDrip ? "clean_base" : "cum_base", Tap: tap, Hold: hold, With: true), b);

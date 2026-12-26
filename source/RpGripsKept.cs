@@ -76,6 +76,8 @@ public sealed partial class Plugin {
             var all = Has(RpHowOf(p)) & Has(round) & Has(RpNearNeck(p, round, arm.Length * scale).How);
             // (by its top: there too, once it's in the hand)
             if(all && arm.Weight >= 1 && p.Rig.Kind == "drink" && p.AsGripped == null && TopHold.Of(p.Type, p.Rig) != null) for(var pose = 1; pose < 3; pose++) if(pose != p.Grasp) Has(RpTopHow(p) with { Pose = pose });
+            // (still in its six: by its neck first)
+            if(p.Pack != null && RpNeckHow(p) is { } neck) all &= Has(neck);
             return all;
         }
         var plain = RpHowOf(p.Type, p.Rig);

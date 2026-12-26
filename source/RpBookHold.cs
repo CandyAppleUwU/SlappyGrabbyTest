@@ -101,6 +101,6 @@ public sealed partial class Plugin {
     };
     /// <summary>A book's words, the bubbles'. Null: nothing of theirs.</summary>
     internal static (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? RpShelfWords(string type) => type switch {
-        "rp_novel" => (RpBookPoses, RpBookTips, RpBookDyes, RpNovelSets), "rp_tome" => (RpBookPoses, RpBookTips, RpBookDyes, RpTomeSets), "rp_letters" => (RpBookPoses, RpBookTips, RpBookDyes, RpLettersSets), "rp_bubbles" => (RpSoapPoses, RpSoapTips, RpSoapDyes, RpSoapSets), _ => null,
+        "rp_bubbles" => (RpSoapPoses, RpSoapTips, RpSoapDyes, RpSoapSets), _ => null,
     };
 }

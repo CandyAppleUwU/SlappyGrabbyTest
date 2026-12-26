@@ -31,13 +31,34 @@ public sealed partial class Plugin {
     internal static Vector3 RpThrowSpeed(Vector3 from, Vector3 to, float arc) { var v = RpThrowBy(to - from, RpThrowTime(from, to, arc)); var fast = v.Length(); return fast > ThrowFast * 1.02f ? v * (ThrowFast / fast) : v; }
     internal static Vector3 RpThrownAt(Vector3 from, Vector3 v, float t) { var slow = (1 - MathF.Exp(-AirDrag * t)) / AirDrag; return from + new Vector3(v.X * slow, (v.Y + 9.81f / AirDrag) * slow - 9.81f * t / AirDrag, v.Z * slow); }
 
+    // (a six held, the other hand free: a bottle out of it's what's thrown, and the next one's had right after. Of: the six; One: that's on its way out of it)
+    private (long Of, long One) rpSix;
+    /// <summary>One out of that six, to be thrown. False: none to be had, or no hand for it.</summary>
+    private bool RpSixNext(RpItem six) {
+        if(six.P is not { Rig.Kind: "crate", Count: > 0, Side: { } with } || SelfActor() is not { } me || !RpFreeHand(me.Address, 1 - RpSide(with))) return false;
+        rpSix = RpTakeFrom(six, 1 - RpSide(with)) && rpWithNext is { } next ? (six.P.Id, next.One) : default;
+        return true;
+    }
+    /// <summary>It's out, and in the hand: aimed with.</summary>
+    private void RpSixOn() {
+        if(rpSix.One == 0) { if(rpAimsAt_ == 0 && rpSwings.Count == 0) rpSix = default; return; }
+        if(!rpItems.TryGetValue(rpSix.One, out var one) || one.Going) { rpSix = default; return; }
+        if(rpWithNext?.One == rpSix.One || one.P.Busy || one.P.Pack != null || one.P.Side == null) return;
+        rpSix.One = 0;
+        RpAimThrow(one);
+    }
+    /// <summary>Never mind: the right button - not on the bubble, that has it for itself - or Esc.</summary>
+    private bool RpAimOff() => ImGui.IsMouseClicked(ImGuiMouseButton.Right) && !bubbleInput || ImGui.IsKeyPressed(ImGuiKey.Escape);
+
     private bool RpAiming => rpAimsAt_ != 0;
     /// <summary>The same with nothing holding it back in the air: a ball, a dart.</summary>
     private static Vector3 RpFreeThrow(Vector3 from, Vector3 to, float arc, float slower = 1) { var d = to - from; var t = RpThrowTime(from, to, arc) * slower; var v = d / t + Vector3.UnitY * (4.905f * t); var fast = v.Length(); return fast > ThrowFast * 1.02f ? v * (ThrowFast / fast) : v; }
     private static Vector3 RpFreeAt(Vector3 from, Vector3 v, float t) => from + v * t - Vector3.UnitY * (4.905f * t * t);
     /// <summary>(Its button) aim it - or never mind.</summary>
     private void RpAimThrow(RpItem held) {
-        if(rpAimsAt_ == held.P.Id) { rpAimsAt_ = 0; return; }
+        if(rpAimsAt_ == held.P.Id || rpSix.Of == held.P.Id && (rpSix.One != 0 || rpAimsAt_ != 0) || rpSix.One == held.P.Id && rpSix.One != 0) { rpAimsAt_ = 0; rpSix = default; return; }
+        if(held.P.Busy && !PropScene.Plays(held.P)) { rpSaid = "Finish this first."; return; }
+        if(RpSixNext(held)) { rpAimsAt_ = 0; return; }
         if(!RpTumbles(held.P) || held.P.Side == null || held.P.Mouth) { rpSaid = "Not that one."; return; }
         (rpAimsAt_, rpAimsSince, rpSaid) = (held.P.Id, RpClock, string.Empty);
         // (bounced, tossed up till now: caught first. On a finger: into the hand first)
@@ -55,10 +76,11 @@ public sealed partial class Plugin {
 
     /// <summary>(Drawing) aiming: where it comes down. A click: off it goes. False: not aiming.</summary>
     private bool RpThrowAims() {
+        if(rpSix.One != 0) { if(RpAimOff()) rpSix = default; return true; }
         if(rpAimsAt_ == 0) return false;
-        if(rpItems.TryGetValue(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape)) rpAimsAt_ = 0; return true; }
+        if(rpItems.TryGetValue(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(RpAimOff()) rpAimsAt_ = 0; return true; }
         if(rpScene is not { } scene || SelfActor() is not { } me || !rpItems.TryGetValue(rpAimsAt_, out var item) || item.Going || item.P is not { Side: { } hand, Busy: false, Mouth: false } p || !RpTumbles(p) || RpShape(p) is not { } shape
-           || OutNow || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
+           || OutNow || RpAimOff() || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
         rpBreakSoon = p.Id;                                      // (its pieces fetched, in case)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);
@@ -145,6 +167,7 @@ public sealed partial class Plugin {
 
     /// <summary>Arms going back to throw, and throwing: yours, and pairs' as they've said.</summary>
     private void RpWinds(PropScene scene, float dt) {
+        RpSixOn();
         // yours, back while it's aimed
         foreach(var item in rpItems.Values) {
             var p = item.P; var swings = rpSwings.Any(s => s.Id == p.Id && !s.Let);
@@ -189,6 +212,8 @@ public sealed partial class Plugin {
             }
             if(s.Since < PropScene.SwingDone + (s.Again ? .10f : 0)) continue;
             rpSwings.RemoveAt(i);
+            // (out of the six in the other hand: the next one)
+            if(s.Mine && RpHas(s.Who, 1 - s.Side) is { P: { Rig.Kind: "crate", Count: > 0 } } six && six.P.Rig.Gives == PropScene.LikeOf(s.Type) && RpHas(s.Who, s.Side) == null && RpSixNext(six)) { rpAimsAt_ = 0; continue; }
             // (another of the same, still aiming)
             if(!s.Again) continue;
             if(s.Type == "rp_dart") { RpDartNext(s.Side, s.Dyes); continue; }

@@ -263,7 +263,7 @@ public sealed partial class PropScene
     // Let go of: the mouthful it's at is finished, no other begun. How it's being drunk: 0 not held on to, 1 gulped, 2 fast.
     public void Release(long item){foreach(var j in jobs)if(j.P.Id==item){j.Held=false;if(GymGoesOn(j.R.Action)&&float.IsPositiveInfinity(j.Hold))j.Hold=(float)(clock-j.Start);}}
     // (put on what stands there: with which hand)
-    public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&GymGoesOn(j.R.Action))return (1,float.IsPositiveInfinity(j.Hold));foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.Dress&&j.P.Placed)return (j.R.Into==Hand.Left?2:1,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
+    public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&GymGoesOn(j.R.Action))return (1,float.IsPositiveInfinity(j.Hold));foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.TakeFrom&&j.R.Fast)return (2,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.Dress&&j.P.Placed)return (j.R.Into==Hand.Left?2:1,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
     /// <summary>How much is to be poured out of it, if that's settled (0: for as long as it's held).</summary>
     /// <summary>How much has run out of it so far, this pour; and how much there's to be, held or not.</summary>
     internal float PouredMl(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Flow!=null)return j.Flow.Sent;return 0;}
@@ -302,7 +302,7 @@ public sealed partial class PropScene
         // (one out of a pack: let go of before it's out, the pack taken away with it; after that it's soon done)
         if(job.R.Action==Use.TakeOne){float at=(float)(clock-job.Start);if(at<TakenAt&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
         // (nothing's let go of half way out: back in it goes; a glass isn't left with a hand in it)
-        if(job.R.Action==Use.TakeFrom){float at=(float)(clock-job.Start);if(at<HadAt+LidTime(job.T)&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
+        if(job.R.Action==Use.TakeFrom){float at=(float)(clock-job.Start)*(job.R.Fast?TakeFast:1);if(at<HadAt+LidTime(job.T)&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
         End(job,"stopped");return true;
     }
     void End(Job j,string reason)
@@ -402,7 +402,7 @@ public sealed partial class PropScene
             case Use.Uncap when p.Rig.Tab.Length>0:return RunTab(j,a,age);
             case Use.Uncap when Crowned(p):return RunCrown(j,a,age);
             case Use.Dribble:return RunDribble(j,a,age);case Use.Juggle:return RunJuggle(j,a,age);
-            case Use.TakeFrom:return RunTakeFrom(j,a,age);case Use.Snip:return RunSnip(j,a,age);case Use.Strike:return RunStrike(j,a,age);case Use.ShakeOut:return RunShakeOut(j,a,age);
+            case Use.TakeFrom:return RunTakeFrom(j,a,j.R.Fast?age*TakeFast:age);case Use.Snip:return RunSnip(j,a,age);case Use.Strike:return RunStrike(j,a,age);case Use.ShakeOut:return RunShakeOut(j,a,age);
             case Use.Tap:return RunTap(j,a,age);case Use.StubOut:return RunStub(j,a,age);case Use.RestOn:return RunRestOn(j,a,age);case Use.Taste:return RunTaste(j,a,age);
             case Use.Bite:case Use.Eat:return RunBite(j,a,age);case Use.Play:return RunPlay(j,a,age);
             case Use.Kindle:return RunKindle(j,a,age);case Use.HangUp:return RunHangUp(j,a,age);case Use.Stir:return RunStir(j,a,age);case Use.Dress:return RunDress(j,a,age);

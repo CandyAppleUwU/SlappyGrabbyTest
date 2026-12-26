@@ -164,6 +164,13 @@ public sealed partial class PropScene
     // (so many of them left in it: the last are taken first; one that's being taken is drawn by itself)
     void Left(Prop p,int first)
     {
+        // (a six: whichever's nearest to the hand that takes is the one that goes, so it's not always the last)
+        if(p.Rig.Kind=="crate")
+        {
+            int none=Emptied(p);foreach(var q in items.Values)if(q.Pack==p&&q.Slot is >=0 and <30)none|=1<<q.Slot;
+            for(int i=0;i<p.Rig.Holds;i++)if((none>>i&1)!=0)p.Parts[first+i]=Gone(new(p.Rig.Slots[i][0],p.Rig.Slots[i][1],p.Rig.Slots[i][2]));
+            return;
+        }
         int n=p.Count;foreach(var q in items.Values)if(q.Pack==p)n--;
         for(int i=Math.Max(n,0);i<p.Rig.Holds;i++)p.Parts[first+i]=Gone(new(p.Rig.Slots[i][0],p.Rig.Slots[i][1],p.Rig.Slots[i][2]));
     }
@@ -180,6 +187,13 @@ public sealed partial class PropScene
         public Quaternion Turn(Quaternion q)=>Quaternion.Normalize(Chest*Mir(q,S));
     }
     static Front FrontOf(ActorPose a,Hand? side)=>new(a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest,(a.LeftShoulder+a.RightShoulder)/2,a.Reach/.524f,Sign(side));
+    // (that spot, but never nearer than their chest is out just there: the forearms go by before it, not through it)
+    static Vector3 Before(ActorPose a,Front f,Vector3 at,float gap=.075f)
+    {
+        if(a.Room==null)return at;
+        var off=Vector3.Transform(at-f.Middle,Quaternion.Inverse(f.Chest));float s=a.RoomScale;off.Z=MathF.Max(off.Z,a.Room.Ahead(off.Y-.09f*s,off.Y+.07f*s,s)+gap*s);
+        return f.Middle+Vector3.Transform(off,f.Chest);
+    }
     // One brought there and back. (near: how far)
     void Bring(Prop p,Pose goal,Vector3? way,float near,bool round=true)
     {
@@ -206,7 +220,7 @@ public sealed partial class PropScene
         var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);var m=TwoHands.Snip;
         const float come=.85f,cuts=1.30f,leaves=1.75f,go=.85f;
         float near=There(age,come,leaves,go),off=.030f*(1-Smooth((age-.70f)/.42f))+.034f*Smooth((age-1.50f)/.35f);
-        var spot=f.At(m.At);var one=f.Turn(m.One);var along=Vector3.Transform(Z,one);
+        var spot=Before(a,f,f.At(m.At));var one=f.Turn(m.One);var along=Vector3.Transform(Z,one);
         Bring(p,AtSocket(p,new(0,0,.0012f),spot,one),f.Way(m.OneSide),near);
         // (over the end of it, from off it; the two blades home at once, and open again)
         Bring(t,AtSocket(t,default,spot-along*(off*p.Size),f.Turn(m.Two)),f.Way(m.TwoSide),near);
@@ -233,7 +247,7 @@ public sealed partial class PropScene
         var box=f.Turn(m.Two);if(t.Round)box=Quaternion.Normalize(box*Rot(Z,MathF.PI));var strip=Vector3.Transform(Z,box);var out_=Vector3.Transform(X,box)*(Vector3.Dot(Vector3.Transform(X,box),f.Way(X))<0?-1:1);
         // (set on the end of the strip, drawn along it - and off, in a curve)
         float run=Smooth((age-StruckAt+.06f)/.20f),rest=Ease((age-StruckAt-.12f)/.25f);
-        var spot=f.At(m.At);var on=spot+strip*((-.019f+.040f*run)*t.Size)+out_*((.0010f+.045f*rest)*t.Size)+strip*(.018f*rest*t.Size)+Y*(.02f*rest*t.Size);
+        var spot=Before(a,f,f.At(m.At));var on=spot+strip*((-.019f+.040f*run)*t.Size)+out_*((.0010f+.045f*rest)*t.Size)+strip*(.018f*rest*t.Size)+Y*(.02f*rest*t.Size);
         var side=t.Rig.Strike;
         Bring(t,AtSocket(t,new(side[0]*(Vector3.Dot(Vector3.Transform(X,box),f.Way(X))<0?-1:1),side[1],side[2]),spot,box),f.Way(m.TwoSide),near,false);
         Bring(p,AtSocket(p,new(0,0,p.Rig.Tip[2]),on,f.Turn(m.One)),f.Way(m.OneSide),near);

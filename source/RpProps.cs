@@ -942,6 +942,8 @@ public sealed partial class Plugin {
             }
             arm.GripWorld = shoulder + World(wrist) + Vector3.Transform(own.At, RpFrame(World(f), World(n)));
             to = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(RpFrame(World(f), World(n)) * own.Turn));
+            // (out of its six, from its neck over to round its body: the hand goes about it, it stands as it stood)
+            if(p.Rig.Kind == "drink" && p.Pack == null && rpScene?.Doing(p.Id) is { Action: Use.TakeFrom }) to = to with { Turn = Quaternion.Normalize(FromTo(to.Axis(Vector3.UnitZ), p.ToBe!.Value.Axis(Vector3.UnitZ)) * to.Turn) };
             arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(arm.Over.Elbow, outward), arm.Heading), arm.Over.Collar, Vector3.Zero);
             arm.Placed.Arm.Reset();
             arm.Placed.Solved = false;
@@ -1010,7 +1012,7 @@ public sealed partial class Plugin {
         var (p, carry) = (item.P, arm.Carry!);
         var frame = arm.FrameWorld;
         Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, outward), frame);
-        var type = RpHoldType(p);
+        var type = RpKeptType(p);
         arm.Brought = false;
         arm.HeldTurn = p.Grip.Turn;
         // (at the lips: what the drawn hand's off by made up for)

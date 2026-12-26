@@ -21,6 +21,9 @@ namespace SlappyProps {
             return most;
         }
 
+        /// <summary>How far they come out ahead between those heights (metres, off the middle of the shoulders).</summary>
+        internal float Ahead(float low, float high, float scale) => scale <= 0 ? 0 : Most(Front, low / scale, high / scale) * scale;
+
         /// <summary>Where something held there is to be, to be clear of them (metres, off the middle of the shoulders). side: ahead of them
         /// (-1), or off their left (0) or right (1).</summary>
         internal Vector3 Clear(PropRig rig, float size, Quaternion turn, Vector3 at, float scale, int side) {
@@ -51,11 +54,14 @@ namespace GrabbySlappy {
         /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
         private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" or "purse" or "dumbbell" or "towel" or "ball" => 1, _ => 0 };
 
+        /// <summary>Small, but had before them in both hands: those go clear of their chest too.</summary>
+        private static bool RpBothHands(Prop p) => p.Rig.Kind is "cutter" or "matchbox" or "match" or "bag" || p.Rig.Burns.Length == 3 && !p.Cut;
+
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
         private void RpRoomsStep() {
             var now = Environment.TickCount64;
             foreach(var item in rpItems.Values) {
-                if(item.P.Placed || item.P.Side == null && item.P.Worn == 0 || RpBulky(item.P.Rig) == 0) continue;
+                if(item.P.Placed || item.P.Side == null && item.P.Worn == 0 || RpBulky(item.P.Rig) == 0 && !RpBothHands(item.P)) continue;
                 var who = (nint)item.P.Owner;
                 if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !ObjectAlive(who)) continue;
                 if(rpBulkAt.Count > 64) { rpBulkAt.Clear(); rpRooms.Clear(); }

@@ -41,6 +41,7 @@ public sealed partial class Plugin {
         // (shut, it\'s a stick)
         if(p.Rig.Kind == "book") return RpBookHow(p);
         if(p.Rig.Kind == "fan" && PropScene.FanShuts(p)) return new(RpHoldKind.Wrap, .0100f, true);
+        if(RpNeckHow(p) is { } neck && p.ByTop) return neck;
         if(p.Grasp > 0) return RpTopHow(p);
         if(p.Offered) return new(RpHoldKind.Slab, .0150f, true, OverX: .072f);
         var how = RpHowOf(p.Type, p.Rig);
@@ -62,8 +63,13 @@ public sealed partial class Plugin {
     }
     private const float RpNeckReach = .36f;                // (of the arm: from the hand to the lips)
 
+    /// <summary>A bottle that stands in a six: pinched by its neck from over it, the rest of it down ahead of the fingers. Null: not one of those.</summary>
+    private static RpHow? RpNeckHow(Prop p) => p.Rig.Kind == "drink" && p.Rig.Cap.Length > 0 && TopHold.Of(p.Type, p.Rig) is { } t ? new(RpHoldKind.Pinch, t.Radius, Front: true, Above: t.Above) : null;
+    // (how it's carried from then on, whatever has it for the moment)
+    private static RpHow RpKeptHow(Prop p) => !p.ByTop ? RpHowOf(p) : p.Grasp > 0 ? RpTopHow(p) : RpHowOf(p.Type, p.Rig);
+    private static string RpKeptType(Prop p) => !p.ByTop ? RpHoldType(p) : p.Grasp > 0 ? $"{p.Type}.{p.Grasp}" : p.Type;
     private static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(RpRound(p)).Radius / p.Size);
-    private static string RpHoldType(Prop p) => p.Offered ? p.Type + ".show" : p.Rig.Kind == "purse" ? RpCrooked(p) ? p.Type + ".1" : p.Arm != null && p.Pose >= PropScene.OverShoulder ? $"{p.Type}.{p.Pose}" : p.Type : p.AsGripped != null ? p.Like + ".cup" : p.OtherWay != null ? p.Like + ".shake" : p.Rig.Kind == "drink" ? p.Grasp == 0 ? p.Type : $"{p.Type}.{p.Grasp}" : p.Pose == 0 ? p.Like : $"{p.Like}.{p.Pose}";
+    private static string RpHoldType(Prop p) => p.Offered ? p.Type + ".show" : p.Rig.Kind == "purse" ? RpCrooked(p) ? p.Type + ".1" : p.Arm != null && p.Pose >= PropScene.OverShoulder ? $"{p.Type}.{p.Pose}" : p.Type : p.AsGripped != null ? p.Like + ".cup" : p.OtherWay != null ? p.Like + ".shake" : p.Rig.Kind == "drink" ? p.ByTop && RpNeckHow(p) != null ? p.Type + ".neck" : p.Grasp == 0 ? p.Type : $"{p.Type}.{p.Grasp}" : p.Pose == 0 ? p.Like : $"{p.Like}.{p.Pose}";
 
     private static RpHow RpHowOf(string type, PropRig rig) => PropScene.LikeOf(type) switch {
         "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Pinch, .0180f),
@@ -98,13 +104,12 @@ public sealed partial class Plugin {
         "rp_lipstick" => new(RpHoldKind.Pinch, .0110f),
         "rp_joint" => new(RpHoldKind.Between, .0046f), "rp_cigarette" => new(RpHoldKind.Between, .0039f),
         "rp_lighter" => new(RpHoldKind.Strike, .0072f), "rp_pack" => new(RpHoldKind.Box, .0278f),
-        "rp_newscam" => new(RpHoldKind.Wrap, .0215f, true), "rp_mirror" => new(RpHoldKind.Wrap, .0088f, true), "rp_brush" => new(RpHoldKind.Wrap, .0100f, true, true),
+        "rp_newscam" => new(RpHoldKind.Wrap, .0215f, true),
         "rp_pressmic" => new(RpHoldKind.Wrap, .0134f),
         // (a bag by its strap, by its handle; a flat one along the fingers)
         "rp_basketball" => new(RpHoldKind.Ball, .1195f, true), "rp_volleyball" => new(RpHoldKind.Ball, .1055f, true), "rp_dart" => new(RpHoldKind.Pinch, .0036f, Upended: true),
-        "rp_heartbag" => new(RpHoldKind.Wrap, .0056f, Barred: true), "rp_batbag" => new(RpHoldKind.Wrap, .0068f, Barred: true), "rp_clutch" => new(RpHoldKind.Clutch, .0150f, true, OverX: .0540f),
         "rp_pistol" => new(RpHoldKind.Pistol, .0149f, true, Points: true),
-        "rp_novel" => new(RpHoldKind.Book, .0146f, true), "rp_tome" => new(RpHoldKind.Book, .0260f, true), "rp_letters" => new(RpHoldKind.Book, .0092f, true), "rp_bubbles" => new(RpHoldKind.Wrap, .0178f),
+        "rp_bubbles" => new(RpHoldKind.Wrap, .0178f),
         "rp_dumbbell" => new(RpHoldKind.Wrap, .0155f), "rp_fan" => new(RpHoldKind.Fan, .0042f, true), "rp_towel" => new(RpHoldKind.Wrap, .0150f),
         _ => new(RpHoldKind.Wrap, .0140f),
     };
@@ -163,7 +168,7 @@ public sealed partial class Plugin {
             case RpHoldKind.Top: return RpFromTop(how, hand, radius, size / palm);
             case RpHoldKind.Palm: return RpOnPalm(how, hand, spot * size / palm);
             case RpHoldKind.Between: return RpBetween(how, hand, radius);
-            case RpHoldKind.Pinch: return RpOver(how, RpAhead(how, RpEnd(how, RpPinch(how, hand, radius))), size / palm);
+            case RpHoldKind.Pinch: return RpOver(how, RpAhead(how, RpEnd(how, RpPinch(how, hand, radius)), size / palm), size / palm);
             // (pinched, and the same pinch with it the other way round in it: its lit end down past the other fingers. Rolled on between
             // the pads a little - just turned about, a drag had the elbow up at the shoulder)
             case RpHoldKind.Dart: {
@@ -196,9 +201,11 @@ public sealed partial class Plugin {
     }
 
     // A biscuit, a slice: by its near end, all the rest of it out ahead of the palm.
-    private static RpGripped RpAhead(in RpHow how, RpGripped held) {
+    private static RpGripped RpAhead(in RpHow how, RpGripped held, float metre = 1) {
         if(!how.Front) return held;
         var ahead = Vector3.Normalize(Vector3.UnitY - RpPress * Vector3.Dot(Vector3.UnitY, RpPress));
+        // (by its neck: its up is back at the hand, and what it goes by else is that far on)
+        if(how.Above != 0) return held with { Axis = -ahead, At = held.At + ahead * (how.Above * metre), Side = RpAcross(-ahead, Vector3.UnitX, Vector3.UnitZ) };
         return held with { Axis = ahead, Side = RpAcross(ahead, Vector3.UnitX, Vector3.UnitZ) };
     }
 

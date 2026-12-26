@@ -126,7 +126,7 @@ public sealed partial class Plugin {
     // (told apart by what they're for, where the group's own icon is another prop's; one not here has the group's)
     private static Use? QuickPropIcon(string type) => type switch {
         "rp_wine" => Use.Sip, "rp_shaker" => Use.Shake, "rp_lighter" => Use.Flick, "rp_pack" => Use.TakeOne, "rp_vape" or "rp_vapepen" => Use.Puff,
-        "rp_newscam" => Use.Film, "rp_mirror" => Use.CheckMirror, _ => null
+        "rp_newscam" => Use.Film, _ => null
     };
 
     /// <summary>The one of this sort you have: in the right hand first, then the left, then the lips. (Not a lighter or a pack

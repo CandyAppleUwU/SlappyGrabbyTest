@@ -30,7 +30,7 @@ public sealed partial class PropScene
     internal static Quaternion InBag(float s){var (st,ct)=MathF.SinCos(BagLean*MathF.PI/180);var (sp,cp)=MathF.SinCos(BagIn*MathF.PI/180);return Onto(Z,-Y,new(-s*st*cp,-st*sp,-ct),new(-s*ct*cp,-ct*sp,st));}
 
     // Up to the mouth, shut on it, a moment there, back; how long till the next one
-    const float BiteThere=.80f,BiteShut=.13f,BiteLeaves=.30f,BiteBack=.85f,Again=2.15f;
+    const float BiteThere=.80f,BiteShut=.13f,BiteLeaves=.30f,BiteBack=.85f,Again=2.15f,FeedFor=.26f;
     string RunBite(Job j,ActorPose a,float age)
     {
         var p=j.P;var r=p.Rig;int all=r.Bites.Length;bool on=j.R.Action==Use.Eat;
@@ -48,8 +48,9 @@ public sealed partial class PropScene
         var spot=Vector3.Lerp(At(was),At(now),over);var up=r.Up.Length==3?new Vector3(r.Up[0],r.Up[1],r.Up[2]):Z;
         float u=t-BiteThere,into=Ease((u+.10f)/.16f)*(1-Ease((u-BiteShut)/.12f)),tug=lick?0:Ease((u-BiteShut)/.10f)*(1-Ease((u-.32f)/.22f));
         var m=a.Lips;var lips=a.Seam!=default?a.Seam:m.At;float slides=lick?.010f*MathF.Sin(MathF.Min(MathF.Max(u,0),.75f)*8.4f):0;
+        float feeds=r.Small!=0&&!lick&&(j.Heard&1)!=0?Ease((u-BiteShut)/FeedFor):0,left=MathF.Max(0,now[2]-p.Rig.Anchor.Z-.006f);
         float side=Sign(p.Side);var turn=m.Turn*(r.Comes.Length==2?Rot(Y,side*r.Comes[0]*MathF.PI/180)*Rot(X,r.Comes[1]*MathF.PI/180):Quaternion.Identity)*Quaternion.Slerp(Onto(Way(was),up,-Z,Y),Onto(Way(now),up,-Z,Y),over);
-        var goal=AtSocket(p,spot,lips+m.Axis(Z)*((.006f-.017f*into+.022f*tug)*p.Size)+m.Axis(Y)*((slides-.002f)*p.Size),turn*Rot(X,-.10f*tug));
+        var goal=AtSocket(p,spot,lips+m.Axis(Z)*((.006f-.017f*into+.022f*(r.Small!=0?0:tug)-left*feeds)*p.Size)+m.Axis(Y)*((slides-.002f)*p.Size),turn*Rot(X,-.10f*tug));
         Bring(p,goal,r.Small!=0?goal.Axis(-Y):null,Math.Clamp(near,0,1),false);
         // the teeth together: that much less of it
         if(u>=(lick?.55f:BiteShut)&&(j.Heard&1)==0&&!j.Ends)
@@ -59,7 +60,7 @@ public sealed partial class PropScene
             // (the last of it's in the mouth: nothing left to hold)
             if(p.Fill<=0&&r.Lasts==0)p.Spent=true;
         }
-        if(p.Spent){p.Show=0;p.HoldOpen=Ease((u-.35f)/.2f);}
+        if(p.Spent){bool goesIn=r.Small!=0&&u<BiteShut+FeedFor;p.Show=goesIn?1:0;p.HoldOpen=Ease((u-(r.Small!=0?BiteShut+FeedFor:.35f))/.2f);}
         // the mouth: open for it, shut on it, chewing - its corners up a little
         float open=lick?.42f*Ease((u+.30f)/.24f)*(1-Ease((u-.62f)/.16f)):Ease((u+.42f)/.30f)*(1-Ease((u-.02f)/.11f));float had=u-(lick?.75f:BiteShut);
         float ends=j.Ends?1-Smooth((t-j.EndAt)/BiteBack):1;float chew=lick||(j.Heard&1)==0?0:ends*Ease(had/.18f)*(1-Ease((had-(Chewed-.75f))/.30f));float jaw=.5f-.5f*MathF.Cos(MathF.Max(had,0)*10.2f);

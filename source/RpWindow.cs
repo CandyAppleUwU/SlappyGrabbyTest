@@ -34,20 +34,19 @@ public sealed partial class Plugin {
         (RpTab.Smokes, "They burn down", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "Burning cigarette"), ("rp_burn_joint", "Burning joint"), ("rp_burn_cigar", "Burning cigar") }),
         (RpTab.Smokes, "Cigars", FontAwesomeIcon.Fire, new[] { ("rp_cigar", "Cigar"), ("rp_cigarbox", "Cigar box"), ("rp_cutter", "Cigar cutter"), ("rp_matchbox", "Matches"), ("rp_ashtray", "Glass ashtray"), ("rp_ashtray_big", "Marble ashtray") }),
         (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
-        (RpTab.More, "Dressing table", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_brush", "Hairbrush"), ("rp_mirror", "Hand mirror") }),
+        (RpTab.More, "Dressing table", FontAwesomeIcon.PaintBrush, new[] { ("rp_lipstick", "Lipstick") }),
         (RpTab.More, "Posing", FontAwesomeIcon.Portrait, new[] { ("rp_pistol", "Pistol") }),
         (RpTab.More, "Ball games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball") }),
         (RpTab.More, "Darts", FontAwesomeIcon.Bullseye, new[] { ("rp_dart", "Dart"), ("rp_dartboard", "Dart board") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
-        (RpTab.More, "Books and bubbles", FontAwesomeIcon.BookOpen, new[] { ("rp_novel", "Novel"), ("rp_tome", "Old tome"), ("rp_letters", "Love letters"), ("rp_bubbles", "Soap bubbles") }),
+        (RpTab.More, "Bubbles", FontAwesomeIcon.Magic, new[] { ("rp_bubbles", "Soap bubbles") }),
         (RpTab.More, "Hot day", FontAwesomeIcon.Fan, new[] { ("rp_fan", "Hand fan") }),
-        (RpTab.More, "Bags", FontAwesomeIcon.ShoppingBag, new[] { ("rp_heartbag", "Heart bag"), ("rp_batbag", "Batwing bag"), ("rp_clutch", "Wallet clutch") }),
     };
 
     // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
     private static bool RpDevOnly(string type) => type is "rp_burn_cigarette" or "rp_burn_joint" or "rp_burn_cigar"
-        or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_torch" or "rp_vape"
-        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_pizzabox" or "rp_heartbag" or "rp_batbag" or "rp_clutch" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel" or "rp_novel" or "rp_tome" or "rp_letters" or "rp_bubbles" or "rp_basketball" or "rp_volleyball" or "rp_hoop" or "rp_dart" or "rp_dartboard";
+        or "rp_lipstick" or "rp_torch" or "rp_vape"
+        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_pizzabox" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel" or "rp_bubbles" or "rp_basketball" or "rp_volleyball" or "rp_hoop" or "rp_dart" or "rp_dartboard";
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -81,7 +80,7 @@ public sealed partial class Plugin {
         Use.Tap => ("Tap ash", FontAwesomeIcon.ArrowDown, "Into an ashtray in reach, or off to the side."),
         Use.StubOut => ("Stub out", FontAwesomeIcon.FireExtinguisher, "In an ashtray in reach. It stays in there."),
         Use.RestOn => ("Rest it", FontAwesomeIcon.ChevronCircleDown, "Left burning in the rim of an ashtray in reach."),
-        Use.Throw => ("Throw", FontAwesomeIcon.LocationArrow, "Aim at a spot or at someone, then click. Glass breaks."),
+        Use.Throw => ("Throw", FontAwesomeIcon.LocationArrow, "Aim at a spot or at someone, then click. Glass breaks. Or right-click its bubble. Of a six pack, one bottle after another."),
         Use.Toss => ("Toss", FontAwesomeIcon.Share, "Flicked away. It\'s gone a few seconds after it lands."),
         Use.Taste => ("Taste", FontAwesomeIcon.Cookie, string.Empty),
         Use.Bite => ("Bite", FontAwesomeIcon.Utensils, "One bite."),
