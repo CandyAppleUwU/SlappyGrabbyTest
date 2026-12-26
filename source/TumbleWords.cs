@@ -65,6 +65,8 @@ internal static class TumbleWords {
 
     /// <summary>How far under its middle something's lowest place is, lying like that.</summary>
     internal static float Under(Tumble.Shape s, Quaternion turn) {
+        if(s.Ball > 0) return s.Ball;
+        if(s.Pieces != null) return 0;
         if(!s.Round) { var y = Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(turn)); return Vector3.Dot(Vector3.Abs(y), s.Half); }
         var up = Vector3.Transform(Vector3.UnitZ, turn).Y; var tilt = MathF.Sqrt(MathF.Max(0, 1 - up * up)); var low = 0f;
         foreach(var r in s.Rings) low = MathF.Min(low, up * r.X - tilt * r.Y);

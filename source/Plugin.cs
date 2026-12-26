@@ -66,7 +66,7 @@ public sealed class Settings : IPluginConfiguration {
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
     public bool RpBreaks = true; public float RpShards = 25;   // (glass that's thrown breaks; how long its pieces lie there, seconds. RpBreaking.cs)
-    public bool RpTumble = true, RpKick = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
+    public bool RpTumble = true, RpKick = true, RpCatch = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
     public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
     public float RpSleepFor = 45, RpScreenOut = 1;   // (seconds out, if nobody wakes you; under 0: till somebody does. How dark it gets)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)

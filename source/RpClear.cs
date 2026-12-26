@@ -49,7 +49,7 @@ namespace GrabbySlappy {
         private readonly List<SkinVertex> rpRoomOf = new();
 
         /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
-        private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" or "purse" or "dumbbell" or "towel" => 1, _ => 0 };
+        private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" or "purse" or "dumbbell" or "towel" or "ball" => 1, _ => 0 };
 
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
         private void RpRoomsStep() {
@@ -61,7 +61,7 @@ namespace GrabbySlappy {
                 if(rpBulkAt.Count > 64) { rpBulkAt.Clear(); rpRooms.Clear(); }
                 rpBulkAt[who] = now;
                 RequestSkin(who);
-                if(skins.TryGetValue(who, out var cloud) && cloud.Done) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel" || item.P.Rig.Kind == "purse" && (item.P.Worn > 0 || item.P.Pose >= PropScene.OverShoulder)) RpTorsoOf(who, cloud); }
+                if(skins.TryGetValue(who, out var cloud) && cloud.Done) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel" or "ball") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel" || item.P.Rig.Kind == "purse" && (item.P.Worn > 0 || item.P.Pose >= PropScene.OverShoulder)) RpTorsoOf(who, cloud); }
                 return;                                      // (one a frame)
             }
         }

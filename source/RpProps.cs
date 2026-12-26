@@ -133,6 +133,9 @@ public sealed partial class Plugin {
         public string Key = string.Empty; public int Touched, Host;   // (what it's called everywhere, how often it's been touched, by whom last: RpPlaced.cs)
         public float Left;                                 // (put down and walked away from: how long)
         public Part[]? DrinkParts;
+        public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it\'s thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
+        public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
+        public BallAir? Air;                              // (a ball: off its hand, how it\'s rolled round)
         public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
         public PurseSwing? Purse; public float Crooked, Thick, Slung; public ShoulderStrap? Strap; public EvenHand? Even; public string Dyes = string.Empty, Dyed = string.Empty;   // (a bag: how it hangs; how much of it's on the arm, how thick that is; its colours, as last painted)
         public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
@@ -285,7 +288,7 @@ public sealed partial class Plugin {
         var slot = RpFreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
-            var size = RpSizeFor(who, side == 1 ? 1 : 0, rpRigs![type].Kind == "purse") * RpTypeSize(type);
+            var size = PropScene.Fixture(rpRigs![type].Kind) ? 1 : RpSizeFor(who, side == 1 ? 1 : 0, rpRigs![type].Kind == "purse") * RpTypeSize(type);
             var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(SelfActor()?.Address == who && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && RpDyesFit(dyes)) item.Dyes = dyes; }
@@ -1275,6 +1278,7 @@ public sealed partial class Plugin {
             (item.FromAt, item.FromTurn) = (at, turn);
             (item.FromWho, item.FromRoot) = !p.Placed && Root(who, out var stoodAt, out var stoodTurn, out _) ? (who, (stoodAt, stoodTurn)) : default;
         }
+        if(p.Rig.Kind == "ball") RpBallOff(item, ref at, ref turn, lastDtRp, p.AirAt > 0 ? RpUnder(item, at with { Y = at.Y - .1f }) is > -1e5f and var ground ? ground : null : null);
         item.Shown = true;
         item.Way.Drawn(at, turn, item.FromWho, item.FromWho == 0 ? default : item.FromRoot.At, item.FromWho == 0 ? Quaternion.Identity : item.FromRoot.Turn, lastDt);
         (item.DrawnAt, item.DrawnTurn) = (at, turn);

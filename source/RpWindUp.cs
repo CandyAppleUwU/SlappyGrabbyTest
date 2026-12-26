@@ -33,6 +33,7 @@ public sealed partial class PropScene
     /// <summary>The arm as it's drawn back that way, then thrown: so long since that began. own: where it's let go of.</summary>
     public static ArmAt ThrownArm(Prop p,float since)
     {
+        if(Plays(p))return PlayThrown(p,since);
         bool push=Pushed(p);var (back,out_,past)=push?(PushBack,PushOut,PushPast):(FlungBack,FlungOut,FlungPast);
         var at=since<=0?back:since<SwingLets?ArmAt.Whip(back,out_,since/SwingLets):ArmAt.Between(out_,past,1-MathF.Pow(1-Math.Clamp((since-SwingLets)/(SwingDone-SwingLets),0,1),2.6f));
         // (round to where it goes; as high as it goes. Drawn back it's turned less far: it comes round as it's thrown)

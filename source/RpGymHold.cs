@@ -25,7 +25,8 @@ public sealed partial class Plugin {
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
         var wrist = at.Wrist;
-        if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind == "bubbles") {
+        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm);
+        if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
             var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
             var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;
             // (over to the side in a moment: it isn't pushed there)
@@ -264,7 +265,7 @@ public sealed partial class Plugin {
         ("Grey and red", "8b8f96b3122a7c8087f2f2f0"), ("Navy", "22304de9edf122304de9edf1"), ("Sand", "e2d2b48a5a32e2d2b48a5a32"),
     };
     internal static (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets) RpGymWords(string kind) => kind switch {
-        "dumbbell" => (RpDumbbellPoses, RpDumbbellTips, RpDumbbellDyes, RpDumbbellSets), "fan" => (RpFanPoses, RpFanTips, RpFanDyes, RpFanSets), _ => (RpTowelPoses, RpTowelTips, RpTowelDyes, RpTowelSets),
+        "dumbbell" => (RpDumbbellPoses, RpDumbbellTips, RpDumbbellDyes, RpDumbbellSets), "fan" => (RpFanPoses, RpFanTips, RpFanDyes, RpFanSets), "towel" => (RpTowelPoses, RpTowelTips, RpTowelDyes, RpTowelSets), _ => default,
     };
     /// <summary>What you've on: over a shoulder, round your neck.</summary>
     private RpItem? RpWorn(nint who) => rpScene?.Wearing(who) is { } p && rpItems.TryGetValue(p.Id, out var item) && !item.Going ? item : null;

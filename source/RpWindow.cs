@@ -36,6 +36,8 @@ public sealed partial class Plugin {
         (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
         (RpTab.More, "Dressing table", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_brush", "Hairbrush"), ("rp_mirror", "Hand mirror") }),
         (RpTab.More, "Posing", FontAwesomeIcon.Portrait, new[] { ("rp_pistol", "Pistol") }),
+        (RpTab.More, "Ball games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball") }),
+        (RpTab.More, "Darts", FontAwesomeIcon.Bullseye, new[] { ("rp_dart", "Dart"), ("rp_dartboard", "Dart board") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
         (RpTab.More, "Books and bubbles", FontAwesomeIcon.BookOpen, new[] { ("rp_novel", "Novel"), ("rp_tome", "Old tome"), ("rp_letters", "Love letters"), ("rp_bubbles", "Soap bubbles") }),
         (RpTab.More, "Hot day", FontAwesomeIcon.Fan, new[] { ("rp_fan", "Hand fan") }),
@@ -45,7 +47,7 @@ public sealed partial class Plugin {
     // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
     private static bool RpDevOnly(string type) => type is "rp_burn_cigarette" or "rp_burn_joint" or "rp_burn_cigar"
         or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_torch" or "rp_vape"
-        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_pizzabox" or "rp_heartbag" or "rp_batbag" or "rp_clutch" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel" or "rp_novel" or "rp_tome" or "rp_letters" or "rp_bubbles";
+        or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_hotdog" or "rp_onigiri" or "rp_apple" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_chocolate" or "rp_crisps" or "rp_popcorn" or "rp_fries" or "rp_pizzabox" or "rp_heartbag" or "rp_batbag" or "rp_clutch" or "rp_pistol" or "rp_dumbbell" or "rp_fan" or "rp_towel" or "rp_novel" or "rp_tome" or "rp_letters" or "rp_bubbles" or "rp_basketball" or "rp_volleyball" or "rp_hoop" or "rp_dart" or "rp_dartboard";
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -89,6 +91,8 @@ public sealed partial class Plugin {
         Use.HangUp => ("Hang up", FontAwesomeIcon.Undo, "Back on its hook."),
         Use.Stir => ("Stir", FontAwesomeIcon.UtensilSpoon, "The drink in your other hand, or one in reach."),
         Use.PutDown => ("Put down", FontAwesomeIcon.ChevronCircleDown, string.Empty),
+        Use.Dribble => ("Dribble", FontAwesomeIcon.ArrowsAltV, "Bounced on the floor until you stop. You can walk with it."),
+        Use.Juggle => ("Toss it up", FontAwesomeIcon.ArrowUp, "Up and caught again, until you stop."),
         Use.Curl => ("Curls", FontAwesomeIcon.Dumbbell, "Up and down until you stop. One in each hand takes turns."),
         Use.Press => ("Overhead", FontAwesomeIcon.ArrowUp, "Pressed up over your head until you stop."),
         Use.Read => ("Read", FontAwesomeIcon.BookReader, "Page after page, until you stop."),
@@ -575,7 +579,7 @@ public sealed partial class Plugin {
             // A dumbbell, a fan, a towel, a book, bubbles: how it's held, its four colours.
             void Gym(RpItem held) {
                 var prop = held.P;
-                var (poses, tips, dyes, sets) = RpShelfWords(prop.Type) ?? RpGymWords(prop.Rig.Kind);
+                var (poses, tips, dyes, sets) = RpShelfWords(prop.Type) ?? RpPlayWords(prop.Type) ?? RpGymWords(prop.Rig.Kind);
                 Gap();
                 if(prop.Worn == 0) for(var i = 0; i < poses.Length; i++) {
                     if(i > 0) ImGui.SameLine();
@@ -677,6 +681,7 @@ public sealed partial class Plugin {
                 Gap();
                 save |= UiToggle("Pairs can take what I put down", ref p.mainConfig.RpShare);
                 save |= UiToggle("Pairs can light and pour for me", ref p.mainConfig.RpLetIn);
+                save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
                 if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold.");
                 if(save) p.Save();
                 PluginTip.EndPopup();
@@ -695,6 +700,7 @@ public sealed partial class Plugin {
                 if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
                 if(p.toyInHand[hand] >= 0) p.toyInHand[hand] = -1;   // (one thing in a hand)
                 if(type == "rp_cigarette" && fill > 0 && p.RpTakeOne(me.Address, hand)) return;
+                if(p.rpRigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
                 p.RpEquip(me.Address, hand, type, fill, out p.rpSaid);
             }
 
@@ -908,6 +914,7 @@ public sealed partial class Plugin {
     }
 
     private void DrawRpHandles() {
+        RpShoutsDrawn();
         if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)

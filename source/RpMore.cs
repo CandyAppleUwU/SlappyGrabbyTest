@@ -188,6 +188,7 @@ public sealed partial class Plugin {
     private (string Name, Action Does)? RpPlacedFirst(RpItem item, nint me, int free) {
         var p = item.P;
         if(p.Lies != null) return null;                      // (knocked over: picked up first)
+        if(p.Rig.Kind == "dartboard") return RpDartsOf(me) > 0 ? ("Take the darts out", () => RpDartsOut(me, free)) : null;
         switch(p.Rig.Kind) {
             case "hookah":
                 if(!p.Lit && RpHeldAs(me, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) return ("Light it", () => RpDo(flame, Use.Kindle, p.Id));
@@ -228,6 +229,7 @@ public sealed partial class Plugin {
                 Line("Fill it up", p.Count < p.Rig.Holds, () => { if(RpAdopt(item)) rpScene?.Refill(p.Id); });
                 break;
             case "drink": RpDrinkMore(item, me); break;
+            case "hoop" or "dartboard": RpStandMenu(item, me); break;
             case "ashtray":
                 var smokes = RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
                 Line("Rest it here", smokes, () => RpRest(one));
@@ -302,7 +304,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, string With = "", float Lasts = 0, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "");
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, string With = "", float Lasts = 0, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -336,6 +338,8 @@ public sealed partial class Plugin {
                 case 'v' when v.Length == TumbleWords.Thrown: said = said with { Flies = v }; break;
                 case 'w': { var w = v.Split(':'); float A(int i) => w.Length > i && float.TryParse(w[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var a) && float.IsFinite(a) ? Math.Clamp(a, -2, 2) : 0; said = said with { Winds = true, Swings = w[0] == "2", Aims = new(A(1), A(2)) }; break; }
                 case 'y' when v.Length is > TumbleWords.Hit and <= TumbleWords.Hit + 32: said = said with { Hits = v }; break;
+                case 'i' when v.Length == TumbleWords.Thrown: said = said with { Via = v }; break;
+                case 'r' when v.Length == 8: said = said with { Pass = v }; break;
                 case 'z' when v.Length == TumbleWords.Broken: said = said with { Broke = v }; break;
             }
         }

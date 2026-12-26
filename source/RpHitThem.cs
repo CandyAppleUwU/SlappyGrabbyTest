@@ -49,13 +49,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whoever's under the mouse, nearer than what's behind them; where on them.</summary>
-    private (nint Who, Vector3 At, Tumble.Leg[]? Parts) RpPersonUnder(nint me, Vector3 eye, Vector3 way, float far) {
+    private (nint Who, Vector3 At, Tumble.Leg[]? Parts) RpPersonUnder(nint me, Vector3 eye, Vector3 way, float far, bool pass = false) {
         (nint, Vector3, Tumble.Leg[]?) best = default;
         foreach(var obj in Objects) {
             if(obj is not ICharacter || obj.Address == me || Client.IsGPosing && obj.ObjectIndex < 200) continue;
             // (nowhere near that line: not looked at any closer)
             var off = obj.Position + Vector3.UnitY * .9f - eye; var along = Vector3.Dot(off, way);
-            if(along < .2f || along > far + 1.5f || (off - way * along).LengthSquared() > 2.2f * 2.2f || !RpMayHit(obj) || RpBodyParts(obj.Address, default) is not { } parts) continue;
+            if(along < .2f || along > far + 1.5f || (off - way * along).LengthSquared() > 2.2f * 2.2f || !(RpMayHit(obj) || pass && RemoteFor(obj.Address) != null) || RpBodyParts(obj.Address, default) is not { } parts) continue;
             var from = MathF.Max(0, along - 2.4f);
             if(RpOnParts(parts, eye + way * from, way, MathF.Min(far - from, 4.8f)) is not { } hit) continue;
             (best, far) = ((obj.Address, hit.Inside, parts), Vector3.Distance(eye, hit.At));
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whom a pair's throw hits, as they say - if that one's fine with being touched by them. 0: nobody.</summary>
     private nint RpHitsWhom(RpItem item, out TumbleRun.Met? met) {
-        met = null; var said = item.Tells.Hits;
+        met = null; var said = item.Tells.Hits ?? string.Empty;
         if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
         if(SelfActor() is { } me && me.Address == who ? !PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.TouchDenies.Contains(by)) return 0;
         met = how; return who;

@@ -52,7 +52,7 @@ public sealed partial class Plugin {
             N(pace); N(held ? 1 : 0); N(p.Uncapped ? 1 : 0);
             // (what it's called, for whoever takes it up: not said, nobody can)
             N(item.Touched); N(item.Host);
-            text.Append(",\"").Append(config.RpShare || !p.Placed ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
+            text.Append(",\"").Append(config.RpShare || !p.Placed || item.PassTo.Length > 0 ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
             return text.Append(']').ToString();
     }
 
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
                     if(!began) { if(item.TriesFrom == 0) item.TriesFrom = now; if(now - item.TriesFrom < 1) continue; }
                     (item.TriesFrom, item.Said) = (0, said.Said);
                     if(said.Pace > 0 && !said.Held) scene.Release(p.Id);
-                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.HandOver }
+                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.HandOver }
                     // (a lighter they're lighting one with now: left burning for that)
                     && !remote.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == said.Number)) scene.Stop(p.Owner, p.Id);
                 // (over there well before it is here: they stopped it)

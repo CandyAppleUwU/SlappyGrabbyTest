@@ -17,7 +17,7 @@ internal sealed class TumbleRun {
         internal Frame[] Path = Array.Empty<Frame>(); internal int Count; internal long From;   // (Path[k]: how it is after step From + k)
         internal Vector3 At; internal Quaternion Turn = Quaternion.Identity;                      // (as it's to be seen now - its middle)
         internal bool Moving => Count > 0;
-        internal (Vector3 At, Quaternion Turn)? End; internal bool Bent;                         // (where it has to come to lie, as somebody else said; its way's been bent to that)
+        internal (Vector3 At, Quaternion Turn)? End; internal bool Bent; internal (int K, Frame How)? Via; internal bool? Clean;   // (where it has to come to lie, as somebody else said; its way's been bent to that)
         internal int Hit = -1;                                                                    // (when it first touched something)
         internal bool Told; internal bool Lost;
         internal Smash? Breaks; internal bool Broken;                                            // (glass: where it goes to pieces, on its way; it has, to be seen)
@@ -26,7 +26,7 @@ internal sealed class TumbleRun {
         internal long Seen; internal object? Of;
     }
     /// <summary>How something set off, and where it ends: all anyone else needs of it.</summary>
-    internal readonly record struct Flight(Thing Thing, int After, Vector3 At, Quaternion Turn, Vector3 Speed, Vector3 Spin, Vector3 EndAt, Quaternion EndTurn, Smash? Breaks = null, Met? Hits = null);
+    internal readonly record struct Flight(Thing Thing, int After, Vector3 At, Quaternion Turn, Vector3 Speed, Vector3 Spin, Vector3 EndAt, Quaternion EndTurn, Smash? Breaks = null, Met? Hits = null, int First = 0);
     /// <summary>Hit whoever it was thrown at: so many steps on its way, how fast it was going, how hard that was.</summary>
     internal readonly record struct Met(int K, Vector3 Speed, float Hard);
     /// <summary>Gone to pieces: so many steps on its way, where it was hit (from its middle), which way that faces, how fast it came, how hard that was.</summary>
@@ -83,25 +83,25 @@ internal sealed class TumbleRun {
 
     /// <summary>Off it goes: yours - it sets others going, and where it ends is yours to say.</summary>
     internal void Throw(Thing t, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null) {
-        Back(Now); (t.Whom, t.Meets, t.Hits, t.HitSeen, t.B.Meets) = (whom, meets, null, false, null); t.B.Fixed = false; t.B.Wakes = true; t.B.Patience = 9; t.End = null; t.Bent = false; t.Told = false; t.Breaks = null; t.Broken = t.B.Broke = false;
+        Back(Now); (t.Whom, t.Meets, t.Hits, t.HitSeen, t.B.Meets) = (whom, meets, null, false, null); (t.Via, t.Clean) = (null, null); t.B.Fixed = false; t.B.Wakes = true; t.B.Patience = 9; t.End = null; t.Bent = false; t.Told = false; t.Breaks = null; t.Broken = t.B.Broke = false;
         Set(t, new Frame { At = at, Turn = turn, Speed = speed, Spin = spin }); lastLive = Now; untold = true; Idle = false;
     }
     /// <summary>A pair's: off after so many steps, to end there.</summary>
-    internal void Fly(Thing t, int after, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, Vector3 endAt, Quaternion endTurn, Smash? breaks = null, nint whom = 0, Tumble.Leg[]? meets = null, Met? hits = null) {
-        Back(Now); (t.Whom, t.Meets, t.Hits, t.HitSeen, t.B.Meets) = (whom, meets, hits, false, null); (t.Breaks, t.Broken, t.B.Broke, t.B.Breaks) = (breaks, false, false, 0);
+    internal void Fly(Thing t, int after, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, Vector3 endAt, Quaternion endTurn, Smash? breaks = null, nint whom = 0, Tumble.Leg[]? meets = null, Met? hits = null, (int K, Frame How)? via = null, bool? clean = null) {
+        Back(Now); (t.Whom, t.Meets, t.Hits, t.HitSeen, t.B.Meets) = (whom, meets, hits, false, null); (t.Via, t.Clean) = (via, clean); (t.Breaks, t.Broken, t.B.Broke, t.B.Breaks) = (breaks, false, false, 0);
         t.End = (endAt, endTurn); t.Bent = false; t.Told = true; t.B.Fixed = false; t.B.Patience = 6; starts.RemoveAll(s => s.Id == t.B.Id);
         starts.Add((Now + Math.Clamp(after, 0, 600), t.B.Id, new Frame { At = at, Turn = turn, Speed = speed, Spin = spin }, false)); Idle = false;
     }
     /// <summary>In the mouse's hand: which place of it (from its middle, its own axes), and where to.</summary>
     internal void Hold(Thing t, Vector3 place, Vector3 to) {
         if(!t.B.Held) { Back(Now); t.B.Fixed = false; t.B.Wakes = true; t.End = null; t.Told = false; Tumble.Wake(t.B); }
-        (t.B.Held, t.B.HeldAt, t.B.HeldTo) = (true, place, to); Live = true; untold = true; Idle = false;
+        (t.B.Held, t.B.HeldAt, t.B.HeldTo) = (true, place, to); t.B.Stuck = t.B.Flies = false; Live = true; untold = true; Idle = false;
     }
     internal void LetGo(Thing t) { if(!t.B.Held) return; Back(Now); t.B.Held = false; lastLive = Now; }
 
     private void Set(Thing t, in Frame f) {
         t.SlipAt = t.At - f.At; t.SlipTurn = Quaternion.Normalize(t.Turn * Quaternion.Conjugate(f.Turn)); if(t.SlipAt.LengthSquared() > 4) { t.SlipAt = default; t.SlipTurn = Quaternion.Identity; }
-        (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin) = (f.At, Quaternion.Normalize(f.Turn), f.Speed, f.Spin); Tumble.Wake(t.B); t.Count = 0; t.Hit = -1; t.Lost = false; t.From = ahead - 1; Keep(t);
+        (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin) = (f.At, Quaternion.Normalize(f.Turn), f.Speed, f.Spin); (t.B.Stuck, t.B.Flies, t.B.Fixed) = (false, t.B.S.Tip > 0, false); Tumble.Wake(t.B); t.Count = 0; t.Hit = -1; t.Lost = false; t.From = ahead - 1; Keep(t);
     }
     private static void Keep(Thing t) {
         if(t.Count == t.Path.Length) Array.Resize(ref t.Path, Math.Max(128, t.Path.Length * 2));
@@ -119,7 +119,7 @@ internal sealed class TumbleRun {
             // (not begun yet: it stands there)
             var f = t.Path[Math.Max(k, 0)]; if(k <= 0 && t.Path[0].Speed == default && t.Path[0].Spin == default) f.Asleep = true;
             t.Count = f.Asleep && k <= 0 ? 0 : (int)Math.Max(k, 0) + 1; t.Bent = false; if(t.Hit >= t.Count) t.Hit = -1; if(t.Breaks != null) { t.B.Broke = false; if(!t.Told) t.Breaks = null; } if(!t.Told && !t.HitSeen && t.Hits is { } hits && hits.K >= t.Count) t.Hits = null;
-            (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin, t.B.Asleep, t.B.Still, t.B.Restless) = (f.At, f.Turn, f.Speed, f.Spin, f.Asleep, 0, 0);
+            (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin, t.B.Asleep, t.B.Still, t.B.Restless) = (f.At, f.Turn, f.Speed, f.Spin, f.Asleep, 0, 0); t.B.Stuck = false; t.B.Flies = t.B.S.Tip > 0 && !f.Asleep;
         }
         knocks.RemoveAll(q => q.Step > step); ahead = step + 1;
     }
@@ -160,6 +160,7 @@ internal sealed class TumbleRun {
             // (out of the world: that's the end of it)
             if(b.At.Y < t.Path[0].At.Y - 25) { t.Lost = true; b.Asleep = true; b.Speed = b.Spin = default; }
             Keep(t);
+            if(t.Via is { } via && t.Count - 1 == via.K) Through(t, via.How);
             if(b.Touched && t.Hits == null && !t.Told) t.Hits = new(t.Count - 1, b.TouchSpeed, b.TouchHard);
             // (glass: yours, hit too hard. A pair's: as they've said)
             if(b.Broke && t.Breaks == null) t.Breaks = new(t.Count - 1, b.HitAt - b.At, b.HitWay, b.HitSpeed, b.HitSpin, b.Hard);
@@ -191,6 +192,15 @@ internal sealed class TumbleRun {
     /// <summary>What's been looked at may be out of date: looked at again.</summary>
     internal void WorldChanged() => worlds.Clear();
 
+    /// <summary>Somewhere it's come by, on its way: there exactly, and on from there as it did over there.</summary>
+    private void Through(Thing t, in Frame there) {
+        t.Via = null; var last = t.Count - 1; var off = there.At - t.Path[last].At;
+        if(off.LengthSquared() > 1) return;
+        var from = (int)Math.Clamp(Math.Max(t.Hit, Now - t.From + 1), 1, last);
+        for(var k = from; k <= last; k++) { var x = (k - from + 1f) / (last - from + 1); t.Path[k].At += off * (x * x * (3 - 2 * x)); }
+        (t.Path[last].Turn, t.Path[last].Speed, t.Path[last].Spin) = (there.Turn, there.Speed, there.Spin); (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin) = (there.At, Quaternion.Normalize(there.Turn), there.Speed, there.Spin); Tumble.Wake(t.B);
+    }
+
     /// <summary>Its way bent, so it ends where it has to: from where it first hits something on, or from now.</summary>
     private void Bend(Thing t) {
         if(t.End is not { } end || t.Bent) return;
@@ -219,7 +229,7 @@ internal sealed class TumbleRun {
             var k = (int)Math.Clamp(lastLive - t.From, 0, t.Count - 1);
             while(k < t.Count - 1 && t.Path[k].Speed.LengthSquared() < .12f * .12f && t.Path[k].Spin.LengthSquared() < 1) k++;
             var s = t.Path[k];
-            Done.Add(new(t, (int)(t.From + k - lastLive), s.At, s.Turn, k == t.Count - 1 ? default : s.Speed, k == t.Count - 1 ? default : s.Spin, last.At, last.Turn, t.Breaks is { } broke ? broke with { K = Math.Max(0, broke.K - k) } : null, t.Hits is { } hits ? hits with { K = Math.Max(0, hits.K - k) } : null));
+            Done.Add(new(t, (int)(t.From + k - lastLive), s.At, s.Turn, k == t.Count - 1 ? default : s.Speed, k == t.Count - 1 ? default : s.Spin, last.At, last.Turn, t.Breaks is { } broke ? broke with { K = Math.Max(0, broke.K - k) } : null, t.Hits is { } hits ? hits with { K = Math.Max(0, hits.K - k) } : null, k));
         }
     }
 

@@ -9,7 +9,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle }
 public enum Access { PourInto, Receive, PickUp, Interview, Light }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
@@ -206,6 +206,12 @@ public sealed partial class Prop
     public int LaysOn {get;internal set;}                       // ...where it's being put, or taken from: how much of it's there already
     public float Lays {get;internal set;}
     public float Dabs {get;internal set;}                       // ...on the open hand
+    // ---- (RpBalls.cs)
+    public float AirAt {get;internal set;}                      // a ball off the hand: how far through that (0: in it), how long it takes, to the floor or up
+    public float AirFor {get;internal set;}
+    public bool AirDown {get;internal set;}
+    public float Swish {get;internal set;}                      // a hoop: something's just gone through its net (seconds since; 0: long ago), from which side
+    internal Vector3 SwishBy;
     public Vector3 World(Vector3 socket)=>EffectCues.Socket(Rig,Grip.At,Grip.Turn,Size,socket);
     internal double LitAt,FizzAt;
     public int Out {get;internal set;}                          // 1 held out to somebody: a smoke between finger and thumb, however it's held else; 2 on its way out of somebody's pack, by its end
@@ -465,7 +471,7 @@ public sealed partial class PropScene
     void RestBy(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
-        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
+        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.AirAt=0;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
         if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
         if(p.Placed){if(p.Fly!=null)p.Grip=FlyGrip(p);else if(p.On!=null&&p.Rig.Kind=="smoke"&&!p.Busy)p.Grip=InNotch(p,p.On,p.Notch);return;}

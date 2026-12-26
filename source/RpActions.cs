@@ -74,6 +74,7 @@ public sealed partial class PropScene
             case "box":case "crate":case "matchbox":if(p.Count>0)yield return Use.TakeFrom;yield return Use.Present;break;
             case "bong":yield return Use.Puff;break;
             case "purse":if(p.Pose==0)yield return Use.Present;if(Slings(p.Rig))yield return Use.Sling;break;
+            case "ball":yield return Use.Dribble;yield return Use.Juggle;break;
             case "pistol":break;                            // (only stood there with)
             case "book":yield return Use.Read;yield return Use.Leaf;yield return Use.LeafBack;break;
             case "bubbles":yield return Use.Blow;break;
@@ -213,7 +214,7 @@ public sealed partial class PropScene
         if(r.Action==Use.Interview && (r.Interviewee==r.Actor || !actors.ContainsKey(r.Interviewee)||
             !Allowed(r.Actor,r.Interviewee,p.Id,Access.Interview)))return Reject("Interview unavailable");
         float hold=r.Action switch {
-            Use.Puff=>2.05f,Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
+            Use.Puff=>2.05f,Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
             Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake=>3.0f,Use.Brush=>2.2f,_=>1.55f};
         var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,
             Hold=hold,LastTarget=t?.Grip.At??default,Flow=r.Action==Use.Pour?new():null};
@@ -297,7 +298,7 @@ public sealed partial class PropScene
         if(job.Flow!=null&&clock-job.Start>PourThere){job.Held=false;if(job.Flow.Sent>0)job.Flow.Want=MathF.Min(job.Flow.Want,job.Flow.Sent);return true;}
         // (a mouthful finished, a game put away)
         if(job.R.Action is Use.Leaf or Use.LeafBack)return true;   // (in the hand already: over with it)
-        if(job.R.Action is Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Bite or Use.Eat or Use.Play){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
+        if(job.R.Action is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Bite or Use.Eat or Use.Play){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
         // (one out of a pack: let go of before it's out, the pack taken away with it; after that it's soon done)
         if(job.R.Action==Use.TakeOne){float at=(float)(clock-job.Start);if(at<TakenAt&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
         // (nothing's let go of half way out: back in it goes; a glass isn't left with a hand in it)
@@ -400,6 +401,7 @@ public sealed partial class PropScene
         {
             case Use.Uncap when p.Rig.Tab.Length>0:return RunTab(j,a,age);
             case Use.Uncap when Crowned(p):return RunCrown(j,a,age);
+            case Use.Dribble:return RunDribble(j,a,age);case Use.Juggle:return RunJuggle(j,a,age);
             case Use.TakeFrom:return RunTakeFrom(j,a,age);case Use.Snip:return RunSnip(j,a,age);case Use.Strike:return RunStrike(j,a,age);case Use.ShakeOut:return RunShakeOut(j,a,age);
             case Use.Tap:return RunTap(j,a,age);case Use.StubOut:return RunStub(j,a,age);case Use.RestOn:return RunRestOn(j,a,age);case Use.Taste:return RunTaste(j,a,age);
             case Use.Bite:case Use.Eat:return RunBite(j,a,age);case Use.Play:return RunPlay(j,a,age);

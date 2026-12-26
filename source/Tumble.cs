@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // Loose things: glasses, bottles, cans, cards of cigarettes - with weight. They fall, bounce, roll, lie still, knock each other over and get
 // kicked. On the triangles of the world round them (RagWorld.cs), on each other, against people's legs. Small steps, one pass each, as the
 // limp body does it (Rag.cs). What lies still costs nothing at all. No game in here.
-internal sealed class Tumble {
+internal sealed partial class Tumble {
     /// <summary>What something's like. Round: rings up its own Z axis, each a height and how far out. Else a box. Everything from its middle, in metres.</summary>
     internal sealed class Shape {
         internal Vector2[] Rings = Array.Empty<Vector2>();       // (x: how high, y: how far out)
@@ -17,6 +17,8 @@ internal sealed class Tumble {
         internal float Mass = .3f, Bounce = .25f, Grip = .5f, Far, MassInv;
         internal Vector3 InertiaInv;
         internal string Sounds = "glass";
+        // (a ball: how big. What stands for good: its pieces, a net, where darts stay in it. A dart: how far ahead its point is - TumbleBalls.cs)
+        internal float Ball, Tip, TargetWide; internal Piece[]? Pieces; internal Mesh? Net; internal Vector3? Target;
         internal bool Round => Rings.Length > 0;
         internal static Shape Make(Vector2[] rings, Vector3 half, Vector3 middle, float mass, float bounce, float grip, string sounds, float size = 1) {
             var s = new Shape { Rings = Array.ConvertAll(rings, r => r * size), Half = half * size, Middle = middle * size, Mass = mass * size * size * size, Bounce = bounce, Grip = grip, Sounds = sounds };
@@ -31,6 +33,7 @@ internal sealed class Tumble {
         internal long Id; internal Shape S = null!;
         internal Vector3 At, Speed, Spin; internal Quaternion Turn = Quaternion.Identity;   // (At: its middle)
         internal bool Asleep; internal float Still, Restless;
+        internal bool Flies, Stuck;                              // (a dart: point first; in something)
         internal bool Fixed, Wakes = true; internal float Patience = 9;                      // (never moved: not yours to move; whether it sets others going)
         internal Vector3 AtWas, SpeedWas, SpinWas; internal Quaternion TurnWas;
         internal bool On, Held; internal Vector3 HeldAt, HeldTo;     // (by the mouse: which place on it, from its middle - and where to)
@@ -39,7 +42,7 @@ internal sealed class Tumble {
         // (glass: hit harder than that it's gone - nothing touches it any more. Where it was hit, which way that faces, how fast it was - RpBreaking.cs)
         internal float Breaks, Hard; internal bool Broke; internal Vector3 HitAt, HitWay, HitSpeed, HitSpin;
         // (thrown at somebody: them, where they are by now. Touched: that they've been hit, how it came)
-        internal Leg[]? Meets; internal bool Touched; internal Vector3 TouchSpeed; internal float TouchHard;
+        internal Leg[]? Meets; internal bool Touched, Soft; internal Vector3 TouchSpeed; internal float TouchHard;
         internal int Tris; internal readonly int[] Near = new int[20];
     }
     /// <summary>Somebody's leg: things get out of its way.</summary>
@@ -62,7 +65,7 @@ internal sealed class Tumble {
         return b;
     }
     internal void Remove(long id) { for(var i = All.Count - 1; i >= 0; i--) if(All[i].Id == id) { WakeRound(All[i]); All.RemoveAt(i); } }
-    internal static void Wake(Body b) { if(b.Fixed || b.Broke) return; b.Asleep = false; b.Still = 0; b.Restless = 0; }
+    internal static void Wake(Body b) { if(b.Fixed || b.Broke || b.Stuck) return; b.Asleep = false; b.Still = 0; b.Restless = 0; }
     /// <summary>What leant on it, or stood on it: not any more.</summary>
     internal void WakeRound(Body b) { foreach(var o in All) if(o != b && o.Asleep && Vector3.DistanceSquared(o.At, b.At) < Sq(o.S.Far + b.S.Far + .02f)) Wake(o); }
     private static float Sq(float x) => x * x;
@@ -102,18 +105,20 @@ internal sealed class Tumble {
         for(var step = 0; step < n; step++) {
             foreach(var b in awake) {
                 (b.AtWas, b.TurnWas) = (b.At, b.Turn);
+                if(b.Stuck) { (b.SpeedWas, b.SpinWas) = (default, default); continue; }
                 b.Speed.Y -= 9.81f * h;
                 if(b.Held) Hold(b, h);
                 (b.SpeedWas, b.SpinWas) = (b.Speed, b.Spin);
                 b.At += b.Speed * h; Twist(b, b.Spin * h);
             }
             contacts.Clear();
-            foreach(var b in awake) OnWorld(b, h);
-            foreach(var (a, b) in pairs) { OnThing(a, b, h); OnThing(b, a, h); }
+            foreach(var b in awake) if(b.S.Ball > 0) BallOnWorld(b, h); else if(!Dart(b, h)) OnWorld(b, h);
+            foreach(var (a, b) in pairs) if(Odd(a.S) || Odd(b.S)) Meet(a, b, h); else { OnThing(a, b, h); OnThing(b, a, h); }
             foreach(var leg in Legs) foreach(var b in awake) OnLeg(leg, b, h);
-            foreach(var b in awake) if(b.Meets is { } them) foreach(var part in them) if(OnLeg(part, b, h) && !b.Touched) (b.Touched, b.TouchSpeed, b.TouchHard) = (true, b.SpeedWas, (b.SpeedWas - part.Speed).Length());
+            foreach(var b in awake) if(b.Meets is { } them) foreach(var part in them) if(OnLeg(part, b, h, true) && !b.Touched) (b.Soft, b.Touched, b.TouchSpeed, b.TouchHard) = ((b.SpeedWas - part.Speed).Length() > 2.5f, true, b.SpeedWas, (b.SpeedWas - part.Speed).Length());
             var inv = 1 / h;
             foreach(var b in awake) {
+                if(b.Stuck) { b.Speed = b.Spin = default; continue; }
                 b.Speed = (b.At - b.AtWas) * inv;
                 var d = b.Turn * Quaternion.Conjugate(b.TurnWas); b.Spin = new Vector3(d.X, d.Y, d.Z) * ((d.W < 0 ? -2 : 2) * inv);
                 var fast = b.Spin.LengthSquared(); if(fast > 60 * 60) b.Spin *= 60 / MathF.Sqrt(fast);
@@ -123,7 +128,11 @@ internal sealed class Tumble {
             foreach(var c in contacts) Bounce(c);
             foreach(var c in contacts) c.A.On = true;
             // (rolling's never free: the slower, the sooner it's over)
-            foreach(var b in awake) { if(b.Thud != default) { b.Speed -= (b.Speed - b.Thud * Vector3.Dot(b.Speed, b.Thud)) * .38f; b.Spin *= .75f; b.Thud = default; } b.Speed *= 1 - h * (b.On ? 2.4f : .08f); b.Spin *= MathF.Exp(-h * (b.On ? 3f + 5.5f * Math.Clamp(1 - b.Speed.Length() / .8f, 0, 1) : .25f)); b.On = false; }
+            foreach(var b in awake) {
+                // (a ball rolls on, and nothing holds it back in the air; nor a dart)
+                if(b.S.Ball > 0) { if(b.Soft) { b.Speed *= .26f; b.Soft = false; } if(b.Thud != default) b.Speed -= (b.Speed - b.Thud * Vector3.Dot(b.Speed, b.Thud)) * .24f; b.Speed *= 1 - h * (b.On ? .8f : 0); b.Spin *= MathF.Exp(-h * (b.On ? .9f + 5.5f * Math.Clamp(1 - b.Speed.Length() / .8f, 0, 1) : .25f)); b.On = false; b.Thud = default; continue; }
+                if(b.Flies) { b.On = false; b.Thud = default; continue; }
+                if(b.Thud != default) { b.Speed -= (b.Speed - b.Thud * Vector3.Dot(b.Speed, b.Thud)) * .38f; b.Spin *= .75f; b.Thud = default; } b.Speed *= 1 - h * (b.On ? 2.4f : .08f); b.Spin *= MathF.Exp(-h * (b.On ? 3f + 5.5f * Math.Clamp(1 - b.Speed.Length() / .8f, 0, 1) : .25f)); b.On = false; }
         }
         // glass, hit too hard
         foreach(var b in awake) if(b.Breaks > 0 && b.Hard > b.Breaks && !b.Held) { b.Broke = b.Asleep = true; b.Speed = b.Spin = default; }
@@ -295,18 +304,21 @@ internal sealed class Tumble {
         return true;
     }
 
+    private static Vector3 SafeWay(Vector3 v) => v.LengthSquared() > 1e-8f ? Vector3.Normalize(v) : Vector3.UnitY;
     internal static bool LegTouches(in Leg l, Vector3 at, float far, float more) {
         var ab = l.B - l.A; var on = l.A + ab * Math.Clamp(Vector3.Dot(at - l.A, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0, 1);
         return Vector3.DistanceSquared(on, at) < Sq(l.R + far + more);
     }
     private static bool LegTouches(in Leg l, Body b, float more) => LegTouches(l, b.At, b.S.Far, more);
-    private bool OnLeg(in Leg l, Body b, float h) {
+    private bool OnLeg(in Leg l, Body b, float h, bool aimed = false) {
         if(!LegTouches(l, b, 0)) return false;
         // (its nearest place to the leg, roughly: along the box round it)
+        if(b.S.Tip > 0 && !aimed) return false;
         var ab = l.B - l.A; var on = l.A + ab * Math.Clamp(Vector3.Dot(b.At - l.A, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0, 1);
         var local = Vector3.Transform(on - b.At, Quaternion.Conjugate(b.Turn)); var near = Vector3.Clamp(local, -b.S.Half, b.S.Half);
-        var r = Vector3.Transform(near, b.Turn); var gap = b.At + r - on; var far = gap.Length();
+        var r = b.S.Ball > 0 ? SafeWay(on - b.At) * b.S.Ball : Vector3.Transform(near, b.Turn); var gap = b.At + r - on; var far = gap.Length();
         if(far >= l.R) return false;
+        b.Flies = false;                                         // (a dart, off somebody: it doesn't stick, it drops)
         var n = far > 1e-4f ? gap / far : Vector3.Normalize(new Vector3(b.At.X - on.X, .05f, b.At.Z - on.Z));
         n.Y = MathF.Max(n.Y, 0); n = Vector3.Normalize(n + new Vector3(0, .05f, 0));
         Out(b, null, r, default, n, l.R - far, .3f, l.Speed, h);

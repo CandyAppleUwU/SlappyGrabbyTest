@@ -66,8 +66,8 @@ public readonly record struct ArmAt(Vector3 Upper,Quaternion Low,Quaternion Bend
 // For the gym, for a hot day: a dumbbell lifted, a fan fanned with, a towel. How the arm has each, moment by moment (how the hand's round it: RpGymHold.cs).
 public sealed partial class PropScene
 {
-    internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel" or "book" or "bubbles";
-    internal static int GymPoses(string kind)=>kind switch{"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),_=>1};
+    internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart";
+    internal static int GymPoses(string kind)=>kind switch{"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),"ball" or "dart"=>PlayPoses(kind),_=>1};
 
     // ---- how each is held
     static readonly ArmAt[] Dumbbell={
@@ -127,7 +127,8 @@ public sealed partial class PropScene
         "book" or "bubbles"=>ShelfPose(p,pose),
         "fan"=>pose switch{1=>ByFace(p,FanMouth),2=>FanShut,_=>FanOpen},
         "purse"=>BagAt(p,pose),
-        _=>pose==1?TowelArm:TowelHand};
+        "towel"=>pose==1?TowelArm:TowelHand,
+        _=>PlayPose(p,pose)};
 
     /// <summary>The arm for one that's only held: over from how it was to how it's to be, never quite still.</summary>
     ArmAt GymRest(Prop p)
@@ -265,5 +266,5 @@ public sealed partial class PropScene
         p.Side=null;p.Mouth=false;p.Held=null;p.Worn=where;p.LaysOn=where;p.Arm=null;Rest(p);
     }
     Pose WornPose(Prop p){var f=FrontOf(actors[p.Owner],null);return new(f.Middle,f.Chest);}
-    static bool GymGoesOn(Use use)=>use is Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow;
+    static bool GymGoesOn(Use use)=>use is Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle;
 }

@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // grip tables, as the toys. Thin ones (a stem, a vape, a rose): the thumb's pad on one side, the index's and middle's on the
 // other - each put there. A cigarette: in the gap there really is between the index and the middle.
 public sealed partial class Plugin {
-    private enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle, Clutch, Pistol, Fan, Top, Book, Tips }
+    private enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle, Clutch, Pistol, Fan, Top, Book, Tips, Ball, Tip }
 
     /// <summary>A prop's hold: how thick it is where it's held (metres, half); FromEnd: how far the held spot is from its flat
     /// end (a cup). Faces: it's to face as the scene has it (a camera, a mirror) - else the hand goes round it, any
@@ -37,6 +37,7 @@ public sealed partial class Plugin {
     private static RpHow RpHowOf(Prop p) {
         if(p.AsGripped != null) return RpCupHow(p);
         if(p.OtherWay != null) return RpShakeHow;
+        if(p.Rig.Kind == "ball") return new(p.Pose == 2 && !p.Busy && p.Wind <= 0 ? RpHoldKind.Tip : RpHoldKind.Ball, p.Rig.Ball[0], true);
         // (shut, it\'s a stick)
         if(p.Rig.Kind == "book") return RpBookHow(p);
         if(p.Rig.Kind == "fan" && PropScene.FanShuts(p)) return new(RpHoldKind.Wrap, .0100f, true);
@@ -100,6 +101,7 @@ public sealed partial class Plugin {
         "rp_newscam" => new(RpHoldKind.Wrap, .0215f, true), "rp_mirror" => new(RpHoldKind.Wrap, .0088f, true), "rp_brush" => new(RpHoldKind.Wrap, .0100f, true, true),
         "rp_pressmic" => new(RpHoldKind.Wrap, .0134f),
         // (a bag by its strap, by its handle; a flat one along the fingers)
+        "rp_basketball" => new(RpHoldKind.Ball, .1195f, true), "rp_volleyball" => new(RpHoldKind.Ball, .1055f, true), "rp_dart" => new(RpHoldKind.Pinch, .0036f, Upended: true),
         "rp_heartbag" => new(RpHoldKind.Wrap, .0056f, Barred: true), "rp_batbag" => new(RpHoldKind.Wrap, .0068f, Barred: true), "rp_clutch" => new(RpHoldKind.Clutch, .0150f, true, OverX: .0540f),
         "rp_pistol" => new(RpHoldKind.Pistol, .0149f, true, Points: true),
         "rp_novel" => new(RpHoldKind.Book, .0146f, true), "rp_tome" => new(RpHoldKind.Book, .0260f, true), "rp_letters" => new(RpHoldKind.Book, .0092f, true), "rp_bubbles" => new(RpHoldKind.Wrap, .0178f),
@@ -154,6 +156,8 @@ public sealed partial class Plugin {
         const float rad = MathF.PI / 180;
         switch(how.Kind) {
             case RpHoldKind.Cup: return RpCup(how, hand, radius, spot * size / palm);
+            case RpHoldKind.Ball: return RpBallHand(how, hand, radius);
+            case RpHoldKind.Tip: return RpBallTip(how, hand, radius);
             case RpHoldKind.Book: return RpBookHand(how, hand, size / palm);
             case RpHoldKind.Fan: return RpFanHold(how, hand, size / palm);
             case RpHoldKind.Top: return RpFromTop(how, hand, radius, size / palm);

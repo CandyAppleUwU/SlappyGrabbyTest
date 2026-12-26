@@ -124,6 +124,9 @@ public sealed class PropRig
     public float[] Wand { get; set; } = [];        // where its ring's middle is, how wide; the lid: its foot, how high
     public float[] Tail { get; set; } = [];        // ...its tassel: the cord's bone, where that hangs from, where the tassel does, how long that is
     public float[] Net { get; set; } = [];         // a towel: how wide, how long, how many knots across and along
+    // ---- balls, darts, what they're thrown at (RpBalls.cs)
+    public float[] Ball { get; set; } = [];        // how big (half), how springy
+    public float[] Heights { get; set; } = [];     // a hoop: how much lower its top is, each way it can be
     public bool Lies { get; set; }             // put down on its back, not on its end
     public Dictionary<string,string> Paths { get; set; } = new();
     public static Dictionary<string,PropRig> Load(string file) =>
@@ -174,7 +177,7 @@ public sealed class PropRig
         float t=MathF.Max(0,seconds), a=Ease(action), o=Ease(open);
         switch(Kind)
         {
-            case "purse" or "pistol" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
+            case "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
             case "drink":
                 // (the drink itself: DrinkLevel. Here: what floats in it)
                 var h=Surface(fill).z;

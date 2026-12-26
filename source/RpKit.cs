@@ -17,7 +17,8 @@ public sealed partial class PropScene
         dt=Math.Clamp(dt,0,.25f);
         switch(p.Rig.Kind)
         {
-            case "dumbbell" or "fan" or "towel" or "book" or "bubbles":GymLives(p,dt);break;
+            case "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart":GymLives(p,dt);break;
+            case "hoop":HoopLives(p,dt);break;
             case "smoke" when BurnsDown(p):Smoulders(p,dt);break;
             case "smoke" when p.Rig.Burns.Length==3:
                 if(p.Lit&&p.Pack==null)
@@ -81,6 +82,8 @@ public sealed partial class PropScene
                 else{b[5]=Part.Move(by+fell);b[6]=Part.Move(by+fell-Z*(full*(1-MathF.Max(ash,.05f))));}
                 break;
             }
+            case "hoop":SampleHoop(p);break;
+            case "dartboard":SampleBoard(p);break;
             case "match":
             {
                 var (x,z)=Burnt(p);var m=r.Burn;

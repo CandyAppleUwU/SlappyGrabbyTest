@@ -13,9 +13,9 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float ThrowFar = 18, ThrowFast = 15.8f;                // (Tumble.cs lets nothing go faster than 16)
     private const float AirDrag = .08f;                         // (as Tumble.cs has it)
-    private long rpAimsAt_; private double rpAimsSince; private float rpAimBack, rpArc; private (float Out, float Up) rpAimWay; private int rpAimSaid;
+    private long rpAimsAt_; private double rpAimsSince, rpAimsFrom; private float rpAimBack, rpArc; private (float Out, float Up) rpAimWay; private int rpAimSaid;
     /// <summary>One that's leaving a hand: whose arm, how far it's on.</summary>
-    private sealed class RpSwing { public long Id; public nint Who; public int Side; public float Since; public Vector3 To; public float Arc; public bool Mine, Let, Again; public nint At; public Vector3 AtSpot; public (Vector3 Was, Vector3 Speed, bool Seen) AtGoes; public Prop P = null!; public string Type = string.Empty, Dyes = string.Empty; public float Fill; }
+    private sealed class RpSwing { public long Id; public nint Who; public int Side; public float Since; public Vector3 To; public float Arc; public bool Mine, Let, Again; public nint At; public RpGoal Goal; public Vector3 AtSpot; public (Vector3 Was, Vector3 Speed, bool Seen) AtGoes; public Prop P = null!; public string Type = string.Empty, Dyes = string.Empty; public float Fill; }
     private readonly List<RpSwing> rpSwings = new();
 
     private static float RpThrowTime(Vector3 from, Vector3 to, float arc) {
@@ -32,11 +32,17 @@ public sealed partial class Plugin {
     internal static Vector3 RpThrownAt(Vector3 from, Vector3 v, float t) { var slow = (1 - MathF.Exp(-AirDrag * t)) / AirDrag; return from + new Vector3(v.X * slow, (v.Y + 9.81f / AirDrag) * slow - 9.81f * t / AirDrag, v.Z * slow); }
 
     private bool RpAiming => rpAimsAt_ != 0;
+    /// <summary>The same with nothing holding it back in the air: a ball, a dart.</summary>
+    private static Vector3 RpFreeThrow(Vector3 from, Vector3 to, float arc, float slower = 1) { var d = to - from; var t = RpThrowTime(from, to, arc) * slower; var v = d / t + Vector3.UnitY * (4.905f * t); var fast = v.Length(); return fast > ThrowFast * 1.02f ? v * (ThrowFast / fast) : v; }
+    private static Vector3 RpFreeAt(Vector3 from, Vector3 v, float t) => from + v * t - Vector3.UnitY * (4.905f * t * t);
     /// <summary>(Its button) aim it - or never mind.</summary>
     private void RpAimThrow(RpItem held) {
         if(rpAimsAt_ == held.P.Id) { rpAimsAt_ = 0; return; }
         if(!RpTumbles(held.P) || held.P.Side == null || held.P.Mouth) { rpSaid = "Not that one."; return; }
         (rpAimsAt_, rpAimsSince, rpArc, rpSaid) = (held.P.Id, RpClock, 0, string.Empty);
+        // (bounced, tossed up till now: caught first. On a finger: into the hand first)
+        rpAimsFrom = 0;
+        if(PropScene.Plays(held.P) && rpScene is { } scene) { if(held.P.Busy) { scene.Stop(held.P.Owner, held.P.Id); rpAimsFrom = RpClock + .1; } if(held.P is { Rig.Kind: "ball", Pose: 2 }) { scene.SetPose(held.P.Owner, held.P.Id, 1); rpAimsFrom = RpClock + .5; } }
         if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
     }
 
@@ -50,6 +56,7 @@ public sealed partial class Plugin {
     /// <summary>(Drawing) aiming: the way it'd go, where it comes down. A click: off it goes. False: not aiming.</summary>
     private bool RpThrowAims() {
         if(rpAimsAt_ == 0) return false;
+        if(rpItems.TryGetValue(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape)) rpAimsAt_ = 0; return true; }
         if(rpScene is not { } scene || SelfActor() is not { } me || !rpItems.TryGetValue(rpAimsAt_, out var item) || item.Going || item.P is not { Side: { } hand, Busy: false, Mouth: false } p || !RpTumbles(p) || RpShape(p) is not { } shape
            || OutNow || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
         rpBreakSoon = p.Id;                                      // (its pieces fetched, in case)
@@ -65,26 +72,31 @@ public sealed partial class Plugin {
         RpItem? on = null; var near = 26f * UiScale;
         foreach(var other in rpItems.Values) if(other.P is { Placed: true, Busy: false } && other != item && RpShape(other.P) is { } s && GameGui.WorldToScreen(RpMiddle(other.P, s, other.P.Grip), out var dot) && Vector2.Distance(dot, mouse) is var gap && gap < near) (near, on) = (gap, other);
         // (somebody under the mouse, nearer than what's behind them: at them, just there)
-        var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At)) : default;
-        var to = on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Who != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
+        var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At), p.Rig.Kind == "ball") : default;
+        var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Who, io.KeyShift) : default;
+        if(goal.What != RpAt.Spot) (on, them) = (null, default); else if(them.Who != 0 && plays && TouchRefused(them.Who)) them = default;
+        var to = goal.What != RpAt.Spot ? goal.At : on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Who != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
         // (further than an arm throws: as far as that, that way)
         var flat = new Vector3(to.X - at.X, 0, to.Z - at.Z); var far = flat.Length();
-        if(far > ThrowFar || !under.There && on == null && them.Who == 0) {
-            them = default;
+        if(far > ThrowFar || !under.There && on == null && them.Who == 0 && goal.What == RpAt.Spot) {
+            (them, goal) = (default, default);
             var end = at + SafeNormal(flat, Vector3.Transform(Vector3.UnitZ, turn)) * MathF.Min(far, ThrowFar);
             to = RpHits(new Vector3(end.X, MathF.Max(at.Y + 2.5f, to.Y + .3f), end.Z), -Vector3.UnitY, 30) is { } ground ? ground.At + Vector3.UnitY * .05f : end with { Y = MathF.Min(to.Y, at.Y + 4) };
         }
         var outward = RpSide(hand) == 0 ? 1f : -1f; var from = RpLetsGoAt(me.Address, item);
-        var speed = RpThrowSpeed(from, to, rpArc);
+        var speed = plays ? RpPlaySpeed(p, goal, from, to, rpArc) : RpThrowSpeed(from, to, rpArc);
+        // (to a hoop, a board, a friend: no further than there)
+        var takes = goal.What == RpAt.Spot ? 99 : new Vector2(to.X - from.X, to.Z - from.Z).Length() / MathF.Max(new Vector2(speed.X, speed.Z).Length(), .1f);
         (rpAimWay.Out, rpAimWay.Up) = RpAimAngles(me.Address, speed, outward, turn);
         var fits = far > .6f && MathF.Abs(rpAimWay.Out) < (rpAimWay.Out > 0 ? 1.95f : 1.35f);
         // where it first hits something: just as it'll fly, a stretch at a time
         Vector3 was = from, lands = to, normal = Vector3.UnitY; var hit = false; var ink = fits ? 0xFFFFFFFFu : 0xFF6A6AFFu; var steps = 0;
         Span<Vector3> way = stackalloc Vector3[64]; way[steps++] = from;
         for(var i = 1; i < 60 && !hit; i++) {
-            var spot = RpThrownAt(from, speed, i * .04f); var go = spot - was; var length = go.Length();
+            var time = MathF.Min(i * .04f, takes); var spot = plays ? RpFreeAt(from, speed, time) : RpThrownAt(from, speed, time); var go = spot - was; var length = go.Length();
             if(length > 1e-4f && them.Who != 0 && RpOnParts(them.Parts!, was, go / length, length) is { } skin && !(RpHits(was, go / length, length + .02f) is { } first && Vector3.Distance(was, first.At) < Vector3.Distance(was, skin.At))) { (spot, lands, normal, hit) = (skin.At, skin.At, skin.Normal, true); }
             else if(length > 1e-4f && RpHits(was, go / length, length + .02f) is { } stop) { (spot, lands, normal, hit) = (stop.At, stop.At, stop.Normal, true); }
+            if(!hit && time >= takes) (lands, normal, hit) = (to, goal.What == RpAt.Hoop ? Vector3.UnitY : SafeNormal(from - to, Vector3.UnitY), true);
             way[steps++] = spot; was = spot;
             if(spot.Y < at.Y - 25) break;
         }
@@ -94,10 +106,11 @@ public sealed partial class Plugin {
             var k = i / (float)steps; var light = (uint)(70 + 150 * k) << 24;
             draw.AddLine(a, b, light & 0xFF000000u | 0x00000000u, 4.5f * UiScale); draw.AddLine(a, b, light | ink & 0x00FFFFFFu, 2f * UiScale);
         }
-        RpLandMark(draw, lands, normal, fits, RpBreaksAt(item) > 0, shape.Far);
-        PluginTip.Show(them.Who != 0 ? $"{RpName(p.Type)} at {RpFirstName(them.Who)}" : RpName(p.Type), fits ? null : far <= .6f ? "Too close." : !hit ? "Nothing there to hit." : "That's behind you.", ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Flat or high", "Wheel"), ("Never mind", "RMB"));
+        if(goal.What == RpAt.Board && fits) { if(GameGui.WorldToScreen(to, out var mark)) draw.AddCircle(mark, 6 * UiScale, 0xFF66CCFFu, 16, 1.6f * UiScale); } else RpLandMark(draw, lands, normal, fits, RpBreaksAt(item) > 0, shape.Far);
+        var why = fits ? null : far <= .6f ? "Too close." : !hit ? "Nothing there to hit." : "That's behind you.";
+        if(plays) RpPlayTip(p, goal, them.Who, why); else PluginTip.Show(them.Who != 0 ? $"{RpName(p.Type)} at {RpFirstName(them.Who)}" : RpName(p.Type), why, ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Flat or high", "Wheel"), ("Never mind", "RMB"));
         RpLookTo(me.Address, lands, .2f);
-        if(fits && RpClock - rpAimsSince > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpThrowTo(item, to, rpArc, io.KeyShift, them.Who);
+        if(fits && RpClock - rpAimsSince > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpThrowTo(item, to, rpArc, plays ? p.Rig.Kind == "dart" : io.KeyShift, them.Who, goal);
         return true;
     }
 
@@ -130,9 +143,9 @@ public sealed partial class Plugin {
         return arm.ShoulderWorld + Vector3.Transform(OwnSide(out_.Wrist * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
     }
 
-    private void RpThrowTo(RpItem item, Vector3 to, float arc, bool again, nint at = 0) {
+    private void RpThrowTo(RpItem item, Vector3 to, float arc, bool again, nint at = 0, RpGoal goal = default) {
         if(SelfActor() is not { } me || item.P.Side is not { } hand || rpSwings.Any(s => s.Mine && !s.Let)) return;
-        rpSwings.Add(new RpSwing { Id = item.P.Id, Who = me.Address, Side = RpSide(hand), Since = 0, To = to, Arc = arc, Mine = true, Again = again, At = at, AtSpot = at != 0 && Root(at, out var stand, out _, out _) ? to - stand : default, P = item.P, Type = item.P.Type, Dyes = item.Dyes, Fill = item.P.Fill });
+        rpSwings.Add(new RpSwing { Id = item.P.Id, Who = me.Address, Side = RpSide(hand), Since = 0, To = to, Arc = arc, Mine = true, Again = again, At = at, Goal = goal, AtSpot = at != 0 && Root(at, out var stand, out _, out _) ? to - stand : default, P = item.P, Type = item.P.Type, Dyes = item.Dyes, Fill = item.P.Fill });
         if(!again) rpAimsAt_ = 0;
         item.Told = string.Empty;
     }
@@ -149,7 +162,7 @@ public sealed partial class Plugin {
                 if(p.Wind > 0 && Root((nint)p.Owner, out var at, out var turn, out _)) { var o = p.Side is { } on_ && RpSide(on_) == 0 ? 1f : -1f; RpLookTo((nint)p.Owner, at + Vector3.UnitY * 1.35f + Vector3.Transform(new Vector3(MathF.Sin(p.AimOut) * o, MathF.Sin(p.AimUp) - .15f, MathF.Cos(p.AimOut)), turn) * 3, .2f); }
                 if(item.Tells.Swings && p.Wind > 0 && !swings && p.Side is { } theirs) rpSwings.Add(new RpSwing { Id = p.Id, Who = (nint)p.Owner, Side = RpSide(theirs), P = p });
             } else if(p.Id == rpAimsAt_ || swings || p.Wind > 0) {
-                var on = p.Id == rpAimsAt_ || swings; if(p.Wind <= 0 && !RpArmUp((nint)p.Owner, p)) continue; var k = 1 - MathF.Exp(-dt * 9);
+                var on = p.Id == rpAimsAt_ || swings; if(p.Wind <= 0 && (!RpArmUp((nint)p.Owner, p) || RpClock < rpAimsFrom)) continue; var k = 1 - MathF.Exp(-dt * 9);
                 scene.Wind(p.Id, Math.Clamp(p.Wind + (on ? dt : -dt) / PropScene.WindTakes, on ? .01f : 0, 1), p.Wind <= 0 ? rpAimWay.Out : p.AimOut + (rpAimWay.Out - p.AimOut) * k, p.Wind <= 0 ? rpAimWay.Up : p.AimUp + (rpAimWay.Up - p.AimUp) * k);
                 // (which way, as pairs are told: only as it's turned a good bit)
                 var say = (int)MathF.Round(p.AimOut * 4); if(say != rpAimSaid) { rpAimSaid = say; item.Told = string.Empty; }
@@ -173,8 +186,9 @@ public sealed partial class Plugin {
                         var grip = item!.Shown && item.DrawnAt != default ? new SlappyProps.Pose(item.DrawnAt, item.DrawnTurn) : item.P.Grip;
                         var from = RpShape(item.P) is { } shape ? RpMiddle(item.P, shape, grip) : grip.At; var goes = s.At != 0 ? s.AtGoes.Speed : Vector3.Zero;
                         // (walking: where they'll be by then)
-                        var speed = RpThrowSpeed(from, s.To + goes * RpThrowTime(from, s.To, s.Arc), s.Arc);
-                        if(!RpLetFly(item, speed, RpThrowSpin(item.P, speed), s.At, s.At != 0 ? RpBodyParts(s.At, goes) : null)) { scene.Wind(s.Id, 0); rpSwings.RemoveAt(i); continue; }
+                        var to = s.To + goes * (RpThrowTime(from, s.To, s.Arc) * (item.P.Rig.Kind == "ball" ? RpBallSlower : 1)); var spin = Vector3.Zero;
+                        var speed = PropScene.Plays(item.P) ? RpHowFast(item, from, to, s, out spin) : RpThrowSpeed(from, to, s.Arc); if(!PropScene.Plays(item.P)) spin = RpThrowSpin(item.P, speed);
+                        if(!RpLetFly(item, speed, spin, s.At, s.At != 0 ? RpBodyParts(s.At, goes) : null)) { scene.Wind(s.Id, 0); rpSwings.RemoveAt(i); continue; }
                         RpFallOf(s.Id).Thrown = true; if(rpRun.Things.TryGetValue(s.Id, out var t)) t.B.Breaks = RpBreaksAt(item);
                     }
                 }
@@ -183,6 +197,7 @@ public sealed partial class Plugin {
             rpSwings.RemoveAt(i);
             // (another of the same, still aiming)
             if(!s.Again) continue;
+            if(s.Type == "rp_dart") { RpDartNext(s.Side, s.Dyes); continue; }
             if(RpHas(s.Who, s.Side) == null && RpEquip(s.Who, s.Side, s.Type, s.Fill, out rpSaid) is { } next) { if(s.Dyes.Length > 0) { next.Dyes = s.Dyes; } (rpAimsAt_, rpAimsSince) = (next.P.Id, RpClock); } else rpAimsAt_ = 0;
         }
         if(rpAimsAt_ != 0 && !rpItems.ContainsKey(rpAimsAt_) && rpSwings.Count == 0) rpAimsAt_ = 0;
