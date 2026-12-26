@@ -1488,8 +1488,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Dictionary<string, DateTime> stepFailedAt = new();
     private void Step(string name, Action step, Action? failed = null) {
         var stepStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        var open = UiTidy.Now();
         try { using(Time(name)) step(); }
         catch(Exception ex) {
+            // (what it had open and pushed: shut, taken back - or the rest of the UI is drawn into it)
+            try { UiTidy.Back(open); } catch(Exception) { }
             if(!stepFailedAt.TryGetValue(name, out var said) || (DateTime.UtcNow - said).TotalSeconds > 5) {
                 stepFailedAt[name] = DateTime.UtcNow;
                 Log.Error(ex, $"Slappy & Grabby: {name} failed.");

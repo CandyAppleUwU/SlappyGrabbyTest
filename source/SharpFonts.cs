@@ -83,6 +83,7 @@ internal static class SharpFonts {
         var frame = ImGui.GetFrameCount();
         if(frame == inUseFrame) return;
         inUseFrame = frame;
+        UiTidy.Leftover();
         foreach(var held in inUse.Values) held.Dispose();
         inUse.Clear();
         var now = Environment.TickCount64;
@@ -114,7 +115,11 @@ internal static class SharpFonts {
         }
         made[(step, icon)] = (handle, since, now);
         if(!handle.Available) return null;
-        if(!inUse.TryGetValue(handle, out var locked)) inUse[handle] = locked = handle.Lock();
+        // (there a moment ago, and Dalamud's making its fonts anew just now: not to be had this frame. Lock() throws then, in the middle of a window)
+        if(!inUse.TryGetValue(handle, out var locked)) {
+            if(handle.TryLock(out _) is not { } got) return null;
+            inUse[handle] = locked = got;
+        }
         if(unlogged.Remove(handle, out var what)) Plugin.Log.Debug($"[fonts] {what}: {locked.ImFont.Glyphs.Size} glyphs");
         return locked.ImFont;
     }

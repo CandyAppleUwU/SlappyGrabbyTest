@@ -1320,6 +1320,9 @@ public sealed partial class Plugin {
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
             if(icon == BalloonIcon) { DrawBalloonIcon(draw, centre, colour, scale); return; }
             SharpFonts.PushIcon();
+            try { IconDrawn(draw, centre, icon, colour, scale); } finally { ImGui.PopFont(); }
+        }
+        private static void IconDrawn(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
             var text = icon.ToIconString();
             var fontSize = ImGui.GetFontSize() * scale;
             var font = SharpFonts.For(fontSize, true);
@@ -1333,7 +1336,6 @@ public sealed partial class Plugin {
                 }
             }
             draw.AddText(font, fontSize, at, ImGui.GetColorU32(colour), text);
-            ImGui.PopFont();
         }
 
         internal static void Tip(string text) { if(ImGui.IsItemHovered()) PluginTip.Text(text); }
