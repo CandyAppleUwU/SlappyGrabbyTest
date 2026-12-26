@@ -86,7 +86,9 @@ public sealed partial class Plugin {
         if(!rpItems.TryGetValue(id, out var item) || rpScene is not { } scene) return;
         var fall = RpFallOf(id); fall.Pending = false;
         // (somebody else's you've knocked over: yours now)
+        var flew = item.From.Length > 0 && item.Flew;
         if(item.From.Length > 0 && !RpAdopt(item)) { rpRunGone.Add(id); return; }
+        if(flew || item.Thrown) (item.Thrown, item.Lain) = (true, RpClock);
         item.Flew = true;
         fall.Foot = one.EndAt - Vector3.UnitY * TumbleWords.Under(one.Thing.B.S, one.EndTurn); fall.Word = (fall.Word + 1) & 63;
         fall.Said = "q" + RpTurnSaid(one.EndTurn) + (one.Speed == default && one.Spin == default ? string.Empty : ";v" + TumbleWords.Say(fall.Word, one.After, one.At, one.Turn, one.Speed, one.Spin, fall.Foot)); item.Via = RpViaSaid(item, one, fall.Foot);
@@ -176,6 +178,8 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me) RpLookTo(me.Address, t!.At, .25f);
     }
 
+    private static readonly bool RpKicks = false;           // (walked into, props stay as they are: off for now, for everyone, whatever's set)
+
     /// <summary>Your feet and shins, how fast they're going: only while you walk, only with something lying near.</summary>
     private unsafe bool RpFeet(nint me, Vector3 here, float dt) {
         rpRun.T.Legs.Clear();
@@ -183,7 +187,7 @@ public sealed partial class Plugin {
         rpFeetSpeed = Vector3.Lerp(rpFeetSpeed, v, 1 - MathF.Exp(-dt * 14));
         RpMoreLegs(rpRun.T.Legs);
         if(rpRun.T.Legs.Count > 0) return true;
-        if(!config.RpKick || rpFeetSpeed.LengthSquared() < .3f * .3f || Conditions[ConditionFlag.InCombat] || SelfRiding()) return false;
+        if(!RpKicks || rpFeetSpeed.LengthSquared() < .3f * .3f || Conditions[ConditionFlag.InCombat] || SelfRiding()) return false;
         var near = false;
         foreach(var item in rpItems.Values) if(item.P is { Placed: true } && MathF.Abs(item.P.Grip.At.Y - here.Y) < .7f && Vector2.DistanceSquared(new(item.P.Grip.At.X, item.P.Grip.At.Z), new(here.X, here.Z)) < 1.1f) { near = true; break; }
         if(!near) return false;
@@ -202,10 +206,10 @@ public sealed partial class Plugin {
     /// <summary>(What else can knock things over: a limp body, if there is one - RpTumbleLimp.cs)</summary>
     partial void RpMoreLegs(List<Tumble.Leg> legs);
 
-    /// <summary>Something's hit something: heard, not too often.</summary>
+    /// <summary>Something's hit something: heard, if it's glass or a ball, and not too often.</summary>
     private void RpKnocks(Tumble.Knock k) {
         var now = RpClock;
-        if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !rpItems.TryGetValue(k.Id, out var item) || RpShape(item.P) is not { Sounds: not "none" } s) return;
+        if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !rpItems.TryGetValue(k.Id, out var item) || RpShape(item.P) is not { Sounds: "glass" or "ball" } s) return;
         rpKnockAt = now;
         PlaySound("rp_knock_" + s.Sounds, k.At, Math.Clamp(k.Speed / 5, .08f, .7f), far: 14, source: (nint)item.P.Owner);
     }

@@ -51,11 +51,18 @@ public sealed partial class Plugin {
 
     // ---- off the hand: to the floor and up again, up in the air and down again; round and round on a finger
 
-    internal sealed class BallAir { public Vector3 From; public bool Up; public Quaternion Rolls = Quaternion.Identity; public float Floor; public int Hits; public bool Down; public double At; }
+    internal sealed class BallAir { public Vector3 From; public bool Up; public Quaternion Rolls = Quaternion.Identity; public float Floor; public int Hits; public bool Down; public double At; public (Vector3 At, Quaternion Turn) Root; public int Seen; public Vector3 Goes; }
     /// <summary>Where it's really seen: not always where the hand has it.</summary>
     private void RpBallOff(RpItem item, ref Vector3 at, ref Quaternion turn, float dt, float? floor) {
         var p = item.P; var air = item.Air ??= new BallAir(); var r = p.Rig.Ball.Length > 0 ? p.Rig.Ball[0] * p.Size : .1f;
         if(p.Side == null) { item.Air = null; return; }
+        // (where it left the hand goes along with whoever's it is: walking, running, turning, it's under their hand all the way down, not where that was)
+        if(Root((nint)p.Owner, out var stands, out var faces, out _)) {
+            var known = air.Seen != 0 && renderFrame - air.Seen <= 2; var goes = known && dt > 1e-4f ? ((stands - air.Root.At) with { Y = 0 }) / dt : Vector3.Zero; if(goes.Length() > 14) goes = Vector3.Zero;
+            air.Goes = known ? Vector3.Lerp(air.Goes, goes, 1 - MathF.Exp(-dt * 7)) : Vector3.Zero;
+            if(air.Up && known) (air.From, _) = PropOver.Along(air.From, Quaternion.Identity, air.Root, (stands, faces));
+            (air.Root, air.Seen) = ((stands, faces), renderFrame);
+        }
         if(p.AirAt <= 0) {
             air.Up = false; air.Down = false;
             // (on a finger: round, and never quite still)
@@ -66,12 +73,16 @@ public sealed partial class Plugin {
             turn = Quaternion.Normalize(turn * air.Rolls); return;
         }
         if(!air.Up) { air.Up = true; air.Down = false; air.From = item.Shown ? item.DrawnAt : at; air.Floor = floor ?? at.Y - 1; }
+        // (up a slope, down steps: the floor that's there by now)
+        else if(floor is { } now && MathF.Abs(now - air.Floor) < .7f) air.Floor += (now - air.Floor) * (1 - MathF.Exp(-dt * 14));
         const float g = 9.81f; float all = MathF.Max(p.AirFor, .05f), t_ = p.AirAt * all; Vector3 on;
         if(p.AirDown) {
             var half = all / 2; bool first = t_ < half; float high = MathF.Max((first ? air.From.Y : at.Y) - air.Floor - r, .02f), v = high / half - g * half / 2, s = first ? t_ : all - t_;
             on = Vector3.Lerp(air.From, at, p.AirAt) with { Y = air.Floor + r + MathF.Max(0, high - v * s - g * s * s / 2) };
             if(!first && !air.Down) { air.Down = true; air.Hits++; RpBallKnocks(item, on - Vector3.UnitY * r, MathF.Abs(v) + g * half); }
         } else { var v = (at.Y - air.From.Y) / all + g * all / 2; on = Vector3.Lerp(air.From, at, p.AirAt) with { Y = air.From.Y + v * t_ - g * t_ * t_ / 2 }; }
+        // (pushed on ahead a little, on the move)
+        var ahead = air.Goes * .055f; if(ahead.Length() > .28f) ahead *= .28f / ahead.Length(); on += ahead * (4 * p.AirAt * (1 - p.AirAt) * (p.AirDown ? 1 : .4f));
         var back = Root((nint)p.Owner, out _, out var facing, out _) ? Vector3.Transform(Vector3.UnitX, facing) : Vector3.UnitX;
         air.Rolls = Quaternion.Normalize(air.Rolls * Quaternion.CreateFromAxisAngle(Vector3.Transform(back, Quaternion.Conjugate(turn)), (p.AirDown ? -5f : 7f) * dt));
         at = on; turn = Quaternion.Normalize(turn * air.Rolls);

@@ -97,6 +97,7 @@ public sealed partial class Plugin {
         var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Who, io.KeyShift) : default;
         if(goal.What != RpAt.Spot) (on, them) = (null, default); else if(them.Who != 0 && plays && TouchRefused(them.Who)) them = default;
         var to = goal.What != RpAt.Spot ? goal.At : on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Who != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
+        var mark = RpMarkOf(goal, at); if(goal.What is RpAt.Hoop or RpAt.Board) to = mark.At;
         // (further than an arm throws: as far as that, that way)
         var flat = new Vector3(to.X - at.X, 0, to.Z - at.Z); var far = flat.Length();
         if(far > ThrowFar || !under.There && on == null && them.Who == 0 && goal.What == RpAt.Spot) {
@@ -121,7 +122,8 @@ public sealed partial class Plugin {
             if(spot.Y < at.Y - 25) break;
         }
         if(!hit) (lands, fits) = (was, false);
-        if(goal.What == RpAt.Board && fits) { if(GameGui.WorldToScreen(to, out var mark)) draw.AddCircle(mark, 6 * UiScale, 0xFF66CCFFu, 16, 1.6f * UiScale); } else RpLandMark(draw, lands, normal, fits, RpBreaksAt(item) > 0, shape.Far);
+        if(goal.What == RpAt.Hoop) RpShotMark(draw, goal.At, to, mark.Side, mark.Most, fits);
+        else if(goal.What == RpAt.Board && fits) { if(GameGui.WorldToScreen(to, out var dot)) { draw.AddCircle(dot, 7 * UiScale, 0x90000000u, 20, 4.4f * UiScale); draw.AddCircle(dot, 7 * UiScale, 0xFF66CCFFu, 20, 2.2f * UiScale); draw.AddCircleFilled(dot, 2 * UiScale, 0xFF66CCFFu); } } else RpLandMark(draw, lands, normal, fits, RpBreaksAt(item) > 0, shape.Far);
         var why = fits ? null : far <= .6f ? "Too close." : !hit ? "Nothing there to hit." : "That's behind you.";
         if(plays) RpPlayTip(p, goal, them.Who, why); else PluginTip.Show(them.Who != 0 ? $"{RpName(p.Type)} at {RpFirstName(them.Who)}" : RpName(p.Type), why, ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Never mind", "RMB"));
         RpLookTo(me.Address, lands, .2f);
@@ -196,7 +198,6 @@ public sealed partial class Plugin {
                 scene.Swing(s.Id, s.Since);
                 if(s.Since >= PropScene.SwingLets) {
                     s.Let = true;
-                    PlaySound($"rp_throw_{random.Next(1, 3)}", item!.Shown ? item.DrawnAt : item.P.Grip.At, .35f, far: 9, source: s.Who);
                     if(s.Mine) {
                         // (from its middle, as it flies: a bag hangs well under the hand)
                         var grip = item!.Shown && item.DrawnAt != default ? new SlappyProps.Pose(item.DrawnAt, item.DrawnTurn) : item.P.Grip;
@@ -206,7 +207,7 @@ public sealed partial class Plugin {
                         var speed = PropScene.Plays(item.P) ? RpHowFast(item, from, to, s, out spin) : RpThrowSpeed(from, to, s.Arc); if(!PropScene.Plays(item.P)) spin = RpThrowSpin(item.P, speed);
                         if(LoggingOn) Log.Warning(FormattableString.Invariant($"[props] aimed at {to:0.00}, arc {s.Arc:0.0}, from {from:0.00}, {(s.At != 0 ? "somebody" : s.Goal.What)}, {Vector3.Distance(from, to):0.0} m"));
                         if(!RpLetFly(item, speed, spin, s.At, s.At != 0 ? RpBodyParts(s.At, goes) : null, true)) { scene.Wind(s.Id, 0); rpSwings.RemoveAt(i); continue; }
-                        RpFallOf(s.Id).Thrown = true; if(rpRun.Things.TryGetValue(s.Id, out var t)) t.B.Breaks = RpBreaksAt(item);
+                        (item.Thrown, item.Lain) = (true, RpClock); RpFallOf(s.Id).Thrown = true; if(rpRun.Things.TryGetValue(s.Id, out var t)) t.B.Breaks = RpBreaksAt(item);
                     }
                 }
             }
@@ -228,7 +229,7 @@ public sealed partial class Plugin {
     /// <summary>End over end, the way it goes: a bottle more than a glass that's pushed.</summary>
     private static Vector3 RpThrowSpin(Prop p, Vector3 speed) {
         var ahead = SafeNormal(new Vector3(speed.X, 0, speed.Z), Vector3.UnitZ); var over = Vector3.Cross(Vector3.UnitY, ahead);
-        var much = p.Rig.Kind == "drink" && (p.Rig.Cap.Length == 0 || p.Uncapped) && p.Fill > .02f ? 2.5f : 6 + speed.Length() * .55f;
+        var much = p.Rig.Kind == "drink" && !PropScene.Shut(p) && p.Fill > .02f ? 2.5f : 6 + speed.Length() * .55f;
         return over * (much * (.85f + .3f * Random.Shared.NextSingle())) + RpSomeSpin(.9f);
     }
 

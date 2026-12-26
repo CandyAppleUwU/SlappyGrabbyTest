@@ -84,6 +84,35 @@ public sealed partial class Plugin {
         }
         return p.Rig.Kind == "ball" && RpCanCatch(them) && (!hard || TouchRefused(them)) ? new(RpAt.Someone, RpChestOf(them), Who: them) : default;
     }
+    // What makes a game of it: at a hoop the mark slides from side to side over the rim, at a board it wanders about where you point. It goes to
+    // wherever that is as you click. Further off it's wider and quicker; after a few drinks, more so.
+    internal const float ShotClean = .10f;                  // (metres off the middle of the rim: in, and nothing touched)
+    /// <summary>How far along, and how far it goes at most.</summary>
+    internal static (float Off, float Most) RpHoopSlides(double time, float far, float drunk) {
+        var f = Math.Clamp((far - 3) / 6, 0, 1); var most = (.30f + .18f * f) * (1 + .35f * drunk); var takes = (2.1f - .55f * f) / (1 + .35f * drunk);
+        return ((float)Math.Sin(time % 3600 * Math.Tau / takes) * most, most);
+    }
+    /// <summary>(Metres on the board, to the right and up.)</summary>
+    internal static Vector2 RpDartWanders(double time, float far, float drunk) {
+        var t = time % 3600 * (1 + .2f * drunk); var much = Math.Clamp(.019f * far, .03f, .08f) * (1 + .5f * drunk);
+        return new Vector2((float)(.62 * Math.Sin(2.1 * t) + .38 * Math.Sin(3.7 * t + 1)), (float)(.62 * Math.Sin(2.6 * t + .7) + .38 * Math.Sin(4.3 * t + 2))) * much;
+    }
+    /// <summary>Where the mark is just now, and which way a hoop's slides.</summary>
+    private (Vector3 At, Vector3 Side, float Most) RpMarkOf(in RpGoal goal, Vector3 here) {
+        var drunk = Math.Clamp((tipsy.Drunk - .15f) / .85f, 0, 1); var flat = new Vector3(goal.At.X - here.X, 0, goal.At.Z - here.Z); var far = flat.Length();
+        if(goal.What == RpAt.Hoop) { var side = Vector3.Cross(Vector3.UnitY, SafeNormal(flat, Vector3.UnitZ)); var (off, most) = RpHoopSlides(RpClock, far, drunk); return (goal.At + side * off, side, most); }
+        if(goal.What != RpAt.Board || !rpItems.TryGetValue(goal.Item, out var board)) return (goal.At, default, 0);
+        var by = RpDartWanders(RpClock, far, drunk); var turn = board.P.Grip.Turn;
+        return (goal.At + Vector3.Transform(Vector3.UnitX, turn) * by.X + Vector3.Transform(Vector3.UnitZ, turn) * by.Y, default, 0);
+    }
+    /// <summary>The mark over a rim, and what it slides along: green while it's a clean one.</summary>
+    private static void RpShotMark(ImDrawListPtr draw, Vector3 rim, Vector3 at, Vector3 side, float most, bool fits) {
+        uint ink = !fits ? 0xFF6A6AFFu : Vector3.Distance(at, rim) < ShotClean ? 0xFF7CE07Cu : 0xFF66CCFFu;
+        if(GameGui.WorldToScreen(rim - side * most, out var a) && GameGui.WorldToScreen(rim + side * most, out var b)) { draw.AddLine(a, b, 0x90000000u, 4 * UiScale); draw.AddLine(a, b, 0xB0FFFFFFu, 1.6f * UiScale); }
+        var ahead = Vector3.Cross(side, Vector3.UnitY);
+        for(var pass = 0; pass < 2; pass++) { Vector2 last = default; var had = false; for(var i = 0; i <= 24; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / 24); if(!GameGui.WorldToScreen(at + (side * c + ahead * s) * .11f, out var dot)) { had = false; continue; } if(had) draw.AddLine(last, dot, pass == 0 ? 0x90000000u : ink, (pass == 0 ? 6 : 3.2f) * UiScale); (last, had) = (dot, true); } }
+    }
+
     /// <summary>One of your pairs, with a hand for it.</summary>
     private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && RpCanWith(who) && (RpHas(who, 0) == null || RpHas(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
@@ -109,7 +138,7 @@ public sealed partial class Plugin {
         var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsy.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
         (item.PassTo, item.Row, item.Waits) = (goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty, goal.What == RpAt.Hoop ? goal.Item : 0, 0);
-        if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .0105f : .0135f * (1 + MathF.Max(0, far - 6) * .05f), steady, rpLuck);
+        if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
         return RpPlaySpeed(p, goal, from, to, s.Arc);
     }
 

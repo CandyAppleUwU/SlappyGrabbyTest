@@ -42,6 +42,7 @@ public sealed partial class Plugin {
     private double bubbleOpenAt;
     private float bubbleShift, bubbleLinkOut;
     private (long Id, int Kind, int Index, double At, Vector2 From)? bubblePress;
+    private Vector2 bubbleAt, bubbleGrab;                  // (where it is; dragged: from there to the mouse)
     private bool bubbleDragged, bubbleHolds, bubbleInput, bubblePicks, bubbleMenu;
     private (string Text, Vector2 At, int Side, bool Grey)? bubbleTip;
 
@@ -244,7 +245,7 @@ public sealed partial class Plugin {
             if(to != was) {
                 var by = to / was;
                 var mouse = ImGui.GetMousePos() - ImGui.GetMainViewport().Pos;
-                config.RpBubbleAt = mouse - (mouse - config.RpBubbleAt) * by;
+                config.RpBubbleAt = mouse - (mouse - bubbleAt) * by;
                 foreach(var b in bubbles) b.X *= by;
                 config.RpBubbleScale = to;
             }
@@ -265,10 +266,14 @@ public sealed partial class Plugin {
         BubbleLay(k, now);
         var view = ImGui.GetMainViewport();
         var room = (BubbleReach + BubbleSmall / 2 + 14) * k;
-        // (over the heart, if that's out too; never off the screen)
-        if(config.RpBubbleAt.X < 0 || config.RpBubbleAt.Y < 0) config.RpBubbleAt = view.Size * new Vector2(.62f, .38f);
-        config.RpBubbleAt = Vector2.Clamp(config.RpBubbleAt, new Vector2(MathF.Min(room, view.Size.X / 2), MathF.Min(room + 16 * k, view.Size.Y / 2)), Vector2.Max(view.Size - new Vector2(room, room + 34 * k), view.Size / 2));
-        var centre = view.Pos + config.RpBubbleAt;
+        // (over the heart, if that's out too. Never off the screen, none of them, with all that comes out round it - where it was left is kept)
+        if(config.RpBubbleAt == new Vector2(-1)) config.RpBubbleAt = view.Size * new Vector2(.62f, .38f);
+        float wide = 0; PropBubble? had = null;
+        foreach(var b in bubbles) if(b.Gone < 0) { if(had != null) wide += ((BubbleOf(had.Slot) + BubbleOf(b.Slot)) / 2 + BubbleGap) * k; had = b; }
+        Vector2 nearest = Vector2.Min(new Vector2(room + wide / 2, room + 16 * k), view.Size / 2), furthest = Vector2.Max(view.Size - new Vector2(room + wide / 2, room + 34 * k), view.Size / 2);
+        if(bubblePress is { } held && bubbleDragged && ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpBubbleAt = Vector2.Clamp(ImGui.GetMousePos() - bubbleGrab, nearest, furthest);
+        bubbleAt = Vector2.Clamp(config.RpBubbleAt, nearest, furthest);
+        var centre = view.Pos + bubbleAt;
         float least = 0, most = 0;
         foreach(var b in bubbles) { if(float.IsNaN(b.X)) b.X = b.To; (least, most) = (MathF.Min(least, MathF.Min(b.X, b.To)), MathF.Max(most, MathF.Max(b.X, b.To))); }
         var pad = (BubbleReach + BubbleSmall + BubbleTiny + 40) * k;
@@ -283,10 +288,13 @@ public sealed partial class Plugin {
         if(!bubbleInput) flags |= ImGuiWindowFlags.NoInputs;
         if(ImGui.Begin("##slappypropbubbles", flags)) {
             const ImGuiHoveredFlags any = ImGuiHoveredFlags.AllowWhenBlockedByActiveItem;
-            var free = ImGui.IsWindowHovered(any) || bubblePress != null || !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | any | ImGuiHoveredFlags.AllowWhenBlockedByPopup);
             // (a menu of its own up: that has the mouse. The bubble's shut and still till it's gone - it folded in and out under it)
             bubbleMenu = bubbleMakes || bubbleMores || bubblePicks || ImGui.IsPopupOpen("##bubblemake") || ImGui.IsPopupOpen("##bubblemore") || ImGui.IsPopupOpen("##bubblecolour");
             if(bubbleMenu) bubblePress = null;
+            // (over every other window, a menu's aside: under one that lay there it was gone, and not to be had again)
+            var menu = bubbleMenu || ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
+            if(!menu) ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
+            var free = ImGui.IsWindowHovered(any) || bubblePress != null || !menu && !ImGui.IsAnyItemActive() && (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Left)) || menu && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | any | ImGuiHoveredFlags.AllowWhenBlockedByPopup);
             BubbleFrame(me.Address, centre, k, now, Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f), free && rpPlacing == 0 && !bubbleMenu ? ImGui.GetMousePos() : new Vector2(-1e5f));
         }
         ImGui.End();
@@ -509,7 +517,7 @@ public sealed partial class Plugin {
             b.Gives += ((there ? 1 : 0) - b.Gives) * follow(12);
             if(b.Gives < .03f || to is not { } them) continue;
             // (out to its own side, further out while the others are)
-            var at = centre + new Vector2(b.X + (b.Slot == 0 ? -1 : 1) * (56 + 22 * b.Open) * k, 0);
+            var at = centre + new Vector2(b.X + (b.Slot == 0 ? -1 : 1) * (56 + 16 * b.Open) * k, 0);
             var much = BubbleEase(b.Gives);
             var over = much > .7f && Vector2.Distance(mouse, at) < BubbleSmall * k * .5f;
             var size = BubbleSmall * k * (over ? 1.12f : 1) * (.4f + .6f * much);
@@ -544,8 +552,8 @@ public sealed partial class Plugin {
         }
         if(down) {
             if(press.Kind == 0 && !bubbleHolds && (bubbleDragged || Vector2.Distance(ImGui.GetMousePos(), press.From) > 6 * UiScale)) {
-                // (from where it was taken hold of: not the first few pixels lost)
-                config.RpBubbleAt += bubbleDragged ? ImGui.GetIO().MouseDelta : ImGui.GetMousePos() - press.From;
+                // (from where it was taken hold of: not the first few pixels lost. DrawPropBubbles moves it)
+                if(!bubbleDragged) bubbleGrab = press.From - bubbleAt;
                 bubbleDragged = true;
             } else if(!bubbleHolds && !bubbleDragged && pressed is { } goesOn && now - press.At > .25) {
                 bubbleHolds = goesOn.Hold != null && goesOn.Off.Length == 0;

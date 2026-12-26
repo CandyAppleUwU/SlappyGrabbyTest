@@ -5,6 +5,15 @@ namespace GrabbySlappy;
 
 // One crisp after another, until the bag's empty or it's clicked again.
 public sealed partial class Plugin {
+    /// <summary>A six pack with nothing left in it: away with it, once the last one's out.</summary>
+    private void RpSixesGone() {
+        if(rpItems.Count == 0) return;
+        foreach(var six in rpItems.Values.Where(i => i.From.Length == 0 && !i.Going && i.P is { Rig.Kind: "crate", Count: <= 0, Busy: false }).ToArray()) {
+            if(rpItems.Values.Any(i => i.P.Pack == six.P)) continue;
+            RpLetGo(six.P.Id);
+        }
+    }
+
     private long rpMunch;   // (the bag; 0: none)
     private void RpMunchOn() {
         if(rpMunch == 0) return;

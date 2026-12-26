@@ -92,10 +92,21 @@ public sealed partial class Plugin {
         foreach(var item in rpItems.Values.Where(i => i.From.Length == 0 && i.P.Placed).ToArray()) {
             var far = Vector3.Distance(here, item.P.PutAt);
             if(item.Test) continue;
+            if(item.Thrown && RpLeftLying(item)) { RpRemove(item.P.Id); continue; }
             var within = item.Flew ? RpFlewSeen : RpPlacedWithin;
             item.Left = far > (item.Left > 0 ? within - 2 : within) ? item.Left + dt : 0;
             if(item.Left > RpPlacedGrace || far > RpPlacedFar) RpRemove(item.P.Id);
         }
+    }
+
+    private const double RpLiesFor = 15;                    // (seconds)
+    /// <summary>One that was thrown and nobody's touched since, for so long: it goes. Drunk from, moved, knocked about - from the start again. (Darts: as long as there's one after another)</summary>
+    private bool RpLeftLying(RpItem item) {
+        var now = RpClock; var id = item.P.Id;
+        if(item.P.Busy || rpLifted == id || rpSliding == id || item.Touched != item.LainFor || rpRun.Things.TryGetValue(id, out var t) && t.Moving) (item.Lain, item.LainFor) = (now, item.Touched);
+        var since = item.Lain;
+        if(item.P.Rig.Kind == "dart") foreach(var other in rpItems.Values) if(other.From.Length == 0 && other.Thrown && other.P.Rig.Kind == "dart") since = Math.Max(since, other.Lain);
+        return now - since > RpLiesFor;
     }
 
     /// <summary>(Drawing) the one the mouse is on.</summary>

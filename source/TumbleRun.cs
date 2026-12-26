@@ -164,9 +164,11 @@ internal sealed class TumbleRun {
             if(b.Asleep && (t.Count == 0 || t.Path[t.Count - 1].Asleep)) continue;
             if(t.Count == 0) { t.From = ahead - 1; t.Hit = -1; (var at, var turn, b.At, b.Turn) = (b.At, b.Turn, t.At, t.Turn); var (v, s) = (b.Speed, b.Spin); (b.Speed, b.Spin) = (default, default); Keep(t); (b.At, b.Turn, b.Speed, b.Spin) = (at, turn, v, s); t.End = null; t.Told = !b.Wakes; }
             while(t.From + t.Count < ahead) { var last = t.Path[t.Count - 1]; if(t.Count == t.Path.Length) Array.Resize(ref t.Path, t.Path.Length * 2); t.Path[t.Count++] = last; }
+            // (something of ours was in its way first, a hoop: the game knows nothing of that. Another way it goes from there)
+            if(t.Due is { } off && ahead - t.From < off.K - 1 && (b.Knocked > .15f || b.Stuck || Vector3.Distance(b.Speed, t.Path[t.Count - 1].Speed) > 9.81f * Tick + .35f)) t.Due = null;
             if(t.Due is { } comes && ahead - t.From >= comes.K - 1) {
                 // (there, and nothing's stopped it: that does. Thrown at somebody and off them: never mind)
-                if(b.Knocked > .5f || b.Broke || b.Stuck || t.Hits != null) t.Due = null; else if(ahead - t.From >= comes.K + 1) { Comes(b, comes); t.Due = null; }
+                if(b.Knocked > .5f || b.Broke || b.Stuck || t.Hits != null) t.Due = null; else if(ahead - t.From >= comes.K + 1) { if(Vector3.Distance(b.At, comes.At) < b.S.Far + b.Speed.Length() * Tick * 3 + .1f) Comes(b, comes); t.Due = null; }
             }
             if(Crosses != null && !b.Stuck && !b.Broke && !b.Held) Caught(b, t.Path[t.Count - 1].At);
             if(t.Hit < 0 && b.Knocked > .2f) t.Hit = t.Count;

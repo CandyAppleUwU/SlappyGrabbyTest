@@ -170,6 +170,7 @@ public sealed partial class Plugin {
             }
         }
         RpMunchOn();
+        RpSixesGone();
         // (stubbed out, burnt down, hung up again: nothing of it left)
         foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Spent: true, Busy: false }).Select(i => i.Key).ToArray()) RpRemove(id);
         foreach(var hose in rpItems.Values.Where(i => i.From.Length == 0 && i.P is { Rig.Kind: "hose", Busy: false, Pack: null }).ToArray()) {

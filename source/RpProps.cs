@@ -136,6 +136,7 @@ public sealed partial class Plugin {
         public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it\'s thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
         public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
         public bool Test;                                 // (one of a lot, only here: RpPropTest.cs)
+        public bool Thrown; public double Lain; public int LainFor;   // (thrown, and since when nobody's done anything with it)
         public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
         public BallAir? Air;                              // (a ball: off its hand, how it\'s rolled round)
         public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
@@ -1367,7 +1368,7 @@ public sealed partial class Plugin {
     private static void RpTurnedOver(RpItem item, Quaternion turn, float dt, bool lifted = false) {
         var p = item.P;
         // (on its way up into the hand, or down out of it, it hangs off to the side a moment: nothing runs out for that)
-        item.Flipped = !lifted && p.Rig.Kind == "drink" && (p.Rig.Cap.Length == 0 || p.Uncapped) && Vector3.Transform(Vector3.UnitZ, turn).Y < (p.Placed && p.Lies != null ? item.Flipped ? .40f : .30f : item.Flipped ? -.10f : -.17f);
+        item.Flipped = !lifted && p.Rig.Kind == "drink" && !PropScene.Shut(p) && Vector3.Transform(Vector3.UnitZ, turn).Y < (p.Placed && p.Lies != null ? item.Flipped ? .40f : .30f : item.Flipped ? -.10f : -.17f);
         item.Spilling = item.Flipped && !p.Busy && p.Fill > 0;
         if(p.Fill > 0) item.Dropped = false;
         if(!item.Spilling) return;

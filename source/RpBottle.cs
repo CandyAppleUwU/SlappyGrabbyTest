@@ -296,7 +296,14 @@ public sealed partial class PropScene
         var over=Quaternion.Normalize(Between(now,up)*turn);
         var tall=(new Vector3(p.Rig.Rim)-p.Rig.Anchor).Z*p.Size;
         // (the cap's about where both hands reach: the bottle held that much lower)
-        var goal=new Pose(middle+Own(.03f,-.20f,.28f)*size-up*tall,over);   // (low enough for a hand to lie flat over it, the elbow down)
+        var lid=middle+Own(.03f,-.20f,.28f)*size;              // (low enough for a hand to lie flat over it, the elbow down)
+        // (a bottle as long as their arm, a Lalafell's: brought in to where the one hand gets to it and the other over it)
+        if(!Reach(a,p.Side.Value,lid-up*tall))
+        {
+            Vector3 In(Vector3 at,Vector3 from,float most){var d=at-from;return d.Length()<=most?at:from+Unit(d,Z)*most;}
+            for(int i=0;i<12;i++){lid=In(lid,a.Shoulder(Other(p.Side.Value)),.86f*a.Reach);lid=In(lid-up*tall,a.Shoulder(p.Side.Value),.93f*a.Reach)+up*tall;}
+        }
+        var goal=new Pose(lid-up*tall,over);
         p.Placing=true;p.Away=near;p.Lipped=false;
         if(!Move(p,goal,near,false))return "out of reach";
         // the cap: how far round, how far off

@@ -16,6 +16,7 @@ public sealed partial class Plugin {
         public required RpItem Stand; public required PropRig Rig; public nint Owner, Slot; public string Look = string.Empty; public Vector3 At, Anchor; public Quaternion Turn; public float Size; public long Of;
         public Shatter? S; public Func<Shatter>? Make; public double From; public readonly Part[] Parts = Enumerable.Repeat(Part.Identity, DrinkLevel.Bones).ToArray();
     }
+    private const float RpShardsStay = 10;                  // (seconds, fading away and all: never longer)
     private readonly List<RpWreck> rpWrecks = new();
     private long rpBreakSoon;                                   // (one that may be about to: its pieces fetched)
     private readonly List<long> rpRunBroke = new();
@@ -54,7 +55,7 @@ public sealed partial class Plugin {
         var said = TumbleWords.SayBroke(how); if(TumbleWords.ReadBroke(said, out var told)) how = told;
         var seed = 17; foreach(var c in said[2..9] + said[16..]) seed = seed * 31 + c;
         if(RpWreckOf(item) is { } wreck) {
-            (wreck.At, wreck.Turn, wreck.Anchor, wreck.Size) = (grip.At, grip.Turn, anchor, size); wreck.From = RpClock; var stays = Math.Clamp(config.RpShards, 3, 120);
+            (wreck.At, wreck.Turn, wreck.Anchor, wreck.Size) = (grip.At, grip.Turn, anchor, size); wreck.From = RpClock; var stays = RpShardsStay - Shatter.FadesFor;
             var somebody = t.Hits != null; wreck.Make = () => new Shatter(bits, anchor, size, grip.At, grip.Turn, hit, how.Way, how.Speed, how.Spin, fill, capped, ice, seed, stays, somebody);
         }
         scene.Smash(p.Id);
@@ -71,20 +72,12 @@ public sealed partial class Plugin {
                 Thick = 1, Grow = 1, Stretch = 1, Light = 1, Rise = -5.5f, Drag = 1.2f, Hot = 0 });
     }
 
-    /// <summary>(The window, under a held one that can) whether it breaks, how long its pieces stay.</summary>
+    /// <summary>(The window, under a held one that can) whether it breaks.</summary>
     private void RpBreakSettings(float width, bool glass) {
-        var set = false;
-        if(PanelChoice("Kick props over", width, config.RpKick, FontAwesomeIcon.ShoePrints)) { config.RpKick = !config.RpKick; Save(); }
-        PanelOutline(config.RpKick);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Walk into one that stands on the floor and it falls over.");
         if(!glass) return;
         if(PanelChoice("Glass breaks", width, config.RpBreaks, FontAwesomeIcon.WineGlassAlt)) { config.RpBreaks = !config.RpBreaks; Save(); }
         PanelOutline(config.RpBreaks);
         if(ImGui.IsItemHovered()) PluginTip.Text("Thrown or dropped hard enough. Off: it only bounces.");
-        if(!config.RpBreaks) return;
-        var stays = config.RpShards;
-        if(PanelSlider("Pieces stay for", ref stays, 5, 120, 25, FormattableString.Invariant($"{stays:0} s"), "On your screen, whoever's they were.", width, ref set)) config.RpShards = MathF.Round(stays);
-        if(set) Save();
     }
 
     /// <summary>(The UI, every frame) what lies there in pieces: a moment on.</summary>
@@ -107,7 +100,7 @@ public sealed partial class Plugin {
             if(w.S == null && w.Make != null) {
                 // (its model not there yet: a moment's grace - it isn't to be thrown about unseen)
                 if(RpModelOf(w.Owner, w.Slot) == 0 && now - w.From < .5) continue;
-                w.S = w.Make(); w.Make = null;
+                w.S = w.Make(); w.Make = null; w.S.Stays -= (float)(now - w.From);
             }
             w.S?.Step(dt, RpHits);
         }
