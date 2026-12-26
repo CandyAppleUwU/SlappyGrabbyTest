@@ -91,6 +91,7 @@ public sealed partial class Plugin {
 
     /// <summary>The files a prop's stand-in's drawn with - null: not one of these.</summary>
     private Dictionary<string, string>? RpPaths(string key) {
+        if(RpIsBake(key)) return RpBakePaths(key);
         var type = TypePart(key);
         if(rpRigs is not { } rigs || !RpType(type)) return null;
         using var alone = lookFilesLock.EnterScope();
@@ -135,6 +136,8 @@ public sealed partial class Plugin {
         public Part[]? DrinkParts;
         public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it\'s thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
         public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
+        public Part[] CalmParts = []; public RpAsIs CalmAs; public int CalmFor;   // (...and how it was as that began: RpCalm.cs)
+        public Vector3 LevelUp; public float LevelFill = -1;   // (which way up its drink was last levelled for, how full)
         public bool Test;                                 // (one of a lot, only here: RpPropTest.cs)
         public bool Thrown; public double Lain, InBoard; public long ForBoard; public int LainFor;   // (thrown, and since when nobody's done anything with it)
         public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
@@ -299,7 +302,7 @@ public sealed partial class Plugin {
             if(SelfActor()?.Address == who && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && RpDyesFit(dyes)) item.Dyes = dyes; }
             if(SelfActor()?.Address == who && item.P.Rig.Kind == "drink") scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0);
             if(SelfActor()?.Address == who && item.P.Rig.Kind == "smoke") scene.SetPose(who, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed) ? posed : RpPoseFirst);
-            if(SelfActor()?.Address == who) scene.SetLips(who, item.P.Id, config.RpLipAt);
+            if(SelfActor()?.Address == who) scene.SetLips(who, item.P.Id, item.P.Rig.Kind == "sweet" ? config.RpLollyAt : config.RpLipAt);
             if(SelfActor()?.Address == who && !config.RpIce || RpFluffy(item.P)) item.P.IceOn = false;   // (marshmallows: only when they're asked for)
             // (an empty one: nothing in it, nothing on it)
             if(fill <= 0 && PropScene.Open(item.P.Rig)) { item.P.IceOn = false; scene.Dress(item.P.Id, Top.None, item.P.Dress); }
@@ -418,13 +421,14 @@ public sealed partial class Plugin {
         foreach(var by in rpItems.Values.Where(i => i.PutBy >= 0).ToArray()) if((by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) RpRemove(by.P.Id);
         RpPlacedLeft(Math.Clamp(lastDt, 0, .1f));
         RpWhoHasModels();
+        RpBakeStep();
         foreach(var item in rpItems.Values) {
-            if(!item.P.Still) {
+            if(!item.P.Still && (item.Calm <= RpCalmAfter || (renderFrame + item.P.Id) % 16 == 0)) {
                 RpLiveColour(item);
                 RpLookOf(item, clock.Elapsed.TotalSeconds);
             }
             if(!item.Near) continue;
-            WantRpModel((nint)item.P.Owner, item.Slot, item.Look);
+            WantRpModel((nint)item.P.Owner, item.Slot, RpLookNow(item));
             if(item.P.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" or "food") RpMouthWanted((nint)item.P.Owner);
             // (the flash's own stand-in: ready before it's needed)
             var owner = (nint)item.P.Owner;
@@ -468,8 +472,8 @@ public sealed partial class Plugin {
     }
 
     private unsafe void StepRpProps(PropScene scene) {
-        (rpStillWas, rpStillNow) = (rpStillNow, 0);
-        if(rpTestN > 0) RpWhichStill();
+        (rpStillWas, rpStillNow, rpPlainWas, rpPlainNow) = (rpStillNow, 0, rpPlainNow, 0);
+        RpWhichStill();
         var owners = new HashSet<nint>();
         foreach(var item in rpItems.Values) owners.Add((nint)item.P.Owner);
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
@@ -541,7 +545,7 @@ public sealed partial class Plugin {
         }
         foreach(var item in rpItems.Values) {
             if(!item.P.Placed && RpUnseen((nint)item.P.Owner)) RpHide(item);
-            else { item.Hidden = false; if(item.P.Pack == null && !RpRests(item)) RpPlace(item); }
+            else { item.Hidden = false; if(item.P.Pack == null && !RpRests(item) && !RpStandsBaked(item)) RpPlace(item); }
         }
         foreach(var item in rpItems.Values) if(item.P.Pack != null && !item.Hidden) RpPlace(item);   // (as its pack's drawn)
         RpEffects(scene);
@@ -1233,7 +1237,7 @@ public sealed partial class Plugin {
     /// <summary>The prop put where it is: in the hand as that's ended up, or where it was put down.</summary>
     private unsafe void RpPlace(RpItem item) {
         var p = item.P;
-        if(p.Still && RpStillThere(item)) return;
+        if((p.Still || RpCalm(item)) && RpStillThere(item)) return;
         var who = (nint)p.Owner;
         (item.At, item.Turn) = (p.Grip.At, p.Grip.Turn);
         item.WasFor = p.Grip;
@@ -1306,7 +1310,7 @@ public sealed partial class Plugin {
         // (the one it takes over from: there too, till this one's been drawn)
         if(RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
         RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
-        if(item.Test) RpStillFrom(item, model);
+        RpStillFrom(item, model);
     }
 
     /// <summary>How far off it's come out, for the next frame: what's at the lips by its mouth end, anything else by where it's held.</summary>
@@ -1336,7 +1340,9 @@ public sealed partial class Plugin {
         item.DrinkParts ??= new Part[DrinkLevel.Bones];
         item.Slosh.Step(at, lastDtRp);
         var back = Quaternion.Inverse(turn);
-        drink.Pose(item.DrinkParts, Vector3.Transform(item.Slosh.Up, back), p.Fill);
+        // (as good as level still: as it was)
+        var level = Vector3.Transform(item.Slosh.Up, back); var ease = RpLevelEase(at);
+        if(item.LevelFill != p.Fill || Vector3.DistanceSquared(level, item.LevelUp) > ease * ease) { drink.Pose(item.DrinkParts, level, p.Fill); (item.LevelUp, item.LevelFill) = (level, p.Fill); }
         Array.Copy(p.Parts, item.DrinkParts, 16);
         if(p.Rig.Ice.Length > 0) {
             var up = Vector3.Transform(Vector3.UnitY, back);
@@ -1387,8 +1393,10 @@ public sealed partial class Plugin {
     private unsafe bool RpPutBones(RpItem kept, nint model, nint stand, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
         var pose = ModelPose(model, out var skeleton);
         if(pose == null || skeleton == null || pose->Skeleton == null || !float.IsFinite(grip.LengthSquared() + turn.LengthSquared())) return false;
-        if(!RpKnowBones(kept, pose, parts.Length)) return false;
         var shown = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
+        // (a plain one: it goes there as a whole - in a hand too, till its own model's there. RpBaking.cs)
+        if(rpBakedModels.TryGetValue(model, out var plain)) { RpPlacePlain(plain, model, pose, skeleton, grip, turn, size); shown->IsVisible = true; return true; }
+        if(!RpKnowBones(kept, pose, parts.Length)) return false;
         var at = rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip;
         if(stand != 0 && (nint)((GameObjectStruct*)stand)->DrawObject is var its && its == model) PlaceStandIn(stand, skeleton, at, 3f);
         else {
@@ -1425,7 +1433,8 @@ public sealed partial class Plugin {
         var anchor = Vector3.Transform(grip - (Vector3)root.Position, back) / scale;
         var q = Quaternion.Normalize(back * turn);
         for(var i = 0; i < parts.Length; i++) {
-            var bone = BoneAt(pose, kept.Bones[i], hkaPose.PropagateOrNot.DontPropagate);
+            // (the first the way it's always done: the pose is up to date after that, and the rest go straight in - as RpStillThere has it)
+            var bone = i == 0 || pose->ModelInSync == 0 || kept.Bones[i] >= pose->ModelPose.Length ? BoneAt(pose, kept.Bones[i], hkaPose.PropagateOrNot.DontPropagate) : pose->ModelPose.Data + kept.Bones[i];
             if(bone == null) return;
             var b = rig.Bone(kept.Rest[i], parts[i], anchor, q, size / scale);
             bone->Translation.X = b.Offset.X; bone->Translation.Y = b.Offset.Y; bone->Translation.Z = b.Offset.Z; bone->Translation.W = 1;

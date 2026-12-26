@@ -52,6 +52,7 @@ public sealed partial class PropScene
         ["rp_fry"]=(new(.030f,-.350f,.620f),Ahead(2,26)),
         ["rp_pizza"]=(new(.000f,-.140f,.540f),OntoIt(new(-0.657f,-0.191f,0.729f))),
         ["rp_hotdog"]=(new(.030f,-.420f,.560f),Onto(Z,-Y,new(-.85f,.20f,.45f),Y)),
+        ["rp_taco"]=(new(.030f,-.400f,.560f),Onto(Z,-Y,new(-.80f,.24f,.52f),Y)),
         ["rp_apple"]=(new(.030f,-.400f,.600f),Rot(Y,-2.62f)*Upright),
         // (braced against the shoulder, ready to go up to the eye)
         ["rp_newscam"]=(new(.110f,-.240f,.540f),Rot(Y,-.10f)*Rot(X,-.10f)*Upright),

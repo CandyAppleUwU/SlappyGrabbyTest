@@ -138,7 +138,8 @@ public sealed partial class Plugin {
     private bool RpIsLoose(nint owner, nint slot) { lock(looseLock) return loose.TryGetValue((owner, slot), out var one) && one.Now != null; }
 
     /// <summary>How many props there's room for: a stand-in's one of the few characters there can be.</summary>
-    private int RpRoomFor() => looseWorks && config.RpLoose ? 200 + RpTests() : rpModelsNow;
+    /// (A loose one: as many as there's use for, while the game's list has places - SkeletonLimit.cs. Ours are in what's counted there)
+    private int RpRoomFor() => looseWorks && config.RpLoose ? Math.Clamp(SkeletonsFull - RpModelsSpare - (skeletonsNow - skeletonsOurs), RpModelsLeast, RpModelsEver) + RpTests() : rpModelsNow;
 
     internal static Dictionary<string, string> LooseFiles(Dictionary<string, string> files, ushort weapon) {
         var root = $"chara/weapon/w{weapon:0000}/";
@@ -393,9 +394,10 @@ public sealed partial class Plugin {
         var why = state != LooseLoaded ? $"not loaded ({state})"
             : file == null || !FileNameOf(file).Equals(next.File, StringComparison.OrdinalIgnoreCase) ? $"came as {(file == null ? "nothing" : FileNameOf(file))}"
             : next.Material.Length > 0 && LooseMaterialFile(next.Model) is { } material && !FileNameOf(material).Equals(next.Material, StringComparison.OrdinalIgnoreCase) ? $"came in {FileNameOf(material)}"
-            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
+            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && !RpIsBake(next.Look) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
         one.Next = null;
-        if(why != null) { LooseAway(next); LooseFails(next.Look, now, why); return; }
+        if(why != null) { LooseAway(next); if(RpIsBake(next.Look)) RpBakeFails(next.Look, why); else LooseFails(next.Look, now, why); return; }
+        if(RpIsBake(next.Look)) rpBakedModels[next.Model] = new RpPlain(); else rpBakedModels.TryRemove(next.Model, out _);
         var had = one.Now;
         LooseIs(one, next);
         if(had == null || !RpType(TypePart(had.Look))) { LooseAway(had); return; }
@@ -404,6 +406,7 @@ public sealed partial class Plugin {
     }
 
     private void LooseFails(string look, double now, string why) {
+        if(RpIsBake(look)) { RpBakeFails(look, why); return; }
         lock(looseLock) looseBad[look] = now + 30;
         // (asked afresh whether it can be done at all)
         looseWorks = false;
@@ -416,6 +419,7 @@ public sealed partial class Plugin {
         if(one == null) return;
         if(one.Slot is { } slot) { slot.Loading--; one.Slot = null; }
         var model = (SceneObject*)one.Model;
+        rpBakedModels.TryRemove(one.Model, out _);
         one.Model = 0;
         if(model == null) return;
         model->CleanupRender();

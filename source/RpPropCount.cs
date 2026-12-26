@@ -65,6 +65,7 @@ public sealed partial class Plugin {
             Line("Loaded", far > 0 ? $"{loaded} ({far} too far)" : $"{loaded}", loaded + far < all);
             Line("In view", $"{seen}");
             Line("Drawn", rpDrawHook is not { IsEnabled: true } ? "not known" : $"{drawn}", rpDrawHook != null && drawn < seen);
+            Line("Stand-ins", rpPlainTry ? $"{rpPlainWas}" : "off");
             Line("Game models", $"{skeletonsNow} of {SkeletonPlaces}", skeletonsNow >= SkeletonsFull);
             Line("FPS", $"{ImGui.GetIO().Framerate:0}");
         }

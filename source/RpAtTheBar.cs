@@ -197,7 +197,7 @@ public sealed partial class Plugin {
         "vodka" or "gin" or "rum" or "tequila" => "rp_vodka",
         "whiskey" or "brandy" or "darkrum" => "rp_whiskey",
         "herbal" or "coffeeliqueur" or "bitterorange" or "redvermouth" or "dryvermouth" or "amaretto" or "orangeliqueur" or "blueliqueur" or "irishcream" or "melonliqueur" or "peachliqueur" or "elderflower" or "mintliqueur" or "absinthe" => "rp_liqueur",
-        "redwine" or "whitewine" or "rose" => "rp_winebottle", "champagne" => "rp_champagne", "beer" or "cider" => "rp_beer_lager", "stout" => "rp_beer_amber",
+        "redwine" or "whitewine" or "rose" => "rp_winebottle", "champagne" => "rp_champagne", "sake" => "rp_sake", "beer" or "cider" => "rp_beer_lager", "stout" => "rp_beer_amber",
         "espresso" or "coffee" or "coldbrew" => "rp_coffeepot",
         "blacktea" or "greentea" or "herbtea" or "fruittea" or "mintea" or "chai" or "matcha" or "hotwater" => "rp_teapot",
         "milk" or "foam" or "creamy" or "oatmilk" or "coconut" or "icecream" or "cocoa" or "whitecocoa" or "taro" or "cookie" => "rp_milkjug",

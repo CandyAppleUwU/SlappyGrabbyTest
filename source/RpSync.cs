@@ -17,7 +17,7 @@ public sealed partial class Plugin {
     /// <summary>One of a pair's, as they said.</summary>
     private readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key, string Drink);
 
-    private string RpState() => RpStateOfMine() + RpSharingSays();
+    private string RpState() => RpStateOfMine() + RpSharingSays() + RpAskFor();
 
     private string RpStateOfMine() {
         rpTelling.Clear();
@@ -116,6 +116,7 @@ public sealed partial class Plugin {
 
     private static void ReceiveRpProps(RemotePlayer remote, JsonElement d) {
         RpSharingHears(remote, d);
+        remote.RpAsks = d.TryGetProperty("rpa", out _);
         // (too much to say at once: as they were)
         if(d.TryGetProperty("rpk", out var kept) && kept.ValueKind == JsonValueKind.Number) return;
         remote.RpProps = RpHearAll(remote, d);
@@ -167,6 +168,9 @@ public sealed partial class Plugin {
                 // (their phone's come into the hand it's in, and it's gone over to the other: here too, whatever it's at)
                 if(p.Busy && p.Side is { } hadIn && remote.PhoneUp && remote.PhoneHand == RpSide(hadIn) && said.Side == 1 - remote.PhoneHand && said.Doing < 0) scene.Break(p.Id);
                 if(!p.Busy) {
+                    // (put down: as big as they have it. Taken up again by somebody: as big as it is for them)
+                    if(said.Side < 0 && tells.Size > 0 && MathF.Abs(p.Size - tells.Size) > .002f) { p.Size = tells.Size; if(p.Placed && p.Lies == null && p.PutAt != Vector3.Zero) scene.Put(p.Id, p.PutAt, p.PutYaw); }
+                    if(said.Side is 0 or 1 && p.Placed && p.PutAt != Vector3.Zero && tells.Gripped == null) item.Resize = true;
                     if(said.Side < 0) {
                         if(Vector3.Distance(said.At, theirsAt) > RpPlacedFar + 4) continue;
                         if(RpTossLies(scene, p, said.At, tells.Toss) || RpTumbleHears(item, said.At, tells.Lies, tells.Flies)) { }

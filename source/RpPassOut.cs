@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         try { DpsStopAll(); } catch(Exception) { }
         try { EndKissFromUi(); } catch(Exception) { }
         try { EndGrab(); } catch(Exception) { }
+        try { OutLetsGo(); } catch(Exception) { }
         try { RpPutAway(me); } catch(Exception) { }   // (what's in the hands: gone. With loose props it would fall)
         // (whatever's found out about where they are: down they go)
         var shift = Vector2.Zero; var round = new RpOutPose.Round { FreeAhead = 1.5f, FreeBack = 1.5f, FreeLeft = 1.2f, FreeRight = 1.2f, WallBehind = 9, TableAhead = 9 };
@@ -75,6 +76,18 @@ public sealed partial class Plugin {
         var lean = new Vector2(sway.X, sway.Z) / .03f;
         var (way, mirror) = RpOutPose.Pick(round, lean, (uint)tipsySeed + (uint)(RpClock / 60));
         outMine = new OutBody { Stage = RpSleepy.Stage.Going, Way = way, Mirror = mirror, At = RpClock, Shift = way is RpOutPose.Way.Wall or >= RpOutPose.Way.Table ? shift : default };
+    }
+    /// <summary>Every hand off whatever it's on, locked or not: it stayed up there, the arm drawn out to it. Nobody led or carried, no phone held up.</summary>
+    private void OutLetsGo() {
+        TailDragStop(string.Empty);
+        Unlock();
+        foreach(var h in hands) if(h != null) h.Releasing = true;
+        parkedHands[0] = parkedHands[1] = null;
+        foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
+        (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0);
+        CarryStop(string.Empty);
+        PutPhoneAway();
+        mySign = 0;
     }
     /// <summary>What's round you: a few looks, once.</summary>
     private RpOutPose.Round OutRound(nint me, Vector3 at, Quaternion turn, float size, out Vector2 shift) {

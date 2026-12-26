@@ -13,9 +13,9 @@ namespace GrabbySlappy;
 // hand it's poured into. Whoever touched one last has it: it's theirs to tell the others of, and goes when they do. Nobody's asked and
 // nothing's waited for - two at once are told apart by a count every screen compares the same way.
 public sealed partial class Plugin {
-    private const float RpPlacedWithin = 30, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
+    private const float RpPlacedWithin = 60, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
     private const float RpPlacedFar = 2 * RpPlacedWithin;            // (...at once)
-    private const float RpPlacedSeen = 20, RpPlacedSeenStand = 7, RpFlewSeen = 48;    // (metres from you: a model for it - a loose one, a stand-in; let go of an eighth further off)
+    private const float RpPlacedSeenStand = 7, RpFlewSeen = 60;    // (metres from you: a model for it, a stand-in; one that's been thrown. A loose one: RpSeenTo; let go of an eighth further off)
     private readonly int rpHostName = Random.Shared.Next(1, 999_000);   // (who touched it last, for this: a number of the day, nobody's code)
     private readonly Dictionary<string, (int Touched, int Host)> rpNewest = new();   // (what each was last heard to be at - gone ones too: a late word brings none back)
     private long rpPlacedOn, rpSliding, rpPressed;

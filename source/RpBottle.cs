@@ -275,7 +275,7 @@ public sealed partial class PropScene
     }
     readonly Dictionary<(long,Hand),CapHand> caps=new();
     internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
-    static bool Screws(string type)=>type is "rp_bottle" or "rp_juice" or "rp_vodka" or "rp_liqueur" or "rp_water";
+    static bool Screws(string type)=>type is "rp_bottle" or "rp_sake" or "rp_juice" or "rp_vodka" or "rp_liqueur" or "rp_water";
     static float Turn(float t,float from,float to)=>Ease((t-from)/(to-from));
     // Off: up to the chest, two turns (a stopper: straight out), up and away with it. On: the same, the other way about.
     string RunCap(Job j,ActorPose a,float age)

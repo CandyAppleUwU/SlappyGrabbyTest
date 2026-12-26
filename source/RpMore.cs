@@ -306,11 +306,13 @@ public sealed partial class Plugin {
         // (a puff: how long it's drawn on - 0: as long as they hold it - and what the rest comes from)
         if(rpScene?.DragOf(p.Id) is { Seed: > 0 } drag) Add('R', string.Create(CultureInfo.InvariantCulture, $"{(int)MathF.Round(drag.Pull * 100)}:{drag.Times}:{drag.Seed}"));
         if(rpScene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
+        // (as big as whoever put it there has it: not as big as it'd be for whoever's it is now, or for how they look here)
+        if(p.Placed && !PropScene.Fixture(p.Rig.Kind)) Add('S', N(p.Size));
         RpTumbleSay(item, Add);                              // (fallen: how it lies, how it got there)
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -332,6 +334,7 @@ public sealed partial class Plugin {
                 case 'o' when v.Split(':') is [{ Length: > 0 and < 24 } key, { } notch] && int.TryParse(notch, NumberStyles.None, CultureInfo.InvariantCulture, out var at): said = said with { On = key, Notch = Math.Clamp(at, 0, 9) }; break;
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
                 case 's': said = said with { Back = true }; break;
+                case 'S' when is_: said = said with { Size = Math.Clamp(n, .3f, 1.8f) }; break;
                 case 'k' when RpDyesFit(v): said = said with { Dyes = v }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
@@ -366,6 +369,7 @@ public sealed partial class Plugin {
     private void RpHearMore(RpItem item, string more, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
         if(rpScene is not { } scene || item.P.Busy) return;
+        if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
         // (only what's new: what's been seen done here since is ahead of what was said)
         if(item.SaidMore != more) {
             item.SaidMore = more;

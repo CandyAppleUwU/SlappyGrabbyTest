@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal const int SkeletonPlaces = 2048;
     private const int SkeletonsFull = 1900, SkeletonsShed = 1985;   // (no more of ours from here on; from here on some of the test props go)
-    private int skeletonsNow; private long skeletonsAt;
+    private int skeletonsNow, skeletonsOurs; private long skeletonsAt;
 
     /// <summary>(The game's tick) how many there are: gone along the list they're in, from your own. Stopped a little past what fits.</summary>
     private unsafe void CountSkeletons() {
@@ -20,7 +20,7 @@ public sealed partial class Plugin {
         skeletonsAt = now;
         // (ours are known in any case, each has one: never fewer than those and a few people)
         var ours = 0; lock(looseLock) foreach(var one in loose.Values) { if(one.Now != null) ours++; if(one.Before != null) ours++; }
-        skeletonsNow = Math.Max(ours + 60, SkeletonsListed());
+        (skeletonsNow, skeletonsOurs) = (Math.Max(ours + 60, SkeletonsListed()), ours);
     }
     private unsafe int SkeletonsListed() {
         if(Objects.LocalPlayer is not { } me || ((GameObjectStruct*)me.Address)->DrawObject is var draw && (draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase)) return 0;

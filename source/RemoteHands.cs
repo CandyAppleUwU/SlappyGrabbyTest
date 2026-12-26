@@ -72,6 +72,7 @@ public sealed partial class Plugin {
         public bool TipsyWalks = true;
         public List<RpSaid> RpProps = new();   // (what they hold: RpSync.cs)
         public (string Key, int What, int N)? RpShares; public int RpSharesSeen; public double RpSharesAt;   // (a hand of theirs on its way to what you hold out; not now: RpSharing.cs)
+        public bool RpAsks; public long RpMissesFrom, RpAskedAt;   // (they've not heard all of mine; since when there's one of theirs I don't know what it is - 0: none; when theirs was last seen to)
         public Dictionary<int, (int As, RpSaid Said)>? RpKnown;   // (...each as last heard of: RpTold.cs)
         public readonly float[] SignSwing = new float[2], ToySwing = new float[2];   // (their elbows', by hand: ElbowHandle.cs)
         public readonly ToyGlide[] ToyGlides = { new(), new() };  // (...as they're drawn: between one word of them and the next)

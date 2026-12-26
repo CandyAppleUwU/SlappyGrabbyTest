@@ -273,6 +273,7 @@ public sealed partial class Plugin {
                 // (as you hold one)
                 if(item.P.Rig.Kind == "drink") scene.SetPose(me.Address, item.P.Id, config.RpPoses?.GetValueOrDefault(item.P.Type) ?? 0);
                 if(item.P.Rig.Kind == "smoke") { scene.SetPose(me.Address, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(item.P.Type, out var posed) ? posed : RpPoseFirst); scene.SetLips(me.Address, item.P.Id, config.RpLipAt); }
+                if(item.P.Rig.Kind == "sweet") scene.SetLips(me.Address, item.P.Id, config.RpLollyAt);
             }
         }
     }

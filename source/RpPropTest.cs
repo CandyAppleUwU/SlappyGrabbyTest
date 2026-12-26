@@ -29,6 +29,7 @@ public sealed partial class Plugin {
             Say($"[Slappy & Grabby] {gone.Length} test props gone.");
             return;
         }
+        if(arg.Equals("plain", StringComparison.OrdinalIgnoreCase)) { rpPlainTry = !rpPlainTry; Say($"[Slappy & Grabby] stand-ins with one bone {(rpPlainTry ? "on: a few seconds till they're all changed over" : "off")}."); return; }
         // (a number, a name, both either way round)
         var many = RpTestUsual; var words = new List<string>();
         foreach(var word in arg.Split(' ', StringSplitOptions.RemoveEmptyEntries)) if(int.TryParse(word, out var number)) many = number; else words.Add(word);
@@ -92,7 +93,7 @@ public sealed partial class Plugin {
             // (those of a kind aren't to lie side by side: here and there in turn)
             var n = rpTestN++; var place = RpTestPlace(rpTestHad + (int)(n * 7919L % rpTestMany), rpTestHad + rpTestMany, rpTestWide, random);
             if(RpTestFloor(rpTestAt, place) is not { } spot) { rpTestOut++; continue; }
-            if(RpEquip(me.Address, -1, type, .45f + .55f * random.NextSingle(), out var why, true) is not { } item) { Say($"[Slappy & Grabby] prop test stopped: {why}"); rpTestNext.Clear(); return; }
+            if(RpEquip(me.Address, -1, type, rpPlainTry ? .5f + .25f * random.Next(3) : .45f + .55f * random.NextSingle(), out var why, true) is not { } item) { Say($"[Slappy & Grabby] prop test stopped: {why}"); rpTestNext.Clear(); return; }
             rpScene!.Put(item.P.Id, spot, random.NextSingle() * MathF.Tau);
             RpShape(item.P);                                     // (what it's like to fall: worked out now, not all of them at the first throw)
         }
@@ -101,7 +102,7 @@ public sealed partial class Plugin {
     /// <summary>(Before the scene goes on) which of them lie there as they have for a while: nothing's worked out for those.</summary>
     private void RpWhichStill() {
         foreach(var item in rpItems.Values) {
-            if(!item.Test) { if(item.P.Still) item.P.Still = false; continue; }
+            if(!item.Test) { if(item.P.Still) item.P.Still = false; RpCalms(item); continue; }
             var p = item.P;
             item.Calm = p.Placed && !p.Busy && !p.Making && !p.Lit && p.Fly == null && p.Pack == null && !item.Going && !item.Spilling && item.Shown && item.Over >= 1 && item.There >= 1 && item.DrawnAt == p.Grip.At && item.DrawnTurn == p.Grip.Turn ? Math.Min(item.Calm + 1, 1000) : 0;
             p.Still = item.Calm > 45;

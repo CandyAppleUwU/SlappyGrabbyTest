@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // What the balls, the hoop, the darts and the board are like to throw and to throw at, how a ball gets to a hoop, a dart to a board, what that's worth.
 // Measures as the models have them (builder/sport.py). No game in here.
 internal static class BallShapes {
-    internal const float Basketball = .1195f, Volleyball = .1055f, RimHigh = 3.05f, RimWide = .2285f, BullHigh = 1.73f, BoardFace = -.046f, BoardWide = .342f;
+    internal const float Basketball = .1195f, Volleyball = .1055f, RimHigh = 3.05f, RimWide = .2285f, BullHigh = 1.73f, BoardFace = -.046f, BoardWide = .342f, BoardRings = 1.74f;
     internal static readonly float[] Heights = { 0, -.62f, -1.25f };                        // (a hoop: as high as it is, lower, for the small ones)
     internal static Vector3 Rim(int pose) => new(0, -.9285f, RimHigh + Heights[Math.Clamp(pose, 0, 2)]);
     private static readonly Dictionary<(string, int, int), Tumble.Shape> made = new();
@@ -65,8 +65,9 @@ internal static class BallShapes {
     private static readonly int[] Order = { 20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5 };
     /// <summary>A dart in the board, so far to the right of the bull and above it (seen from in front; metres, the board as big as it's made).</summary>
     internal static (int Points, string Says) Worth(float x, float y) {
-        var r = MathF.Sqrt(x * x + y * y);
-        if(r < .00635f) return (50, "Bullseye"); if(r < .0159f) return (25, "Outer bull"); if(r > .1700f) return (0, r > .342f ? "Missed" : "No score");
+        // (its rings are as many times a real one's: what's below is a real one's)
+        var r = MathF.Sqrt(x * x + y * y) / BoardRings;
+        if(r < .00635f) return (50, "Bullseye"); if(r < .0159f) return (25, "Outer bull"); if(r > .1700f) return (0, r * BoardRings > BoardWide ? "Missed" : "No score");
         var a = MathF.Atan2(x, y) / MathF.Tau * 20 + 20.5f; var n = Order[(int)MathF.Floor(a) % 20];
         return r is > .0990f and < .1070f ? (3 * n, $"Triple {n}") : r > .1620f ? (2 * n, $"Double {n}") : (n, n.ToString());
     }

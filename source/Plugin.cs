@@ -88,7 +88,7 @@ public sealed class Settings : IPluginConfiguration {
     public float RpBubbleScale = 1, RpBubbleOpacity = 1;
     public System.Numerics.Vector2 RpBubbleAt = new(-1, -1);      // (...where it was left; -1: not placed yet)
     public bool RpIce = true;                     // (a glass taken out that comes with ice: with it)
-    public float RpLipAt;                         // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right)
+    public float RpLipAt, RpLollyAt;              // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right. The other: a lollipop)
     public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
     public float RpPuffs = 1;                   // (RP props: how often one that's puffed on by itself is: 1 as it is, 2 twice as often)
@@ -667,7 +667,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
         if(config.RpHolds < 2) {
             config.RpPoses = null;
-            config.RpLipAt = 0;
+            config.RpLipAt = config.RpLollyAt = 0;
             config.RpHolds = 2;
         }
         // (the leash skins: no glow - any tuned with some had it put to 0, once)

@@ -29,14 +29,14 @@ public sealed partial class Plugin {
         rpSharing.Clear();
         rpMineSharing.Clear();
         var mine = 0;
-        var near = looseWorks && config.RpLoose ? RpPlacedSeen : RpPlacedSeenStand;
+        var isLoose = looseWorks && config.RpLoose;
         var here = SelfActor() is { } me && Root(me.Address, out var at, out _, out _) ? at : (Vector3?)null;
         foreach(var item in rpItems.Values) {
             // (thrown: it goes on being seen, where it comes to lie too. In a hand again: as any other)
             if(item.Flew && !item.P.Placed) item.Flew = false;
             if(item.Thrown && !item.P.Placed && item.P.Side != null) (item.Thrown, item.InBoard) = (false, 0);
             if(item.Test && !item.P.Placed && RpCountOf((nint)item.P.Owner) < RpMost) item.Test = false;   // (picked up: one like any other, pairs see it)
-            var seen = item.Flew || item.Test || PropScene.Fixture(item.P.Rig.Kind) ? RpFlewSeen : near;
+            var seen = item.Flew || item.Test || PropScene.Fixture(item.P.Rig.Kind) ? RpFlewSeen : RpSeenTo(item.P, isLoose);
             // (put down: only while you're near enough to make it out)
             if(item.P.Placed && here is { } from && Vector3.Distance(from, item.P.PutAt) > (item.Near ? seen * 1.125f : seen)) { item.Near = false; continue; }
             if(item.From.Length == 0) {

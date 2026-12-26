@@ -22,13 +22,13 @@ public sealed partial class Plugin {
     };
     private static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = {
         (RpTab.Bar, "Glasses", FontAwesomeIcon.GlassMartini, new[] { ("rp_rocks", "Whiskey"), ("rp_shot", "Shot"), ("rp_highball", "Highball"), ("rp_martini", "Martini"), ("rp_coupe", "Coupe"), ("rp_wine", "Wine"), ("rp_soda", "Tall glass") }),
-        (RpTab.Bar, "Bottles", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "Bourbon"), ("rp_decanter", "Decanter"), ("rp_vodka", "Vodka"), ("rp_whiskey", "Whiskey"), ("rp_liqueur", "Herbal liqueur"), ("rp_winebottle", "Red wine"), ("rp_champagne", "Champagne"), ("rp_syrup", "Syrup"), ("rp_juice", "Juice"), ("rp_shaker", "Shaker") }),
+        (RpTab.Bar, "Bottles", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "Bourbon"), ("rp_decanter", "Decanter"), ("rp_vodka", "Vodka"), ("rp_whiskey", "Whiskey"), ("rp_liqueur", "Herbal liqueur"), ("rp_winebottle", "Red wine"), ("rp_champagne", "Champagne"), ("rp_sake", "Sake"), ("rp_syrup", "Syrup"), ("rp_juice", "Juice"), ("rp_shaker", "Shaker") }),
         (RpTab.Bar, "Beer", FontAwesomeIcon.Beer, new[] { ("rp_beer_amber", "Amber ale"), ("rp_beer_lager", "Lager"), ("rp_can_dry", "Dry lager can"), ("rp_can_stout", "Stout can"), ("rp_six_amber", "Six ales"), ("rp_six_lager", "Six lagers"), ("rp_six_dry", "Six lager cans"), ("rp_six_stout", "Six stout cans") }),
         (RpTab.Cafe, "Cups", FontAwesomeIcon.Coffee, new[] { ("rp_mug", "Mug"), ("rp_cup", "Coffee cup"), ("rp_espresso", "Espresso cup"), ("rp_teacup", "Teacup"), ("rp_latte", "Latte glass"), ("rp_togo", "Paper cup"), ("rp_iced", "Iced cup"), ("rp_shake", "Milkshake glass") }),
         (RpTab.Cafe, "Pots", FontAwesomeIcon.FillDrip, new[] { ("rp_coffeepot", "Coffee pot"), ("rp_teapot", "Teapot"), ("rp_milkjug", "Creamer") }),
         (RpTab.Cafe, "Soft drinks", FontAwesomeIcon.Tint, new[] { ("rp_can_cola", "Cola"), ("rp_can_citrus", "Citrus soda"), ("rp_can_energy", "Energy drink"), ("rp_water", "Water") }),
-        (RpTab.Snacks, "Food", FontAwesomeIcon.Hamburger, new[] { ("rp_sandwich", "Club sandwich"), ("rp_burger", "Burger"), ("rp_pizza", "Pizza slice"), ("rp_hotdog", "Hot dog"), ("rp_onigiri", "Rice ball"), ("rp_apple", "Apple") }),
-        (RpTab.Snacks, "Sweet", FontAwesomeIcon.IceCream, new[] { ("rp_donut", "Donut"), ("rp_cookie", "Cookie"), ("rp_icecream", "Ice cream"), ("rp_chocolate", "Chocolate bar") }),
+        (RpTab.Snacks, "Food", FontAwesomeIcon.Hamburger, new[] { ("rp_sandwich", "Club sandwich"), ("rp_burger", "Burger"), ("rp_pizza", "Pizza slice"), ("rp_hotdog", "Hot dog"), ("rp_taco", "Taco"), ("rp_onigiri", "Rice ball"), ("rp_apple", "Apple") }),
+        (RpTab.Snacks, "Sweet", FontAwesomeIcon.IceCream, new[] { ("rp_lolly", "Lollipop"), ("rp_donut", "Donut"), ("rp_cookie", "Cookie"), ("rp_icecream", "Ice cream"), ("rp_chocolate", "Chocolate bar") }),
         (RpTab.Snacks, "To share", FontAwesomeIcon.ShoppingBag, new[] { ("rp_crisps", "Bag of crisps"), ("rp_popcorn", "Popcorn"), ("rp_fries", "Fries"), ("rp_pizzabox", "Pizza box") }),
         (RpTab.Smokes, "Smoking", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "Cigarette"), ("rp_joint", "Joint"), ("rp_lighter", "Lighter"), ("rp_torch", "Blowtorch"), ("rp_pack", "Cigarette pack"), ("rp_vape", "Pod vape"), ("rp_vapepen", "Vape pen") }),
         (RpTab.Smokes, "They burn down", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "Burning cigarette"), ("rp_burn_joint", "Burning joint"), ("rp_burn_cigar", "Burning cigar") }),
@@ -585,6 +585,19 @@ public sealed partial class Plugin {
                 Dyes(held, dyes, sets);
             }
 
+            // (where in the lips: its left the left of them)
+            void InLips(Prop prop) {
+                var aside = -prop.Lips * 100;
+                var set = false;
+                var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
+                if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
+                    if(MathF.Abs(aside) < 3) aside = 0;
+                    p.rpScene!.SetLips(prop.Owner, prop.Id, -aside / 100);
+                    if(prop.Rig.Kind == "sweet") p.config.RpLollyAt = prop.Lips; else p.config.RpLipAt = prop.Lips;
+                }
+                if(set) p.Save();
+            }
+
             // A pistol: how it's held, its four colours.
             void Pistol(RpItem held) {
                 var prop = held.P;
@@ -603,7 +616,7 @@ public sealed partial class Plugin {
                 Gap();
                 PanelLabel("Colours");
                 var dyes = RpDyesOf(held);
-                for(var zone = 0; zone < 4; zone++) {
+                for(var zone = 0; zone < names.Length; zone++) {   // (as many as it has: the rest of the four go unused)
                     if(zone > 0) ImGui.SameLine();
                     var shown = RpDyeAt(dyes, zone);
                     ImGui.SetNextItemWidth(ImGui.GetFrameHeight());
@@ -617,9 +630,9 @@ public sealed partial class Plugin {
                 if(!PluginTip.BeginPopup("##rpdyes")) return;
                 bool Set(string name, string of) {
                     ImGui.PushID(name);
-                    for(var zone = 0; zone < 4; zone++) {
+                    for(var zone = 0; zone < names.Length; zone++) {
                         ImGui.ColorButton("##z" + zone, new Vector4(RpDyeAt(of, zone), 1), ImGuiColorEditFlags.NoTooltip | ImGuiColorEditFlags.NoDragDrop, new Vector2(1.1f * em));
-                        ImGui.SameLine(0, zone < 3 ? 1 : gap);
+                        ImGui.SameLine(0, zone < names.Length - 1 ? 1 : gap);
                     }
                     var picked = ImGui.Selectable(name, dyes == of);
                     ImGui.PopID();
@@ -804,7 +817,8 @@ public sealed partial class Plugin {
                     if(prop.Rig.Kind == "purse") Bag(held);
                     if(prop.Rig.Kind == "pistol") Pistol(held);
                     if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
-                    if(PropScene.Gym(prop)) Gym(held);
+                    if(PropScene.Gym(prop) || prop.Type == "rp_lolly") Gym(held);
+                    if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
                     if(PropScene.BurnsDown(prop) && !prop.Mouth) {
                         Next();
                         if(PanelChoice("Toss there", third, p.rpAims == prop.Id, FontAwesomeIcon.Crosshairs)) p.RpAimToss(held);
@@ -841,16 +855,7 @@ public sealed partial class Plugin {
                                 if(ImGui.IsItemHovered()) PluginTip.Text(RpPoseTips[i]);
                             }
                         }
-                        // (where in the lips: its left the left of them)
-                        var aside = -prop.Lips * 100;
-                        var set = false;
-                        var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
-                        if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
-                            if(MathF.Abs(aside) < 3) aside = 0;
-                            scene.SetLips(me.Address, prop.Id, -aside / 100);
-                            p.config.RpLipAt = prop.Lips;
-                        }
-                        if(set) p.Save();
+                        InLips(prop);
                         if(PropScene.BurnsDown(prop)) p.RpBurnSettings(width, gap);
                     }
                     if(unlit != null) {

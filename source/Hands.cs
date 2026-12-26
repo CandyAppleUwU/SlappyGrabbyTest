@@ -3122,9 +3122,11 @@ public sealed partial class Plugin {
                 // (not the ghost: it would take the arm's last hold over, and the real hand set off again from where it's drawn)
                 if(!preview) ComeFromLast(actor, side, hold);
                 var step = ReachStep(hold, actor, dt);
-                hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / ReleaseTime : step), 0, 1);   // (eased: see the blend)
+                // (someone passed out holds nothing: their arm goes down with them)
+                var lets = hold.Releasing || hold.Away || !preview && PassedOut(actor);
+                hold.Weight = Math.Clamp(hold.Weight + (lets ? -dt / ReleaseTime : step), 0, 1);   // (eased: see the blend)
                 // (not over before the hold's own blend is in: the arm would jump from one way of going to the other)
-                hold.Coming = MathF.Min(hold.Coming + step, hold.Releasing || hold.Away ? 1 : MathF.Max(hold.Coming, hold.Weight));
+                hold.Coming = MathF.Min(hold.Coming + step, lets ? 1 : MathF.Max(hold.Coming, hold.Weight));
             }
             // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
             // go, or held another way, it starts from there - not from a hold it was never drawn in)

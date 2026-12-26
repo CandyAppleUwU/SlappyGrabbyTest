@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 // Too much: how it comes to passing out, what's between that and waking up again. No game in here, only time and how drunk.
 internal sealed class RpSleepy {
     internal enum Stage : byte { Awake, Going, Out, Waking }
-    internal const float From = 1.12f;                     // (how drunk before it starts: "Hammered". 12 drinks or so)
+    internal const float From = 1.7f;                      // (how drunk before it starts: "Gone". Some 1.6 bottles of vodka, and it's a while in coming: two)
     private const float WaveIn = 1.15f, WaveLong = 2.7f;   // (seconds: a wave's top, and all of it)
     private const float RestAfter = 120;                   // (seconds awake again before it comes back)
     internal const float OutFor = 60;                      // (seconds, from the moment they go down, till they may get up)

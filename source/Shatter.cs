@@ -174,7 +174,7 @@ internal sealed class Shatter {
     internal static float Breaks(string type, bool thrown) {
         var own = type switch {
             "martini" or "coupe" or "wine" or "highball" or "shot" or "latte" or "soda" => 3.3f,
-            "ashtray" => 7.5f, "whiskey" or "champagne" or "liqueur" => 5.6f, "bottle" or "vodka" or "winebottle" or "beer_amber" or "beer_lager" or "juice" or "syrup" or "decanter" => 5.0f,
+            "ashtray" => 7.5f, "whiskey" or "champagne" or "liqueur" => 5.6f, "bottle" or "vodka" or "sake" or "winebottle" or "beer_amber" or "beer_lager" or "juice" or "syrup" or "decanter" => 5.0f,
             _ => 3.8f };
         return thrown ? MathF.Min(own, type == "ashtray" ? 5.5f : 2.4f) : own;
     }

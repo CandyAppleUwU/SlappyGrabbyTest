@@ -99,8 +99,13 @@ public sealed partial class Plugin {
     internal static readonly (string Name, string Dyes)[] RpSoapSets = {
         ("Blue and pink", "7fc4e6f27ea6ffffff2a6f9e"), ("Pink", "f7a8c4ffffffffffffd6447a"), ("Lemon", "f7dd6af08a3cffffffd2691e"), ("Mint", "8fdcc0ffffffffffff2f7d63"), ("Lilac", "b79aeaf7dd6affffff5a3fa0"), ("Green", "7ccf6ae23b4effffff2f7a2a"), ("Black", "1c1d22f0719f1c1d22f0719f"),
     };
-    /// <summary>A book's words, the bubbles'. Null: nothing of theirs.</summary>
+    // (a lollipop: one plain colour, and its stick)
+    internal static readonly string[] RpLollyDyes = { "Lollipop", "Stick" };
+    internal static readonly (string Name, string Dyes)[] RpLollySets = {
+        ("Pink", "f266a6f4f1eaf266a6f4f1ea"), ("Cherry", "d3202ff4f1ead3202ff4f1ea"), ("Orange", "f58a1ff4f1eaf58a1ff4f1ea"), ("Lemon", "f6d63bf4f1eaf6d63bf4f1ea"), ("Apple", "7cc93cf4f1ea7cc93cf4f1ea"), ("Blueberry", "3f7fd9f4f1ea3f7fd9f4f1ea"), ("Grape", "8a4fc4f4f1ea8a4fc4f4f1ea"), ("Cola", "5a2f1cf4f1ea5a2f1cf4f1ea"), ("Milk", "f7efe2f4f1eaf7efe2f4f1ea"),
+    };
+    /// <summary>A book's words, the bubbles', a lollipop's. Null: nothing of theirs.</summary>
     internal static (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? RpShelfWords(string type) => type switch {
-        "rp_bubbles" => (RpSoapPoses, RpSoapTips, RpSoapDyes, RpSoapSets), _ => null,
+        "rp_bubbles" => (RpSoapPoses, RpSoapTips, RpSoapDyes, RpSoapSets), "rp_lolly" => ([], [], RpLollyDyes, RpLollySets), _ => null,
     };
 }

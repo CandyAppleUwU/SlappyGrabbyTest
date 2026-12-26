@@ -16,7 +16,7 @@ namespace SlappyProps {
             ["rp_vape"] = (-172, 30, 30, 0), ["rp_vapepen"] = (-165, 35, 30, 0), ["rp_mic"] = (-175, 30, 25, 0), ["rp_pressmic"] = (-175, 30, 25, 0), ["rp_brush"] = (-150, 45, 30, 0), ["rp_mirror"] = (-150, 45, 30, 0),
             ["rp_rose"] = (-90, 15, 30, 0), ["rp_bouquet"] = (-168, 25, 10, 0), ["rp_flowers"] = (-168, 25, 10, 0), ["rp_lolly"] = (-175, 30, 30, 0), ["rp_lolly_swirl"] = (-85, 5, 20, 0), ["rp_match"] = (-178, 40, 30, 0),
             ["rp_spoon"] = (150, 40, 35, 0), ["rp_cutter"] = (-105, 45, 45, 0), ["rp_matchbox"] = (168, 40, 40, 0), ["rp_torch"] = (158, 20, 20, 74), ["rp_console"] = (168, 20, 40, 0), ["rp_dumbbell"] = (170, 30, 35, 0), ["rp_fan"] = (165, 25, 10, 0),
-            ["rp_sandwich"] = (-172, 20, 20, 57), ["rp_burger"] = (-172, 20, 20, 57), ["rp_pizza"] = (-172, 20, 20, 57), ["rp_hotdog"] = (-96, 15, 20, 32), ["rp_donut"] = (-172, 20, 20, 57), ["rp_cookie"] = (-172, 20, 20, 57), ["rp_onigiri"] = (-172, 20, 20, 57),
+            ["rp_sandwich"] = (-172, 20, 20, 57), ["rp_burger"] = (-172, 20, 20, 57), ["rp_pizza"] = (-172, 20, 20, 57), ["rp_hotdog"] = (-96, 15, 20, 32), ["rp_taco"] = (-96, 15, 20, 32), ["rp_donut"] = (-172, 20, 20, 57), ["rp_cookie"] = (-172, 20, 20, 57), ["rp_onigiri"] = (-172, 20, 20, 57),
             ["rp_chocolate"] = (-172, 20, 20, 57), ["rp_crisp"] = (-172, 20, 20, 57), ["rp_popcorn_bit"] = (-120, 30, 40, 0), ["rp_fry"] = (-120, 30, 40, 0), ["rp_icecream"] = (-168, 40, 10, 0), ["rp_apple"] = (-175, 30, 40, 0), ["rp_towel"] = (45, 15, 15, 0),
         };
         /// <summary>Which way round it's to lie there, off facing them, for the hand that has it (radians).</summary>

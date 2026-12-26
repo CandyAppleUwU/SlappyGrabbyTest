@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     private static RpHow RpHowOf(string type, PropRig rig) => PropScene.LikeOf(type) switch {
         "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Pinch, .0180f),
         "rp_decanter" => new(RpHoldKind.Wrap, .0472f), "rp_shaker" => new(RpHoldKind.Wrap, .0353f), "rp_bottle" => new(RpHoldKind.Wrap, .0368f), "rp_syrup" => new(RpHoldKind.Wrap, .0324f), "rp_juice" => new(RpHoldKind.Wrap, .0407f),
-        "rp_vodka" => new(RpHoldKind.Wrap, .0386f), "rp_whiskey" => new(RpHoldKind.Wrap, .0440f, Turned: 220, OverX: -.002f, OverY: .004f), "rp_liqueur" => new(RpHoldKind.Wrap, .0400f, Turned: 180, OverX: .008f, OverY: .004f),
+        "rp_vodka" => new(RpHoldKind.Wrap, .0386f), "rp_sake" => new(RpHoldKind.Wrap, .0383f), "rp_whiskey" => new(RpHoldKind.Wrap, .0440f, Turned: 220, OverX: -.002f, OverY: .004f), "rp_liqueur" => new(RpHoldKind.Wrap, .0400f, Turned: 180, OverX: .008f, OverY: .004f),
         "rp_winebottle" => new(RpHoldKind.Wrap, .0366f), "rp_champagne" => new(RpHoldKind.Wrap, .0417f), "rp_water" => new(RpHoldKind.Wrap, .0319f),
         "rp_can_energy" => new(RpHoldKind.Wrap, .0268f), "rp_can_citrus" or "rp_can_cola" => new(RpHoldKind.Wrap, .0325f),
         "rp_wine" or "rp_martini" or "rp_coupe" => new(RpHoldKind.Tips, .0045f, Along: true),
@@ -94,11 +94,11 @@ public sealed partial class Plugin {
         "rp_cigar" => new(RpHoldKind.Between, .0092f), "rp_cigarbox" => new(RpHoldKind.Palm, .0760f), "rp_pizzabox" => new(RpHoldKind.Palm, .1780f), "rp_ashtray" or "rp_ashtray_big" => new(RpHoldKind.Palm, .0560f),
         "rp_cutter" => new(RpHoldKind.Rings, .0102f, true), "rp_matchbox" => new(RpHoldKind.Slab, .0070f, true), "rp_match" => new(RpHoldKind.Tips, .0012f),
         "rp_torch" => new(RpHoldKind.Wrap, .0168f, true, Points: true),
-        "rp_spoon" => new(RpHoldKind.Tips, .0022f),
+        "rp_spoon" => new(RpHoldKind.Tips, .0022f), "rp_lolly" => new(RpHoldKind.Tips, .0021f),
         // (food: its near end between the thumb and two fingers, or the hand round it)
         "rp_sandwich" => new(RpHoldKind.Slab, .0245f, true, Points: true, Front: true), "rp_burger" => new(RpHoldKind.Slab, .0255f, true, Points: true, Front: true), "rp_pizza" => new(RpHoldKind.Slab, .0100f, true, Points: true, Front: true), "rp_donut" => new(RpHoldKind.Slab, .0165f, true, Points: true, Front: true),
         "rp_cookie" => new(RpHoldKind.Slab, .0055f, true, Points: true, Front: true), "rp_onigiri" => new(RpHoldKind.Slab, .0165f, true, Points: true, Front: true), "rp_chocolate" => new(RpHoldKind.Slab, .0062f, true, Points: true, Front: true), "rp_crisp" => new(RpHoldKind.Slab, .0010f, true, Points: true, Front: true),
-        "rp_popcorn_bit" => new(RpHoldKind.Pinch, .0075f, Front: true), "rp_fry" => new(RpHoldKind.Pinch, .0038f, Front: true), "rp_hotdog" => new(RpHoldKind.Slab, .0275f, true, Front: true, Open: true), "rp_icecream" => new(RpHoldKind.Wrap, .0150f), "rp_apple" => new(RpHoldKind.Wrap, .0370f),
+        "rp_popcorn_bit" => new(RpHoldKind.Pinch, .0075f, Front: true), "rp_fry" => new(RpHoldKind.Pinch, .0038f, Front: true), "rp_hotdog" => new(RpHoldKind.Slab, .0275f, true, Front: true, Open: true), "rp_taco" => new(RpHoldKind.Slab, .0270f, true, Front: true, Open: true), "rp_icecream" => new(RpHoldKind.Wrap, .0150f), "rp_apple" => new(RpHoldKind.Wrap, .0370f),
         "rp_crisps" => new(RpHoldKind.Slab, .0285f, true, OverX: .045f), "rp_popcorn" => new(RpHoldKind.Wrap, .0465f, true), "rp_fries" => new(RpHoldKind.Slab, .0145f, true, OverX: .015f),
         "rp_vape" => new(RpHoldKind.Pinch, .0091f, Flat: true), "rp_vapepen" => new(RpHoldKind.Pinch, .0087f, Flat: true),
         "rp_lipstick" => new(RpHoldKind.Pinch, .0110f),
