@@ -24,6 +24,7 @@ internal sealed class Shatter {
     internal bool Gone => age > Stays + FadesFor;
     internal float Age => age;
     internal Vector3 Middle { get; private set; }
+    internal Vector3 HitAt => hitAt;
     internal bool Calm { get; private set; }                      // (nothing moves any more: nothing to work out)
     internal int Count => bits.Length;
     internal IEnumerable<(int What, Vector3 At, bool Off)> Where() { foreach(var b in bits) yield return ((int)b.What, b.At, b.Off); }

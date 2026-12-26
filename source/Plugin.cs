@@ -1312,6 +1312,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(DpsCommandText(arg)) { }
                 else if(arg.Equals("fight", StringComparison.OrdinalIgnoreCase)) FightCommand(string.Empty);
                 else if(arg.Equals("drop", StringComparison.OrdinalIgnoreCase)) RpDropAll();
+                else if(arg.Equals("prop count", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) RpCountCommand(); }
+                else if(arg.StartsWith("prop test", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) RpPropTest(arg[9..]); }
                 else if(arg.StartsWith("throw", StringComparison.OrdinalIgnoreCase)) RpThrowNow(arg[5..]);
                 else if(arg.StartsWith("fight ", StringComparison.OrdinalIgnoreCase)) FightCommand(arg[6..].Trim());
                 else if(arg.Equals("gpose", StringComparison.OrdinalIgnoreCase)) { dpsWindow.IsOpen = true; gposeDrawerOpen = true; }
@@ -1687,7 +1689,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
         Step("toybox", UpdateToybox);
-        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTumble(); UpdateLeans(); UpdateTipsy(); UpdatePassOut(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); outBodies.Clear(); sleepy.Clear(); outMine = null; });
+        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); UpdateRpTumble(); UpdateLeans(); UpdateTipsy(); UpdatePassOut(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); outBodies.Clear(); sleepy.Clear(); outMine = null; });
         Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); });
         Step("prop bubbles", () => { DrawPropBubbles(); DrawRpOffers(); }, () => bubbles.Clear());
         Step("face pose export", UpdateFacePoseExport);

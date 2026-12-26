@@ -89,7 +89,8 @@ internal static unsafe class RagAround {
             foreach(ref var p in n->Primitives) {
                 if((((p.Material & ~mask) | value) & Solid) == 0) continue;
                 for(var i = 0; i < 3; i++) { var k = i == 0 ? p.V1 : i == 1 ? p.V2 : p.V3; if(!there[k]) { there[k] = true; v[k] = Vector3.Transform(n->Vertex(k), world); } }
-                Put(v[p.V1], v[p.V2], v[p.V3], low, high, at);
+                // (mirrored: its triangles go round the other way, and would face into the ground)
+                if(world.GetDeterminant() < 0) Put(v[p.V1], v[p.V3], v[p.V2], low, high, at); else Put(v[p.V1], v[p.V2], v[p.V3], low, high, at);
             }
         }
         Node(n->Child1, world, local, far, at, reach, value, mask, ref nodes, deep + 1);

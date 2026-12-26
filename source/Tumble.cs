@@ -43,7 +43,7 @@ internal sealed partial class Tumble {
         internal float Breaks, Hard; internal bool Broke; internal Vector3 HitAt, HitWay, HitSpeed, HitSpin;
         // (thrown at somebody: them, where they are by now. Touched: that they've been hit, how it came)
         internal Leg[]? Meets; internal bool Touched, Soft; internal Vector3 TouchSpeed; internal float TouchHard;
-        internal int Tris; internal readonly int[] Near = new int[20];
+        internal int Tris; internal readonly int[] Near = new int[128];   // (a fine floor has many near a ball: one left out, and it falls through there)
     }
     /// <summary>Somebody's leg: things get out of its way.</summary>
     internal readonly record struct Leg(Vector3 A, Vector3 B, float R, Vector3 Speed);
@@ -54,6 +54,7 @@ internal sealed partial class Tumble {
     internal readonly List<Leg> Legs = new();
     internal int Steps = 8, Most = 24;                           // (Most: moving at once. Past that a thing's as good as nailed down)
     private readonly List<Body> awake = new();
+    private readonly List<Vector3> stood = new(); private readonly List<Leg> near = new();
     private readonly List<(Body A, Body B)> pairs = new();
     internal int Awake => awake.Count;
     private static readonly Vector2[] Round8 = MakeRound();
@@ -84,6 +85,11 @@ internal sealed partial class Tumble {
         awake.Clear();
         foreach(var b in All) { b.Knocked = b.Hard = 0; if(!b.Asleep) awake.Add(b); }
         if(awake.Count == 0) return;
+        // (all of it told from near by, in whole metres. In the map's own numbers, a few hundred metres out, what a thing falls in one of these small
+        // steps is less than those can say: it fell not at all, flew on straight and landed metres too high)
+        var from = RagWorld.Whole(awake[0].At); stood.Clear();
+        foreach(var b in All) { stood.Add(b.At); b.At -= from; b.HeldTo -= from; if(b.Meets is { } them) for(var i = 0; i < them.Length; i++) them[i] = them[i] with { A = them[i].A - from, B = them[i].B - from }; }
+        near.Clear(); foreach(var leg in Legs) near.Add(leg with { A = leg.A - from, B = leg.B - from });
         // who might touch whom
         pairs.Clear();
         for(var i = 0; i < awake.Count; i++) {
@@ -99,6 +105,7 @@ internal sealed partial class Tumble {
         }
         for(var i = pairs.Count - 1; i >= 0; i--) if(!pairs[i].B.Asleep && pairs[i].B.Id < pairs[i].A.Id && pairs.Contains((pairs[i].B, pairs[i].A))) pairs.RemoveAt(i);   // (once each)
         // what of the world each could touch
+        foreach(var b in awake) b.World.From = from;
         foreach(var b in awake) b.Tris = b.World.Near(b.At, b.S.Far + .015f + b.Speed.Length() * dt, 0, b.Near.AsSpan(), static (_, t) => t);
         var most = 0f; foreach(var b in awake) most = MathF.Max(most, b.Speed.Length());
         var n = Math.Clamp((int)MathF.Ceiling(Steps * dt * 60 * MathF.Max(1, most / 5) - .01f), 2, Steps * 4); var h = dt / n;
@@ -114,7 +121,7 @@ internal sealed partial class Tumble {
             contacts.Clear();
             foreach(var b in awake) if(b.S.Ball > 0) BallOnWorld(b, h); else if(!Dart(b, h)) OnWorld(b, h);
             foreach(var (a, b) in pairs) if(Odd(a.S) || Odd(b.S)) Meet(a, b, h); else { OnThing(a, b, h); OnThing(b, a, h); }
-            foreach(var leg in Legs) foreach(var b in awake) OnLeg(leg, b, h);
+            foreach(var leg in near) foreach(var b in awake) OnLeg(leg, b, h);
             foreach(var b in awake) if(b.Meets is { } them) foreach(var part in them) if(OnLeg(part, b, h, true) && !b.Touched) (b.Soft, b.Touched, b.TouchSpeed, b.TouchHard) = ((b.SpeedWas - part.Speed).Length() > 2.5f, true, b.SpeedWas, (b.SpeedWas - part.Speed).Length());
             var inv = 1 / h;
             foreach(var b in awake) {
@@ -134,6 +141,9 @@ internal sealed partial class Tumble {
                 if(b.Flies) { b.On = false; b.Thud = default; continue; }
                 if(b.Thud != default) { b.Speed -= (b.Speed - b.Thud * Vector3.Dot(b.Speed, b.Thud)) * .38f; b.Spin *= .75f; b.Thud = default; } b.Speed *= 1 - h * (b.On ? 2.4f : .08f); b.Spin *= MathF.Exp(-h * (b.On ? 3f + 5.5f * Math.Clamp(1 - b.Speed.Length() / .8f, 0, 1) : .25f)); b.On = false; }
         }
+        // (and back: what's lain there the whole time just as it was)
+        for(var i = 0; i < All.Count; i++) { var b = All[i]; b.At = b.Asleep && !awake.Contains(b) ? stood[i] : b.At + from; b.HeldTo += from; if(b.Hard > 0) b.HitAt += from; if(b.Meets is { } them) for(var k = 0; k < them.Length; k++) them[k] = them[k] with { A = them[k].A + from, B = them[k].B + from }; }
+        foreach(var b in awake) { b.AtWas += from; b.World.From = default; }
         // glass, hit too hard
         foreach(var b in awake) if(b.Breaks > 0 && b.Hard > b.Breaks && !b.Held) { b.Broke = b.Asleep = true; b.Speed = b.Spin = default; }
         // lying still: asleep. Never quite still - wedged, wobbling: calmed down after a while

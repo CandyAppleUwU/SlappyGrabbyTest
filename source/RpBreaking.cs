@@ -49,6 +49,7 @@ public sealed partial class Plugin {
         if(rpScene is not { } scene || t.Breaks is not { } how || !rpItems.TryGetValue(t.B.Id, out var item) || item.P.Smashed) return;
         var p = item.P; var grip = RpGripOf(p, t.B.S, t.At, t.Turn); var hit = t.At + how.At;
         var anchor = p.Rig.Anchor; var (bits, size, fill, capped, ice) = (p.Rig.Bits, p.Size, p.Ml, p.Rig.Cap.Length > 0 && !p.Uncapped, p.IceOn && p.Fill > .02f);
+        if(LoggingOn && item.From.Length == 0) Log.Warning(FormattableString.Invariant($"[props] {p.Type} broke at {hit:0.00}, facing {how.Way:0.00}, {how.Hard:0.0} m/s, after {how.K}; its middle at {t.At:0.00}"));
         // (the same number everywhere: what was said of it, to the letter - and here too it's gone by as that says)
         var said = TumbleWords.SayBroke(how); if(TumbleWords.ReadBroke(said, out var told)) how = told;
         var seed = 17; foreach(var c in said[2..9] + said[16..]) seed = seed * 31 + c;

@@ -34,7 +34,8 @@ public sealed partial class Plugin {
         foreach(var item in rpItems.Values) {
             // (thrown: it goes on being seen, where it comes to lie too. In a hand again: as any other)
             if(item.Flew && !item.P.Placed) item.Flew = false;
-            var seen = item.Flew || PropScene.Fixture(item.P.Rig.Kind) ? RpFlewSeen : near;
+            if(item.Test && !item.P.Placed && RpCountOf((nint)item.P.Owner) < RpMost) item.Test = false;   // (picked up: one like any other, pairs see it)
+            var seen = item.Flew || item.Test || PropScene.Fixture(item.P.Rig.Kind) ? RpFlewSeen : near;
             // (put down: only while you're near enough to make it out)
             if(item.P.Placed && here is { } from && Vector3.Distance(from, item.P.PutAt) > (item.Near ? seen * 1.125f : seen)) { item.Near = false; continue; }
             if(item.From.Length == 0) {

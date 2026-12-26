@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private bool RpTumbles(Prop p) => config.RpTumble && p.Rig.Kind is not ("hookah" or "hose" or "rope" or "hoop" or "dartboard") && p.On == null && p.Pack == null && RpShape(p) != null;
     private static Vector3 RpMiddle(Prop p, Tumble.Shape s, SlappyProps.Pose grip) => grip.At + Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, grip.Turn);
     private static SlappyProps.Pose RpGripOf(Prop p, Tumble.Shape s, Vector3 middle, Quaternion turn) => new(middle - Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, turn), turn);
-    private bool RpMayMove(RpItem item) => item.From.Length == 0 || item.Key.Length > 0 && rpItems.Values.Count(i => i.From.Length == 0 && !i.Going) < RpMost;
+    private bool RpMayMove(RpItem item) => item.From.Length == 0 || item.Key.Length > 0 && rpItems.Values.Count(i => i.From.Length == 0 && !i.Going && !i.Test) < RpMost;
 
     // ---------------------------------------------------------------- every frame
 
@@ -35,9 +35,9 @@ public sealed partial class Plugin {
         if(!config.Enabled || !config.RpTumble || rpScene is not { } scene || rpItems.Count == 0 || SelfActor() is not { } me || !Root(me.Address, out var here, out _, out _)) { if(rpRun.Things.Count > 0) { rpRun.Clear(); rpFalls.Clear(); } rpLifted = 0; return; }
         if(!rpRunReady) { rpRunReady = true; TumbleRun.Warm(); rpRun.Look = (world, at, reach) => {
             // (nothing of the kind near it: asked the other way what's under it. Nothing there either - over an edge: it falls on)
-            if(RagAround.Gather(world, at, reach)) return;
+            if(RagAround.Gather(world, at, reach)) return;   // (one of a kind that can't be read: Crosses, below)
             if(RpHits(at + Vector3.UnitY * .3f, -Vector3.UnitY, reach + .4f) is { } under) LookRound(world, at with { Y = under.At.Y }); else world.Clear(at, reach);
-        }; }
+        }; rpRun.Crosses = static (from, to) => { var go = to - from; var far = go.Length(); return far > 1e-4f ? RpHits(from, go / far, far) : null; }; }
         var dt = Math.Clamp(lastDt, 0, .1f);
         RpWinds(scene, dt);
         var legs = RpFeet(me.Address, here, dt);
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- dropped, thrown, lifted, kicked
 
     /// <summary>Out of a hand: like that, so fast.</summary>
-    private bool RpLetFly(RpItem item, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null) {
+    private bool RpLetFly(RpItem item, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null, bool aimed = false) {
         var p = item.P;
         if(rpScene is not { } scene || p.Placed || p.Busy || p.Mouth || item.From.Length > 0 || !RpTumbles(p) || RpShape(p) is not { } s) return false;
         var grip = item.Shown && item.DrawnAt != default ? new SlappyProps.Pose(item.DrawnAt, item.DrawnTurn) : p.Grip;
@@ -112,10 +112,22 @@ public sealed partial class Plugin {
         (item.Was, item.WasMouth, item.Over) = (null, false, 1);  // (from where it's seen: nothing to go over from)
         var fall = RpFallOf(p.Id); (fall.Pending, fall.Said, fall.Foot, fall.Thrown, fall.Broke, fall.Hits) = (true, string.Empty, foot, false, string.Empty, string.Empty);
         RpRunSet(); if(!rpRun.Things.TryGetValue(p.Id, out var t)) return false;
-        rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets);
+        var due = aimed ? RpComesTo(at, speed, PropScene.Plays(p)) : null;
+        if(aimed && LoggingOn) Log.Warning(FormattableString.Invariant($"[props] throw {p.Type}: from {at:0.00} at {speed:0.0}, comes to {(due is { } d ? $"{d.At:0.00} facing {d.Normal:0.00} after {d.K}" : "nothing")}"));
+        rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets, due);
         if(rpPlacing == p.Id) { rpPlacing = 0; DropRpGhost(); }
         item.Touched++; RpNote(item.Key, (item.Touched, item.Host));
         return true;
+    }
+    /// <summary>What it comes to first, flying like that: as it's shown while it's aimed, asked of the game a step at a time.</summary>
+    private static TumbleRun.Landing? RpComesTo(Vector3 from, Vector3 speed, bool free) {
+        var was = from;
+        for(var k = 1; k < 170; k++) {
+            var time = k * TumbleRun.Tick; var spot = free ? RpFreeAt(from, speed, time) : RpThrownAt(from, speed, time); var go = spot - was; var far = go.Length();
+            if(far > 1e-4f && RpHits(was, go / far, far + .01f) is { } hit) return new(k, hit.At, hit.Normal);
+            was = spot;
+        }
+        return null;
     }
     /// <summary>/slappy drop: whatever's in your hands. (And as you pass out or go limp: RpTumbleLimp.cs)</summary>
     internal void RpDropAll() { if(SelfActor() is { } me) for(var side = 0; side < 2; side++) if(RpHas(me.Address, side) is { } item) RpLetFly(item, RpGoing(me.Address), RpSomeSpin(1.5f)); }

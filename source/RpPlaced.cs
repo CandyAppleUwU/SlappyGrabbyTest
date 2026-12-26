@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || rpScene is not { } scene) return false;
         if(item.From.Length == 0) { item.Touched++; item.Host = rpHostName; RpNote(item.Key, (item.Touched, item.Host)); return true; }
         if(item.Key.Length == 0) { rpSaid = "That one's not to be shared."; return false; }
-        if(rpItems.Values.Count(i => i.P.Owner == me.Address && !i.Going) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
+        if(RpCountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
         var slot = RpFreeSlot(me.Address);
         if(slot == 0 || !RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
         rpEditsTheirs.Remove(item.P.Id);
@@ -91,6 +91,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || !Root(me.Address, out var here, out _, out _)) return;
         foreach(var item in rpItems.Values.Where(i => i.From.Length == 0 && i.P.Placed).ToArray()) {
             var far = Vector3.Distance(here, item.P.PutAt);
+            if(item.Test) continue;
             var within = item.Flew ? RpFlewSeen : RpPlacedWithin;
             item.Left = far > (item.Left > 0 ? within - 2 : within) ? item.Left + dt : 0;
             if(item.Left > RpPlacedGrace || far > RpPlacedFar) RpRemove(item.P.Id);

@@ -90,7 +90,7 @@ public sealed partial class Plugin {
         var name = RpName(p.Type);
         if(goal.What == RpAt.Someone) { if(TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
         else if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
-        else PluginTip.Show(them != 0 ? $"{name} at {RpFirstName(them)}" : name, why, ("Throw", "LMB"), ("Flat or high", "Wheel"), ("Never mind", "RMB"));
+        else PluginTip.Show(them != 0 ? $"{name} at {RpFirstName(them)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
     }
     /// <summary>Where on a board the mouse is. Null: off it, or behind it.</summary>
     private static Vector3? RpOnBoard(Prop board, Vector2 mouse) {
@@ -151,6 +151,8 @@ public sealed partial class Plugin {
             if(!had) continue;
             // (well under it by now, not through: missed)
             if(item.From.Length == 0 && item.Row != 0 && t.At.Y < was.Y && rpItems.TryGetValue(item.Row, out var aimed) && t.At.Y < RpRimOf(aimed.P).Y - 1.2f) { item.Row = 0; if(!rpInOf.ContainsKey(id)) rpRow = 0; }
+            // (a pair's: in only if they say so - a hair's difference on the rim, and it'd count here and not there)
+            if(item.From.Length > 0 && string.IsNullOrEmpty(item.Tells.Via)) continue;
             foreach(var hoop in rpItems.Values) {
                 if(hoop.P.Rig.Kind != "hoop" || !hoop.P.Placed || !hoop.Shown || !BallShapes.In(was, t.At, hoop.P.Grip.At, hoop.P.Grip.Turn, hoop.P.Pose, hoop.P.Size) || rpInOf.TryGetValue(id, out var once) && once == hoop.P.Id) continue;
                 rpInOf[id] = hoop.P.Id; RpScored(scene, item, hoop, t, was);

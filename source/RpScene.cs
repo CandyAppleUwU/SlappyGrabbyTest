@@ -206,6 +206,8 @@ public sealed partial class Prop
     public int LaysOn {get;internal set;}                       // ...where it's being put, or taken from: how much of it's there already
     public float Lays {get;internal set;}
     public float Dabs {get;internal set;}                       // ...on the open hand
+    /// <summary>Lies there, nothing to do with it, nothing changing (the host's to say: RpPropTest.cs).</summary>
+    public bool Still {get;set;}
     // ---- (RpBalls.cs)
     public float AirAt {get;internal set;}                      // a ball off the hand: how far through that (0: in it), how long it takes, to the floor or up
     public float AirFor {get;internal set;}

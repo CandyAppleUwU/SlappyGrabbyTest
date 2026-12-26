@@ -12,6 +12,11 @@ internal sealed class RagWorld {
     private const float Cell = .5f;
     private const int Side = 32;                               // (16 m each way)
     private Vector3 corner;
+    // (kept as told from a place near by, in whole metres: far from the middle of the map there's no telling small things apart in the map's own numbers)
+    private Vector3 middle, shift;
+    internal static Vector3 Whole(Vector3 v) => new(MathF.Round(v.X), MathF.Round(v.Y), MathF.Round(v.Z));
+    /// <summary>What it's asked from here on is told from there. (As it comes: from the middle of the map.)</summary>
+    internal Vector3 From { set => shift = value - middle; }
     private readonly int[] first = new int[Side * Side + 1];
     private int[] sorted = new int[1024];
     private bool dirty = true;
@@ -20,10 +25,11 @@ internal sealed class RagWorld {
     private int low = 0, high = Side - 1;                      // (squares further off than what's asked for: nothing in them)
     /// <param name="reach">Nothing's looked for further from there than that.</param>
     internal void Clear(Vector3 round, float reach = 8) {
-        tris.Clear(); corner = round - new Vector3(Cell * Side / 2); dirty = true;
+        tris.Clear(); middle = Whole(round); shift = -middle; corner = round - middle - new Vector3(Cell * Side / 2); dirty = true;
         (low, high) = (Math.Clamp((int)((Cell * Side / 2 - reach) / Cell), 0, Side - 1), Math.Clamp((int)((Cell * Side / 2 + reach) / Cell), 0, Side - 1));
     }
     internal void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 moves = default) {
+        (a, b, c) = (a - middle, b - middle, c - middle);
         var n = Vector3.Cross(b - a, c - a); var l = n.Length();
         if(l < 1e-9f) return;
         tris.Add(new Tri { A = a, B = b, C = c, N = n / l, Low = Vector3.Min(a, Vector3.Min(b, c)), High = Vector3.Max(a, Vector3.Max(b, c)), Moves = moves });
@@ -56,10 +62,11 @@ internal sealed class RagWorld {
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal int Near<T>(Vector3 at, float reach, int ball, Span<T> into, Func<int, int, T> make) {
         if(dirty) Sort();
+        at += shift;
         var n = 0; var span = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(tris);
         Vector3 low = at - new Vector3(reach), high = at + new Vector3(reach);
         var r = Range(low, high);
-        Span<int> seen = stackalloc int[20];
+        Span<int> seen = stackalloc int[into.Length];
         for(var z = r.Z0; z <= r.Z1; z++) for(var x = r.X0; x <= r.X1; x++) for(var k = first[z * Side + x]; k < first[z * Side + x + 1]; k++) {
             var t = sorted[k]; ref var tri = ref span[t];
             if(tri.High.X < low.X || tri.Low.X > high.X || tri.High.Y < low.Y || tri.Low.Y > high.Y || tri.High.Z < low.Z || tri.Low.Z > high.Z) continue;
@@ -67,7 +74,7 @@ internal sealed class RagWorld {
             if(over > reach || over < -reach) continue;
             var had = false; for(var i = 0; i < n; i++) if(seen[i] == t) { had = true; break; }
             if(had) continue;
-            if(n >= seen.Length || n >= into.Length) return n;
+            if(n >= into.Length) return n;
             seen[n] = t; into[n++] = make(ball, t);
         }
         return n;
@@ -76,13 +83,13 @@ internal sealed class RagWorld {
     /// <summary>Which way one of them faces.</summary>
     internal Vector3 Way(int which) => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(tris)[which].N;
     /// <summary>How far a place is in front of it.</summary>
-    internal float Over(int which, Vector3 at) { ref var t = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(tris)[which]; return Vector3.Dot(t.N, at - t.A); }
+    internal float Over(int which, Vector3 at) { at += shift; ref var t = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(tris)[which]; return Vector3.Dot(t.N, at - t.A); }
     /// <summary>How deep a ball is in one of them, and which way's out.</summary>
     /// <param name="was">Where it was a moment ago: from behind it's nothing, however thin a thing is.</param>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal bool Depth(int which, Vector3 at, float r, Vector3 was, out float deep, out Vector3 n, out Vector3 moves) {
         ref var t = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(tris)[which];
-        deep = 0; n = t.N; moves = t.Moves;
+        deep = 0; n = t.N; moves = t.Moves; at += shift; was += shift;
         var over = Vector3.Dot(t.N, at - t.A);
         if(over > r || over < 0 && Vector3.Dot(t.N, was - t.A) < -.012f) return false;
         var on = at - t.N * over;

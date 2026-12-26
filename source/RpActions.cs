@@ -540,36 +540,39 @@ public sealed partial class PropScene
             Smile=L(a.Smile,b.Smile),Show=L(a.Show,b.Show),Back=L(a.Back,b.Back),Look=b.Looks>0?b.Look:a.Look,Looks=L(a.Looks,b.Looks),Round=L(a.Round,b.Round)};
     }
     // Called after tracking all actors. Time is monotonic seconds relative to the session.
+    readonly List<Prop> awake=new();
     public void Tick(double seconds)
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
         double gone=seconds-clock;
-        foreach(var p in items.Values){p.Cools((float)Math.Clamp(seconds-clock,0,5));if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
+        // (what's lain there untouched for a while needs nothing: hundreds of them)
+        awake.Clear();foreach(var p in items.Values)if(!p.Still||p.Busy||p.Making||p.Fly!=null||!p.Placed||p.Lit)awake.Add(p);
+        foreach(var p in awake){p.Cools((float)Math.Clamp(seconds-clock,0,5));if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
         Raise((float)Math.Clamp(seconds-clock,0,.1));
         clock=seconds;Pipes();reaches.Clear();faces.Clear();effects.Clear();assists.Clear();takings.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();
-        foreach(var p in items.Values)if(p.Pack==null&&(p.On==null||!p.Placed))Rest(p);
-        foreach(var p in items.Values)if(p.Pack!=null||p.On!=null&&p.Placed)Rest(p);   // (as what they're in is)
+        foreach(var p in awake)if(p.Pack==null&&(p.On==null||!p.Placed))Rest(p);
+        foreach(var p in awake)if(p.Pack!=null||p.On!=null&&p.Placed)Rest(p);   // (as what they're in is)
         for(int i=jobs.Count-1;i>=0;i--)
         {
             var job=jobs[i];var reason=Run(job);
             while(facesOf.Count<faces.Count)facesOf.Add(job.Serial);
             if(reason!=null)End(job,reason);
         }
-        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker*(1-.6f*MathF.Abs(p.Aside)),0,0,0,0,0,HangShow,Round:LipsRound(p)));facesOf.Add(-p.Id);}
+        foreach(var p in awake)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker*(1-.6f*MathF.Abs(p.Aside)),0,0,0,0,0,HangShow,Round:LipsRound(p)));facesOf.Add(-p.Id);}
         // (between one thing that goes in it and the next: their eyes on it still)
-        foreach(var p in items.Values)if(p.Making&&!p.Kept&&!p.Busy&&actors.ContainsKey(p.Owner)&&!faces.Exists(c=>c.Actor==p.Owner)){Watches(p.Owner,Use.Pour,RimOf(p),MakingLooks);facesOf.Add(-1_000_000-p.Id);}
+        foreach(var p in awake)if(p.Making&&!p.Kept&&!p.Busy&&actors.ContainsKey(p.Owner)&&!faces.Exists(c=>c.Actor==p.Owner)){Watches(p.Owner,Use.Pour,RimOf(p),MakingLooks);facesOf.Add(-1_000_000-p.Id);}
         // (...and down to it still: they don't straighten up in between)
-        foreach(var p in items.Values)if(!p.Making||!p.Placed)p.Wants=null;else if(p.Wants is {} wants&&!reaches.Exists(q=>q.Actor==wants.Actor))reaches.Add(wants);
+        foreach(var p in awake)if(!p.Making||!p.Placed)p.Wants=null;else if(p.Wants is {} wants&&!reaches.Exists(q=>q.Actor==wants.Actor))reaches.Add(wants);
         SettleFaces();
-        foreach(var p in items.Values)
+        foreach(var p in awake)
         {
             Sample(p);
         }
         Touches((float)Math.Clamp(gone,0,.1));
-        foreach(var p in items.Values)if(p.Fly!=null)Flies(p);
-        foreach(var p in items.Values)p.Aside_=p.Busy&&(p.Aside_||!p.Lipped);
+        foreach(var p in awake)if(p.Fly!=null)Flies(p);
+        foreach(var p in awake)p.Aside_=p.Busy&&(p.Aside_||!p.Lipped);
         for(int i=tails.Count-1;i>=0;i--)
         {
             var tail=tails[i];

@@ -128,7 +128,7 @@ public sealed partial class Plugin {
     private void RpTakeIt(RpItem item) {
         rpSaid = string.Empty;
         if(rpScene is not { } scene || SelfActor() is not { } me || rpTaking != null) return;
-        if(rpItems.Values.Count(i => i.P.Owner == me.Address && !i.Going) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return; }
+        if(RpCountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return; }
         var side = RpHandAcross(item);
         if(side < 0) { rpSaid = "Your hands are full."; return; }
         if(!RpTrack(me.Address)) return;

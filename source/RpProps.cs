@@ -113,7 +113,7 @@ public sealed partial class Plugin {
     private const int RpMost = 40;                         // (one character's at once: two in hand, the rest put down - a bar's worth)
     private const int RpSlotFirst = 100, RpSlots = 64;     // (their models: their "leashed" half a number of its own)
     private const int RpFlashSlot = 170;
-    private static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot or >= RpWreckFirst and < RpWreckFirst + RpWreckSlots;
+    private static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot or >= RpWreckFirst and < RpWreckFirst + RpWreckSlots or >= RpTestSlot and < RpTestSlot + RpTestMost + RpMost;
 
     private sealed class RpItem {
         public required Prop P;
@@ -134,6 +134,8 @@ public sealed partial class Plugin {
         public float Left;                                 // (put down and walked away from: how long)
         public Part[]? DrinkParts;
         public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it\'s thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
+        public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
+        public bool Test;                                 // (one of a lot, only here: RpPropTest.cs)
         public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
         public BallAir? Air;                              // (a ball: off its hand, how it\'s rolled round)
         public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
@@ -277,19 +279,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A prop taken in a hand. Null: it couldn't be (said why).</summary>
-    private unsafe RpItem? RpEquip(nint who, int side, string type, float fill, out string why) {
+    private unsafe RpItem? RpEquip(nint who, int side, string type, float fill, out string why, bool test = false) {
         why = string.Empty;
         if(!RpReady()) { why = rpProblem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
-        if(!RpType(type) || rpItems.Values.Count(i => i.P.Owner == who && !i.Going) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
+        if(!RpType(type) || !test && RpCountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
         var scene = RpSceneNow();
         if(!RpTrack(who)) { why = "Your character isn't ready."; return null; }
         // (side -1, 2 - a pair's: there already, put down or between the lips)
         if(side is 0 or 1 && RpHeld(who, side) is { } had) RpRemove(had.P.Id);
-        var slot = RpFreeSlot(who);
+        var slot = test ? RpTestFree() : RpFreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
             var size = PropScene.Fixture(rpRigs![type].Kind) ? 1 : RpSizeFor(who, side == 1 ? 1 : 0, rpRigs![type].Kind == "purse") * RpTypeSize(type);
-            var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot };
+            var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot, Test = test };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(SelfActor()?.Address == who && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && RpDyesFit(dyes)) item.Dyes = dyes; }
             if(SelfActor()?.Address == who && item.P.Rig.Kind == "drink") scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0);
@@ -413,8 +415,10 @@ public sealed partial class Plugin {
         RpPlacedLeft(Math.Clamp(lastDt, 0, .1f));
         RpWhoHasModels();
         foreach(var item in rpItems.Values) {
-            RpLiveColour(item);
-            RpLookOf(item, clock.Elapsed.TotalSeconds);
+            if(!item.P.Still) {
+                RpLiveColour(item);
+                RpLookOf(item, clock.Elapsed.TotalSeconds);
+            }
             if(!item.Near) continue;
             WantRpModel((nint)item.P.Owner, item.Slot, item.Look);
             if(item.P.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" or "food") RpMouthWanted((nint)item.P.Owner);
@@ -434,7 +438,7 @@ public sealed partial class Plugin {
         var other = 1 - side;
         var had = RpHas(who, other);
         if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toyInHand[other] >= 0 || phoneUp && PhoneHandSide == other) return false;
-        if(rpItems.Values.Count(i => i.P.Owner == who && !i.Going) + (had == null ? 2 : 1) - (RpHas(who, side) != null ? 1 : 0) > RpMost) return false;
+        if(RpCountOf(who) + (had == null ? 2 : 1) - (RpHas(who, side) != null ? 1 : 0) > RpMost) return false;
         var pack = had ?? RpEquip(who, other, "rp_pack", 0, out rpSaid);
         if(pack == null) return false;
         if(had == null) pack.Lent = pack.P.Brought = true;
@@ -460,6 +464,8 @@ public sealed partial class Plugin {
     }
 
     private unsafe void StepRpProps(PropScene scene) {
+        (rpStillWas, rpStillNow) = (rpStillNow, 0);
+        if(rpTestN > 0) RpWhichStill();
         var owners = new HashSet<nint>();
         foreach(var item in rpItems.Values) owners.Add((nint)item.P.Owner);
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
@@ -1219,6 +1225,7 @@ public sealed partial class Plugin {
     /// <summary>The prop put where it is: in the hand as that's ended up, or where it was put down.</summary>
     private unsafe void RpPlace(RpItem item) {
         var p = item.P;
+        if(p.Still && RpStillThere(item)) return;
         var who = (nint)p.Owner;
         (item.At, item.Turn) = (p.Grip.At, p.Grip.Turn);
         item.WasFor = p.Grip;
@@ -1291,6 +1298,7 @@ public sealed partial class Plugin {
         // (the one it takes over from: there too, till this one's been drawn)
         if(RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
         RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
+        if(item.Test) RpStillFrom(item, model);
     }
 
     /// <summary>How far off it's come out, for the next frame: what's at the lips by its mouth end, anything else by where it's held.</summary>

@@ -473,7 +473,7 @@ public sealed partial class Plugin {
             else Actions(item);
 
             // ---- the ones put down
-            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed).ToArray();
+            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed && !i.Test).ToArray();
             if(placed.Length > 0 && Section("Put down", FontAwesomeIcon.ChevronCircleDown, width, true, $"Put down ({placed.Length})")) {
                 // (a bar's worth: the last few, the others scrolled to)
                 var many = placed.Length > 5;
@@ -915,6 +915,7 @@ public sealed partial class Plugin {
 
     private void DrawRpHandles() {
         RpShoutsDrawn();
+        RpCountDrawn();
         if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)

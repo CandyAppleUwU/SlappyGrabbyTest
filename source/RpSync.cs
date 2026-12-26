@@ -25,7 +25,7 @@ public sealed partial class Plugin {
         // (GPose: they're held by you as you stand there, not by the copy)
         var mine = me.Address;
         if(Client.IsGPosing && Objects.LocalPlayer is { } real && !rpItems.Values.Any(i => i.P.Owner == mine)) mine = real.Address;
-        if(!rpItems.Values.Any(i => i.P.Owner == mine)) return string.Empty;
+        if(!rpItems.Values.Any(i => i.P.Owner == mine && !i.Test)) return string.Empty;
         if(rpLeftOut) return ",\"rpk\":1";
         return RpTellAll(scene, mine);
     }
