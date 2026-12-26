@@ -136,7 +136,7 @@ public sealed partial class Plugin {
                 if(aim.Partner == null && aim.Target.Zone == result.Request.Target.Zone && aim.Target.Lock == result.Request.Target.Lock) {
                     var lead = aim.Contact - result.Request.Contact;
                     var leadLength = lead.Length();
-                    if(leadLength > 0.04f) lead *= 0.04f / leadLength;
+                    if(leadLength > 0.08f) lead *= 0.08f / leadLength;
                     goal += lead;
                 }
                 if(newHand) {
@@ -187,6 +187,25 @@ public sealed partial class Plugin {
                 Log.Error(ex, "Slappy & Grabby: hand preview failed.");
             }
         }
+    }
+
+    /// <summary>Whoever the preview's hand is on, and whose it is: Customize+ measured on them as with a real hand on them - without, the preview was put on a
+    /// body without it (or, after a hand, on one from another pose).</summary>
+    private void PreviewMeasures(List<nint> measured) {
+        if(!config.ShowHandPreview || Volatile.Read(ref handPreviewRequest) is not { } request || Environment.TickCount64 - request.At > 500) return;
+        if(!measured.Contains(request.Actor) && ObjectAlive(request.Actor)) measured.Add(request.Actor);
+        if(!measured.Contains(request.Target.Actor) && ObjectAlive(request.Target.Actor)) measured.Add(request.Target.Actor);
+    }
+
+    /// <summary>The mouse on another spot: the preview's hand is there at once, as a grab would be. (A hand that's on you stays where it was till the new
+    /// spot's worked out, and glides over: a few frames of a grab's, but as many looks of the preview's, ten a second - it stuck to where it had been.
+    /// What's drawn is eased over anyway.)</summary>
+    private static void PreviewMoves(HandHold hold) {
+        (hold.RestVertex, hold.RestFor, hold.RestTries, hold.SpotWas) = (-1, -2, null, -1);
+        hold.Anchor = null;
+        hold.SpotLag = hold.SpotLagSpeed = hold.GlidePush = hold.SmoothOut = Vector3.Zero;
+        hold.FacingBlend = 1;
+        hold.HasSkinSpot = false;
     }
 
     private unsafe void SolveHandPreview() {
@@ -245,6 +264,8 @@ public sealed partial class Plugin {
                     var continuing = previewHolds[hand];
                     if(continuing != null && (continuing.Actor != target.Actor || continuing.Zone != target.Zone ||
                         (target.Lock != null && continuing.HairLock != target.Lock))) continuing = null;
+                    var spot = i != 0 && request.Vertex >= 0 && continuing?.ClickedCloud is { } on ? MirroredVertex(on, request.Vertex) : request.Vertex;
+                    if(continuing != null && continuing.ClickedVertex != spot) PreviewMoves(continuing);
                     var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing);
                     hold.PreviewStep = step;
                     // Track cumulative movement since the last contact solve. Changing

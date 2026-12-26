@@ -46,6 +46,7 @@ public sealed partial class Plugin {
         }
         body.PreSkeleton = (nint)pose->Skeleton;
         body.Pre = pre;
+        body.PreFrame = renderFrame;
     }
 
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)
@@ -71,6 +72,9 @@ public sealed partial class Plugin {
         for(var i = 0; i < drawnRaw.Length; i++) drawnRaw[i] = (*model)[i];
         body.Drawn = drawnRaw;
         if(handBodies.TryGetValue(actor, out var handBody)) handBody.Drawn = drawnRaw;
+        // (left so some frames ago - the hands off them since: against how they stand now, that'd be their own moving about taken for Customize+'s. What
+        // was measured last stays: with every hand off, the preview went further off the body the more its pose changed, till the next slap)
+        if(renderFrame - body.PreFrame > 1) return;
         var delta = body.DeltaTurns.Next(pre.Length);
         var posts = body.PostTurns.Next(pre.Length);
         for(var i = 0; i < pre.Length; i++) {

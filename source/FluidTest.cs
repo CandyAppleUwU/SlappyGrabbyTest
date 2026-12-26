@@ -225,6 +225,7 @@ public sealed partial class Plugin {
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
+        PreviewMeasures(measured);
         fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
 
@@ -240,7 +241,7 @@ public sealed partial class Plugin {
             // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
             var legs = legMeasure.Contains(actor);
             // (one of the hands' list from before, with no hand on anyone now: theirs isn't taken any more)
-            if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
+            if(legs || Array.IndexOf(followed, actor) < 0 || BodyFor(actor).PreFrame != renderFrame || MeasuredUnrecorded(actor)) RecordPre(actor);
             if(legs) BodyFor(actor).LegPreFrame = renderFrame;
         }
         // (spots measured: whoever has a remote's nipple clamps on - and whose measured spots something went by this frame -
