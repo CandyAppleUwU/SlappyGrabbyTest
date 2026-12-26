@@ -38,6 +38,7 @@ public sealed partial class Plugin {
         public float Weight;                // 0..1: blends in when grabbing, out when letting go
         public bool Releasing;
         public bool Test;                   // held from the Tuning window, not the mouse
+        public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
         public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
         public readonly float[] CurlGoal = { float.NaN, float.NaN, float.NaN, float.NaN, float.NaN };   // (where each finger was last worked out to touch)

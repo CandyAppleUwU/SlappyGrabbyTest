@@ -17,6 +17,7 @@ public sealed partial class Plugin {
 
     private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
         private readonly nint actor = player.BoundActor;
+        private readonly long born = Environment.TickCount64;
         private readonly IActiveNotification notification = Notifications.AddNotification(new Notification {
             Title = fight ? "Fight invitation" : "Permission request",
             MinimizedText = $"{name} {message}",
@@ -39,7 +40,7 @@ public sealed partial class Plugin {
         private void Draw(INotificationDrawArgs _) {
             if(notification.DismissReason != null || choice != ConsentChoice.Pending) return;
             if(extra != null) { ImGui.Spacing(); extra(); ImGui.Spacing(); }
-            choice = ConsentButtons(fight, true);
+            choice = ConsentButtons(fight, true, Environment.TickCount64 - born > ConsentStill * 1000);
             if(choice != ConsentChoice.Pending) notification.DismissNow();
         }
 
@@ -58,6 +59,8 @@ public sealed partial class Plugin {
     // Apply a button press only when the original request is still eligible on the next update.
     private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
         var fight = id == "fight";
+        // (one at a time, whoever asks: the others wait their turn - ConsentRules.cs)
+        if(!ConsentTurn(id, remote.Uid, message, token, out var armed)) return ConsentChoice.Pending;
         ConsentSoundFor(id, remote, name, message);
         if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
             if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message, token)) {
@@ -82,11 +85,12 @@ public sealed partial class Plugin {
             ImGui.TextUnformatted(message);
             ImGui.Spacing();
             if(extra != null) { extra(); ImGui.Spacing(); }
-            if(token == 0) return ConsentButtons(fight, false);
+            // (each question's buttons its own: pressed on one, let go over the next is no answer to it)
             ImGui.PushID(remote.Uid);
+            ImGui.PushID(message);
             ImGui.PushID(token);
-            try { return ConsentButtons(fight, false); }
-            finally { ImGui.PopID(); ImGui.PopID(); }
+            try { return ConsentButtons(fight, false, armed); }
+            finally { ImGui.PopID(); ImGui.PopID(); ImGui.PopID(); }
         } finally { ImGui.End(); }
     }
 
@@ -115,6 +119,14 @@ public sealed partial class Plugin {
             consentToasts.Remove(id);
             toast.Close();
         }
+    }
+
+    /// <summary>(Not armed: there to be read, a moment before they can be pressed.)</summary>
+    private static ConsentChoice ConsentButtons(bool fight, bool toast, bool armed) {
+        if(armed) return ConsentButtons(fight, toast);
+        ImGui.BeginDisabled();
+        try { ConsentButtons(fight, toast); return ConsentChoice.Pending; }
+        finally { ImGui.EndDisabled(); }
     }
 
     private static ConsentChoice ConsentButtons(bool fight, bool toast) {

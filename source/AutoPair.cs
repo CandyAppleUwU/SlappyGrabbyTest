@@ -25,6 +25,7 @@ public sealed partial class Plugin {
     };
 
     private readonly HashSet<string> autoPairUids = new();       // auto pairs now (the server says)
+    private readonly HashSet<string> autoPairSaid = new();       // (...with those who are direct pairs as well)
     private readonly List<string> autoFound = new();             // which sync plugins answered
     private readonly Dictionary<string, (nint Address, string Name)> autoNearby = new();   // synced around you: hash -> who
     private DateTime autoAskedAt;
@@ -136,9 +137,11 @@ public sealed partial class Plugin {
 
     private void ReceiveAutoPairs(JsonElement root) {
         var next = new HashSet<string>(StringComparer.Ordinal);
+        autoPairSaid.Clear();
         if(config.AutoPair && syncUid.Length > 0 && root.TryGetProperty("uids", out var uids) && uids.ValueKind == JsonValueKind.Array)
             foreach(var u in uids.EnumerateArray()) {
                 if(u.ValueKind != JsonValueKind.String || u.GetString() is not { } uid || !ValidSyncUid(uid) || uid == syncUid) continue;
+                autoPairSaid.Add(uid);
                 if(!config.SyncPairs.Any(p => p.Uid == uid)) next.Add(uid);
             }
         // Each roster replaces the last. Revoke before handling the next queued message.
@@ -200,6 +203,7 @@ public sealed partial class Plugin {
         foreach(var uid in autoPairUids)
             if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
+        autoPairSaid.Clear();
         autoWaiting.Clear();
         autoNearby.Clear();
         autoSeen.Clear();
@@ -217,14 +221,14 @@ public sealed partial class Plugin {
         pref.Paused = paused;
         if(paused) {
             foreach(var uid in autoPairUids)
-                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) ForgetPeer(uid);
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); onceKept.Remove(uid); }
         }
         autoAskedAt = default;
     }
 
     private AutoPairPref AutoPrefMake(string ident, string name) {
         var pref = AutoPrefFor(ident);
-        if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
+        if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Own = 0 }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
         if(name.Length > 0) pref.Name = name;
         if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
         return pref;

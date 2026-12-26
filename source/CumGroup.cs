@@ -25,6 +25,7 @@ public sealed partial class Plugin {
         var ident = IdentOf(remote.Owner);
         if(ident.Length == 0) return;
         if(cumGroup.Remove(ident)) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} is out of your group.");
+        else if(TouchRefused(remote.Owner)) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} has Touch off for you - nothing of yours lands on them.");
         else { cumGroup.Add(ident); Say($"[Slappy & Grabby] {NameOf(remote.Owner)} is in your group - no DPS needed: you can come on each other."); }
     }
 
@@ -36,6 +37,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI) who's grouped with you and around: the ones you added, the ones who added you.</summary>
     private void UpdateCumGroup() {
+        UpdateShotRefused();   // (whom nothing of whose lands on: ConsentRules.cs)
         var territory = (ushort)Client.TerritoryType;
         if(territory != cumGroupTerritory) { cumGroupTerritory = territory; cumGroup.Clear(); }
         if(SelfActor() is not { } self || SelfLalafell || !config.Enabled || !Root(self.Address, out var mine, out _, out _)) { if(cumGroupActors.Length > 0) cumGroupActors = Array.Empty<nint>(); return; }
@@ -43,6 +45,7 @@ public sealed partial class Plugin {
         var me = MyIdent();
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
+            if(TouchRefused(remote.Owner) || !PairTouchAllowed(remote.Uid)) continue;   // (Touch off, either way: not together)
             // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
             // the ones who'd added you were in it)
             var added = cumGroup.Count > 0 && cumGroup.Contains(IdentOf(remote.Owner));

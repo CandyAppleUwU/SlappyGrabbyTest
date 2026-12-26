@@ -1110,6 +1110,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
+        AutoPrefsFollow();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -1448,6 +1449,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void OpenSettings() => settingsWindow.IsOpen = true;
     internal void Save() {
+        AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
         ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         var from = System.Diagnostics.Stopwatch.GetTimestamp();
         try { SaveNow(); } finally { savedMs += System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
