@@ -281,6 +281,7 @@ public sealed partial class Plugin {
         soundReverb = new SoundReverb();
         UpdateSoundReverb();
         soundMixer.AddMixerInput(soundReverb);
+        var heard = new SoundEars(soundMixer, this);   // (drunk, high: RpEars.cs)
         // (the low-delay way: one shared stream on the default device, ~30 ms - the old output lagged a tenth of a second
         // behind the hit. Mixed at the device's own rate, so Windows needn't convert it. Can't be opened: the old way)
         // (on the device the game's sound is on - found every few seconds; not found yet: the Windows default)
@@ -294,7 +295,7 @@ public sealed partial class Plugin {
             device ??= devices.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
             soundDeviceId = device.ID;
             var rate = device.AudioClient.MixFormat.SampleRate;
-            ISampleProvider feed = soundMixer;
+            ISampleProvider feed = heard;
             if(rate > 0 && rate != SoundRate) feed = new WdlResamplingSampleProvider(feed, rate);
             var wasapi = new WasapiOut(device, NAudio.CoreAudioApi.AudioClientShareMode.Shared, true, 30);
             wasapi.PlaybackStopped += (_, _) => { if(ReferenceEquals(soundOut, wasapi)) soundOutStopped = true; };
@@ -309,7 +310,7 @@ public sealed partial class Plugin {
         soundDeviceId = string.Empty;
         var plain = new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 };
         try {
-            plain.Init(soundMixer);
+            plain.Init(heard);
             plain.Play();
         } catch(Exception ex) {
             if(soundOutFailedAt < 0) Log.Warning($"[sound] no output could be opened ({ex.Message}) - tried again every few seconds");

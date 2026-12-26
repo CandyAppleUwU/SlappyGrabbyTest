@@ -77,6 +77,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool RpCaffeineBody = true;            // (too much caffeine: the body jitters. RpJittery.cs)
     public float RpScreenCaffeine = 1; public int RpCaffeineLooks = 127;   // (...and your own screen: how much, and which of its looks)
     public bool RpScreenCalm;                     // (...without anything on it moving about)
+    public bool RpEarsOn = true, RpEarsGame; public float RpEars = 1;   // (...and your own ears: at all, the game's sounds too; how much. RpEars.cs)
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
     public int RpFed;                             // (a sip, a puff out of a pair's hand: 0 you're asked, 1 they may, 2 never. RpFeed.cs)
     public bool RpLetIn = true;                   // (what you smoke, the glass you hold: your pairs may light it, pour into it. RpSharing.cs)
@@ -1451,6 +1452,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopLead);
         Step(BringBackFloatedOff);
         Step(StopSounds);
+        Step(EarsDispose);   // (the game's sound: as it was, and its thread not in ours any more)
         Step(ActorsRemoveAll);   // (actors: their collections, Customize+ profiles and Glamourer state with them)
         Step(RemoveAllLeashActors);
         Step(LooseBodiesGone);

@@ -52,6 +52,7 @@ public sealed partial class Plugin {
         foreach(var (who, t) in tipsies) if(!ObjectAlive(who) || t.Drunk <= 0 && t.High <= 0 && t.Wired <= 0 && t.Weight <= 0 && t.Top <= 0 && t.Sat <= 0 && !t.Leant) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) tipsies.Remove(who);
         UpdateMood(dt);
+        UpdateEars(dt);
 
         void Shown(nint who, float drunk, float high, float wired, int seed, bool walks) {
             if(!config.Enabled) (drunk, high, wired) = (0, 0, 0);
