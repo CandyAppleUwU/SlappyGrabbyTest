@@ -675,7 +675,7 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(!p.mainConfig.RpEarsOn);
                 var heard = p.mainConfig.RpEars * 100;
                 if(PanelSlider("How strong", ref heard, 5, 100, 100, "%.0f%%", "How much of it you hear.", wide, ref save)) p.mainConfig.RpEars = heard / 100;
-                save |= UiToggle("Game sounds too", ref p.mainConfig.RpEarsGame);
+                save |= UiToggle("Game sounds too", ref p.mainConfig.RpEarsAll);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Music, steps, voices. Turn it off if the game ever crashes while you're drunk.");
                 Gap();

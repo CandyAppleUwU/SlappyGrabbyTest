@@ -32,7 +32,7 @@ public sealed partial class Plugin {
         if(!RpHearing.Loaded) return;
         double now = clock.Elapsed.TotalSeconds, time = now - moodFrom;      // (the second: the picture's)
         (earsOwn ??= new RpHearing(SoundRate)).Want(on, earsDrunk, earsHigh, earsOut, config.RpScreenCalm, time, now);
-        var game = on && config.RpEarsGame;
+        var game = on && config.RpEarsAll;
         if(game) earsGame ??= new RpGameSound(GameMixes);
         earsGame?.Step(game, earsDrunk, earsHigh, earsOut, config.RpScreenCalm, time, now);
         if(!earsSaid && (earsGame?.Why ?? (earsGame?.Missed == true ? "its last mix isn't where it's looked for" : null)) is { } what) { earsSaid = true; Log.Warning($"[sound] the game's own sound is left as it is: {what}"); }
