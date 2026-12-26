@@ -535,7 +535,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
     public float PovHeadSink = 15f;             // ...moved down this far (cm)
     public float PovHeadSize = 1f;              // ...shrunk to this (% of its size)
-    public bool RpSounds = true;                // props: a lighter, smoke breathed out
+    public bool RpSounds = true;                // props: what they're heard doing (RpSounds.cs)
     public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public bool SoundChainMoving = true;        // the leash's chain clinking while it swings (walking, dancing) - off: only its clicks, pops, rattles and yanks
     public float SoundLeashVolume = 1f;         // the leash's sounds this loud (on top of the volume; 1: as they come)

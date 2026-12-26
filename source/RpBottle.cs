@@ -275,6 +275,7 @@ public sealed partial class PropScene
     }
     readonly Dictionary<(long,Hand),CapHand> caps=new();
     internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
+    internal static bool ScrewsOff(string type)=>Screws(type);
     static bool Screws(string type)=>type is "rp_bottle" or "rp_sake" or "rp_juice" or "rp_vodka" or "rp_liqueur" or "rp_water";
     static float Turn(float t,float from,float to)=>Ease((t-from)/(to-from));
     // Off: up to the chest, two turns (a stopper: straight out), up and away with it. On: the same, the other way about.
@@ -282,7 +283,7 @@ public sealed partial class PropScene
     {
         var p=j.P;bool off=j.R.Action!=Use.Recap,screws=Screws(p.Type);
         // (no hand for it: the thumb flicks it)
-        if(j.Quick){float t=Ease(age/.45f);p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
+        if(j.Quick){float t=Ease(age/.45f);if(off)Hear(j,3,age-.06f,"flick",p.World(new Vector3(p.Rig.Cap)));p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
         float ends=screws?2.35f:1.55f, whole=ends+.85f;
         float at=off?age:whole-age;                       // (putting it back: backwards)
         float near=Turn(age,0,.75f)*(1-Turn(age,whole-.75f,whole));
@@ -311,6 +312,7 @@ public sealed partial class PropScene
         float round=screws?(first+second)*70:0, back=screws?70*(Turn(at,1.40f,1.70f)):0;
         float lift=screws?Turn(at,2.05f,ends):Turn(at,1.0f,ends);
         p.CapTurn=round*MathF.PI/180;p.CapUp=lift*.075f;
+        if(off){var top=p.World(new Vector3(p.Rig.Cap));if(screws){Hear(j,3,age-1.03f,"unscrew",top);Hear(j,4,age-1.68f,"unscrewed",top);}else Hear(j,3,age-1.08f,"uncork",top);}
         // (away with the hand: out of sight in it)
         float gone=Turn(at,ends,ends+.30f);
         p.Open=gone;p.CapHeld=true;

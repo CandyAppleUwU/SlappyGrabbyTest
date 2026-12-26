@@ -285,14 +285,14 @@ public sealed partial class PropScene
     // Over, whatever it's at.
     public void Break(long item){foreach(var j in jobs.Where(j=>j.P.Id==item||j.T?.Id==item).ToArray())End(j,"stopped");}
     // ---- what's to be heard: each once, as its moment comes
-    public readonly record struct Heard(long Actor,string What,Vector3 At);
+    public readonly record struct Heard(long Actor,string What,Vector3 At,string Of="");     // (Of: which kind of prop it is)
     readonly List<Heard> heard=new();
     public IReadOnlyList<Heard> Sounds=>heard;
     void Hear(Job j,int which,float since,string what,Vector3 at)
     {
         if(since<0||(j.Heard&1<<which)!=0)return;
         j.Heard|=1<<which;
-        if(since<.3f)heard.Add(new(j.P.Owner,what,at));     // (long past: a pair's, come in late)
+        if(since<.3f)heard.Add(new(j.P.Owner,what,at,j.P.Type));     // (long past: a pair's, come in late)
     }
     public bool Stop(long actor,long item)
     {
@@ -367,6 +367,7 @@ public sealed partial class PropScene
             if(p.Ml<.5f)p.Fill=0;
             if(had>p.Fill)Drank?.Invoke(p,(had-p.Fill)*p.Capacity);
             p.AtLips=true;p.Lipped=true;p.Away=1;p.Open=p.Uncapped?1:Ease(age/(p.Rig.Tab.Length>0?.5f:.40f));
+            if(!p.Uncapped&&(p.Rig.Tab.Length>0||Crowned(p)))Hear(j,6,age-.25f,p.Rig.Tab.Length>0?"can":"pop",p.Grip.At);
             if(!p.Uncapped&&age>.5f&&(p.Rig.Tab.Length>0||Crowned(p))){p.Uncapped=true;if(Crowned(p))p.Open=1;}p.Tilt=j.Sips.Tilt;
             // (a head that's down already comes up as much further)
             head=Math.Clamp(j.Sips.Head-(MathF.Asin(Math.Clamp(forward.Y,-.9f,.9f))-p.Leant),0,42*MathF.PI/180);
@@ -448,7 +449,7 @@ public sealed partial class PropScene
                 if(p.AsGripped is {} roll)p.HandWay=Vector3.Transform(X,p.Grip.Turn*Rot(Z,-roll));
                 Watches(p.Owner,Use.PutDown,p.PutAt+Y*(.05f*p.Size),Ease(age/.22f));
                 if(age<down)return null;
-                p.Side=null;p.Grip=lies;
+                p.Side=null;p.Grip=lies;Hear(j,4,age-down,"put",lies.At);
                 return "complete";
             }
             case Use.Pour:return RunPour(j,a,age);

@@ -190,6 +190,7 @@ public sealed partial class Plugin {
         public ArmAt? ThrowsFrom; public SlappyProps.Pose? ThrowsIn; public bool Throwing;   // (about to throw: the arm as it was before that, what's in it as it was in it - RpThrow.cs)
         public int BarIs = 1;                              // (a bar in the fist: which way along it the thumb is)
         public float Turns;                                // (what's in it is being let turn round: how far open the fingers are for that)
+        public bool Pulled;                                // (its elbow's being dragged)
         public readonly PlacedHand Placed = new();
         public readonly HandHold Wrist = new();
         public readonly Dictionary<int, hkQsTransformf> Starts = new();
@@ -1142,6 +1143,7 @@ public sealed partial class Plugin {
         var pole = goes is { } bends ? bends.Elbow : Vector3.Transform(new Vector3(outward * .6f, -1, -.18f), arm.Heading);
         if(item != null && RpEditOf(item).Swing is var elbowSwing and not 0) pole = ElbowSwung(pole, spot - shoulder, elbowSwing, outward);
         else if(item == null) pole = LeanElbow(who, side, arm, shoulder, spot, pole, outward);
+        arm.Pulled = elbowDrag is { } drag && drag.Who == who && drag.Side == side;
         if(!arm.Type.StartsWith("lean", StringComparison.Ordinal)) pole = RpElbowOut(arm, shoulder, spot, pole);
         ReachArm(body, pose, upper, fore, hand, spot, pole, touched);
         if(Read(pose, fore, out var bent, out _) && Read(pose, hand, out var reached, out _)) {

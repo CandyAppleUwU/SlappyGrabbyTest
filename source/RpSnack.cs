@@ -56,7 +56,7 @@ public sealed partial class PropScene
         if(u>=(lick?.55f:BiteShut)&&(j.Heard&1)==0&&!j.Ends)
         {
             j.Heard|=1;p.Fill=MathF.Max(0,MathF.Round(p.Fill*all-1)/all);if(p.Fill<.001f)p.Fill=0;if(!lick){p.Fell=0;p.BitAt=At(now);}
-            heard.Add(new(p.Owner,lick?"lick":"bite",lips));
+            heard.Add(new(p.Owner,lick?"lick":"bite",lips,p.Type));
             // (the last of it's in the mouth: nothing left to hold)
             if(p.Fill<=0&&r.Lasts==0)p.Spent=true;
         }

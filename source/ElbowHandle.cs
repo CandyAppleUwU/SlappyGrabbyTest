@@ -18,6 +18,42 @@ public sealed partial class Plugin {
 
     private (nint Who, int Side, string Of)? elbowDrag;   // (the one in hand: whose, which, the sign's or the toy's)
     private Vector2 elbowGrabbed;                         // (the mouse off the elbow as it was taken)
+    private readonly ElbowPulls elbowPulls = new();
+
+    /// <summary>An elbow being dragged: where it's asked to be, by itself. The one that's drawn comes after it, bit by bit - gone by that one, what
+    /// was still to go was asked for again every frame, and it went far past, over to the other side and back.</summary>
+    private sealed class ElbowPulls {
+        internal Vector3 Way, Line; internal float From, Round; internal int Facing;   // (off the arm's line, that line - as posed, the model's; the angle it was taken at, how far round since; its half: 1 the camera's)
+    }
+    private static void ElbowTake(ElbowPulls p, in ArmJoints arm, float angle) {
+        p.Line = SafeNormal(arm.Wrist - arm.Shoulder, Vector3.UnitZ);
+        var off = arm.Elbow - arm.Shoulder;
+        (p.Way, p.From, p.Round, p.Facing) = (SafeNormal(off - p.Line * Vector3.Dot(off, p.Line), Vector3.Zero), angle, 0, 0);
+    }
+    /// <summary>The mouse has moved: the angle it's to have now. sign: which way round counts up, on that side. (eye: the camera, the model's axes)</summary>
+    private static float ElbowPulled(ElbowPulls p, in ArmJoints arm, float sign, Vector2 goal, Func<Vector3, Vector2?> toScreen, Vector3? eye) {
+        var line = SafeNormal(arm.Wrist - arm.Shoulder, Vector3.UnitZ);
+        var off = arm.Elbow - arm.Shoulder;
+        var middle = arm.Shoulder + line * Vector3.Dot(off, line);
+        var wide = Vector3.Distance(arm.Elbow, middle);
+        // (nearly straight: no way of its own to go by)
+        if(wide < 1e-3f) return SwingWrap(p.From + p.Round * sign);
+        // (the arm's gone on meanwhile: as far round it as it was)
+        var way = p.Way == Vector3.Zero ? arm.Elbow - middle : Vector3.Transform(p.Way, FromTo(p.Line, line));
+        way = SafeNormal(way - line * Vector3.Dot(way, line), (arm.Elbow - middle) / wide);
+        var sees = eye is { } from ? SafeNormal(from - middle, Vector3.Zero) : Vector3.Zero;
+        var facing = Vector3.Dot(way, sees);
+        if(MathF.Abs(facing) > .22f) p.Facing = MathF.Sign(facing);
+        var by = ElbowToward(arm.Shoulder, middle + way * wide, arm.Wrist, goal, toScreen, sees * p.Facing);
+        // (nowhere near the mouse where it's come to rest, and there's a much nearer spot further round: on to that, the short way, not in one go)
+        float Off(float a) => toScreen(middle + Vector3.Transform(way, Quaternion.CreateFromAxisAngle(line, a)) * wide) is { } at ? Vector2.Distance(at, goal) : 1e6f;
+        float here = Off(by), best = here, to = by;
+        for(var k = 1; k < 24; k++) { var a = SwingWrap(k * MathF.Tau / 24); if(Off(a) is var off_ && off_ < best) (best, to) = (off_, a); }
+        if(here - best > 32) { by = Math.Clamp(to, -.20f, .20f); p.Facing = 0; }
+        way = Vector3.Transform(way, Quaternion.CreateFromAxisAngle(line, by));
+        (p.Way, p.Line, p.Round) = (way, line, p.Round + by);
+        return SwingWrap(p.From + p.Round * sign);
+    }
 
     private static float SwingWrap(float a) => float.IsFinite(a) ? a - MathF.Tau * MathF.Round(a / MathF.Tau) : 0;
     /// <summary>One angle on its way to another, the short way round.</summary>
@@ -43,13 +79,20 @@ public sealed partial class Plugin {
 
     /// <summary>How far round the elbow has to go to be nearest a spot on the screen: looked for near where it is, so it never
     /// jumps to the far side. (Radians, round the line from the shoulder to the wrist.)</summary>
-    private static float ElbowToward(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 goal, Func<Vector3, Vector2?> toScreen) {
+    /// <param name="half">Seen from the side, there are two of it for every spot, one behind the other: the half it's on, unless the other's clearly nearer.</param>
+    private static float ElbowToward(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 goal, Func<Vector3, Vector2?> toScreen, Vector3 half = default) {
         var dir = SafeNormal(wrist - shoulder, Vector3.UnitZ);
         var middle = shoulder + dir * Vector3.Dot(elbow - shoulder, dir);
         var off = elbow - middle;
         if(off.LengthSquared() < 1e-6f) return 0;
         var across = Vector3.Cross(dir, off);
-        float Miss(float a) => toScreen(middle + off * MathF.Cos(a) + across * MathF.Sin(a)) is { } at ? Vector2.DistanceSquared(at, goal) : float.MaxValue;
+        var wide = off.Length();
+        float Miss(float a) {
+            var to = off * MathF.Cos(a) + across * MathF.Sin(a);
+            if(toScreen(middle + to) is not { } at) return float.MaxValue;
+            var wrong = 12 * MathF.Max(0, -Vector3.Dot(to, half) / wide);
+            return Vector2.DistanceSquared(at, goal) + wrong * wrong;
+        }
         const float step = 6 * MathF.PI / 180;
         float best = 0, least = Miss(0);
         for(var way = -1; way <= 1; way += 2) {
@@ -117,7 +160,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2));
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowGrabbed = io.MousePos - screen; mine = true; }
+            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowGrabbed = io.MousePos - screen; mine = true; ElbowTake(elbowPulls, arm, shown); }
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 signGizmoBusy = true;
@@ -127,10 +170,9 @@ public sealed partial class Plugin {
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
             else if(held && io.MouseDelta != Vector2.Zero) {
-                var by = ElbowToward(shoulderW, elbowW, wristW, io.MousePos - elbowGrabbed, Screen);
+                now = ElbowPulled(elbowPulls, arm, side == 0 ? 1 : -1, io.MousePos - elbowGrabbed, at => Screen(World(at)), CameraPosition(out var camera) ? Vector3.Transform(camera - rootAt, Quaternion.Inverse(rootTurn)) / rootScale : null);
                 // (0 is "by itself": swung right back to it, a hair off)
-                now = SwingWrap(shown + by * (side == 0 ? 1 : -1));
-                if(now == 0 && by != 0) now = 1e-3f;
+                if(now == 0) now = 1e-3f;
                 changed = now != swing;
             }
         }

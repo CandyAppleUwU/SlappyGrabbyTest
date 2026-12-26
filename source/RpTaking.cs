@@ -154,6 +154,8 @@ public sealed partial class PropScene
             Bring(t,new(there,turned),o.Way(m.OneSide),near);side=o.Way(m.TwoSide);
         }
         if(t.Rig.Kind!="pack")t.Open=lid?(Round(t)?Smooth((opens-.70f)/.85f):Smooth((opens-.80f)/.62f))*(1-Smooth((stop?gone:age-clear-(Round(t)?.26f:0))/(Round(t)?.60f:.45f))):slides?Turn(v,.55f,.85f)*(1-Ease((stop?gone:age-clear-.05f)/.22f)):0;
+        // (its lid, heard as it comes up)
+        if(lid&&!stop&&opens>=.82f&&(j.Heard&8)==0){j.Heard|=8;if(opens<1.15f)heard.Add(new(p.Owner,"lid",t.Grip.At,t.Type));}
         if(lid&&opens>.05f&&opens<(Round(t)?1.32f:1.36f)&&!stop)
         {
             // (its lid lifted first, by its front edge)

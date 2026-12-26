@@ -88,6 +88,7 @@ public sealed partial class Plugin {
                 holdElbowTap = (side, now, mouse);
                 holdElbow = (side, button);
                 holdElbowOff = mouse - elbowAt;
+                ElbowTake(elbowPulls, hands[side]!.Joints, hands[side]!.ElbowTwist * MathF.PI / 180);
                 moved = Vector2.Zero;
                 if(press != null) press.Touch = null;      // (a hand on the skin: it stays there now, not after the mouse any more)
                 break;
@@ -97,9 +98,8 @@ public sealed partial class Plugin {
             if(press != null) press.StartMouse += moved;   // (what's held: pulled no further by this)
             var arm = hold.Joints;
             if(moved != Vector2.Zero) {
-                var by = ElbowToward(World(arm.Shoulder), World(arm.Elbow), World(arm.Wrist), mouse - holdElbowOff, Screen);
                 const float rad = MathF.PI / 180;
-                SetHoldElbow(hold, SwingWrap(hold.ElbowTwist * rad + by * (mine.Side == 0 ? -1 : 1)) / rad, false);
+                SetHoldElbow(hold, ElbowPulled(elbowPulls, arm, mine.Side == 0 ? -1 : 1, mouse - holdElbowOff, at => Screen(World(at)), CameraPosition(out var camera) ? Vector3.Transform(camera - rootAt, Quaternion.Inverse(rootTurn)) / rootScale : null) / rad, false);
                 if(group && hands[1 - mine.Side] is { Releasing: false, Slap: false } other) SetHoldElbow(other, hold.ElbowTwist, false);
             }
             holdElbowLight = (mine.Side, 0, true, true);

@@ -311,7 +311,8 @@ public sealed partial class Plugin {
             was = SafeNormal(was - way * Vector3.Dot(was, way), Vector3.UnitX);
             // (straight at it: no way to say which side)
             to = to.LengthSquared() < 1e-6f ? was : Vector3.Normalize(to);
-            var quick = arm.Throwing ? 70f : 15f;
+            // (dragged by the mouse: right after it)
+            var quick = arm.Throwing ? 70f : arm.Pulled ? 42f : 15f;
             var dt = Math.Clamp(lastDt, .0005f, .1f);
             var off = MathF.Atan2(Vector3.Dot(way, Vector3.Cross(to, was)), Vector3.Dot(to, was));
             if(MathF.Abs(off) > 2.7f && off * arm.OutGo > 0) off -= MathF.CopySign(MathF.Tau, off);
