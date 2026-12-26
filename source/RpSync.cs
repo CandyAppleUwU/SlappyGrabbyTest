@@ -169,8 +169,8 @@ public sealed partial class Plugin {
                 if(!p.Busy) {
                     if(said.Side < 0) {
                         if(Vector3.Distance(said.At, theirsAt) > RpPlacedFar + 4) continue;
-                        if(RpTossLies(scene, p, said.At, tells.Toss)) { }
-                        else if(!p.Placed || Vector3.DistanceSquared(p.PutAt, said.At) > 1e-6f || MathF.Abs(p.PutYaw - said.Yaw) > .001f) scene.Put(p.Id, said.At, said.Yaw);
+                        if(RpTossLies(scene, p, said.At, tells.Toss) || RpTumbleHears(item, said.At, tells.Lies, tells.Flies)) { }
+                        else if(!p.Placed || p.Lies != null || Vector3.DistanceSquared(p.PutAt, said.At) > 1e-6f || MathF.Abs(p.PutYaw - said.Yaw) > .001f) scene.Put(p.Id, said.At, said.Yaw);
                     } else if(said.Side == 2) { if(!p.Mouth && said.Doing != (int)Use.ToLips) scene.PutInMouth(p.Id); }
                     else if(said.Side > 2) { if(p.Worn != said.Side - 2 && said.Doing < 0) scene.Wear(p.Id, said.Side - 2); }
                     else if(p.Mouth || p.Worn > 0 && p.Side == null) { if(said.Doing < 0 && RpHeld(remote.Owner, said.Side) == null) { p.Mouth = false; p.Worn = 0; p.Side = RpHand(said.Side); } }

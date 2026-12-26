@@ -24,6 +24,8 @@ public sealed partial class Plugin {
             if(alone) PropMotion.Put(joints, wrist, fingers, palm, 0, from); else joints.CopyTo(from);
         }
 
+        /// <summary>The arm it set off from, all of it.</summary>
+        internal ArmAt Arm { get { var p = HandPlace.Pose(from); return ArmAt.Of(p.Elbow - p.Shoulder, wrist - p.Elbow, fingers, palm); } }
         /// <summary>What's in it, as it had that where it set off from.</summary>
         internal SlappyProps.Pose InHand => inHand;
 

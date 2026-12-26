@@ -165,13 +165,14 @@ public sealed partial class Plugin {
         private readonly EvenTurn turns = new();
         public float Dt;
         public bool Exact;   // (at the lips, shaken: soon where it's to be)
+        public bool Quick;   // (thrown with: as fast as that is)
         public void Forget() { rolls.Forget(); turns.Forget(); }
         /// <param name="hand">how it's turned before any of that (its whole turn's evened: an elbow let round turns what it starts from)</param>
         public void Step(Vector3 axis, Quaternion hand, ref float roll, ref Quaternion bend) {
             if(Dt <= 0) return;
-            var whole = turns.Step(bend * Quaternion.CreateFromAxisAngle(axis, roll) * hand, Dt, (.8f + 90 * Dt) * (Exact ? 3 : 1), Exact ? 110 : 42, Exact ? .05f : .35f, Exact ? .10f : .20f, .80f, 20);
+            var whole = turns.Step(bend * Quaternion.CreateFromAxisAngle(axis, roll) * hand, Dt, (.8f + 90 * Dt) * (Quick ? 8 : Exact ? 3 : 1), Quick ? 90 : Exact ? 110 : 42, Exact ? .05f : .35f, Exact ? .10f : .20f, .80f, Quick ? 70 : 20);
             Span<float> r = stackalloc float[] { roll };
-            rolls.Step(r, Dt, (.8f + 90 * Dt) * (Exact ? 3 : 1), Exact ? 110 : 42, Exact ? .05f : .35f, Exact ? .10f : .20f, .80f, 20);
+            rolls.Step(r, Dt, (.8f + 90 * Dt) * (Quick ? 8 : Exact ? 3 : 1), Quick ? 90 : Exact ? 110 : 42, Exact ? .05f : .35f, Exact ? .10f : .20f, .80f, Quick ? 70 : 20);
             roll = r[0];
             bend = Quaternion.Normalize(whole * Quaternion.Inverse(hand) * Quaternion.Inverse(Quaternion.CreateFromAxisAngle(axis, roll)));
         }
@@ -266,7 +267,7 @@ public sealed partial class Plugin {
         even.Since = even.For == arm.Type ? even.Since + dt : 0;
         even.For = arm.Type;
         var shaken = even.Since > .30f && (arm.Type.EndsWith(".shake", StringComparison.Ordinal) || arm.Type == "rp_shaker+");
-        even.At.Step(at, dt, (.08f + 26 * dt) * (shaken || exact ? 2.6f : 1), exact ? 22 : 9, exact ? .010f : .045f, exact ? .12f : .20f, .80f, 3.2f);   // (exact: over to it soon, not carried on past it)
+        even.At.Step(at, dt, (.08f + 26 * dt) * (arm.Throwing ? 12 : shaken || exact ? 2.6f : 1), arm.Throwing || exact ? 22 : 9, exact ? .010f : .045f, exact ? .12f : .20f, .80f, 3.2f);   // (exact: over to it soon, not carried on past it)
         arm.WristOwn = new Vector3(at[0], at[1], at[2]) / metres;
         // (carried on past where it's told on its way: no further out than an arm goes, and no stop there it'd have to come loose from)
         const float most = .985f;
@@ -281,7 +282,7 @@ public sealed partial class Plugin {
         float soft = exact || arm.Type.StartsWith("lean", StringComparison.Ordinal) ? .97f : .86f, rest = most - soft;
         var out_ = arm.WristOwn.Length();
         if(out_ > soft) arm.WristOwn *= (soft + rest * MathF.Tanh((out_ - soft) / rest)) / out_;
-        var turn = even.Turn.Step(RpFrame(arm.Fingers, arm.Palm), dt, (.8f + 90 * dt) * (exact ? 3 : 1), exact ? 110 : 42, exact ? .05f : .35f, exact ? .10f : .20f, .80f, 20);
+        var turn = even.Turn.Step(RpFrame(arm.Fingers, arm.Palm), dt, (.8f + 90 * dt) * (arm.Throwing ? 8 : exact ? 3 : 1), arm.Throwing ? 90 : exact ? 110 : 42, exact ? .05f : .35f, exact ? .10f : .20f, .80f, arm.Throwing ? 70 : 20);
         (arm.Fingers, arm.Palm) = (Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitY, turn));
         if(arm.ShapeNow is not { } shape) { even.Loosen(); return; }
         Span<Quaternion> parts = stackalloc Quaternion[14];
@@ -310,7 +311,7 @@ public sealed partial class Plugin {
             was = SafeNormal(was - way * Vector3.Dot(was, way), Vector3.UnitX);
             // (straight at it: no way to say which side)
             to = to.LengthSquared() < 1e-6f ? was : Vector3.Normalize(to);
-            const float quick = 15;
+            var quick = arm.Throwing ? 70f : 15f;
             var dt = Math.Clamp(lastDt, .0005f, .1f);
             var off = MathF.Atan2(Vector3.Dot(way, Vector3.Cross(to, was)), Vector3.Dot(to, was));
             if(MathF.Abs(off) > 2.7f && off * arm.OutGo > 0) off -= MathF.CopySign(MathF.Tau, off);

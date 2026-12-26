@@ -65,6 +65,8 @@ public sealed class Settings : IPluginConfiguration {
     public Dictionary<string, string>? RpDyes;   // (RP props: a bag's four colours, by its kind)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
+    public bool RpBreaks = true; public float RpShards = 25;   // (glass that's thrown breaks; how long its pieces lie there, seconds. RpBreaking.cs)
+    public bool RpTumble = true, RpKick = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
     public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
     public float RpSleepFor = 45, RpScreenOut = 1;   // (seconds out, if nobody wakes you; under 0: till somebody does. How dark it gets)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
@@ -1309,6 +1311,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.StartsWith("remote ", StringComparison.OrdinalIgnoreCase)) RemoteToyCommand(arg[7..].Trim());
                 else if(DpsCommandText(arg)) { }
                 else if(arg.Equals("fight", StringComparison.OrdinalIgnoreCase)) FightCommand(string.Empty);
+                else if(arg.Equals("drop", StringComparison.OrdinalIgnoreCase)) RpDropAll();
+                else if(arg.StartsWith("throw", StringComparison.OrdinalIgnoreCase)) RpThrowNow(arg[5..]);
                 else if(arg.StartsWith("fight ", StringComparison.OrdinalIgnoreCase)) FightCommand(arg[6..].Trim());
                 else if(arg.Equals("gpose", StringComparison.OrdinalIgnoreCase)) { dpsWindow.IsOpen = true; gposeDrawerOpen = true; }
                 else if(arg.Equals("hold", StringComparison.OrdinalIgnoreCase) || arg.Equals("handhold", StringComparison.OrdinalIgnoreCase)) HoldCommand();
@@ -1683,7 +1687,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
         Step("toybox", UpdateToybox);
-        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); UpdatePassOut(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); outBodies.Clear(); sleepy.Clear(); outMine = null; });
+        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTumble(); UpdateLeans(); UpdateTipsy(); UpdatePassOut(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); outBodies.Clear(); sleepy.Clear(); outMine = null; });
         Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); });
         Step("prop bubbles", () => { DrawPropBubbles(); DrawRpOffers(); }, () => bubbles.Clear());
         Step("face pose export", UpdateFacePoseExport);

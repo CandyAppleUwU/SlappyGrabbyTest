@@ -206,7 +206,7 @@ public sealed partial class Plugin {
             yank.T += lastDt;
             var curve = YankBendCurve(yank.T);
             if(curve <= 0 || yank.Toward == Vector3.Zero) continue;
-            var degrees = config.LeashYankBend * curve;
+            var degrees = (yank.Degrees ?? config.LeashYankBend) * curve;
             if(!bends.TryGetValue(who, out var other) || other.Degrees < degrees) bends[who] = (yank.Toward, degrees);
         }
         foreach(var key in new List<nint>(yanks.Keys)) if(yanks[key].T > 1.2f) yanks.TryRemove(key, out _);
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ the yank
 
-    private sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; }
+    private sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; public float? Degrees; }   // (Degrees: something thrown at them - RpHitThem.cs)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, YankState> yanks = new();   // (by the one yanked)
     private int yankCount;
     private nint yankTo;

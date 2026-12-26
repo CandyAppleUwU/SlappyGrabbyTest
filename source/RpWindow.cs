@@ -79,6 +79,7 @@ public sealed partial class Plugin {
         Use.Tap => ("Tap ash", FontAwesomeIcon.ArrowDown, "Into an ashtray in reach, or off to the side."),
         Use.StubOut => ("Stub out", FontAwesomeIcon.FireExtinguisher, "In an ashtray in reach. It stays in there."),
         Use.RestOn => ("Rest it", FontAwesomeIcon.ChevronCircleDown, "Left burning in the rim of an ashtray in reach."),
+        Use.Throw => ("Throw", FontAwesomeIcon.LocationArrow, "Aim at a spot or at someone, then click. Glass breaks."),
         Use.Toss => ("Toss", FontAwesomeIcon.Share, "Flicked away. It\'s gone a few seconds after it lands."),
         Use.Taste => ("Taste", FontAwesomeIcon.Cookie, string.Empty),
         Use.Bite => ("Bite", FontAwesomeIcon.Utensils, "One bite."),
@@ -880,6 +881,7 @@ public sealed partial class Plugin {
                         if(ImGui.IsItemHovered()) PluginTip.Text("Bubbles in it.");
                     }
                 }
+                if(p.RpTumbles(prop)) p.RpBreakSettings(width, prop.Rig.Bits.Length > 0);
                 if(prop.Capacity <= 0) return;
                 if(prop.Rig.Kind == "drink") {
                     // (what it is, apart from what's done with it)
@@ -906,7 +908,7 @@ public sealed partial class Plugin {
     }
 
     private void DrawRpHandles() {
-        if(RpTossAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
+        if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }

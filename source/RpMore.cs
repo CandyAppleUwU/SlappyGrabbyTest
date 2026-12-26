@@ -93,6 +93,7 @@ public sealed partial class Plugin {
             case Use.StubOut: if(RpTrayNear(me.Address) is { } tray) RpDo(held, use, tray.P.Id); else { rpSaid = "No ashtray in reach."; if(p.Rig.Kind == "smoke") scene.SetLit(me.Address, p.Id, false); } return true;
             case Use.RestOn: RpRest(held); return true;
             case Use.Toss: RpTossIt(held); return true;
+            case Use.Throw: RpAimThrow(held); return true;
             case Use.Stir when p.Rig.Kind == "spoon":
                 if(RpHeldAs(me.Address, RpStirs, out var glass) || RpPlacedNear(me.Address, RpStirs) is { } there && (glass = there) != null) RpDo(held, use, glass.P.Id); else rpSaid = "Hold a drink in the other hand.";
                 return true;
@@ -186,6 +187,7 @@ public sealed partial class Plugin {
     /// <summary>What a click on it does, before it's just taken up. Null: only that.</summary>
     private (string Name, Action Does)? RpPlacedFirst(RpItem item, nint me, int free) {
         var p = item.P;
+        if(p.Lies != null) return null;                      // (knocked over: picked up first)
         switch(p.Rig.Kind) {
             case "hookah":
                 if(!p.Lit && RpHeldAs(me, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) return ("Light it", () => RpDo(flame, Use.Kindle, p.Id));
@@ -296,10 +298,11 @@ public sealed partial class Plugin {
         if(p.Of.Length > 0 && p.Gently) Add('l', "1");
         if(rpScene?.PourMl(p.Id) is > 0 and var ml) Add('m', N(MathF.Round(ml)));
         if(rpScene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
+        RpTumbleSay(item, Add);                              // (fallen: how it lies, how it got there)
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, string With = "", float Lasts = 0, float[]? Toss = null);
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", bool Lets = false, string With = "", float Lasts = 0, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "");
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -329,6 +332,11 @@ public sealed partial class Plugin {
                 case 'u' when v.Length <= 40: said = said with { With = v }; break;
                 case 'm' when is_: said = said with { Ml = Math.Clamp(n, 0, 2000) }; break;
                 case 'p' when is_: said = said with { Top = (int)n }; break;
+                case 'q' when v.Length == TumbleWords.Turned: said = said with { Lies = v }; break;
+                case 'v' when v.Length == TumbleWords.Thrown: said = said with { Flies = v }; break;
+                case 'w': { var w = v.Split(':'); float A(int i) => w.Length > i && float.TryParse(w[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var a) && float.IsFinite(a) ? Math.Clamp(a, -2, 2) : 0; said = said with { Winds = true, Swings = w[0] == "2", Aims = new(A(1), A(2)) }; break; }
+                case 'y' when v.Length is > TumbleWords.Hit and <= TumbleWords.Hit + 32: said = said with { Hits = v }; break;
+                case 'z' when v.Length == TumbleWords.Broken: said = said with { Broke = v }; break;
             }
         }
         return said;

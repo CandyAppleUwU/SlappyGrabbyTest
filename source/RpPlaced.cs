@@ -107,6 +107,7 @@ public sealed partial class Plugin {
         ImGui.End();
         var io = ImGui.GetIO();
         var mouse = MoodMouse(io.MousePos);
+        if(rpLifted != 0) { RpLiftStep(rootAt, camera, mouse); return; }
         // (being slid along)
         if(rpSliding != 0) {
             if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; DropSurface(); return; }
@@ -133,7 +134,7 @@ public sealed partial class Plugin {
         ImGui.SetNextFrameWantCaptureMouse(true);
         // (with something to pour in a hand, into an open glass)
         RpItem? pours = null;
-        if(here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
+        if(here.P.Lies == null && here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
             for(var side = 0; side < 2; side++) if(RpHas(me.Address, side) is { P: { Busy: false } } held && PropScene.Actions(held.P).Contains(Use.Pour)) pours = held;
         var hand = RpHandFor(me.Address, here.P.Grip.At);
         ShowRpGhost(here.P, here.P.Grip, pours != null || hand >= 0 || RpPlacedFirst(here, me.Address, hand) != null);
@@ -141,7 +142,7 @@ public sealed partial class Plugin {
         var first = pours == null ? RpPlacedFirst(here, me.Address, hand) : null;
         if(pours != null) PluginTip.Show(name, null, ("Pour into it", "Hold LMB"), ("More", "RMB"));
         else if(first is { } does) PluginTip.Show(name, null, (does.Name, "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
-        else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
+        else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { rpMenuFor = here.P.Id; rpMenuOpens = true; return; }
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
             if(pours != null) { if(RpAdopt(here)) RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
@@ -149,7 +150,7 @@ public sealed partial class Plugin {
         }
         if(rpPressed != here.P.Id) return;
         if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(RpAdopt(here)) rpSliding = here.P.Id; }
+            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(RpAdopt(here)) { if(io.KeyShift && RpTumbles(here.P)) RpLift(here, camera, way); else rpSliding = here.P.Id; } }
             return;
         }
         rpPressed = 0;

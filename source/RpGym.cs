@@ -32,10 +32,23 @@ public readonly record struct ArmAt(Vector3 Upper,Quaternion Low,Quaternion Bend
     /// <summary>Off the shoulder, arm lengths.</summary>
     public Vector3 Wrist=>Upper*U+Fore*F;
     public static ArmAt Between(ArmAt a,ArmAt b,float t)=>t<=0?a:t>=1?b:new(Between(a.Upper,b.Upper,t),Quaternion.Normalize(Quaternion.Slerp(a.Low,b.Low,t)),Quaternion.Normalize(Quaternion.Slerp(a.Bend,b.Bend,t)));
+    /// <summary>Thrown from the one to the other: the upper arm first, the forearm faster and faster after it, the hand last.</summary>
+    public static ArmAt Whip(ArmAt a,ArmAt b,float t)
+    {
+        t=Math.Clamp(t,0,1);float early=1-MathF.Pow(1-t,1.6f),late=t*t*(1.15f-.15f*t);
+        return new(Between(a.Upper,b.Upper,early),Quaternion.Normalize(Quaternion.Slerp(a.Low,b.Low,late)),Quaternion.Normalize(Quaternion.Slerp(a.Bend,b.Bend,late*t)));
+    }
     /// <summary>By way of a third: down to straight up is half a turn, there's no telling which way round that would go by itself.</summary>
     public static ArmAt Between(ArmAt a,ArmAt half,ArmAt b,float t)=>t<=0?a:t>=1?b:Between(Between(a,half,t),Between(half,b,t),t);
     /// <summary>How far the forearm turns from the one to the other (radians).</summary>
     public static float Turns(ArmAt a,ArmAt b)=>2*MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a.Low,b.Low)),0,1));
+    /// <summary>The hand bent no further off the forearm than a wrist goes: past 40 degrees less and less, 55 at most.</summary>
+    public ArmAt Eased()
+    {
+        const float from=.70f,more=.26f;var way=Vector3.Transform(Vector3.UnitZ,Bend);float a=MathF.Acos(Math.Clamp(way.Z,-1,1));if(a<=from)return this;
+        var axis=Vector3.Cross(way,Vector3.UnitZ);if(axis.LengthSquared()<1e-8f)return this;
+        return this with {Bend=Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Unit(axis),a-from-more*(1-MathF.Exp(-(a-from)/more)))*Bend)};
+    }
     /// <summary>All of it about the shoulder.</summary>
     public ArmAt Round(Quaternion by)=>this with {Upper=Vector3.Transform(Upper,by),Low=Quaternion.Normalize(by*Low)};
     /// <summary>The wrist there instead, the elbow on the side of it where it is, the hand turned as it was.</summary>

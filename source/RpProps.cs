@@ -98,7 +98,7 @@ public sealed partial class Plugin {
         Vector3? tint = HandlePart(key) is { } c ? new Vector3(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f)) : null;
         foreach(var (game, file) in PropFiles.Stage(rpFolder, rpLooks, key, ++rpLookVersion, rigs, tint)) paths[game] = file;
         // (a drink's points are a bone each: on the fluids' skeleton, the leash's with many more)
-        if(rigs[type].Kind == "drink" || rigs[type].Many != 0) paths[LeashSkeletonPath] = WriteCumSkeleton();
+        if(rigs[type].Kind == "drink" || rigs[type].Many != 0 || SkinPart(key).EndsWith(PropFiles.InBits, StringComparison.Ordinal)) paths[LeashSkeletonPath] = WriteCumSkeleton();
         return paths;
     }
 
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
     private const int RpMost = 40;                         // (one character's at once: two in hand, the rest put down - a bar's worth)
     private const int RpSlotFirst = 100, RpSlots = 64;     // (their models: their "leashed" half a number of its own)
     private const int RpFlashSlot = 170;
-    private static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot;
+    private static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot or >= RpWreckFirst and < RpWreckFirst + RpWreckSlots;
 
     private sealed class RpItem {
         public required Prop P;
@@ -177,6 +177,7 @@ public sealed partial class Plugin {
 
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
     private sealed class RpArm {
+        public ArmAt? ThrowsFrom; public SlappyProps.Pose? ThrowsIn; public bool Throwing;   // (about to throw: the arm as it was before that, what's in it as it was in it - RpThrow.cs)
         public int BarIs = 1;                              // (a bar in the fist: which way along it the thumb is)
         public float Turns;                                // (what's in it is being let turn round: how far open the fingers are for that)
         public readonly PlacedHand Placed = new();
@@ -251,6 +252,7 @@ public sealed partial class Plugin {
 
     private PropScene RpSceneNow() {
         if(rpScene != null) return rpScene;
+        PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
         rpScene = new PropScene(rpRigs!) { HandTaken = (who, hand) => SelfActor()?.Address == (nint)who ? !RpFreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), Easiest = RpEasiest };
         rpScene.Permission = RpAllows;
         rpScene.Mine = p => rpItems.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || item.LetsIn);
@@ -334,6 +336,7 @@ public sealed partial class Plugin {
         rpPlacing = 0;
         rpHeads.Clear();
         rpGazes.Clear();
+        rpWrecks.Clear(); rpSwings.Clear(); rpAimsAt_ = 0;
         RpEffectsClear();
     }
 
@@ -444,7 +447,7 @@ public sealed partial class Plugin {
     }
 
     private void PoseRpProps() {
-        if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny) return;
+        if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny && rpWrecks.Count == 0) return;
         try { StepRpProps(scene); } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
             Log.Error(ex, "[props] put away - something went wrong");
@@ -496,15 +499,17 @@ public sealed partial class Plugin {
             if(ready && item is { Going: false } && arm.Weight <= 0 && toyboxRuns.Count > 0 && toyboxRuns.TryGetValue(key, out var toy) && toy.Leaving) RpFromToy(key.Who, key.Side, arm, toy.Rise.At);
             if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
             if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
+            var past = item == null && helps == null && lean == null && !unseen ? RpFollows(key.Who, key.Side) : null;
             if(ready && !unseen && (helps != null || item != null)) RpAim(key.Who, key.Side, arm, item, helps);
+            else if(past != null) RpThrowPast(arm, key.Who, key.Side, past);
             // (round a bar: how, still being worked out)
             if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !LeanRoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); continue; }
             if(!unseen && lean != null) LeanAim(key.Who, key.Side, arm, lean);
             // (what's shaken, what's at the lips: right where that has it. Not seen: from where it's to be, when they are again)
-            arm.Exact = item is { P: { Busy: true, AtLips: true } } && helps == null;
-            if(!unseen) RpEvenHand(arm, lastDt, lean != null || ready && (helps != null || item != null), arm.Exact || item is { P: { Busy: true, Rig.Kind: "shaker" } });
+            arm.Exact = item is { P: { Busy: true, AtLips: true } or { Wind: > 0 } } && helps == null;
+            if(!unseen) RpEvenHand(arm, lastDt, lean != null || past != null || ready && (helps != null || item != null), arm.Exact || item is { P: { Busy: true, Rig.Kind: "shaker" } });
             else arm.Even?.Forget();
-            RpRise(arm, lastDt, (stowed ? -7f : lean != null ? lean.Going ? -1.9f : arm.Weight < .3f && leanBodies.TryGetValue(key.Who, out var goes) && goes.ToGo > .20f ? -.4f : 1.9f : (item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : helps is { Type: "lid" } ? 1.35f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps is { } on ? on.Type is "cap" or "crown" ? 1.25f : on.Type == "flame" ? 1.75f : 1.6f : arm.Type is "cap" or "crown" ? -1.05f : -1.5f));
+            RpRise(arm, lastDt, (stowed ? -7f : past != null ? past.Since < .46f ? 2 : -1.9f : lean != null ? lean.Going ? -1.9f : arm.Weight < .3f && leanBodies.TryGetValue(key.Who, out var goes) && goes.ToGo > .20f ? -.4f : 1.9f : (item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : helps is { Type: "lid" } ? 1.35f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps is { } on ? on.Type is "cap" or "crown" ? 1.25f : on.Type == "flame" ? 1.75f : 1.6f : arm.Type is "cap" or "crown" ? -1.05f : -1.5f));
             if(stowed && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
             if(arm.Frame != renderFrame) { if(item == null && helps == null && lean == null) rpArms.Remove(key); continue; }
             if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null)) {
@@ -527,6 +532,7 @@ public sealed partial class Plugin {
         }
         foreach(var item in rpItems.Values) if(item.P.Pack != null && !item.Hidden) RpPlace(item);   // (as its pack's drawn)
         RpEffects(scene);
+        RpPoseWrecks();
         RpHear(scene);
         RpSmokeStep(scene);
         if(posed.Count == 0) return;
@@ -748,6 +754,8 @@ public sealed partial class Plugin {
         Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), outward);
         Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, outward), frame);
         (arm.ShoulderWorld, arm.FrameWorld) = (shoulder, frame);
+        if(!second && arm.Form != null && p.Wind > 0 && p.Arm is { } throws) { if(arm.Gym) arm.Gym = false; arm.Throwing = p.Swung > 0; RpThrowHand(arm, item, throws, p.Wind, scale, outward); return; }
+        (arm.ThrowsFrom, arm.Throwing) = (null, false);
         if(!second && arm.Form != null && RpCrooked(p)) { RpCrookHand(arm, item, scale, outward); return; }
         if(!second && arm.Form != null && p.Arm is { } gymArm) { RpGymHand(arm, item, gymArm, scale, outward); return; }
         if(!second && p.Rig.Kind == "book" && p.ToBe is { } lies && arm is { Gym: true, Hold: not null, Over.Known: true }) { RpBookDown(arm, item, lies, scale, outward); return; }
@@ -1027,7 +1035,7 @@ public sealed partial class Plugin {
         if(renderFrame - arm.ElbowFrame <= 5 && arm.ElbowShown != Vector3.Zero) {
             var dt = Math.Clamp(lastDt, .0005f, .1f);
             var off = MathF.Acos(Math.Clamp(Vector3.Dot(arm.ElbowShown, way), -1, 1));
-            var share = MathF.Min(1 - MathF.Exp(-dt * 24), 7 * dt / MathF.Max(off, 1e-6f));
+            var share = arm.Throwing ? 1 : MathF.Min(1 - MathF.Exp(-dt * 24), 7 * dt / MathF.Max(off, 1e-6f));
             if(off > 1e-4f) way = TurnToward(arm.ElbowShown, way, share, Vector3.UnitZ);
         }
         (arm.ElbowShown, arm.ElbowFrame) = (way, renderFrame);
@@ -1123,7 +1131,7 @@ public sealed partial class Plugin {
             // (wrung past its end, a forearm goes back round the easy way: as a hand on your own body does)
             (arm.Wrist.Side, arm.Wrist.OwnBody) = (side, true);
             var evens = arm.Wrist.Evens ??= new EvenWrist();
-            (evens.Dt, evens.Exact) = (Math.Clamp(lastDt, .0005f, .1f), arm.Exact);
+            (evens.Dt, evens.Exact, evens.Quick) = (Math.Clamp(lastDt, .0005f, .1f), arm.Exact, arm.Throwing);
             if(arm.HandFrame < renderFrame - 5) { evens.Forget(); arm.Wrist.HasRoll = false; }
             WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, TurnFrame(fingersNow, palmNow, fingersWay, palmWay), touched, arm.Wrist);
         }
@@ -1345,7 +1353,7 @@ public sealed partial class Plugin {
     private static void RpTurnedOver(RpItem item, Quaternion turn, float dt, bool lifted = false) {
         var p = item.P;
         // (on its way up into the hand, or down out of it, it hangs off to the side a moment: nothing runs out for that)
-        item.Flipped = !lifted && p.Rig.Kind == "drink" && (p.Rig.Cap.Length == 0 || p.Uncapped) && Vector3.Transform(Vector3.UnitZ, turn).Y < (item.Flipped ? -.10f : -.17f);
+        item.Flipped = !lifted && p.Rig.Kind == "drink" && (p.Rig.Cap.Length == 0 || p.Uncapped) && Vector3.Transform(Vector3.UnitZ, turn).Y < (p.Placed && p.Lies != null ? item.Flipped ? .40f : .30f : item.Flipped ? -.10f : -.17f);
         item.Spilling = item.Flipped && !p.Busy && p.Fill > 0;
         if(p.Fill > 0) item.Dropped = false;
         if(!item.Spilling) return;

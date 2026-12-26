@@ -22,6 +22,8 @@ public sealed class PropRig
     public string Kind { get; set; } = "";
     public float[] Grip { get; set; } = [];
     public float[][] Bands { get; set; } = [];
+    /// <summary>What it breaks into: what each is (glass, a cap, ice, a drop, a wet patch), its middle, how big, which way it's thin, half how thick.</summary>
+    public float[][] Bits { get; set; } = [];
     public float[] Joints { get; set; } = [];
     public float[] Hinge { get; set; } = [];
     public float[] Rim { get; set; } = [];

@@ -133,6 +133,7 @@ public sealed partial class Plugin {
         var mouse = RpPlaceMouse();
         if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; rpSaid = string.Empty; DropRpGhost(); return; }
         if(!mouse.Over) { DropRpGhost(); return; }
+        if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
         signGizmoBusy = true;
         if(!Root(me, out var rootAt, out _, out _)) return;

@@ -98,6 +98,7 @@ public sealed partial class PropScene
                 }
                 break;
         }
+        if(!p.Mouth&&Throwable?.Invoke(p)==true)yield return Use.Throw;
     }
     // Enumerate on demand for the picker. Start repeats permission and exact reach checks.
     public IEnumerable<Prop> PourTargets(long actor,long source)
@@ -106,7 +107,7 @@ public sealed partial class PropScene
         var a=actors[actor];
         foreach(var t in items.Values)
         {
-            if(t==p||t.Busy||t.Side!=null&&t.Owner!=actor||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Rig.Can||t.Fill>=1||
+            if(t==p||t.Busy||t.Side!=null&&t.Owner!=actor||t.Lies!=null&&t.Placed||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Rig.Can||t.Fill>=1||
                !Allowed(actor,t.Owner,t.Id,Access.PourInto))continue;
             if(t.Placed?Vector3.Distance(t.Grip.At,a.Shoulder(p.Side.Value))<2.2f:Reach(a,p.Side.Value,t.Side==null||t.Owner==actor?a.Shoulder(p.Side.Value):PourHand(p,t,a,p.Side.Value)))yield return t;   // (what stands there: gone up to)
         }

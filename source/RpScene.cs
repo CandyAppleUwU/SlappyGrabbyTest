@@ -9,7 +9,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw }
 public enum Access { PourInto, Receive, PickUp, Interview, Light }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
@@ -30,7 +30,7 @@ public readonly record struct FxKey(long Item,long Serial,int Cycle,string Chann
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
 public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None,bool Sure=false);     // (Sure: a pair's, who got there whatever it looks like from here. Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
 
-public sealed class Prop
+public sealed partial class Prop
 {
     internal Prop(long id,string type,PropRig rig,long owner,Hand hand,float size,float fill)
     {
@@ -195,6 +195,7 @@ public sealed class Prop
     public bool Second {get;internal set;}                      // the other hand's on it too
     public Vector3 PutAt {get;internal set;}                    // the spot it was put down on, and which way round
     public float PutYaw {get;internal set;}
+    public Quaternion? Lies {get;internal set;}                 // (put down some other way than on its foot: fallen, thrown - RpTumble.cs)
     public Part[] Parts {get;}
     // ---- (RpGym.cs)
     public ArmAt? Arm {get;internal set;}                       // the whole arm that has it, if the scene has that worked out
@@ -334,7 +335,14 @@ public sealed partial class PropScene
     public void Put(long id,Vector3 point,float yaw)
     {
         if(!items.TryGetValue(id,out var p)||p.Busy)return;
-        p.PutAt=point;p.PutYaw=yaw;p.Side=null;p.Worn=0;p.Grip=Resting(p.Rig,p.Size,point,yaw);
+        p.PutAt=point;p.PutYaw=yaw;p.Side=null;p.Worn=0;p.Lies=null;p.Grip=Resting(p.Rig,p.Size,point,yaw);
+    }
+    /// <summary>Lying there, or on its way: out of whatever hand it was in. (spot: what's under it)</summary>
+    public bool Lie(long id,Pose grip,Vector3 spot)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Busy||!Finite(grip.At)||!Finite(spot))return false;
+        if(!p.Placed){p.Side=null;p.Mouth=false;p.Worn=0;p.Held=null;p.AsGripped=null;p.GoesBack=false;p.Wind=0;RestBy(p);}
+        p.PutAt=spot;p.Lies=grip.Turn;p.Grip=grip;return true;
     }
     // Another's, put down: touched, it's this one's, where it stands.
     public bool Adopt(long id,long actor)
@@ -349,7 +357,7 @@ public sealed partial class PropScene
             !Enum.IsDefined(hand)||Held(actor,hand)!=null||!Allowed(actor,p.Owner,id,Access.PickUp))
             return Reject("Pickup unavailable");
         if(Vector3.Distance(p.Grip.At,a.Shoulder(hand))>PutReach)return Reject("Too far away");
-        p.Owner=actor;p.Side=hand;p.Worn=0;p.Arm=null;p.Held=null;p.Fly=null;if(p.Rig.Kind!="hose")p.On=null;Rest(p);return true;
+        p.Owner=actor;p.Side=hand;p.Worn=0;p.Arm=null;p.Lies=null;p.Held=null;p.Fly=null;if(p.Rig.Kind!="hose")p.On=null;Rest(p);return true;
     }
     public bool Give(long actor,long id,long to,Hand hand)
     {
@@ -452,11 +460,12 @@ public sealed partial class PropScene
     {
         RestBy(p);p.Before=p.Grip;p.Up=null;
         if((p.Kept||p.Raised>0)&&actors.TryGetValue(p.Owner,out var a))HoldUp(p,a);
+        else if(p.Wind>0&&p.Side!=null&&p.Pack==null&&!p.Busy&&actors.TryGetValue(p.Owner,out a))WindUp(p,a);
     }
     void RestBy(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
-        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.Show=p.Brought||p.Spent?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
+        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
         if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
         if(p.Placed){if(p.Fly!=null)p.Grip=FlyGrip(p);else if(p.On!=null&&p.Rig.Kind=="smoke"&&!p.Busy)p.Grip=InNotch(p,p.On,p.Notch);return;}

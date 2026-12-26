@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>In a hand, between the lips, at something or used for it, slid along: told of each time.</summary>
-    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || rpSliding == item.P.Id || scene.Doing(item.P.Id) != null || rpAimedAt.Contains(item.P.Id);
+    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || rpSliding == item.P.Id || rpLifted == item.P.Id || scene.Doing(item.P.Id) != null || rpAimedAt.Contains(item.P.Id);
     private readonly HashSet<long> rpAimedAt = new();
 
     private string RpTellAll(PropScene scene, nint mine) {
@@ -38,6 +38,7 @@ public sealed partial class Plugin {
             if((scene.Doing(item.P.Id)?.Target ?? item.P.Pack?.Id ?? 0) is var on and not 0) rpAimedAt.Add(on);
         }
         foreach(var item in rpTelling) {
+            if(RpTumbleWaits(item)) continue;
             if(item.Told.Length > 0 && now >= item.ToldAt && now - item.ToldAt < RpToldAgain && !RpTellNow(scene, item)) continue;
             item.ToldAt = now;
             var told = RpTell(scene, item);
