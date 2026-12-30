@@ -28,8 +28,9 @@ internal static class FaceBones {
         if(rig.FaceKept is not { } kept) {
             var bones = pose->Skeleton->Bones;
             kept = new bool[bones.Length];
+            // Custom earrings hang on the face skeleton. Physics has already swung every link before TakeOff runs.
             for(var i = 0; i < bones.Length; i++) kept[i] = bones[i].Name.String is { } n &&
-                (FaceKept.Contains(n) || n is "j_face" or "n_faceattach" or "n_faceroot");
+                (FaceKept.Contains(n) || n is "j_face" or "n_faceattach" or "n_faceroot" || n.StartsWith("j_ex_earring_", StringComparison.Ordinal));
             rig.FaceKept = kept;
         }
         return index < kept.Length && kept[index];

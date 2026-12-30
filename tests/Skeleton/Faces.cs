@@ -327,6 +327,28 @@ internal static unsafe partial class Program {
         var off = now.Zip(kept, Off).OfType<string>().ToList();
         Check($"faces as before: {kept.Length} bones and eyes", now.Count == kept.Length && off.Count == 0, $"{now.Count} lines, {off.Count} off: {string.Join("\n     ", off.Take(8))}");
         Check("...and every number of them is one", !now.Any(l => l.Contains("NaN") || l.Contains("∞")));
+        Case("an expression leaves both swinging earrings alone, including the links below the hooks", () => {
+            var one = new Faced(true);
+            var face = WholeFace();
+            var bones = face.ToList();
+            foreach(var side in "lr")
+                foreach(var link in "abcde")
+                    bones.Add(new($"j_ex_earring_{link}_{side}", link == 'a' ? 0 : bones.Count - 1, new(.015f, 0, 0), Quaternion.Identity));
+            one.Head.Make(bones.ToArray());
+            Takes(one);
+            foreach(var (name, value) in FaceSettings) h[name] = value;
+            var lip = Array.FindIndex(face, b => b.Name == "j_f_uslip_l");
+            var links = new hkQsTransformf[bones.Count - face.Length];
+            for(var frame = 0; frame < 90; frame++) {
+                At(Now + Took);
+                for(var i = 0; i < links.Length; i++) links[i] = At(Vector3.Zero, Round(25 * MathF.Sin(frame * .1f) + 3 * i));
+                one.Frame(_ => links.CopyTo(new Span<hkQsTransformf>(one.Head.Pose->ModelPose.Data + face.Length, links.Length)), frame);
+                for(var i = 0; i < links.Length; i++)
+                    if(!SameTurn(one.Head.Pose->ModelPose.Data[face.Length + i], links[i]))
+                        return (false, $"{bones[face.Length + i].Name} on frame {frame}");
+            }
+            return (lip >= 0 && !SameTurn(one.Head.Pose->ModelPose.Data[lip], one.Game[lip]), "expression did not move the lip");
+        });
         time.Start();
     }
 }
