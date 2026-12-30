@@ -62,7 +62,9 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
             // (a drink's skin goes up to the rim as it's made: left out, the glass is there)
             // (a pool table: its top alone - what's put about by the plugin lies in rows over it as it's made. A card table: the one it is of the two)
             var shows = rig.Kind == "cards" ? open ? CardModel.CardJackBone : CardModel.CardPokerBone : rig.Kind == "board" && open ? 2 : 1;
-            bool Aside(int corner) => rig.Kind is "pool" or "cards" or "board" && U(table + 2 * data[one + 28 * BitConverter.ToUInt16(data, indices + 2 * (start + corner)) + 20]) != shows;
+            // (a hoop, a board on a wall: without the bone its stand's on)
+            var stand = open ? rig.Kind == "hoop" ? 0 : rig.Kind == "dartboard" ? 1 : -1 : -1;
+            bool Aside(int corner) => stand >= 0 ? U(table + 2 * data[one + 28 * BitConverter.ToUInt16(data, indices + 2 * (start + corner)) + 20]) == stand : rig.Kind is "pool" or "cards" or "board" && U(table + 2 * data[one + 28 * BitConverter.ToUInt16(data, indices + 2 * (start + corner)) + 20]) != shows;
             for(var i = 0; i + 2 < corners; i += 3) if(!Aside(i)) for(var k = 0; k < 3; k++) triangles.Add(from + BitConverter.ToUInt16(data, indices + 2 * (start + i + k)));
         }
         if(triangles.Count == 0 || !float.IsFinite(least.LengthSquared() + most.LengthSquared())) return null;
@@ -84,7 +86,7 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
     internal bool Show(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2 || p.Rig.Kind == "cards" && p.Pose == 1 && p.Type == "rp_cardtable" || p.Rig.Kind == "board" && p.Pose > 0) is not { } shape) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, OnWalls.Hangs(p) || p.Rig.Kind == "book" && p.Pose == 2 || p.Rig.Kind == "cards" && p.Pose == 1 && p.Type == "rp_cardtable" || p.Rig.Kind == "board" && p.Pose > 0) is not { } shape) return false;
         var bone = Matrix4x4.CreateTranslation(-p.Rig.Anchor + (p.Rig.Kind == "pool" && p.Pose == 1 ? new Vector3(0, 0, (float)(PoolTable.Thick - PoolTable.Bed)) : default)) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn);
         if(shape.OnBone(bone) is not { } skin) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
@@ -113,6 +115,16 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
             return normal.Y > .80f;
         }
         return true;
+    }
+
+    /// <summary>Under the mouse: a wall, straight enough to hang something on. Which way it looks.</summary>
+    internal static bool RpWallUnder(Vector2 mouse, out Vector3 at, out Vector3 looks) {
+        (at, looks) = (default, default);
+        if(!GameGui.ScreenToWorld(mouse, out var seen, 40f) || !CameraPosition(out var camera)) return false;
+        var way = SafeNormal(seen - camera, Vector3.UnitZ);
+        if(!BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 40f)) return false;
+        (at, looks) = (hit.Point, RpNormal(hit, way));
+        return MathF.Abs(looks.Y) < .12f;
     }
 
     internal static Vector3 RpNormal(in RaycastHit hit, Vector3 way) {

@@ -23,6 +23,7 @@ internal sealed class PhoneMouse {
 
     private volatile bool crouchWants, phoneWants;     // (whose the wheel is: the crouch key held; the phone camera's up - its zoom)
     private int crouchTurned, phoneTurned;             // (the wheel's turns, in 120ths, since each last took them)
+    private volatile bool gameHas;                     // (the wheel's the game's, whatever ImGui wants)
     private volatile bool rightWanted;                 // (Selfie up)
     private volatile bool rightKept;                   // (a right press swallowed: its moves / release are too)
     private int rightClicks;                           // (...not yet taken)
@@ -44,6 +45,9 @@ internal sealed class PhoneMouse {
     }
     /// <summary>Wheel notches since last asked (+: away from you - zoom in).</summary>
     internal float TakePhoneWheel() => Interlocked.Exchange(ref phoneTurned, 0) / 120f;
+
+    /// <summary>(Every frame) the mouse is on something of ours that has no use for the wheel: it zooms the game's camera, though ImGui has the mouse.</summary>
+    internal void WheelForGame(bool on) => gameHas = on;
 
     internal void KeepRight(bool wanted) => rightWanted = wanted;
     /// <summary>Right clicks kept from the game since last asked.</summary>
@@ -67,7 +71,7 @@ internal sealed class PhoneMouse {
     }
 
     internal void Off() {
-        rightWanted = false;
+        rightWanted = gameHas = false;
         if(proc is not { } its || window == 0) return;
         var on = window;
         try {
@@ -82,6 +86,13 @@ internal sealed class PhoneMouse {
 
     private nint Detour(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data) {
         try { if(Keeps(message, ref wParam)) return 0; } catch(Exception) { }
+        if(message == WmMouseWheel && gameHas && !Dalamud.Bindings.ImGui.ImGui.GetCurrentContext().IsNull) {
+            // (Dalamud, next in line, keeps it from the game while ImGui wants the mouse: for this one message it doesn't)
+            var io = Dalamud.Bindings.ImGui.ImGui.GetIO();
+            var wants = io.WantCaptureMouse;
+            io.WantCaptureMouse = false;
+            try { return DefSubclassProc(window, message, wParam, lParam); } finally { io.WantCaptureMouse = wants; }
+        }
         return DefSubclassProc(window, message, wParam, lParam);
     }
 

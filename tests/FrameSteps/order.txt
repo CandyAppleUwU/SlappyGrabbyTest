@@ -2,7 +2,7 @@
 # Written by "dotnet run --project tests/FrameSteps -- write", only when the order is meant to change.
 Tick | stand-in kinds | standIns.KindsBack
 Tick | loose models | looseModels.UpdateLoose
-Tick | phone mouse | phoneMouse.On
+Tick | phone mouse | () => { phoneMouse.On(); phoneMouse.WheelForGame(mouseOwner.WheelPasses); }
 Tick | passed out keys | () => passedOut.KeysTick(! keys.Typing && GameInFront()) | passedOut.KeysFailed
 Tick | game keys | games.Tick
 Tick | fight keys | fight.FightKeysTick

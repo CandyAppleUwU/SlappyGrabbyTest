@@ -183,19 +183,32 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
     /// <summary>The spot under the mouse for a prop. Why not, if it can't: what to say. slid: one that's down already, along what it's on.</summary>
     internal bool SpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
         why = string.Empty;
-        var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
-        var foot = RpFoot(p.Rig, p.Size);
-        var now = Environment.TickCount64;
         // (Shift: by the game's collision, as for a glass table - what's seen there is what's behind it)
-        if(!Rests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
-            // (a prop's foot and twice that round it)
-            var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
-            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(HowFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
-            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera) && SaidOf(seen.Patch, camera, p, slid, now, out spot, out why) is { } can) return can;
-        }
+        if(!Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && Seen(mouse, rootAt, p, slid, out spot, out why) is { } can) return can;
         var flat = RpSpotUnder(mouse, out spot);
         if(!flat) why = "That isn't flat enough.";
         return flat;
+    }
+
+    /// <summary>...for a game that's dragged about, itself not drawn meanwhile. On whatever's seen there, housing furniture without a collision of its own too. (Shift's
+    /// held for the dragging, it says nothing here.) What isn't even enough to the eye - grass, a rug - by the game's collision, if that's the same place.</summary>
+    internal bool StandFor(Vector2 mouse, Vector3 rootAt, Prop p, out Vector3 spot) {
+        var seen = Seen(mouse, rootAt, p, false, out spot, out _);
+        if(seen == true) return true;
+        var there = spot;
+        return RpSpotUnder(mouse, out spot) && (seen == null || Vector3.Distance(there, spot) < .15f);
+    }
+
+    /// <summary>By what's seen under the mouse. Null: it can't be looked just now, or there's nothing.</summary>
+    private bool? Seen(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
+        (spot, why) = (default, string.Empty);
+        var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
+        var now = Environment.TickCount64;
+        if(Rests || !GhostHostReady(now, PictureFor.Look) || view.Size.Y <= 1 || RpViewNow() is not { } through) return null;
+        // (a prop's foot and twice that round it)
+        var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
+        overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(RpFoot(p.Rig, p.Size) * 2.6f * tall / MathF.Max(HowFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
+        return overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera) ? SaidOf(seen.Patch, camera, p, slid, now, out spot, out why) : null;
     }
 
     /// <summary>What a look says of a prop there. Null: nothing was seen to go by.</summary>

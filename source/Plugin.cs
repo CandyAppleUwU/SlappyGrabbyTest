@@ -1250,6 +1250,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
             placedProps.Forget(item.P.Id);
+            games.Pool.Place.PoolGone(item.P.Id);
         };
         props.Clearing += () => { throwing.RpTumbleStops(); wrecks.RpWrecksClear(); };
         props.Cleared += () => { plainModels.RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); placedProps.StopPlacing(); propFaces.Clear(); propEffects.Clear(); };

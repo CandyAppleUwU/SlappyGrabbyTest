@@ -29,9 +29,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
             var reach = PropScene.Fixture(p.Rig.Kind) ? PlacedProps.RpSetUpFar : PropScene.PutReach;
             if(Vector3.Distance(p.Grip.At, rootAt) < reach && propModels.ModelOf((nint)p.Owner, item.Slot) != 0) {
                 near.Add(item);
-                var b = p.Rig.Box;
-                boxes.Add(new(p.Grip.At - Vector3.Transform(p.Rig.Anchor * p.Size, p.Grip.Turn), p.Grip.Turn,
-                    new Vector3(b[0], b[1], b[2]) * p.Size, new Vector3(b[3], b[4], b[5]) * p.Size));
+                boxes.Add(BoxOf(p));
             }
         }
         if(near.Count == 0) return null;
@@ -72,7 +70,15 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(placedProps.IsSliding) {
             if(placedProps.Slid is not { } slid || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left) || props.Games.HeldFast(slid)) { placedProps.StopSliding(); surfaceLook.Drop(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
-            if(PropScene.Fixture(slid.P.Rig.Kind)) { ballGame.RpSlideStand(scene, slid, mouse, rootAt); propGhost.Show(slid.P, slid.P.Grip, true); propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f); return; }
+            if(PropScene.Fixture(slid.P.Rig.Kind)) {
+                // (its ghost there for it, it isn't drawn itself: what's under the mouse can be seen then, not itself)
+                var gone = slid.Hidden && placedProps.OnlyGhost(slid.P.Id);
+                if(propGhost.Show(slid.P, slid.P.Grip, true) && !surfaceLook.Rests) placedProps.Ghosted();
+                var stands = gone ? surfaceLook.StandFor(mouse, rootAt, slid.P, out var under) : PropGhost.RpSpotUnder(mouse, out under);
+                ballGame.RpSlideStand(scene, slid, mouse, rootAt, stands ? under : null, gone);
+                propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f);
+                return;
+            }
             var flat = surfaceLook.SpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
@@ -82,9 +88,10 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         }
         if(props.Games.Over() || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
-        if(UnderMouse(rootAt, camera, way) is not { } here || RpBehindWall(camera, here.P.Grip.At)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
+        if(UnderMouse(rootAt, camera, way) is not { } here || Behind(camera, here.P)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         rpPlacedOn = here.P.Id;
         mouseOwner.BlockGrab();
+        if(rpPressed == 0) mouseOwner.PassWheel();   // (only pointed at: the wheel's the camera's)
         ImGui.SetNextFrameWantCaptureMouse(true);
         // (with something to pour in a hand, into an open glass)
         RpItem? pours = null;
@@ -121,6 +128,23 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(rpPlacedOn == 0) return;
         rpPlacedOn = 0;
         if(!placedProps.IsPlacing) propGhost.Drop();
+    }
+
+    private static RpPlacedPick.Box BoxOf(Prop p) {
+        var (least, most) = OnWalls.Box(p);
+        return new(p.Grip.At - Vector3.Transform(p.Rig.Anchor * p.Size, p.Grip.Turn), p.Grip.Turn, least * p.Size, most * p.Size);
+    }
+
+    /// <summary>A wall's in front of it. (A game: looked at in its middle, its foot may be in the floor. What the game has right there, a table it stands in the place of, is none)</summary>
+    private static bool Behind(Vector3 camera, Prop p) {
+        if(!PropScene.Fixture(p.Rig.Kind)) return RpBehindWall(camera, p.Grip.At);
+        var box = BoxOf(p);
+        var way = box.At + Vector3.Transform((box.Least + box.Most) / 2, box.Turn) - camera;
+        var far = way.Length();
+        if(far < .3f || RagAround.RpHits(camera, way / far, far - .12f) is not { } hit) return false;
+        var own = Vector3.Transform(hit.At - box.At, Quaternion.Inverse(box.Turn));
+        var room = new Vector3(.35f);
+        return Vector3.Clamp(own, box.Least - room, box.Most + room) != own;
     }
 
     internal static unsafe bool RpBehindWall(Vector3 camera, Vector3 at) {

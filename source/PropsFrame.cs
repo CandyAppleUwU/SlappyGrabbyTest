@@ -139,7 +139,7 @@ internal sealed class PropsFrame {
         using var lent4 = Spare.List(props.All, out var now4);
         foreach(var item in now4) try {
             if(!props.Has(item.P.Id)) continue;
-            if(!item.P.Placed && Sight.Unseen((nint)item.P.Owner)) drawn.Hide(item);
+            if(!item.P.Placed && Sight.Unseen((nint)item.P.Owner) || placed.OnlyGhost(item.P.Id)) drawn.Hide(item);
             else { item.Hidden = false; if(item.P.Pack == null && !PropsDrawn.Rests(item) && !plain.Stands(item)) drawn.Place(item, lastDtRp); }
         } catch(Exception ex) { props.PutOff((nint)item.P.Owner, ex); }
         using var lent5 = Spare.List(props.All, out var now5);

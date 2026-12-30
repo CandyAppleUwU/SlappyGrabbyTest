@@ -233,6 +233,7 @@
   DpsLinks
   ExternalTiming
   Fact
+  HouseTables
   Kisses
   KissLink
   KissStance
@@ -692,6 +693,7 @@
   MovingStyles
   Names
   NpcLook
+  OnWalls
   OpenHoles
   OpenMouths
   Oral

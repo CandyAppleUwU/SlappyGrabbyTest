@@ -32,6 +32,12 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
     internal void StartSliding(RpItem item) => rpSliding = item.P.Id;
     internal void StopSliding() => rpSliding = 0;
 
+    private int ghosted = -9;                                // (the last frame the ghost of what's slid was there)
+    /// <summary>(Every frame, a game slid) its ghost's there for it.</summary>
+    internal void Ghosted() => ghosted = renderFrame;
+    /// <summary>A game that's being slid, and its ghost's there: it isn't drawn itself, or what's under the mouse would be itself.</summary>
+    internal bool OnlyGhost(long id) => rpSliding == id && renderFrame - ghosted < 3;
+
     /// <summary>(The UI, every frame) yours that you've walked away from.</summary>
     internal void RpPlacedLeft(float dt) {
         if(SelfActor() is not { } me || !Root(me.Address, out var here, out _, out _)) return;

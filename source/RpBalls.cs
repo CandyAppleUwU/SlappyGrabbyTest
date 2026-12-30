@@ -16,7 +16,7 @@ public sealed partial class PropScene
     internal static bool Plays(Prop p)=>p.Rig.Kind is "ball" or "dart";
     /// <summary>Never in a hand: it's put where it's to stand.</summary>
     internal static bool Fixture(string kind)=>kind is "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "firework";
-    internal static int PlayPoses(string kind)=>kind switch{"ball"=>3,"hoop" or "board"=>3,"firework"=>1,_=>2};
+    internal static int PlayPoses(string kind)=>kind switch{"hoop"=>4,"ball" or "board"=>3,"firework"=>1,_=>2};
 
     // ---- how each is held (looked for: where it's to be, then the arm a hand has it there with most easily)
     static readonly ArmSample BallHip=ArmSample.Of(new(.636f,-.639f,-.433f),new(.465f,-.782f,.414f),new(.049f,-.864f,.501f),new(-.977f,.064f,.206f)),
@@ -98,7 +98,7 @@ public sealed partial class PropScene
     void HoopLives(Prop p,float dt)
     {
         if(p.Swish>0){p.Swish+=dt;if(p.Swish>1.7f)p.Swish=0;}
-        float to=p.Rig.Heights[Math.Clamp(p.Pose,0,p.Rig.Heights.Length-1)];if(!p.SpreadKnown){p.Spread=to;p.SpreadKnown=true;}
+        float to=p.Rig.Heights[p.Pose==BallShapes.Hung?0:Math.Clamp(p.Pose,0,p.Rig.Heights.Length-1)];if(!p.SpreadKnown){p.Spread=to;p.SpreadKnown=true;}
         p.Spread=MathF.Abs(to-p.Spread)<.002f?to:p.Spread+Math.Clamp((to-p.Spread)*6*dt,-.8f*dt,.8f*dt);
     }
     /// <summary>Something's dropped through it: coming from there (its own axes).</summary>
@@ -106,7 +106,7 @@ public sealed partial class PropScene
     void SampleHoop(Prop p)
     {
         if(p.Rig.Net.Length!=3||p.Rig.Rim.Length!=4)return;
-        int first=(int)p.Rig.Net[0],many=(int)p.Rig.Net[1];p.Parts[2]=Part.Move(Y*0+Z*p.Spread);
+        int first=(int)p.Rig.Net[0],many=(int)p.Rig.Net[1];p.Parts[2]=Part.Move(Y*0+Z*p.Spread);if(p.Pose==BallShapes.Hung)p.Parts[1]=Part.Identity with {Scale=new(.0001f),Offset=new(0,0,3)};
         var rim=new Vector3(p.Rig.Rim[0],p.Rig.Rim[1],p.Rig.Rim[2]);float t=p.Swish;
         for(int i=0;i<many;i++)
         {

@@ -17,6 +17,7 @@ internal sealed class PoolProps(GameParts its, GameHub Games) : TableGame {
     private Props props => its.Props;
 
     internal override bool Has(string kind) => kind == "pool";
+    internal override void PutUp(RpItem item) => Games.Pool.Place.PoolPutUp(item);
     internal override string PutUpSays(string type) => "Shift + drag moves it: onto another table, and it's only its top. Click it to play.";
     internal override bool Stands(PropScene scene, RpItem item, Vector3 spot, float yaw, bool sliding) { Games.Pool.Place.PoolStands(scene, item, spot, yaw, sliding); return true; }
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => (PoolTables.RpPoolPoses, PoolTables.RpPoolTips, PoolTables.RpPoolDyes, PoolTables.RpPoolSets);
@@ -28,11 +29,12 @@ internal sealed class PoolProps(GameParts its, GameHub Games) : TableGame {
     internal override void Menu(RpItem item, nint me) => Games.Pool.PoolMenu(item);
     internal override void MenuOfYours(RpItem item, nint me) {
         var p = item.P;
+        if(Games.Pool.Place.InTheirs(p)) { ImGui.TextDisabled("In the billiard table's place, as big as that."); return; }
         Look.PanelHeading("Placement", Dalamud.Interface.FontAwesomeIcon.ArrowsAlt, 234 * UiScale);
         var width = (234 * UiScale - ImGui.GetStyle().ItemSpacing.X) / 2;
         for(var i = 0; i < PoolTables.RpPoolPoses.Length; i++) {
             if(i > 0) ImGui.SameLine();
-            if(Look.PanelChoice(i == 0 ? "Full table" : "Tabletop", width, p.Pose == i) && its.Owners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
+            if(Look.PanelChoice(i == 0 ? "Full table" : "Tabletop", width, p.Pose == i) && its.Owners.RpAdopt(item)) Games.Pool.Place.PoolPosed(item, i);
         }
         ImGui.SetNextItemWidth(150 * UiScale);
         var big = p.Size * 100;

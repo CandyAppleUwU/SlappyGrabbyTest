@@ -8,8 +8,9 @@ namespace GrabbySlappy;
 // Measures as the models have them (builder/sport.py). No game in here.
 internal static class BallShapes {
     internal const float Basketball = .1195f, Volleyball = .1055f, RimHigh = 3.05f, RimWide = .2285f, BullHigh = 1.73f, BoardFace = -.046f, BoardWide = .342f, BoardRings = 1.74f;
-    internal static readonly float[] Heights = { 0, -.62f, -1.25f };                        // (a hoop: as high as it is, lower, for the small ones)
-    internal static Vector3 Rim(int pose) => new(0, -.9285f, RimHigh + Heights[Math.Clamp(pose, 0, 2)]);
+    internal static readonly float[] Heights = { 0, -.62f, -1.25f, 0 };                     // (a hoop: as high as it is, lower, for the small ones; hung on a wall)
+    internal const int Hung = 3; internal const float HangHigh = 3.28f, HangsOff = .047f, PoleFrom = 1.55f;    // (a hoop on a wall: how high the middle of its board is over its foot, how far its pole's off the wall, how much of that there is. Older versions know no such pose, and leave it on its stand)
+    internal static Vector3 Rim(int pose) => new(0, -.9285f, RimHigh + Heights[Math.Clamp(pose, 0, Hung)]);
     private static readonly Dictionary<(string, int, int), Tumble.Shape> made = new();
     internal static Tumble.Shape? Of(string type, float size, int pose) {
         if(type is not ("basketball" or "volleyball" or "hoop" or "dart" or "dartboard")) return null;
@@ -26,12 +27,14 @@ internal static class BallShapes {
         }
     }
     private static Tumble.Shape Hoop(int pose, float k) {
-        var up = Heights[Math.Clamp(pose, 0, 2)]; Vector3 V(float x, float y, float z) => new Vector3(x, y, z) * k; Vector3 H(float x, float y, float z) => new Vector3(x, y, z + up) * k;
-        return Tumble.Stands(new[] {
+        var up = Heights[Math.Clamp(pose, 0, Hung)]; var hung = pose == Hung; Vector3 V(float x, float y, float z) => new Vector3(x, y, z) * k; Vector3 H(float x, float y, float z) => new Vector3(x, y, z + up) * k;
+        var foot = Tumble.Piece.Box(V(0, .12f, .105f), V(.39f, .43f, .105f), .4f);
+        Tumble.Piece[] all = [
             Tumble.Piece.Box(H(0, -.534f, 3.28f), V(.56f, .016f, .38f), .66f), Tumble.Piece.Ring(H(0, -.9285f, RimHigh), (RimWide + .0085f) * k, .0095f * k),
-            Tumble.Piece.Box(H(0, -.625f, RimHigh - .010f), V(.055f, .070f, .008f), .55f), Tumble.Piece.Pole(V(0, 0, .15f), H(0, 0, 3.42f), .046f * k),
-            Tumble.Piece.Pole(H(0, 0, 3.42f), H(0, -.50f, 3.42f), .10f * k), Tumble.Piece.Pole(H(0, 0, 3.00f), H(0, -.50f, 3.00f), .10f * k), Tumble.Piece.Box(V(0, .12f, .105f), V(.39f, .43f, .105f), .4f),
-        }, 3.95f * k, "metal", new Tumble.Mesh(H(0, -.9285f, RimHigh), RimWide * k, .41f * k));
+            Tumble.Piece.Box(H(0, -.625f, RimHigh - .010f), V(.055f, .070f, .008f), .55f), Tumble.Piece.Pole(hung ? V(0, 0, PoleFrom) : V(0, 0, .15f), H(0, 0, 3.42f), .046f * k),
+            Tumble.Piece.Pole(H(0, 0, 3.42f), H(0, -.50f, 3.42f), .10f * k), Tumble.Piece.Pole(H(0, 0, 3.00f), H(0, -.50f, 3.00f), .10f * k),
+        ];
+        return Tumble.Stands(hung ? all : [.. all, foot], 3.95f * k, "metal", new Tumble.Mesh(H(0, -.9285f, RimHigh), RimWide * k, .41f * k));
     }
 
     // ---- how to throw

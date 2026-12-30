@@ -72,7 +72,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     internal void Shrink() { Races.Riders.RaceShrinks(); Pool.Hide.PoolLowers(); }
 
     /// <summary>(The UI, every frame) all of it that's on the screen.</summary>
-    internal void Draw() { Races.Hud.DrawRaces(); Cards.Camera.CardCameraHeld(); Cards.Hud.DrawCards(); Boards.Hud.DrawBoards(); Pool.Camera.PoolCameraHeld(); Pool.Hide.PoolHides(); Pool.Hud.DrawPool(); }
+    internal void Draw() { Races.Hud.DrawRaces(); Cards.Camera.CardCameraHeld(); Cards.Hud.DrawCards(); Boards.Hud.DrawBoards(); Pool.Camera.PoolCameraHeld(); Pool.Hide.PoolHides(); Pool.Place.PoolTheirs(); Pool.Hud.DrawPool(); }
     private bool GameOnScreen => Races.raceMine.Length > 0 && Races.Camera.RaceSits || Pool.poolMine.Length > 0 && Pool.Camera.PoolCamHeld || Boards.boardMine.Length > 0 && Boards.boardSat || Cards.cardMine.Length > 0 && Cards.cardSat;
     /// <summary>(The UI, before the props) the game's bars.</summary>
     internal void Bars() => screen.Step(GameOnScreen);
@@ -94,7 +94,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
 
     /// <summary>(Unloaded, turned off, logged out) everybody up, every camera back, the bars there again.</summary>
     internal void Off() {
-        foreach(var end in new Action[] { Pool.Camera.PoolCameraBack, Races.Camera.RaceCameraBack, Pool.Hide.PoolRaises, Cards.Bodies.CardsOff, screen.Back, Fire.RpFireClear }) try { end(); } catch(Exception ex) { Log.Warning(ex, "[games] one of them couldn't be let go of"); }
+        foreach(var end in new Action[] { Pool.Camera.PoolCameraBack, Races.Camera.RaceCameraBack, Pool.Hide.PoolRaises, Pool.Place.PoolTheirsBack, Cards.Bodies.CardsOff, screen.Back, Fire.RpFireClear }) try { end(); } catch(Exception ex) { Log.Warning(ex, "[games] one of them couldn't be let go of"); }
     }
 
     // ---- pairs

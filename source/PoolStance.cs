@@ -28,7 +28,7 @@ internal static class PoolStance {
 
     internal const float PoolCue = 1.47f, PoolGap = .014f;       // (its length; the tip off the ball before it's hit)
     internal const float PoolBent = 84, PoolArm = .945f, PoolStepOut = .15f;     // (how straight the front arm is at most; the hips off the table)
-    internal static readonly float[] PoolBridges = { .20f, .26f, .32f, .39f, .46f, .54f }, PoolBridgesSmall = { .20f, .26f, .32f, .39f, .46f, .54f, .66f, .80f, .96f, 1.12f }, PoolTurns = { 22, 38, 54, 72, 92 }, PoolFiner = { .055f, .0275f, .01375f };
+    private static readonly float[] PoolBridges = { .20f, .26f, .32f, .39f, .46f, .54f }, PoolBridgesSmall = { .20f, .26f, .32f, .39f, .46f, .54f, .66f, .80f, .96f, 1.12f }, PoolBridgesFar = { .20f, .26f, .32f, .39f, .46f, .54f, .66f, .80f, .96f, 1.12f, 1.28f, 1.44f }, PoolTurns = { 22, 38, 54, 72, 92 }, PoolFiner = { .055f, .0275f, .01375f };
 
     /// <summary>As easy as it gets for them. from: not further from there than so far (metres; null: wherever). had: as it was, if that's still as good.</summary>
     internal static PoolStand PoolStandFor(PoolBody who, float size, Vector2 ball, Vector2 way, float? within, PoolStand? had) {
@@ -69,7 +69,7 @@ internal static class PoolStance {
             if(within is { } far && Vector2.Distance(hips, who.Hips) is var gone && gone > far) cost += 9 * (gone - far) * (gone - far) + (gone - far);
             // the front hand
             float bridge = PoolBridges[0], lacks = float.MaxValue, least = float.MaxValue;
-            foreach(var b in k < .75f ? PoolBridgesSmall : PoolBridges) {   // (arms too short for it: the hand further back, on the wood)
+            foreach(var b in k < .75f ? PoolBridgesSmall : PoolFar(size) ? PoolBridgesFar : PoolBridges) {   // (arms too short for it: the hand further back, on the wood)
                 var behind = b * MathF.Max(k, .6f); var at = ball - way * (r + behind); float sl = PoolSlope(s, r, over, behind, nose, rail, k), z = s.Tip + sl * behind;
                 var d = MathF.Sqrt(Vector2.DistanceSquared(at, sf) + (z - zF) * (z - zF)); var shorts = MathF.Max(0, d - PoolArm * armF); var c = 140 * shorts * shorts + 6 * shorts + 1.6f * (b - .24f) * (b - .24f) + (d < .55f * armF ? .3f * (.55f * armF - d) : 0);
                 // (not on the edge of the wood)
@@ -117,8 +117,10 @@ internal static class PoolStance {
         var high = (bridge + ball > nose ? rail : 0) + .041f * MathF.Max(k, .55f);
         return Math.Clamp(MathF.Max(MathF.Max(.022f, (high - s.Tip) / MathF.Max(bridge, .05f)), over), .022f, .42f);
     }
-    /// <summary>On a small table a shorter cue.</summary>
-    internal static float PoolCueSize(float size) => Math.Clamp(size, .55f, 1.12f);
+    /// <summary>On a small table a shorter cue. On one as big as a house's billiard table a longer one: with a piece put on at its end.</summary>
+    internal static float PoolCueSize(float size) => PoolFar(size) ? PoolCueFar : Math.Clamp(size, .55f, 1.12f);
+    private const float PoolCueFar = 1.3f;
+    private static bool PoolFar(float size) => size > PoolPlace.PoolBiggest;
 
     // ---- the stroke: along the cue, how far off its place before the ball
 

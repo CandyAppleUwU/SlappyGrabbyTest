@@ -45,7 +45,7 @@ internal static unsafe partial class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -147,7 +147,7 @@ internal static unsafe partial class Program {
         at = "arms"; h.Call("armsAhead.PreparePlacedArms"); at = "ui"; ui(); h.Call("standing.Update");
         // (on your own feet to where the game has you go)
         if(games.Walks() is Vector3 to) { var way = (to - stands) with { Y = 0 }; stands += way.Length() < 3.2f * dt ? way : Vector3.Normalize(way) * 3.2f * dt; }
-        if(draw) { foreach(var part in new[] { "Races.Hud.DrawRaces", "Cards.Camera.CardCameraHeld", "Cards.Hud.DrawCards", "Boards.Hud.DrawBoards", "Pool.Camera.PoolCameraHeld", "Pool.Hide.PoolHides", "Pool.Hud.DrawPool" }) { at = part; h.Call("games." + part); } at = "menus"; games.Menus(); }
+        if(draw) { foreach(var part in new[] { "Races.Hud.DrawRaces", "Cards.Camera.CardCameraHeld", "Cards.Hud.DrawCards", "Boards.Hud.DrawBoards", "Pool.Camera.PoolCameraHeld", "Pool.Hide.PoolHides", "Pool.Place.PoolTheirs", "Pool.Hud.DrawPool" }) { at = part; h.Call("games." + part); } at = "menus"; games.Menus(); }
         at = "render";
         ImGui.Render();
     }
