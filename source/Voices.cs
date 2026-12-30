@@ -140,11 +140,12 @@ internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sound
         v.Started(take, start, clip.Length / (double)SoundRate, rate, often, random);
         said(actor, start, clip);
         var gain = .78f + .22f * v.TakeEnergy + .08f * random.NextSingle();
-        if(sounds.DpsHeard(actor)) sounds.Play(name, HeadAt(actor), Math.Clamp(volume, 0f, 2f) * gain,
+        if(sounds.DpsHeard(actor) && HeadAt(actor) is { } head) sounds.Play(name, head, Math.Clamp(volume, 0f, 2f) * gain,
             fx: plaps.Echo(actor), voice: true, source: actor, far: Sounds.HeardWithin(whose.Yours().MoanFar, 13f));
     }
 
-    /// <summary>Where someone's head is (world) - their feet and a bit, if it can't be found.</summary>
+    /// <summary>Where someone's head is (world) - their feet and a bit, if it can't be found: not drawn just now, say. Null: they've gone, and nothing's heard
+    /// of them (a sound with no place is played as if in your ears, however far off they were).</summary>
     internal static unsafe Vector3? HeadAt(nint actor) {
         var pose = Pose(actor, out _);
         if(pose != null && Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
@@ -152,6 +153,6 @@ internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sound
             if(head >= 0 && Read(pose, head, out var at, out _)) return rootAt + Vector3.Transform(at * rootScale, rootTurn);
             return rootAt + Vector3.UnitY * 1.5f * rootScale.Y;
         }
-        return null;
+        return Presence.At(actor)?.Position is { } feet && float.IsFinite(feet.LengthSquared()) ? feet + Vector3.UnitY * 1.5f : null;
     }
 }

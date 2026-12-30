@@ -42,8 +42,10 @@ internal sealed class MouthSounds(ActorSettings whose, OpenMouths mouths, Voices
     /// <summary>How long a sound is (s). One that isn't there yet: half a second.</summary>
     private double Length(string name) => sounds.Clip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : 0.5;
 
-    private void Play(string name, nint on, float volume, bool dps) =>
-        sounds.Play(name, Voices.HeadAt(on), Math.Clamp(volume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: plaps.Echo(on), dps: dps, far: Sounds.HeardWithin(whose.Yours().MouthFar, 10f), source: on);
+    private void Play(string name, nint on, float volume, bool dps) {
+        if(Voices.HeadAt(on) is not { } head) return;
+        sounds.Play(name, head, Math.Clamp(volume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: plaps.Echo(on), dps: dps, far: Sounds.HeardWithin(whose.Yours().MouthFar, 10f), source: on);
+    }
 
     /// <summary>(UI, every frame) the strokes since: their sounds.</summary>
     internal void Update() {

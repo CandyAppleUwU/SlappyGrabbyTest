@@ -49,6 +49,9 @@ internal static class VoiceCases {
         return all;
     }
 
+    /// <summary>Where those by their name are heard from (looked at only: they stay). None: as if in your ears.</summary>
+    private static List<Vector3?> Places() => Queue("asked").Cast<ITuple>().Select(c => (Vector3?)c[1]).ToList();
+
     private static double Now => ((Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds;
     private static void Later(double seconds) {
         var ticks = typeof(Stopwatch).GetField("_elapsed", Headless.Any)!;
@@ -179,8 +182,11 @@ internal static class VoiceCases {
         void Moaning(int seconds, float speed) => Frames(60 * seconds, i => { if(speed > 0 && i % 30 == 0) Asks.Impact(who.Me, who.Pal, speed); Asks.Voices(); });
         Moaning(20, 2f);
         var worked = Asks.Going(who.Me)!.Value.Energy;
+        // (nobody has a skeleton here: as somebody the game isn't drawing just now. With no place it'd be as if in your ears, wherever they are)
+        var places = Places();
         var moans = Named();
         Check("thrusts: she's further gone, and heard in her voice", worked > .3f && moans.Count is > 4 and < 40 && moans.All(m => m.Source == who.Me && m.Voice && m.Name.StartsWith("moan_deep_")), $"{worked}, {moans.Count}: {string.Join(" ", moans.Take(4))}");
+        Check("...not drawn just now: heard from where she stands", places.Count == moans.Count && places.All(at => at == me.Position + new Vector3(0, 1.5f, 0)), string.Join(" ", places.Distinct()));
         Check("...he hasn't said he's to be heard", Asks.Going(who.Pal) is { Energy: 0 });
         Check("...her face is told of each", ((ICollection)h.Get("faces.voices")!).Count == moans.Count, ((ICollection)h.Get("faces.voices")!).Count);
         Moaning(20, 0);
@@ -205,6 +211,16 @@ internal static class VoiceCases {
         Later(10);
         Asks.Voices();
         Check("her mouth full: no voice out of it, his stays", Asks.VoicesKept == 1 && Asks.Going(who.Me) == null && Asks.Going(who.Pal) != null);
+        Named();
+        Check("a mouth's sounds: from where they stand too", Soon(() => {
+            Later(1);
+            h.Call("mouthSounds.Stroke", who.Pal, who.Me, 1f, .05f);
+            h.Call("mouthSounds.Update");
+            places = Places();
+            return Named().Count > 0;
+        }) && places.All(at => at == me.Position + new Vector3(0, 1.5f, 0)), string.Join(" ", places));
+        h.Call("mouthSounds.Play", "bj_none", (nint)0x1234, 1f, true);
+        Check("...somebody who's gone: nothing", Named().Count == 0);
         h.Ask("scene", "Over");
         Later(10);
         Asks.Voices();
