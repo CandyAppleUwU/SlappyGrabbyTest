@@ -2,7 +2,9 @@
 using System;
 using System.Numerics;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 

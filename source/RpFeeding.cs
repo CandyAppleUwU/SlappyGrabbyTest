@@ -3,7 +3,9 @@ using System;
 using System.Linq;
 using System.Numerics;
 using GrabbySlappy;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 

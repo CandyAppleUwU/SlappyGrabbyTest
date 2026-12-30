@@ -2,7 +2,9 @@
 using System;
 using System.Numerics;
 using Ape.Posing;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 

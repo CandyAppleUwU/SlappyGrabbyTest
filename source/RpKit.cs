@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -179,23 +181,6 @@ public sealed partial class PropScene
 
     // ---- where two hands do something: the spot they meet at (off the middle of the shoulders, the chest's way), how each thing's turned there and
     // which side of it its hand's on. Looked for offline: the easiest for both arms. The one's hand x to its own side.
-    internal readonly record struct Meet(Vector3 At,Quaternion One,Vector3 OneSide,Quaternion Two,Vector3 TwoSide);
-    readonly record struct Front(Quaternion Chest,Vector3 Middle,float Size,float S)
-    {
-        public Vector3 Way(Vector3 v)=>Vector3.Transform(Mir(v,S),Chest);
-        /// <summary>A way of the world's, in their own frame.</summary>
-        public Vector3 Own(Vector3 way)=>Mir(Vector3.Transform(way,Quaternion.Inverse(Chest)),S);
-        public Vector3 At(Vector3 v)=>Middle+Way(v)*Size;
-        public Quaternion Turn(Quaternion q)=>Quaternion.Normalize(Chest*Mir(q,S));
-    }
-    static Front FrontOf(ActorPose a,Hand? side)=>new(a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest,(a.LeftShoulder+a.RightShoulder)/2,a.Reach/.524f,Sign(side));
-    // (that spot, but never nearer than their chest is out just there: the forearms go by before it, not through it)
-    static Vector3 Before(ActorPose a,Front f,Vector3 at,float gap=.075f)
-    {
-        if(a.Room==null)return at;
-        var off=Vector3.Transform(at-f.Middle,Quaternion.Inverse(f.Chest));float s=a.RoomScale;off.Z=MathF.Max(off.Z,a.Room.Ahead(off.Y-.09f*s,off.Y+.07f*s,s)+gap*s);
-        return f.Middle+Vector3.Transform(off,f.Chest);
-    }
     // One brought there and back. (near: how far)
     void Bring(Prop p,Pose goal,Vector3? way,float near,bool round=true)
     {
@@ -210,18 +195,15 @@ public sealed partial class PropScene
         p.ToBe=goal;p.Grip=Pose.Blend(p.Grip,goal,near);if(way is {} w)p.HandWay=w;
     }
     // (put down, a little further than an arm goes: the hand as near as it gets, the rest let be)
-    const float Nearly=1.45f;
-    internal static bool Near(ActorPose a,Hand hand,Vector3 pos)=>Vector3.Distance(pos,a.Shoulder(hand))<=a.Reach*Nearly;
     // (up to it softly, back softly)
-    static float There(float age,float come,float leaves,float go)=>Smooth(age/come)*(1-Smooth((age-leaves)/go));
 
     // ---- the end cut off a cigar
     string RunSnip(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);var m=TwoHands.Snip;
         const float come=.85f,cuts=1.30f,leaves=1.75f,go=.85f;
-        float near=There(age,come,leaves,go),off=.030f*(1-Smooth((age-.70f)/.42f))+.034f*Smooth((age-1.50f)/.35f);
-        var spot=Before(a,f,f.At(m.At));var one=f.Turn(m.One);var along=Vector3.Transform(Z,one);
+        float near=ThereAndBack(age,come,leaves,go),off=.030f*(1-Smooth((age-.70f)/.42f))+.034f*Smooth((age-1.50f)/.35f);
+        var spot=BeforeChest(a,f,f.At(m.At));var one=f.Turn(m.One);var along=Vector3.Transform(Z,one);
         Bring(p,AtSocket(p,new(0,0,.0012f),spot,one),f.Way(m.OneSide),near);
         // (over the end of it, from off it; the two blades home at once, and open again)
         Bring(t,AtSocket(t,default,spot-along*(off*p.Size),f.Turn(m.Two)),f.Way(m.TwoSide),near);
@@ -244,11 +226,11 @@ public sealed partial class PropScene
     {
         var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);var m=TwoHands.Strike;
         const float come=.80f,leaves=1.30f,go=.80f;
-        float near=There(age,come,leaves,go);
+        float near=ThereAndBack(age,come,leaves,go);
         var box=f.Turn(m.Two);if(t.Round)box=Quaternion.Normalize(box*Rot(Z,MathF.PI));var strip=Vector3.Transform(Z,box);var out_=Vector3.Transform(X,box)*(Vector3.Dot(Vector3.Transform(X,box),f.Way(X))<0?-1:1);
         // (set on the end of the strip, drawn along it - and off, in a curve)
         float run=Smooth((age-StruckAt+.06f)/.20f),rest=Ease((age-StruckAt-.12f)/.25f);
-        var spot=Before(a,f,f.At(m.At));var on=spot+strip*((-.019f+.040f*run)*t.Size)+out_*((.0010f+.045f*rest)*t.Size)+strip*(.018f*rest*t.Size)+Y*(.02f*rest*t.Size);
+        var spot=BeforeChest(a,f,f.At(m.At));var on=spot+strip*((-.019f+.040f*run)*t.Size)+out_*((.0010f+.045f*rest)*t.Size)+strip*(.018f*rest*t.Size)+Y*(.02f*rest*t.Size);
         var side=t.Rig.Strike;
         Bring(t,AtSocket(t,new(side[0]*(Vector3.Dot(Vector3.Transform(X,box),f.Way(X))<0?-1:1),side[1],side[2]),spot,box),f.Way(m.TwoSide),near,false);
         Bring(p,AtSocket(p,new(0,0,p.Rig.Tip[2]),on,f.Turn(m.One)),f.Way(m.OneSide),near);
@@ -260,7 +242,7 @@ public sealed partial class PropScene
     string RunShakeOut(Job j,ActorPose a,float age)
     {
         var p=j.P;var f=FrontOf(a,p.Side);const float out_=.52f;
-        float near=There(age,.30f,.62f,.45f),s=MathF.Sin(MathF.Max(0,age-.16f)*2*MathF.PI*5.2f)*Ease((age-.16f)/.10f)*(1-Ease((age-out_)/.16f));
+        float near=ThereAndBack(age,.30f,.62f,.45f),s=MathF.Sin(MathF.Max(0,age-.16f)*2*MathF.PI*5.2f)*Ease((age-.16f)/.10f)*(1-Ease((age-out_)/.16f));
         var held=p.Grip;var at=held.At+f.Way(new(.03f,.06f,.05f))*f.Size;
         Bring(p,new(at+f.Way(X)*(.030f*s*f.Size),Quaternion.Normalize(Rot(f.Way(Z),-f.S*.55f*s)*held.Turn)),null,near);
         if(age>=out_&&p.Lit)Light(p,false);
@@ -287,7 +269,7 @@ public sealed partial class PropScene
     {
         var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);
         const float come=.75f,go=.75f,leaves=1.62f;
-        float near=There(age,come,leaves,go),first=Bumped(age,1.02f),second=Bumped(age,1.27f),tap=first+second;
+        float near=ThereAndBack(age,come,leaves,go),first=Bumped(age,1.02f),second=Bumped(age,1.27f),tap=first+second;
         Pose goal;
         if(t!=null)
         {
@@ -319,7 +301,7 @@ public sealed partial class PropScene
         var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);
         if(!items.ContainsKey(t.Id))return "tray gone";
         const float come=.80f,leaves=2.05f,go=.80f;
-        float near=There(age,come,leaves,go),down=Smooth((age-.62f)/.45f)*(1-Smooth((age-leaves)/.30f)),grind=Ease((age-1.10f)/.12f)*(1-Ease((age-1.90f)/.12f)),turns=MathF.Sin((age-1.10f)*9.5f)*grind;
+        float near=ThereAndBack(age,come,leaves,go),down=Smooth((age-.62f)/.45f)*(1-Smooth((age-leaves)/.30f)),grind=Ease((age-1.10f)/.12f)*(1-Ease((age-1.90f)/.12f)),turns=MathF.Sin((age-1.10f)*9.5f)*grind;
         var spot=new Vector3(.010f*turns,.006f*MathF.Cos((age-1.10f)*9.5f)*grind,t.Rig.Floor+.050f*(1-down)+.006f-.003f*grind+Hang(p)*(1-down));
         var way=TrayWay(p);var goal=InTray(p,t,spot,way.Stub,way.Way,a);
         goal=goal with {Turn=Quaternion.Normalize(Rot(Vector3.Transform(Z,goal.Turn),.7f*turns)*goal.Turn)};
@@ -400,7 +382,7 @@ public sealed partial class PropScene
             if(age<.6f)return null;p.Uncapped=true;return "complete";
         }
         var f=FrontOf(a,p.Side);var m=TwoHands.Tab;const float come=.75f,leaves=1.55f,go=.75f;
-        float near=There(age,come,leaves,go);var pin=new Vector3(p.Rig.Tab);
+        float near=ThereAndBack(age,come,leaves,go);var pin=new Vector3(p.Rig.Tab);
         Bring(p,AtSocket(p,pin,f.At(m.At),f.Turn(m.One)),f.Way(m.OneSide),near);
         p.Open=Ease((age-.92f)/.50f);
         if(age>.20f&&age<leaves+.10f)
@@ -424,7 +406,7 @@ public sealed partial class PropScene
             if(age>=.20f&&p.Flung<0&&!p.Uncapped)p.Flung=0;Hear(j,0,age-.20f,"pop",p.World(new(p.Rig.Cap)));
             if(age<.6f)return null;p.Uncapped=true;return "complete";
         }
-        const float come=.80f,pops=1.28f,leaves=1.60f,go=.80f;float near=There(age,come,leaves,go);
+        const float come=.80f,pops=1.28f,leaves=1.60f,go=.80f;float near=ThereAndBack(age,come,leaves,go);
         if(t!=null)
         {
             // a lighter's end under its edge, over a finger: down with the hand, off it comes

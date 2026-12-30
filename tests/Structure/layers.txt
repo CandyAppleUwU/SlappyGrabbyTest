@@ -859,7 +859,9 @@
   RpWakes
   SceneAligns
   SceneArm
+  SceneFront
   SceneMath
+  SceneSays
   Sequence
   ShaftAfter
   ShaftGrip

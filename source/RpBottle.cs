@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -152,7 +154,6 @@ public sealed partial class PropScene
     }
     internal Vector3? PourReach(long item,long target)=>items.TryGetValue(item,out var p)&&p.Side is {} side&&items.TryGetValue(target,out var t)&&actors.TryGetValue(p.Owner,out var a)?PourHand(p,t,a,side):null;
     /// <summary>Hands to be somewhere further than an arm goes from where they are: whose, which, where that wrist is to be.</summary>
-    internal readonly record struct Reaching(long Actor,Hand Side,Vector3 Wrist);
     readonly List<Reaching> reaches=new();
     internal IReadOnlyList<Reaching> Reaches=>reaches;
     /// <summary>One lent for a drink that's being made, and that drink's glass: the glass stays up, what's lent waits at their back.</summary>
@@ -269,13 +270,6 @@ public sealed partial class PropScene
     }
 
     // ---- the cap
-    /// <summary>The other hand on a cap: where, which way it's on it, and round to where.</summary>
-    internal readonly record struct CapHand(long Item,Vector3 At,Vector3 Axis,Vector3 Toward,float Size)
-    {
-        internal Vector3? Local {get;init;}                     // (where on it, its own way)
-        internal string How {get;init;}                         // what it's got hold of there: none, a cap
-        internal float Open {get;init;}                         // its fingers let go of it already
-    }
     readonly Dictionary<(long,Hand),CapHand> caps=new();
     internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
     internal static bool ScrewsOff(string type)=>Screws(type);

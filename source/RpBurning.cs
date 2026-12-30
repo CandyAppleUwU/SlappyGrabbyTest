@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -135,7 +137,7 @@ public sealed partial class PropScene
     internal const float DrawIn=.70f,DrawFor=2.3f;
     string RunDrawHeart(Job j,ActorPose a,float age)
     {
-        var p=j.P;float u=Math.Clamp((age-DrawIn)/DrawFor,0,1),near=There(age,DrawIn,DrawIn+DrawFor+.12f,.75f);
+        var p=j.P;float u=Math.Clamp((age-DrawIn)/DrawFor,0,1),near=ThereAndBack(age,DrawIn,DrawIn+DrawFor+.12f,.75f);
         p.Blaze.Draws(age>DrawIn-.02f&&age<DrawIn+DrawFor+.03f);
         p.Arm=Sparks.Drawn(GymRest(p),u,near,Sign(p.Side)).Eased(.70f,.26f);
         faces.Add(new(p.Owner,Use.Draw,0,0,0,0,0,.04f*near,.45f*near,.9f*near));Watches(p.Owner,Use.Draw,p.World(TipOf(p)),.7f*near);
@@ -145,7 +147,7 @@ public sealed partial class PropScene
     string RunSparkLit(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;if(t==null||!items.ContainsKey(t.Id))return "gone";
-        const float come=.80f,leaves=2.05f,go=.75f;float near=There(age,come,leaves,go);bool other=t.Rig.Kind=="sparkler",match=t.Rig.Kind=="match";
+        const float come=.80f,leaves=2.05f,go=.75f;float near=ThereAndBack(age,come,leaves,go);bool other=t.Rig.Kind=="sparkler",match=t.Rig.Kind=="match";
         // (held low, across in front of them, its end well off them: below the chest, a good forearm ahead)
         p.Arm=SceneArm.Between(GymRest(p),other?Sparks.Light.To(Sparks.Light.Wrist()+new Vector3(.09f,0,0)):Sparks.Light,near);
         // (where its end is by now, as it's drawn: the flame goes there, from under it. The other forearm comes straight ahead for that, a little in)
@@ -181,7 +183,7 @@ public sealed partial class PropScene
     internal Hand? FuseHand(long who){foreach(var j in jobs)if(j.R.Action==Use.Kindle&&j.P.Owner==who&&j.T?.Rig.Kind=="firework"&&clock-j.Start<2.1)return j.P.Side;return null;}
     string RunFuse(Job j,ActorPose a,float age)
     {
-        var p=j.P;var t=j.T;const float come=.80f,catches=1.60f,leaves=1.95f,go=.80f;float near=There(age,come,leaves,go);
+        var p=j.P;var t=j.T;const float come=.80f,catches=1.60f,leaves=1.95f,go=.80f;float near=ThereAndBack(age,come,leaves,go);
         bool lighter=p.Rig.Kind=="lighter",spark=p.Rig.Kind=="sparkler";var f=FrontOf(a,p.Side);float arm=MathF.Max(ArmOf(a),.05f);
         var low=spark?Sparks.AtFuse:Sparks.LighterLow;var fuse=FuseAt(t);var there=fuse+Y*(lighter?-.006f:.002f);
         FlameHomes(j,p,f,arm,there,near,age);

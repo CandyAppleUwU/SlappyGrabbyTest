@@ -6,7 +6,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -291,7 +293,6 @@ public sealed partial class PropScene
     // Over, whatever it's at.
     public void Break(long item){foreach(var j in jobs.Where(j=>j.P.Id==item||j.T?.Id==item).ToArray())End(j,"stopped");}
     // ---- what's to be heard: each once, as its moment comes
-    public readonly record struct Heard(long Actor,string What,Vector3 At,string Of="");     // (Of: which kind of prop it is)
     readonly List<Heard> heard=new();
     public IReadOnlyList<Heard> Sounds=>heard;
     readonly List<Heard> soon=new();                            // (done between two of them: heard with the next)
@@ -347,8 +348,6 @@ public sealed partial class PropScene
     const float SmokeThere=.85f, SmokeBack=1.1f, DrinkThere=.95f, DrinkBack=1.2f;
     public static float There(Prop p)=>p.Rig.Kind=="drink"?DrinkThere:SmokeThere;
     public static float Back(Prop p)=>p.Rig.Kind=="drink"?DrinkBack:SmokeBack;
-    static Pose AtSocket(Prop p,Vector3 socket,Vector3 target,Quaternion q)
-        =>new(target-Vector3.Transform((socket-p.Rig.Anchor)*p.Size,q),q);
     bool Move(Prop p,Pose goal,float amount,bool check)
     {
         var a=actors[p.Owner];

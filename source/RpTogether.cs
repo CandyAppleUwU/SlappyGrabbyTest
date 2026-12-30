@@ -5,7 +5,9 @@ using System.Linq;
 using System.Numerics;
 using Ape.Posing;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -26,7 +28,6 @@ public sealed partial class PropScene
     internal const string OutOfReach="out of reach";
     internal const float ShareFar=2.6f;                                // (m, between the two: further, and there's nothing to be held out to)
 
-    static float ArmOf(ActorPose a)=>a.Reach/1.14f;
     static Vector3 Mid(ActorPose a)=>(a.LeftShoulder+a.RightShoulder)/2;
     static Vector3 AheadOf(ActorPose a)=>Unit(Flat(Vector3.Transform(Z,a.Chest==default?a.Lips.Turn:a.Chest)),Z);
     static Vector3 Seen(Prop p,Vector3 socket)=>p.Seen is {} s?EffectCues.Socket(p.Rig,s.At,s.Turn,p.Size,socket):p.World(socket);

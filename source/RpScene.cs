@@ -7,7 +7,9 @@ using System.Linq;
 using System.Numerics;
 using Ape.Posing;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -180,7 +182,7 @@ public sealed partial class Prop
     public bool Making {get;internal set;}
     public bool Kept {get;internal set;}
     internal float Raised;internal Pose? Up;internal Pose Before;
-    internal PropScene.Reaching? Wants;                         // (one that stands there, a drink being made in it: whose hand's to get to it, and where)
+    internal SceneSays.Reaching? Wants;                         // (one that stands there, a drink being made in it: whose hand's to get to it, and where)
     /// <summary>One that's the same both ways, brought the other way round: that's how it's held.</summary>
     public bool Round {get;internal set;}
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)

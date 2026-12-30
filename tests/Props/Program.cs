@@ -641,7 +641,7 @@ internal static unsafe class Program {
         Rate("after a cap", -1, -1.05f, last: "cap");
         Rate("after a crown", -1, -1.05f, last: "crown");
         foreach(var (how, rate) in new[] { ("lid", 1.35f), ("cap", 1.25f), ("crown", 1.25f), ("tab", 1.6f) }) {
-            var cap = Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.PropScene+CapHand")!)!;
+            var cap = Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.SceneSays+CapHand")!)!;
             Headless.Set(cap, "Item", Id(item));
             Headless.Set(cap, "How", how);
             h.Put("props.scene.caps", key, cap);

@@ -3,7 +3,9 @@ using System.Numerics;
 using Ape.Posing;
 using GrabbySlappy;
 using SlappyProps;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps {
     // Nothing's put anywhere the way round a wrist doesn't go: where there's a choice, the way its hand has it easiest.

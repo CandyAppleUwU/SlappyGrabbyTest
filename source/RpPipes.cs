@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using static SlappyProps.SceneFront;
 using static SlappyProps.SceneMath;
+using static SlappyProps.SceneSays;
 
 namespace SlappyProps;
 
@@ -42,7 +44,7 @@ public sealed partial class PropScene
             // made hot: the torch at the side of the bucket till it glows; a moment for it to cool; a dab of it in there
             const float come=.85f,on=1.05f,off=3.95f;var w=TwoHands.Heat;var g=FrontOf(a,p.Side);
             hot=4.75f;
-            float near=There(age,come,hot-.55f,.85f),nearT=There(age,come,off+.10f,.80f);
+            float near=ThereAndBack(age,come,hot-.55f,.85f),nearT=ThereAndBack(age,come,off+.10f,.80f);
             if(age<hot+.30f)Bring(p,new(g.At(w.At),g.Turn(w.One)),null,near);   // (it stands on their hand)
             float flame=Ease((age-on)/.10f)*(1-Ease((age-off)/.08f));
             // (where its bucket is while it's held there: on its way to the lips nobody goes after it with a flame)
