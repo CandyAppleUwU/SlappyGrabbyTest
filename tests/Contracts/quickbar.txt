@@ -111,6 +111,45 @@ Props | prop:rp_lipstick | Lipstick
 Props | prop:rp_fan | Hand fan
 Props | prop:rp_bubbles | Soap bubbles
 Props | prop:rp_pistol | Pistol
+Props | prop:rp_stein | Beer mug
+Props | prop:rp_tankard | Pewter tankard
+Props | prop:rp_woodmug | Wooden tankard
+Props | prop:rp_pot | Soup pot
+Props | prop:rp_ladle | Ladle
+Props | prop:rp_bowl | Bowl
+Props | prop:rp_noodles | Noodle cup
+Props | prop:rp_cake_choc | Chocolate cake
+Props | prop:rp_cake_berry | Berry cake
+Props | prop:rp_cake_lemon | Lemon cake
+Props | prop:rp_fork | Fork
+Props | prop:rp_soupspoon | Spoon
+Props | prop:rp_chopsticks | Chopsticks
+Props | prop:rp_plate | Plate
+Props | prop:rp_tray_round | Silver tray
+Props | prop:rp_tray_wood | Wooden tray
+Props | prop:rp_tomato | Tomato
+Props | prop:rp_carrot | Carrot
+Props | prop:rp_banana | Banana
+Props | prop:rp_nuggets | Chicken nuggets
+Props | prop:rp_bike | Bicycle
+Props | prop:rp_skateboard | Skateboard
+Props | prop:rp_scooter | E-scooter
+Props | prop:rp_chair | Plastic chair
+Props | prop:rp_hottub | Hot tub
+Props | prop:rp_grill | Grill
+Props | prop:rp_spatula | Spatula
+Props | prop:rp_snowball | Snowball
+Props | prop:rp_tennisball | Tennis ball
+Props | prop:rp_rose | Rose
+Props | prop:rp_candle | Candle
+Props | prop:rp_candles | Three candles
+Props | prop:rp_partyballoon | Balloon
+Props | prop:rp_heartballoon | Heart balloon
+Props | prop:rp_laptop | Laptop
+Props | prop:rp_phone | Phone
+Props | prop:rp_flipphone | Flip phone
+Props | prop:rp_handcuffs | Handcuffs
+Props | prop:rp_greenscreen | Green screen
 Signs | sign:Wave | Wave
 Signs | sign:Peace | Peace
 Signs | sign:ThumbsUp | Thumbs up

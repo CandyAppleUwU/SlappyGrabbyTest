@@ -14,6 +14,8 @@ internal sealed partial class Tumble {
         internal Vector2[] Rings = Array.Empty<Vector2>();       // (x: how high, y: how far out)
         internal Vector3 Half;                                   // (the box round it)
         internal Vector3 Middle;                                 // (where its weight is, from the model's own zero)
+        internal bool Returns { get; private set; }              // (a tennis ball: off a wall, back to where it was thrown from)
+        internal Shape ComesBack() { Returns = true; return this; }
         internal float Mass = .3f, Bounce = .25f, Grip = .5f, Far, MassInv;
         internal Vector3 InertiaInv;
         internal string Sounds = "glass";
@@ -33,6 +35,16 @@ internal sealed partial class Tumble {
         internal long Id; internal Shape S = null!;
         internal Vector3 At, Speed, Spin; internal Quaternion Turn = Quaternion.Identity;   // (At: its middle)
         internal bool Asleep; internal float Still, Restless;
+        /// <summary>Where it was thrown from: the first wall it hits sends it back there. Once.</summary>
+        internal Vector3? Home { get; private set; }
+        internal void BackTo(Vector3? from) => Home = from;
+        /// <summary>Off a wall, and it's one that comes back: up in a bow to where it was thrown from.</summary>
+        internal void Homing(Vector3 off, float hard) {
+            if(Home is not { } home || off.Y > .6f || off.Y < -.7f || hard < 1.8f) return;
+            Home = null; var to = home - At; var far = to.Length(); if(far is < .6f or > 22 || Vector3.Dot(to, off) < .2f * far) return;
+            // (as fast as it hit, more or less; there while it's still coming down)
+            var takes = Math.Clamp(far / MathF.Max(5.5f, hard * .78f), .30f, 1.25f); Speed = to / takes + Vector3.UnitY * (.5f * 9.81f * takes); Spin *= -.4f;
+        }
         internal bool Flies, Stuck;                              // (a dart: point first; in something)
         internal bool Fixed, Wakes = true; internal float Patience = 9;                      // (never moved: not yours to move; whether it sets others going)
         internal Vector3 AtWas, SpeedWas, SpinWas; internal Quaternion TurnWas;
@@ -220,6 +232,7 @@ internal sealed partial class Tumble {
         if(b != null) { var nb = Vector3.Cross(c.Rb, c.N); ib = InvI(b, nb); w += b.S.MassInv + Vector3.Dot(nb, ib); }
         var l = d / w; c.A.Speed += c.N * (l * c.A.S.MassInv); c.A.Spin += ia * l;
         if(b != null) { b.Speed -= c.N * (l * b.S.MassInv); b.Spin -= ib * l; }
+        else if(c.A.Home != null && c.Came < -1.8f) c.A.Homing(c.N, -c.Came);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

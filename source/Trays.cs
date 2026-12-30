@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+/// <summary>What stands on a tray, a plate: each on its place, along with it wherever it's carried. Everybody works out for themselves where that is; pairs are only told what stands on which.</summary>
+internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games) {
+    private sealed class Stood { public string Tray = string.Empty; public int Seat; public float Turned; public Vector3 PutAt; public double Lost; }
+    private readonly Dictionary<long, Stood> stands = new();        // (by the number here: yours and theirs)
+    private readonly Dictionary<long, Vector3> seenAt = new();      // (where each that's put down was last put)
+    private string said = string.Empty; private int saidFrame = -99;
+    private static readonly Quaternion Level = PropTurns.Upright;
+
+    internal static bool IsTray(Prop p) => p.Rig.Seats.Length > 0;
+    internal static bool Fits(Prop p) => !PropScene.Fixture(p.Rig.Kind) && p.Rig.Kind is not ("tray" or "hookah" or "hose" or "ball" or "purse" or "towel" or "balloon" or "cuffs" or "laptop") && p.Rig.Bail.Length == 0;
+    internal bool Any => stands.Count > 0;
+
+    private RpItem? Tray(string key) { foreach(var item in props.All) if(!item.Going && IsTray(item.P) && PoolKey(item) == key) return item; return null; }
+    /// <summary>What's on that place of it. Null: nothing.</summary>
+    internal RpItem? On(RpItem tray, int seat) { var key = PoolKey(tray); foreach(var (id, s) in stands) if(s.Seat == seat && s.Tray == key && props.Find(id, out var item) && item.P.Placed) return item; return null; }
+    internal int FreeSeat(RpItem tray, Vector3? near = null) {
+        var best = -1; var far = float.MaxValue;
+        for(var i = 0; i < tray.P.Rig.Seats.Length; i++) { if(On(tray, i) != null) continue; var d = near is { } at ? Vector3.Distance(SeatAt(tray, i), at) : i; if(d < far) (best, far) = (i, d); }
+        return best;
+    }
+    internal static Vector3 SeatAt(RpItem tray, int seat) { var s = tray.P.Rig.Seats[seat]; return tray.At + Vector3.Transform((new Vector3(s[0], s[1], s[2]) - tray.P.Rig.Anchor) * tray.P.Size, tray.Turn); }
+
+    /// <summary>Which free place the mouse is on, of any tray there is.</summary>
+    internal Vector3? Under(Vector2 mouse) {
+        Vector3? best = null; var far = 26f;
+        foreach(var item in props.All) {
+            if(item.Going || !item.Shown || !IsTray(item.P)) continue;
+            for(var i = 0; i < item.P.Rig.Seats.Length; i++) { var at = SeatAt(item, i); if(GameGui.WorldToScreen(at, out var on) && Vector2.Distance(on, mouse) is var d && d < far && On(item, i) == null) (best, far) = (at, d); }
+        }
+        return best;
+    }
+
+    /// <summary>(The UI, every frame) what's been put down on one is on it from then; what's been taken up, or has lost its tray, isn't.</summary>
+    internal void Step() {
+        var now = RpClock;
+        foreach(var item in props.All) {
+            var p = item.P;
+            if(!p.Placed || item.From.Length > 0 || item.Going || p.Busy || !Fits(p)) { if(!p.Placed) seenAt.Remove(p.Id); continue; }
+            if(stands.ContainsKey(p.Id) || seenAt.TryGetValue(p.Id, out var was) && was == p.PutAt) continue;
+            seenAt[p.Id] = p.PutAt;
+            foreach(var tray in props.All) {
+                if(tray.Going || !IsTray(tray.P)) continue;
+                var seat = FreeSeat(tray, p.PutAt); if(seat < 0) continue;
+                var off = SeatAt(tray, seat) - p.PutAt; if(MathF.Abs(off.Y) > .09f * tray.P.Size || new Vector2(off.X, off.Z).Length() > MathF.Max(tray.P.Rig.Seats[seat][3], .05f) * 1.25f * tray.P.Size) continue;
+                stands[p.Id] = new() { Tray = PoolKey(tray), Seat = seat, Turned = p.PutYaw - YawOf(tray), PutAt = p.PutAt }; break;
+            }
+        }
+        foreach(var pair in pairs.All) if(pair.Games.Around.OnTrays is { } list && pair.Owner != 0) foreach(var (number, tray, seat, turned) in list)
+            if(its.Owners.FindTheirs(pair.Uid, number, out var item) && item.P.Placed) stands[item.P.Id] = new() { Tray = tray, Seat = seat, Turned = turned, PutAt = item.P.PutAt, Lost = now };
+        List<long>? gone = null;
+        foreach(var (id, s) in stands) {
+            if(!props.Find(id, out var item) || !item.P.Placed || item.Going) { (gone ??= new()).Add(id); continue; }
+            if(item.From.Length > 0) { if(now - s.Lost > 1.5) (gone ??= new()).Add(id); continue; }
+            // (dragged off it, put elsewhere)
+            if(item.P.PutAt != s.PutAt) { (gone ??= new()).Add(id); seenAt.Remove(id); continue; }
+            var tray = Tray(s.Tray);
+            if(tray == null) { if(s.Lost <= 0) s.Lost = now; else if(now - s.Lost > .6) { (gone ??= new()).Add(id); Falls(item); } continue; }
+            s.Lost = 0;
+            // (carried further than what's kept of a thing that's put down: it's here now)
+            if(Vector3.Distance(item.P.PutAt, item.P.Grip.At) > 11 && props.Scene is { } scene) { var at = item.P.Grip.At; scene.Put(id, at, item.P.PutYaw); s.PutAt = item.P.PutAt; }
+        }
+        if(gone != null) foreach(var id in gone) stands.Remove(id);
+    }
+    private void Falls(RpItem item) { var at = item.P.Grip.At; props.Scene?.Put(item.P.Id, at with { Y = Walker.GroundAt(at, at.Y) ?? at.Y }, item.P.PutYaw); }
+    private static float YawOf(RpItem tray) { var way = Vector3.Transform(-Vector3.UnitY, tray.Turn); return MathF.Atan2(way.X, way.Z); }
+
+    /// <summary>(The bone update, once what's held is where it is) each where its tray has it. False: it's on none.</summary>
+    internal bool Carried(RpItem item) {
+        if(stands.Count == 0 || !stands.TryGetValue(item.P.Id, out var s) || !item.P.Placed || Tray(s.Tray) is not { } tray || !tray.Shown || s.Seat >= tray.P.Rig.Seats.Length) return false;
+        var with = Quaternion.Normalize(tray.Turn * Quaternion.Inverse(Level)); var lies = PropScene.Resting(item.P.Rig, item.P.Size, Vector3.Zero, s.Turned);
+        item.P.Grip = new(SeatAt(tray, s.Seat) + Vector3.Transform(lies.At, with), Quaternion.Normalize(with * lies.Turn)); return true;
+    }
+
+    internal string Say() {
+        if(stands.Count == 0) return string.Empty; if(saidFrame > renderFrame - 6) return said; saidFrame = renderFrame;
+        var text = new StringBuilder(80); var n = 0;
+        foreach(var (id, s) in stands) if(n < 12 && s.Tray[0] != '#' && props.Find(id, out var item) && item.From.Length == 0) text.Append(n++ == 0 ? ",\"tray\":[" : ",").Append(CultureInfo.InvariantCulture, $"[{id},\"{s.Tray}\",{s.Seat},{MathF.IEEERemainder(s.Turned, MathF.Tau):0.00}]");
+        return said = n > 0 ? text.Append(']').ToString() : string.Empty;
+    }
+    internal static List<(int Number, string Tray, int Seat, float Turned)>? Hear(JsonElement d) {
+        if(!d.TryGetProperty("tray", out var all) || all.ValueKind != JsonValueKind.Array) return null; List<(int, string, int, float)>? list = null;
+        foreach(var one in all.EnumerateArray()) {
+            if((list?.Count ?? 0) >= 12) break;
+            if(one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 4 && one[0].NumInt32(out var number) && number > 0 && one[1].ValueKind == JsonValueKind.String && one[1].GetString() is { Length: > 0 and < 24 } key && one[2].NumInt32(out var seat) && seat is >= 0 and < 8 && one[3].NumSingle(out var turned) && MathF.Abs(turned) < 7) (list ??= new()).Add((number, key, seat, turned));
+        }
+        return list;
+    }
+    internal void Off() { stands.Clear(); seenAt.Clear(); }
+}

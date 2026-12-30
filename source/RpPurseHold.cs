@@ -283,5 +283,13 @@ internal sealed partial class DrinkColour {
             var c = Vector3.Clamp(four[zone] * tint[2] + new Vector3(tint[3]), Vector3.Zero, Vector3.One);
             for(var ch = 0; ch < 3; ch++) System.Buffers.Binary.BinaryPrimitives.WriteHalfLittleEndian(table[(64 * row + ch * 2)..], (Half)(ch == 0 ? c.X : ch == 1 ? c.Y : c.Z));
         }
+        // (what shines in one of them: that row's light too)
+        foreach(var light in rig.Lights) {
+            if(light is not { Length: 3 }) continue;
+            var (row, zone) = ((int)light[0] - (solid ? 32 : 0), (int)light[1]);
+            if(row is < 0 or > 31 || zone is < 0 or > 3) continue;
+            var c = Vector3.Clamp(four[zone] * light[2], Vector3.Zero, new(8));
+            for(var ch = 0; ch < 3; ch++) System.Buffers.Binary.BinaryPrimitives.WriteHalfLittleEndian(table[(64 * row + 16 + ch * 2)..], (Half)(ch == 0 ? c.X : ch == 1 ? c.Y : c.Z));
+        }
     }
 }

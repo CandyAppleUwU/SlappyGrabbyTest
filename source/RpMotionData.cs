@@ -75,4 +75,6 @@ internal static class PropArms {
         ["rp_coupe.straw"] = new(new[] { 0f, 0f, 0f, 0f, 0.0209f, -0.091f, 0.4488f, 0.2102f, 1.4938f, -0.5717f, -0.1664f, 0.2502f }, new[] { 0f, 0f, 0f, 0.0349f, 0.1257f, -0.7245f, 0.3961f, 0.3314f, 2.2604f, -1.0047f, -0.0989f, -0.3778f }, new(0f, 0.988f, -0.153f), new(-0.5f, -0.133f, -0.856f)),
         ["rp_wine.straw"] = new(new[] { 0f, 0f, 0f, 0f, 0.0209f, -0.1385f, 0.4406f, 0.1282f, 1.3996f, -0.541f, 0.1968f, 0.2164f }, new[] { 0f, 0f, 0f, 0.0297f, 0.1187f, -0.6297f, 0.5806f, 0.4537f, 2.1129f, -0.8786f, 0.0908f, -0.2857f }, new(0f, 0.949f, -0.315f), new(-0.5f, -0.272f, -0.822f)),
     };
+    // (one held as another is: PartyKinds.Like)
+    static PropArms() { foreach(var type in PartyKinds.Alike) All.TryAdd(type, All[PartyKinds.Like(type)]); }
 }

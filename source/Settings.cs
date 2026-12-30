@@ -99,6 +99,8 @@ public sealed class Settings : IPluginConfiguration {
     public int RpCardPace, RpCardPlays; public List<string>? RpCardDares; public bool RpJackSurrender, RpJackInsure;   // (how fast it goes on: CardPace; for gil, for dares, for both; the dares, none yet: the usual ones; blackjack's rules that not every table has)
     public System.Numerics.Vector2 RpCardAt = new(-1, -1);
     public List<Plugin.CardOwe>? RpCardOwed;      // (what's still to be paid: only here)
+    public float RpCuffUp, RpCuffOut, RpCuffApart;      // (handcuffs: how high, how far out, how far apart the wrists are)
+    public int RpSitPose;                              // (which of the game's ways of sitting: at a table, on a chair of ours)
     public int RpBoardGame, RpBoardRules, RpBoardMinutes, RpBoardPlus; public long RpBoardStake; public bool RpBoardFlat = true, RpBoardEye, RpBoardAbove, RpBoardMustTake;   // (chess, checkers: which, by what rules, the clock, what for; the board on the screen, where)
     public int RpGameKeyboard; // Minigame keys: 0 follows Windows, 1 QWERTY, 2 AZERTY.
     public int RpRaceLaps = 3, RpRacePace = 0, RpRaceKart = -1, RpRaceSeen; public bool RpRaceThings = true; public float RpRaceHead = 3.2f, RpRaceSize = .5f, RpRaceLift = .45f; public Dictionary<string, float>? RpRaceBests; public Dictionary<string, System.Numerics.Vector3>? RpGameViews; public bool RpGameHelp = true; public List<string>? RpKeysHidden; public int RpJackSplit, RpJackCharlie; public bool RpGameHidesHud = true;   // (the little race tracks)

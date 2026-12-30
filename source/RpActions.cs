@@ -15,7 +15,7 @@ namespace SlappyProps;
 /// <summary>Single-threaded simulation authority managing RP prop instances, actor poses, actions, effects, and face cues.</summary>
 public sealed partial class PropScene
 {
-    sealed class Job
+    sealed class Job : ISceneJob
     {
         internal Prop P,T;
         internal Request R;
@@ -38,6 +38,12 @@ public sealed partial class PropScene
         internal int Pick=-1;                               // (which of the ways it could be done: the one its hand has easiest)
         internal bool Missed;                               // (never got to where it was to be poured)
         internal Vector3 LastTarget,OutWay;internal Pose Out;  // (out of something: where it was in it, which way it went - by the chest)
+        Prop ISceneJob.P=>P;Prop ISceneJob.T=>T;float ISceneJob.Hold=>Hold;bool ISceneJob.Quick=>Quick;
+        int ISceneJob.Bit{get=>Bit;set=>Bit=value;}
+        float ISceneJob.From{get=>From;set=>From=value;}
+        float ISceneJob.EndAt{get=>EndAt;set=>EndAt=value;}
+        bool ISceneJob.Ends{get=>Ends;set=>Ends=value;}
+        int ISceneJob.Heard{get=>Heard;set=>Heard=value;}
     }
     /// <summary>A bottle, a can, a pot: what others are filled from. Nobody pours one glass into another.</summary>
     internal static bool PoursOut(PropRig rig)=>rig.Kind=="shaker"||rig.Kind=="drink"&&(rig.Cap.Length>0||rig.Can||rig.Spout.Length>0);
@@ -52,10 +58,11 @@ public sealed partial class PropScene
         switch(p.Rig.Kind)
         {
             case "drink":
-                if(p.Fill>0){if(PoursOut(p.Rig))yield return Use.Pour;if(p.Rig.Spout.Length==0){yield return Use.Sip;yield return Use.Finish;}}   // (nobody drinks out of a pot)
+                if(p.Fill>0){if(PoursOut(p.Rig))yield return Use.Pour;if(p.Rig.Spout.Length==0&&p.Rig.Bail.Length==0){yield return Use.Sip;yield return Use.Finish;}}   // (nobody drinks out of a pot)
                 if(p.Rig.Cap.Length>0&&!(Crowned(p)&&p.Uncapped))yield return p.Uncapped?Use.Recap:Use.Uncap;
                 if(p.Rig.Tab.Length>0&&!p.Uncapped)yield return Use.Uncap;
-                if(p.Rig.Cap.Length==0&&!p.Rig.Can&&p.Rig.Spout.Length==0){if(p.Fill>0)yield return Use.Stir;yield return Use.Dress;}
+                if(SceneDishes.Eaten(p))yield return Use.Dine;
+                if(p.Rig.Cap.Length==0&&!p.Rig.Can&&p.Rig.Spout.Length==0){if(p.Fill>0&&p.Rig.Bail.Length==0)yield return Use.Stir;yield return Use.Dress;}
                 break;
             case "shaker":
                 yield return Use.Shake;
@@ -90,6 +97,11 @@ public sealed partial class PropScene
             case "towel":yield return Use.Wipe;yield return Use.Sling;yield return Use.Scarf;break;
             case "hose":yield return Use.Puff;yield return Use.HangUp;break;
             case "spoon":yield return Use.Stir;break;
+            case "dish":if(p.Fill>.001f)yield return Use.Dine;break;
+            case "cutlery":if(p.Rig.Dip.Length>3){if(p.Type=="rp_ladle")yield return Use.Ladle;else yield return p.Type=="rp_spatula"?Use.Flip:Use.Dine;}break;
+            case "cuffs":yield return Use.Cuff;yield return Use.CuffBack;break;
+            case "phone":yield return Use.Scroll;yield return Use.Call;break;
+            case "flower":yield return Use.Smell;yield return p.Mouth?Use.TakeOut:Use.ToLips;break;
             case "vape":yield return Use.Puff;break;
             case "lighter":yield return Use.Flick;break;
             case "pack":yield return Use.TakeOne;break;
@@ -212,6 +224,10 @@ public sealed partial class PropScene
             if(Held(r.Actor,p.Side is {} its?Other(its):r.Into)!=null)return Reject("Your other hand is full");
             if(!r.Sure&&p.Placed&&!Near(actors[r.Actor],r.Into,p.World(new(p.Rig.Rim))))return Reject("Too far away. Step closer.");
         }
+        else if(r.Action is Use.Dine or Use.Flip or Use.Ladle)
+        {
+            items.TryGetValue(r.Target,out t);if(Moves.Dishes.WhyNot(r.Action,p,t,r.Actor,r.Sure) is {} why)return Reject(why);
+        }
         else if(r.Target!=0)return Reject("Unexpected target");
         if(r.Action==Use.Blow&&!r.Sure&&(Held(r.Actor,Other(p.Side.Value))!=null||HandTaken?.Invoke(r.Actor,Other(p.Side.Value))==true))return Reject("You need your other hand for the wand");
         if(r.Action==Use.ToLips&&InMouth(r.Actor)!=null)return Reject("There's one in your lips already");
@@ -226,7 +242,7 @@ public sealed partial class PropScene
         if(r.Action==Use.Interview && (r.Interviewee==r.Actor || !actors.ContainsKey(r.Interviewee)||
             !Allowed(r.Actor,r.Interviewee,p.Id,Access.Interview)))return Reject("Interview unavailable");
         float hold=r.Action switch {
-            Use.Wave or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
+            Use.Wave or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.Dine or Use.Scroll or Use.Call=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
             Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake=>3.0f,Use.Brush=>2.2f,_=>1.55f};
         var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,
             Hold=hold,LastTarget=t?.Grip.At??default,Flow=r.Action==Use.Pour?new():null};
@@ -242,8 +258,8 @@ public sealed partial class PropScene
         }
         // (a can, a beer, a bottle with its cap on: off with that first)
         job.Quick=r.Action is Use.Uncap or Use.Recap?r.Fast:p.Side is {} with&&(Held(r.Actor,Other(with))!=null||HandTaken?.Invoke(r.Actor,Other(with))==true);
-        job.Opening=p.Side!=null&&(r.Action is Use.Sip or Use.Finish?Shut(p):r.Action==Use.Pour&&Shut(p)&&(p.Rig.Tab.Length>0||Crowned(p)));
-        p.Busy=true;if(t!=null&&(t.Side!=null||t.Rig.Kind=="drink"))t.Busy=true;
+        job.Opening=p.Side!=null&&(r.Action is Use.Bite or Use.Eat?ScenePeels.Unpeeled(p):r.Action is Use.Sip or Use.Finish?Shut(p):r.Action==Use.Pour&&Shut(p)&&(p.Rig.Tab.Length>0||Crowned(p)));
+        p.Busy=true;if(t!=null&&(t.Side!=null||t.Rig.Kind is "drink" or "dish"))t.Busy=true;
         if(r.Action==Use.Puff&&p.Rig.Kind=="smoke")Light(p,true);
         if(r.Action==Use.LightUp)job.Other=p.Side==null?1:0;
         if(r.Action is Use.Stir or Use.Taste)job.Was=clock;
@@ -298,7 +314,7 @@ public sealed partial class PropScene
     readonly List<Heard> soon=new();                            // (done between two of them: heard with the next)
     /// <summary>Ice put into it, once it's there to be seen.</summary>
     void Iced(Prop p,bool on){if(on&&!p.IceOn&&p.Show>.9f&&(GlassTops.Can(p.Rig)&Top.Ice)!=0)soon.Add(new(p.Owner,"ice",p.Grip.At,p.Type));}
-    void Hear(Job j,int which,float since,string what,Vector3 at)
+    void Hear(ISceneJob j,int which,float since,string what,Vector3 at)
     {
         if(since<0||(j.Heard&1<<which)!=0)return;
         j.Heard|=1<<which;
@@ -317,7 +333,7 @@ public sealed partial class PropScene
         if(job.Flow!=null&&clock-job.Start>PourThere){job.Held=false;if(job.Flow.Sent>0)job.Flow.Want=MathF.Min(job.Flow.Want,job.Flow.Sent);return true;}
         // (a mouthful finished, a game put away)
         if(job.R.Action is Use.Leaf or Use.LeafBack)return true;   // (in the hand already: over with it)
-        if(job.R.Action is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Bite or Use.Eat or Use.Play){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
+        if(job.R.Action is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Bite or Use.Eat or Use.Play or Use.Dine or Use.Scroll or Use.Call){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
         // (one out of a pack: let go of before it's out, the pack taken away with it; after that it's soon done)
         if(job.R.Action==Use.TakeOne){float at=(float)(clock-job.Start);if(at<TakenAt&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
         // (nothing's let go of half way out: back in it goes; a glass isn't left with a hand in it)
@@ -398,7 +414,7 @@ public sealed partial class PropScene
         if(j.Opening)
         {
             p.Away=0;p.Lipped=false;float since=(float)(clock-j.Start);
-            var opened=p.Rig.Tab.Length>0?RunTab(j,a,since):Crowned(p)?RunCrown(j,a,since):RunCap(j,a,since);
+            var opened=p.Rig.Peels.Length>0?Moves.Run(Use.Uncap,j,a,since):p.Rig.Tab.Length>0?RunTab(j,a,since):Crowned(p)?RunCrown(j,a,since):RunCap(j,a,since);
             if(opened!="complete")return opened;
             // (open: what it was opened for, from its start)
             j.Opening=false;j.Start=clock;j.Heard=0;j.Was=0;caps.Remove((p.Owner,Other(p.Side.Value)));Rest(p);p.Open=1;
@@ -423,7 +439,7 @@ public sealed partial class PropScene
             case Use.TakeFrom:return RunTakeFrom(j,a,j.R.Fast?age*TakeFast:age);case Use.Snip:return RunSnip(j,a,age);case Use.Strike:return RunStrike(j,a,age);case Use.ShakeOut:return RunShakeOut(j,a,age);
             case Use.Tap:return RunTap(j,a,age);case Use.StubOut:return RunStub(j,a,age);case Use.RestOn:return RunRestOn(j,a,age);case Use.Taste:return RunTaste(j,a,age);
             case Use.Bite:case Use.Eat:return RunBite(j,a,age);case Use.Play:return RunPlay(j,a,age);
-            case Use.Kindle:return RunKindle(j,a,age);case Use.HangUp:return RunHangUp(j,a,age);case Use.Stir:return RunStir(j,a,age);case Use.Dress:return RunDress(j,a,age);
+            case Use.Kindle:return RunKindle(j,a,age);case Use.HangUp:return RunHangUp(j,a,age);case Use.Stir:return RunStir(j,a,age);case Use.Scroll:case Use.Call:case Use.Flip:case Use.Dine:case Use.Ladle:return Moves.Run(j.R.Action,j,a,age);case Use.Dress:return RunDress(j,a,age);
             case Use.Puff when p.Rig.Kind=="hose":return RunDraw(j,a,age);case Use.Puff when p.Rig.Kind=="bong":return RunHit(j,a,age);
             case Use.Uncap:case Use.Recap:return RunCap(j,a,age);
             case Use.Sip when carried:case Use.Finish when carried:return Drinks(j,age,forward);
@@ -449,6 +465,8 @@ public sealed partial class PropScene
                 }
                 else if(!bag&&p.Rig.Lies)to=LetGoAt(p,from);
                 var near=to with {At=Ape.Posing.ArmPlacer.Within(from,to.At,.96f*a.Reach)};
+                if(j.Was==0){j.Was=1;j.From=Moves.Dishes.PutWrist(p.Owner,p,p.PutAt)!=null&&Vector3.Distance(lies.At,from)>1.05f*a.Reach?.70f:0;}
+                if(j.From>0){down+=j.From;Moves.Dishes.Down(a,p.Owner,p.Side.Value,SceneDishes.HandOver(from,lies.At,p.Size));}   // (lower than they get stood up: down to it with it, that takes a little longer)
                 float on=Smooth(age/down);p.Placing=true;p.Away=on;
                 // (the arm over to that joint by joint. After it as it was turned, bit by bit, its hand was folded back on the way)
                 if(p.Rig.Kind is not("drink" or "gift" or "box" or "ashtray"))p.ToBe=near;   // (what stands on an open hand stays level, straight there)
@@ -483,6 +501,7 @@ public sealed partial class PropScene
                 var turn=q*Rot(X,-MathF.PI/2-tilt);
                 var lip=new Vector3(rig.Rim)+Y*r;
                 if(p.ByStraw){var end=GlassTops.StrawMouth(rig,p.Tops);tilt=GlassTops.StrawTilt(rig);turn=q*Rot(X,-MathF.PI/2-tilt);lip=new(0,end.Out,rig.Grip[2]+end.Along);}
+                if(r>.06f){turn=Quaternion.Normalize(turn*Rot(Z,MathF.PI));lip=new Vector3(rig.Rim)-Y*r;if(p.Side!=null&&window>.15f&&u<j.Hold+.25f)Moves.Dishes.Steadied(p,a);}   // (a bowl: the edge that's by them already, and the other hand to it)
                 var goal=AtSocket(p,lip,face+forward*.003f,turn);
                 p.AtLips=carried&&u<j.Hold;p.Tilt=tilt;
                 if(!carried&&!Move(p,goal,window,active))return "lost mouth contact";

@@ -95,8 +95,12 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
         return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 
+    private static Func<Vector2, Vector3?>? seats;
+    /// <summary>Asked first: a tray's free place under the mouse, if there is one.</summary>
+    internal static void SeatsBy(Func<Vector2, Vector3?> under) => seats = under;
     /// <summary>Under the mouse: a flat spot - the one there, or what's straight under it.</summary>
     internal static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
+        if(seats?.Invoke(mouse) is { } seat) { spot = seat; return true; }
         spot = default;
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f) || !CameraPosition(out var camera)) return false;
         spot = seen;

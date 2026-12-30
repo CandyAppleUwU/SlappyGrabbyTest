@@ -14,7 +14,7 @@ namespace SlappyProps;
 public sealed partial class PropScene
 {
     /// <summary>What it's held and handled like.</summary>
-    internal static string LikeOf(string type)=>type.StartsWith("rp_burn_",StringComparison.Ordinal)?string.Concat("rp_",type.AsSpan(8)):type;
+    internal static string LikeOf(string type)=>type.StartsWith("rp_burn_",StringComparison.Ordinal)?string.Concat("rp_",type.AsSpan(8)):GrabbySlappy.PartyKinds.Like(type);
     public static bool BurnsDown(Prop p)=>p.Rig.Thins.Length>0;
     /// <summary>Nothing left of it to smoke.</summary>
     public static bool BurntOut(Prop p)=>BurnsDown(p)&&p.Fill<=.0005f&&!p.Lit;

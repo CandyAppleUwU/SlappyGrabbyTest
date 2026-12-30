@@ -118,7 +118,7 @@ internal sealed partial class StandingBody {
     /// <summary>(The bone update, first) yours as the game has it, while you're looking for something to take hold of.</summary>
     private void LeanBodiesRead() {
         if(around.Looks() && around.Me() is not 0 and var me) LeanRead(me);
-        foreach(var key in leans.Keys) LeanRead(key.Who);
+        foreach(var key in leans.Keys) LeanRead(key.Who); foreach(var ((who, _), to) in reached) if(Environment.TickCount64 - to.At < 400) LeanRead(who);   // (whose hand is to get somewhere, from the first frame of it: only who'd stepped up to something bent)
         playing.Clear();
         players?.Players(playing);
         foreach(var who in playing) LeanRead(who);
@@ -660,7 +660,7 @@ internal sealed partial class StandingBody {
     /// <summary>How they stand is known.</summary>
     internal bool Known(nint who) => leanBodies.ContainsKey(who);
     /// <summary>Off their own spot, or bent.</summary>
-    internal bool Leant(nint who) => leanBodies.TryGetValue(who, out var body) && body.On;
+    internal bool Leant(nint who) => leanBodies.TryGetValue(who, out var body) && body.On; private bool Asked(nint who) => reached.TryGetValue((who, 0), out var left) && Environment.TickCount64 - left.At < 400 || reached.TryGetValue((who, 1), out var right) && Environment.TickCount64 - right.At < 400;
     /// <summary>They've gone up to something, and aren't walking off.</summary>
     internal bool There(nint who) => leanBodies.TryGetValue(who, out var body) && body.Stays;
     internal bool Walks(nint who) => leanBodies.TryGetValue(who, out var body) && body.Fast > .5f;

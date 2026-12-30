@@ -20,7 +20,7 @@ internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners p
     /// <summary>Opened at the bar or in the cafe: at a shelf of theirs, if it's at one of the other's.</summary>
     internal void RpShelfFor(bool cafe) {
         var its = rpShelf is RpRecipes.Shelf.Coffee or RpRecipes.Shelf.Tea or RpRecipes.Shelf.Chocolate or RpRecipes.Shelf.Milkshakes or RpRecipes.Shelf.Sodas;
-        if(its != cafe && rpShelf is not (RpRecipes.Shelf.Fresh or RpRecipes.Shelf.House)) rpShelf = cafe ? RpRecipes.Shelf.Coffee : RpRecipes.Shelf.Cocktails;
+        if(its != cafe && rpShelf is not (RpRecipes.Shelf.Fresh or RpRecipes.Shelf.House or RpRecipes.Shelf.Soup)) rpShelf = cafe ? RpRecipes.Shelf.Coffee : RpRecipes.Shelf.Cocktails;
     }
 
     /// <summary>The menu: its shelves, and what's on the one that's picked. The one clicked, and how it's to be made.</summary>

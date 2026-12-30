@@ -162,7 +162,7 @@ internal sealed class QuickProps(Settings config, PropPack propPack, PropWishes 
     internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : PropDoings.BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
-    internal static bool QuickGoesOn(Use use) => use is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
+    internal static bool QuickGoesOn(Use use) => use is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play or Use.Dine or Use.Scroll or Use.Call;
 
     private string QuickPropPressName(string type) {
         if(SelfActor() is not { } me || QuickHeld(me.Address, type) is not { } item) return "Hold";

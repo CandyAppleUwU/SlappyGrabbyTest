@@ -796,6 +796,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(phone, holds, () => propsFrame!.KeepNone(), type => throwing!.RpSmokeOf(type), item => throwing!.RpTossIt(item),
                 item => throwing!.RpAimThrow(item), scene => throwing!.RpTossStep(scene), id => throwing!.FromSix(id),
                 (item, use, target, does) => propSharing!.RpUpToThem(item, use, target, does), dt => propSharing!.RpSharingStep(dt)));
+        propDoings.Dines(new Dining(propDoings, props, propWaits));
         slapBack = new SlapBack(holds, handModes, propDoings, consents.Touch.TouchRefused);
         restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, leans);
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, pairs.ByCode, placedProps, pairs.NameOf);
@@ -1082,7 +1083,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             overlay, Ghosts, quickBar, keys));
         games.Join();
         povHead.Also(games.InHead);
-        following.Also(games.Walks);
+        following.Also(games.Walks, games.Faces);
         idleWearers.AtTables(games.FaceFor);
         passedOut.Stands(stances.HeelsLiftModel, who => standing.SwayOf(who).Much > 0);
         games.AddWindows(windows);

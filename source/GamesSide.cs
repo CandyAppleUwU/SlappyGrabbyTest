@@ -24,6 +24,8 @@ internal sealed class GamesSide {
     internal BoardWish? BoardWish;
     internal bool BoardSat, BoardFresh;
     internal double BoardAt = -9, BoardHeard = -99;
+    // (on a bicycle, on a chair, at a grill: Around.cs)
+    internal AroundSaid Around { get; set; } = new();
     // (at a race track: Races.cs)
     internal List<(string Key, string Line, string? Stream)>? Races;
     internal List<(string Key, int Left, string Who)>? RaceStarts;   // ("rcs": seconds till each of them starts, whose it is to start it)

@@ -28,6 +28,7 @@ internal static unsafe partial class Program {
     private static IPlayerCharacter mine = null!, theirs = null!;
     private static nint me, pal;
     private static Vector3 stands = Stood;
+    private static bool follows;                // (the character is where its body is: for what asks the game where you are)
     private static FFXIVClientStructs.Havok.Animation.Rig.hkaPose* myPose, palPose;
     private static FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* mySkeleton;
     private static int frame, failed, ok;
@@ -45,7 +46,7 @@ internal static unsafe partial class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("garbled", Garbled) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -80,7 +81,7 @@ internal static unsafe partial class Program {
         Headless.Asked(typeof(Framework), "Instance", (nint)game);
         ((Framework*)game)->BGCollisionModule = (BGCollisionModule*)NativeMemory.AllocZeroed(0x1000);
         Headless.Asked(typeof(BGCollisionModule), "RaycastMaterialFilter", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint>)&Nothing);
-        (mine, theirs) = (Headless.Someone("Testa Probe", 0, Stood), Headless.Someone("Proba Secunda", 2, There));
+        (mine, theirs) = (Headless.Someone("Testa Probe", 0, Stood, () => follows ? stands : Stood), Headless.Someone("Proba Secunda", 2, There));
         (me, pal) = (mine.Address, theirs.Address);
         Headless.Around(mine, theirs);
         Headless.Answer("IClientState.IsLoggedIn", _ => true);
@@ -136,7 +137,7 @@ internal static unsafe partial class Program {
         games.Raise();
         Body.Pose = palPose; Body.Stand();
         Body.Pose = myPose; Body.Stand();
-        mySkeleton->Transform.Position = stands;
+        mySkeleton->Transform.Position = stands; if(follows) ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me)->Position = stands;
         ((IDictionary)h.Get("handsPosedNow")!).Clear();
         at = "standing"; h.Call("standing.PoseBeforeHands"); at = "bodies"; games.Bodies();
         at = "pose"; pose(); heads(); hands();

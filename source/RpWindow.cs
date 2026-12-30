@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 internal static partial class PropNames {
     // (which of its tabs each is on: RpTabs)
     internal enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
-    internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = {
+    internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = [
         (RpTab.Bar, "Glasses", FontAwesomeIcon.GlassMartini, new[] { ("rp_rocks", "Whiskey"), ("rp_shot", "Shot"), ("rp_highball", "Highball"), ("rp_martini", "Martini"), ("rp_coupe", "Coupe"), ("rp_wine", "Wine"), ("rp_soda", "Tall glass") }),
         (RpTab.Bar, "Bottles", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "Bourbon"), ("rp_decanter", "Decanter"), ("rp_vodka", "Vodka"), ("rp_whiskey", "Whiskey"), ("rp_liqueur", "Herbal liqueur"), ("rp_winebottle", "Red wine"), ("rp_champagne", "Champagne"), ("rp_sake", "Sake"), ("rp_syrup", "Syrup"), ("rp_juice", "Juice"), ("rp_shaker", "Shaker") }),
         (RpTab.Bar, "Beer", FontAwesomeIcon.Beer, new[] { ("rp_beer_amber", "Amber ale"), ("rp_beer_lager", "Lager"), ("rp_can_dry", "Dry lager can"), ("rp_can_stout", "Stout can"), ("rp_six_amber", "Six ales"), ("rp_six_lager", "Six lagers"), ("rp_six_dry", "Six lager cans"), ("rp_six_stout", "Six stout cans") }),
@@ -31,7 +31,14 @@ internal static partial class PropNames {
         (RpTab.More, "Fireworks", FontAwesomeIcon.Star, new[] { ("rp_sparkler", "Sparkler"), ("rp_rocket", "Rocket"), ("rp_cake", "Battery") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
         (RpTab.More, "Little things", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_fan", "Hand fan"), ("rp_bubbles", "Soap bubbles"), ("rp_pistol", "Pistol") }),
-    };
+        (RpTab.Bar, "Big mugs", FontAwesomeIcon.Beer, [("rp_stein", "Beer mug"), ("rp_tankard", "Pewter tankard"), ("rp_woodmug", "Wooden tankard")]),
+        (RpTab.Snacks, "At the table", FontAwesomeIcon.Utensils, [("rp_pot", "Soup pot"), ("rp_ladle", "Ladle"), ("rp_bowl", "Bowl"), ("rp_noodles", "Noodle cup"), ("rp_cake_choc", "Chocolate cake"), ("rp_cake_berry", "Berry cake"), ("rp_cake_lemon", "Lemon cake"), ("rp_fork", "Fork"), ("rp_soupspoon", "Spoon"), ("rp_chopsticks", "Chopsticks"), ("rp_plate", "Plate"), ("rp_tray_round", "Silver tray"), ("rp_tray_wood", "Wooden tray")]),
+        (RpTab.Snacks, "Fresh and fried", FontAwesomeIcon.Carrot, [("rp_tomato", "Tomato"), ("rp_carrot", "Carrot"), ("rp_banana", "Banana"), ("rp_nuggets", "Chicken nuggets")]),
+        (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_chair", "Plastic chair"), ("rp_hottub", "Hot tub"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),
+        (RpTab.More, "To throw", FontAwesomeIcon.Snowflake, [("rp_snowball", "Snowball"), ("rp_tennisball", "Tennis ball")]),
+        (RpTab.More, "Romance", FontAwesomeIcon.Heart, [("rp_rose", "Rose"), ("rp_candle", "Candle"), ("rp_candles", "Three candles"), ("rp_partyballoon", "Balloon"), ("rp_heartballoon", "Heart balloon")]),
+        (RpTab.More, "Desk and studio", FontAwesomeIcon.Laptop, [("rp_laptop", "Laptop"), ("rp_phone", "Phone"), ("rp_flipphone", "Flip phone"), ("rp_handcuffs", "Handcuffs"), ("rp_greenscreen", "Green screen")]),
+    ];
 
     // (blackjack's table is poker's, stood up another way: one model, a button of its own right after poker's)
     internal const string RpGamesGroup = "Games";           // (its props are in the Games window, not in the RP Props one: GamesWindow.cs)
@@ -54,7 +61,7 @@ internal static partial class PropNames {
 
     internal static string RpName(string type) {
         foreach(var group in RpMenu) foreach(var (id, name) in group.Props) if(id == type) return name;
-        return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", "rp_flash" => "Camera flash", _ => type };
+        return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", "rp_nugget" => "Nugget", "rp_flash" => "Camera flash", _ => type };
     }
     internal static string RpName(Prop p) => p.Type == "rp_chess" ? "Board" : RpName(p is { Type: "rp_cardtable", Pose: 1 } ? RpJack : p.Type);
 
@@ -87,6 +94,13 @@ internal static partial class PropNames {
         Use.Kindle => ("Light it", FontAwesomeIcon.Fire, "What's put down in reach."),
         Use.HangUp => ("Hang up", FontAwesomeIcon.Undo, "Back on its hook."),
         Use.Stir => ("Stir", FontAwesomeIcon.UtensilSpoon, "The drink in your other hand, or one in reach."),
+        Use.Cuff => ("Hands in front", FontAwesomeIcon.Link, "On your own wrists. Both hands are taken till you click them off."),
+        Use.CuffBack => ("Hands behind", FontAwesomeIcon.Link, "On your own wrists, behind your back."),
+        Use.Scroll => ("Scroll", FontAwesomeIcon.MobileAlt, "Tapping and scrolling, until you stop."),
+        Use.Call => ("Call", FontAwesomeIcon.Phone, "Held to your ear, talking, until you stop."),
+        Use.Flip => ("Flip", FontAwesomeIcon.Undo, "What's on the grill before you."),
+        Use.Dine => ("Eat", FontAwesomeIcon.Utensils, "With what's in your other hand, until it's gone or you stop."),
+        Use.Ladle => ("Fill a bowl", FontAwesomeIcon.FillDrip, "Out of a pot that's put down, into the bowl in your other hand or by the pot."),
         Use.PutDown => ("Put down", FontAwesomeIcon.ChevronCircleDown, string.Empty),
         Use.Dribble => ("Dribble", FontAwesomeIcon.ArrowsAltV, "Bounced on the floor until you stop. You can walk with it."),
         Use.Juggle => ("Toss it up", FontAwesomeIcon.ArrowUp, "Up and caught again, until you stop."),
@@ -187,9 +201,14 @@ internal sealed partial class PropDoings {
         // (something a pair holds: up to them)
         if(!arrived && target != 0 && others.UpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && RpMouseDown, ml, arrived: true))) return;
         // (something that stands there: up to it first, if it's further than an arm)
-        if(!arrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
+        if(!arrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle or Use.Dine && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
             RpUpTo(stands.Grip.At, RpSide(with), () => RpDo(item, use, target, side, fast, hold && (Drinks.RpAddingFrom(item.P.Id) || RpMouseDown), ml, arrived: true),
-                use == Use.Pour && propHands.RpTrack(me.Address) ? scene.PourReach(item.P.Id, target) : null);
+                use is Use.Pour or Use.Dine && propHands.RpTrack(me.Address) ? use == Use.Dine ? scene.Moves.Dishes.DineReach(item.P.Id, target) : scene.PourReach(item.P.Id, target) : null);
+            return;
+        }
+        // (ladled: up to the pot, the bowl's with them or stands by it)
+        if(!arrived && use == Use.Ladle && item.P.Side is { } dips && scene.Props.TryGetValue(target, out var fills) && scene.Moves.Dishes.PotFor(fills.Grip.At, 1) is { } pot) {
+            RpUpTo(pot.Grip.At, RpSide(dips), () => RpDo(item, use, target, side, fast, hold, ml, arrived: true), SceneDishes.LadleReach(pot));
             return;
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
@@ -851,6 +870,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
                 if(prop.Rig.Kind == "purse") Bag(held);
                 if(prop.Rig.Kind == "pistol") Pistol(held);
                 if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
+                else if(prop.Rig.Zones.Length == 4 && PartyDyes.Words(prop.Type) is { } words) Dyes(held, words.Parts, words.Sets);
                 if((PropScene.Gym(prop) || prop.Type == "rp_lolly") && prop.Rig.Kind != "sparkler") Gym(held);
                 if(prop.Rig.Kind == "sparkler") { Gap(); PanelLabel("Sparks"); allProps.Games.Of(held)?.Hues(held); }
                 if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }

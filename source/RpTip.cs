@@ -94,9 +94,9 @@ internal sealed class DrinkSips
         float over=bottle?9*D:1.6f*D,least=bottle?78*D:0;
         if(near<.97f&&!ending)
         {
-            // on its way: nothing's to run out before it's there
-            float x=Math.Clamp((near-.25f)/.72f,0,1);x=x*x*(3-2*x);
-            Tilt=MathF.Max(least,(At(fill)-7*D)*(.30f+.70f*x));Head=Back(Tilt)*x;from=float.NaN;return fill;
+            // on its way: nothing's to run out before it's there - and it's only tipped once its rim's nearly at the lips
+            float x=Math.Clamp((near-.62f)/.35f,0,1);x=x*x*(3-2*x);
+            Tilt=(At(fill)-7*D)*(.12f+.88f*x);Head=Back(Tilt)*x;from=float.NaN;return fill;
         }
         if(ending)
         {

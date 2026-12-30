@@ -466,7 +466,7 @@ internal sealed class Headless {
     // ---- who's there
 
     /// <summary>A made-up player: where the game would have them there's nothing but zeros, and every call of theirs answers 0.</summary>
-    public static unsafe IPlayerCharacter Someone(string name, int index, Vector3 at) {
+    public static unsafe IPlayerCharacter Someone(string name, int index, Vector3 at, Func<Vector3>? where = null) {
         const int Size = 0x10000;
         var memory = (nint*)NativeMemory.AllocZeroed(Size * 2);   // (never freed: a handful, and the plugin may still look)
         for(var i = 0; i < Size / sizeof(nint); i++) memory[Size / sizeof(nint) + i] = Nothing;
@@ -474,7 +474,7 @@ internal sealed class Headless {
         var address = (nint)memory;
         return StandIn.Make<IPlayerCharacter>(new Dictionary<string, StandIn.Answer> {
             ["Address"] = (_, _) => address, ["ObjectIndex"] = (_, _) => (ushort)index, ["EntityId"] = (_, _) => (uint)(0x1000 + index),
-            ["ObjectKind"] = (_, _) => ObjectKind.Pc, ["Position"] = (_, _) => at,
+            ["ObjectKind"] = (_, _) => ObjectKind.Pc, ["Position"] = (_, _) => where?.Invoke() ?? at,
             ["Name"] = (_, _) => (Dalamud.Game.Text.SeStringHandling.SeString)name,
         });
     }

@@ -149,8 +149,17 @@ internal sealed partial class HeldThings(Props props, PropHands propHands) {
         "towel" => RpTowelParts(item, at, turn),
         "book" => RpFanParts(item, at, turn),             // (its ribbon hangs as a fan's tassel does)
         "fan" when item.P.Rig.Many == 0 => RpFanParts(item, at, turn),
+        "food" when item.P.Rig.Peels.Length > 0 => RpPeelParts(item),
         _ => null,
     };
+
+    /// <summary>A banana's: what's bitten of it, and its peel as far down as it is.</summary>
+    private static Part[] RpPeelParts(RpItem item) {
+        if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
+        Array.Copy(item.P.Parts, item.DrinkParts, item.P.Parts.Length);
+        ScenePeels.Peeled(item.P, item.DrinkParts);
+        return item.DrinkParts;
+    }
 
     // ---- the fan's tassel
 

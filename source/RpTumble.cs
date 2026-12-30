@@ -266,7 +266,7 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
     }
 
     /// <summary>What it sounds like, dropped, that isn't glass or a ball: which clips, how many of them there are, how loud against the others. Null: nothing to hear (paper, flowers, plastic).</summary>
-    internal static (string Name, int Many, float Loud)? RpKnockOf(string type, string made) => type switch {
+    internal static (string Name, int Many, float Loud)? RpKnockOf(string type, string made) => PartyKinds.Knock(type) ?? type switch {
         "rp_dumbbell" => ("rp_knock_heavy_", 1, 1.3f),
         "rp_apple" or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_taco" or "rp_hotdog" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_onigiri" or "rp_chocolate" => ("rp_knock_food_", 3, .9f),
         "rp_crisps" or "rp_popcorn" or "rp_fries" => ("rp_knock_bag_", 2, .9f),

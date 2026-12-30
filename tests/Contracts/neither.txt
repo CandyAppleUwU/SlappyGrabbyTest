@@ -109,6 +109,7 @@ RpCardBank RpCardSecs RpCardPace RpCardPlays RpCardDares RpJackSurrender RpJackI
 RpGameKeyboard
 RpRaceLaps RpRacePace RpRaceKart RpRaceSeen RpRaceThings RpRaceHead RpRaceSize RpRaceLift RpRaceBests RpGameHidesHud
 RpFire RpFireLight RpFireSoft RpFireSets
+RpCuffUp RpCuffOut RpCuffApart RpSitPose
 
 # Actor presets are looks for spawned actors, and the assignments to take back are Penumbra's state: neither is DPS settings.
 ActorPresets ActorAssignments

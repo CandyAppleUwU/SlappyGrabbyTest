@@ -324,5 +324,5 @@ public sealed partial class PropScene
         p.Uncapped=off;return "complete";
     }
     // Taken off, left off: or not.
-    public void SetCap(long item,bool off){if(items.TryGetValue(item,out var p)&&(p.Rig.Cap.Length>0||p.Rig.Tab.Length>0)&&!p.Busy)p.Uncapped=off;}
+    public void SetCap(long item,bool off){if(items.TryGetValue(item,out var p)&&(p.Rig.Cap.Length>0||p.Rig.Tab.Length>0||p.Rig.Peels.Length>0)&&!p.Busy)p.Uncapped=off;}
 }

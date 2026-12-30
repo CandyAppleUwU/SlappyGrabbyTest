@@ -18,6 +18,8 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     internal BoardTables Boards { get; }
     internal Races Races { get; }
     internal Fireworks Fire { get; }
+    /// <summary>What's to ride, to sit on.</summary>
+    internal Around Around { get; }
     internal TablePeople People { get; }
     internal Owed Owes { get; }
 
@@ -25,7 +27,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
         its = parts;
         screen = new(parts.Config, parts.Phone);
         Owes = new(parts.Config, parts.Save, parts.Pairs, People = new(parts.Pairs));
-        (Pool, Cards, Boards, Races, Fire) = (new(parts, this), new(parts, this), new(parts, this), new(parts, this), new(parts, this));
+        (Pool, Cards, Boards, Races, Fire) = (new(parts, this), new(parts, this), new(parts, this), new(parts, this), new(parts, this)); Around = new(parts, this);
     }
 
     private Settings config => its.Config;
@@ -36,7 +38,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     /// <summary>All of them, to those who ask. (Once, as everything's there.)</summary>
     internal void Join() {
         var games = its.Props.Games;
-        games.Are(new PoolProps(its, this), new CardProps(its, this), new BoardProps(its, this), new RaceProps(its, this), new FireProps(its, this));
+        games.Are([new PoolProps(its, this), new CardProps(its, this), new BoardProps(its, this), new RaceProps(its, this), new FireProps(its, this), .. Around.Props]);
         games.Do(this);
         its.Standing.Also(this);
         its.Effects.Also(() => Fire.rpTrails, Fire.RpFireTrails);
@@ -45,15 +47,21 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
             its.Camera.Also((nint camera, ref Vector3 at) => { fixed(Vector3* to = &at) return Races.Camera.RaceCameraPoint(camera, to) || Pool.Camera.PoolCameraPoint(camera, to) || Cards.Camera.CardCameraPoint(camera, to); });
             its.Walker.Also((ref float left, ref float forward, ref float turn, bool more) => { fixed(float* l = &left, f = &forward, t = &turn) return Races.Keys.RaceWalks(l, f, t, more) || GameSeatHolds(l, f, t); });
         }
+        its.Effects.Also(() => Around.Flames.Any, Around.Flames.Draw);
+        PropGhost.SeatsBy(Around.Trays.Under);
         its.Eye.Also(Races.Camera.RaceEyeSets);
         its.Server.Quick += Races.RaceQuick;
         its.Server.Quick += Pool.Near.Hears;
         its.Server.Moved += People.WentOff;
     }
-    bool IEveryGame.Any() => GamesOn || Fire.RpSkyAny;
+    bool IEveryGame.Any() => GamesOn || Fire.RpSkyAny || Around.On;
     void IEveryGame.Before() => Pool.Bodies.PoolCues();
     void IEveryGame.After(PropScene scene) => Fire.RpFireStep(scene);
+    float? IEveryGame.Water(nint who) => Around.Seats.Water(who);
     void IEveryGame.Posed(List<nint> whose) => Cards.Bodies.CardPosedToo(whose);
+    bool IEveryGame.Carried(RpItem item) => Around.Carried(item);
+    bool IEveryGame.Works(RpItem held) => Around.Grills.Works(held);
+    void IEveryGame.Cuff(RpItem held, bool back) => Around.Cuffs.PutOn(held, back);
     void IEveryGame.KeepTheirs() => Cards.Stay.CardCatchThem();
     LeanShot? IPlayersStand.ShotOf(nint who, LeanNow now, Quaternion rootTurn, Vector3 rootAt, float scale) => Pool.Bodies.PoolLeansOf(who, now, rootTurn, rootAt, scale);
     bool IPlayersStand.Plays(nint who) => Pool.Bodies.poolActs.ContainsKey(who);
@@ -65,7 +73,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     /// <summary>(First of all, in the bone update and the UI) whoever's been put somewhere else for the picture: where they stand.</summary>
     internal void Raise() => Pool.Hide.PoolRaises();
     /// <summary>(The bone update, before the hands) whoever's sat at a table.</summary>
-    internal void Bodies() => Cards.Bodies.PoseSitters();
+    internal void Bodies() { Cards.Bodies.PoseSitters(); Around.Pose(); }
     /// <summary>(The bone update, before what nobody's posed isn't seen) nothing in the hands of whoever's in a kart, or in the way at a pool table.</summary>
     internal void HideHeld() { Pool.Hide.PoolHidesHeld(); Races.Riders.RaceHidesHeld(); }
     /// <summary>(The bone update, last of all) as small as a kart takes them; whoever's in the way at a pool table out of the picture.</summary>
@@ -81,12 +89,14 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
 
     /// <summary>Where you're to walk, if nobody has you walk anywhere else: round a pool table to your next shot, to your seat.</summary>
     internal Vector3? Walks() {
-        if((Pool.Walk.PoolWalks() ?? Cards.Walk.CardWalks() ?? Boards.BoardWalks()) is not { } to) return null;
+        if((Pool.Walk.PoolWalks() ?? Cards.Walk.CardWalks() ?? Boards.BoardWalks() ?? Around.Walks()) is not { } to) return null;
         Pool.Walk.PoolSetsOff(to);
         return to;
     }
     /// <summary>You're in a kart, sat at a table or at pool: the game has you, or the camera.</summary>
     internal bool HasYou => GameOnScreen || GameSat || Pool.Walk.PoolHolds;
+    /// <summary>Which way you're to look there: a chair is sat down on backwards. Not a number: as you walk.</summary>
+    internal float Faces() => Around.Seats.Faces();
     /// <summary>Through your own eyes, at a card table: your head's out of the way.</summary>
     internal bool InHead() => Cards.Camera.CardInHead;
     /// <summary>How they look, sat at a table. Null: as they do else.</summary>
@@ -94,13 +104,13 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
 
     /// <summary>(Unloaded, turned off, logged out) everybody up, every camera back, the bars there again.</summary>
     internal void Off() {
-        foreach(var end in new Action[] { Pool.Camera.PoolCameraBack, Races.Camera.RaceCameraBack, Pool.Hide.PoolRaises, Pool.Place.PoolTheirsBack, Cards.Bodies.CardsOff, screen.Back, Fire.RpFireClear }) try { end(); } catch(Exception ex) { Log.Warning(ex, "[games] one of them couldn't be let go of"); }
+        foreach(var end in new Action[] { Pool.Camera.PoolCameraBack, Races.Camera.RaceCameraBack, Pool.Hide.PoolRaises, Pool.Place.PoolTheirsBack, Cards.Bodies.CardsOff, screen.Back, Fire.RpFireClear, Around.Off }) try { end(); } catch(Exception ex) { Log.Warning(ex, "[games] one of them couldn't be let go of"); }
     }
 
     // ---- pairs
     /// <summary>What pairs are told of what's on: a word each, only while there's something.</summary>
-    internal string Say() => Races.RaceSay() + Boards.BoardSay() + Cards.Wire.CardSay() + Pool.PoolSay();
-    internal static void Hear(RemotePlayer remote, JsonElement d) { Races.RaceHeardFrom(remote, d); BoardTables.BoardHeardFrom(remote, d); CardWire.CardHeardFrom(remote, d); PoolTables.PoolHeardFrom(remote, d); }
+    internal string Say() { var games = Races.RaceSay() + Boards.BoardSay() + Cards.Wire.CardSay() + Pool.PoolSay(); return games + Around.Say(); }   // (in two: five at once leaves something behind every frame)
+    internal static void Hear(RemotePlayer remote, JsonElement d) { Races.RaceHeardFrom(remote, d); BoardTables.BoardHeardFrom(remote, d); CardWire.CardHeardFrom(remote, d); PoolTables.PoolHeardFrom(remote, d); Around.Hear(remote, d); }
 
     // ---- in common: they go on, and let go of you, whatever becomes of what they stood on; sat at one your feet stay where they are; and a click on
     // one of their windows is never one on the table under it
@@ -110,6 +120,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     /// <summary>(The UI, every frame - with nothing out any more too: that's when whoever was at it has to get up)</summary>
     void IEveryGame.Step(float dt) {
         Fire.FireStoops();
+        Around.Step(dt);
         // (nothing of the sort about, nobody at one: nothing to do there. The cards always: what's owed is heard of, and a table you were at comes again)
         bool board = Boards.boardLives.Count + Boards.boardMine.Length > 0, pool = Pool.poolLives.Count + Pool.poolMine.Length + Pool.Bodies.poolActs.Count > 0, race = Races.raceLives.Count + Races.raceMine.Length + Races.Riders.raceActs.Count > 0;
         foreach(var item in its.Props.All) { var kind = item.P.Rig.Kind; board |= kind == "board"; pool |= kind == "pool"; race |= kind == "race"; }

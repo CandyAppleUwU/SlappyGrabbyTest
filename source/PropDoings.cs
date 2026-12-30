@@ -94,6 +94,9 @@ internal sealed partial class PropDoings {
     private Settings config => settings();
     private StandingBody standing => surfaces.Body();
     internal BarSips Sips { get; }
+    internal IDining Dining { get; private set; } = null!;
+    /// <summary>(Plugin.cs: it's handed over there)</summary>
+    internal void Dines(IDining with) => Dining = with;
     internal Bartending Drinks { get; }
 
     internal PropDoings(Props props, Toybox toybox, PropWaits propWaits, PropModels propModels, PropHands propHands, DrinkColour drinkColour,

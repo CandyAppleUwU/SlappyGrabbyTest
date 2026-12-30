@@ -24,6 +24,10 @@ internal sealed partial class PropHands {
         private Quaternion turn;
         private nint by = -1;
 
+        private float waited;
+        /// <summary>(Just taken out) the hand's still on its way up with it - for as long as that may take. (up: how far. Not off yet: how it's held is still being worked out.)</summary>
+        internal bool Waits(float dt, float up) => (waited += up > 0 ? dt : dt * .3f) < 1.4f;
+
         internal void Start() => Over = 0;
         internal void Finish() => Over = 1;
         internal void PassedTo(SlappyProps.Hand? side) => (was, wasMouth, WasIn, Over) = (side, false, false, 1);
@@ -96,6 +100,15 @@ internal sealed partial class PropHands {
             var t = over * over * over * (10 - 15 * over + 6 * over * over);
             Over = over;
             return (Vector3.Lerp(fromAt, to, t) + Vector3.UnitY * (.10f * MathF.Min(1, far) * MathF.Sin(MathF.PI * t)), Quaternion.Normalize(MotionMath.FromRotationVector(way * t) * fromTurn));
+        }
+
+        /// <summary>That, level: if it was upright where it was and is to be so where it goes. (The last of it as the hand has it.)</summary>
+        internal Quaternion Upright(Quaternion now, Quaternion goal) {
+            Vector3 was = Vector3.Transform(Vector3.UnitZ, fromTurn), next = Vector3.Transform(Vector3.UnitZ, goal);
+            if(Over >= 1 || was.Y < .93f || next.Y < .93f) return now;
+            var up = Vector3.Normalize(Vector3.Lerp(was, next, Over));
+            var turn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, now), up) * now);
+            return Quaternion.Normalize(Quaternion.Slerp(turn, now, SmoothStep(Math.Clamp((Over - .72f) / .28f, 0, 1))));
         }
     }
 

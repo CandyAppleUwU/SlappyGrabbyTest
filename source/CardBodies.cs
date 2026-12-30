@@ -164,7 +164,7 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
 
     /// <summary>The game's own way of sitting on a chair (on the floor, for somebody too tall for one), on their own body: here only.</summary>
     private unsafe void CardAnim(nint who, CardSitter s) {
-        var want = s.Wants && s.W > 0 && s.Fit.How is not (CardTable.How.Stands or CardTable.How.Own) ? CardSitsBy(s.Fit.How == CardTable.How.Cushion) : (ushort)0; if(want == 0 && s.Anim == 0) return; var c = CharacterAt(who); if(c == null) return;
+        var want = s.Wants && s.W > 0 && s.Fit.How is not (CardTable.How.Stands or CardTable.How.Own) ? Games.Around.Poses.For(who, s.Fit.How == CardTable.How.Cushion) is > 0 and var other ? other : CardSitsBy(s.Fit.How == CardTable.How.Cushion) : (ushort)0; if(want == 0 && s.Anim == 0) return; var c = CharacterAt(who); if(c == null) return;
         if(s.Anim != 0 && (want != s.Anim || c->Timeline.BaseOverride != s.Anim)) { if(c->Timeline.BaseOverride == s.Anim) { c->Timeline.BaseOverride = 0; if(c->Timeline.TimelineSequencer.GetSlotTimeline(0) == s.Anim) c->Timeline.TimelineSequencer.PlayTimeline(LedAnimation.Idle); } s.Anim = 0; }
         if(want == 0 || s.Anim != 0 || c->Timeline.BaseOverride != 0 || SeatedByGame(who)) return;   // (sat already, by themselves; or something else has them)
         c->Timeline.BaseOverride = want; c->Timeline.TimelineSequencer.PlayTimeline(want); s.Anim = want;
@@ -268,7 +268,7 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
     // ---- the body
 
     /// <summary>(The bone update, before the hands.)</summary>
-    internal void PoseSitters() { if(cardSits.Count == 0) return; foreach(var (who, s) in cardSits) { if(s.W <= 0 || !ObjectAlive(who) || its.Scene.CarryMoved(who)) continue; if(FarFromCamera(who)) { s.Shown = false; continue; } if(CardBodyPose(who, s)) { s.Shown = true; its.Crouching.NotePosed(who, cardTouched); } } }
+    internal void PoseSitters() { if(cardSits.Count == 0) return; foreach(var (who, s) in cardSits) { if(s.W <= 0 || !ObjectAlive(who) || its.Scene.CarryMoved(who)) continue; if(FarFromCamera(who, SatWithin)) { s.Shown = false; continue; } if(CardBodyPose(who, s)) { s.Shown = true; its.Crouching.NotePosed(who, cardTouched); } } }
 
     private readonly Dictionary<int, hkQsTransformf> cardBefore = new(); private readonly HashSet<int> cardTouched = new();
     private Vector3[] cardAt = Array.Empty<Vector3>(); private Quaternion[] cardTurn = Array.Empty<Quaternion>();

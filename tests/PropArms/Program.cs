@@ -55,7 +55,8 @@ internal static unsafe class Program {
         Start();
         if(args is ["record", _, var file, var fps, ..]) {
             using var all = new BinaryWriter(File.Create(file));
-            foreach(var one in Cases()) if(args.Length < 5 || one.Name.Contains(args[4])) Record(one, int.Parse(fps), all, 1);
+            foreach(var one in Cases().Concat(Party())) if(args.Length < 5 || one.Name.Contains(args[4])) Record(one, int.Parse(fps), all, 1);
+            foreach(var no in said) Check(false, "done as asked", no);
             Errors();
             return 0;
         }
@@ -269,6 +270,23 @@ internal static unsafe class Program {
     // ---- the cases: what's done when, s
 
     private sealed record Case(string Name, float Long, float Scale, bool Moves, Action Begins, params (float At, Action Do)[] Then);
+
+    /// <summary>What came with the party props. (Recorded and held against another build: not in numbers.bin yet, where it says how drinks were had before them)</summary>
+    private static IEnumerable<Case> Party() {
+        object a = null!, b = null!, c = null!;
+        foreach(var scale in new[] { .55f, 1, 1.35f }) foreach(var side in new[] { 0, 1 }) {
+            Case Has(string name, float lasts, Action begins, params (float, Action)[] then) => new($"{name}, {(side == 0 ? "right" : "left")}, size {scale}", lasts, scale, true, begins, then);
+            // eaten off a dish - in the other hand, on a table -, filled, turned; peeled; a phone's
+            foreach(var (tool, dish) in new[] { ("rp_fork", "rp_cake_choc"), ("rp_chopsticks", "rp_noodles") }) {
+                yield return Has($"dined, {tool}", 8, () => { a = Taken(me, side, tool); b = Taken(me, 1 - side, dish); }, (1.2f, () => Asks(a, "Dine", b)), (6, () => Stops(a)));
+                yield return Has($"dined off a table, {tool}", 8, () => { a = Taken(me, side, tool); b = Down(Taken(me, -1, dish), new(side == 0 ? -.12f : .12f, .8f, .42f)); }, (1.2f, () => Asks(a, "Dine", b)), (6, () => Stops(a)));
+            }
+            yield return Has("soup, ladled and had", 14, () => { a = Taken(me, side, "rp_ladle"); b = Taken(me, 1 - side, "rp_bowl", .1f); c = Down(Taken(me, -1, "rp_pot"), new(side == 0 ? -.1f : .1f, .7f, .5f)); }, (1.2f, () => Asks(a, "Ladle", b)), (7, () => { Tell<bool>("ToHand", me, Id(a), -1); Asks(b, "Sip"); }));
+            yield return Has("turned on a grill", 5, () => { a = Taken(me, side, "rp_spatula"); b = Down(Taken(me, -1, "rp_grill"), new(0, 0, .75f)); }, (1.2f, () => Asks(a, "Flip", b)));
+            yield return Has("peeled and bitten", 9, () => a = Taken(me, side, "rp_banana"), (1.2f, () => Asks(a, "Bite")));
+            foreach(var type in new[] { "rp_phone", "rp_flipphone" }) { yield return Has($"looked at, {type}", 7, () => a = Taken(me, side, type), (1.2f, () => Asks(a, "Scroll")), (5, () => Stops(a))); yield return Has($"called with, {type}", 7, () => a = Taken(me, side, type), (1.2f, () => Asks(a, "Call")), (5, () => Stops(a))); }
+        }
+    }
 
     private static IEnumerable<Case> Cases() {
         object a = null!, b = null!, c = null!;

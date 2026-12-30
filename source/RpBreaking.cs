@@ -43,6 +43,11 @@ internal sealed class Wrecks(LooseModels looseModels, PropModels propModels, Sou
 
     internal void RpBreakGlass(PropScene scene, RpItem item, SlappyProps.Pose grip, Vector3 middle, TumbleRun.Smash how, bool somebody) {
         var p = item.P; var hit = middle + how.At;
+        if(Splats.Bursts(p.Type)) {
+            propEffects.Splats.Burst(p.Type, PropDyes.RpDyesOf(item), hit, how.Way, how.Speed, size: p.Size);
+            soundPlayer.Play(p.Type == "rp_snowball" ? "rp_snow_hit" : "rp_tomato_hit", hit, p.Type == "rp_snowball" ? .34f : .42f, far: 14, source: (nint)p.Owner);
+            scene.Smash(p.Id); return;
+        }
         var anchor = p.Rig.Anchor; var (bits, size, fill, capped, ice) = (p.Rig.Bits, p.Size, p.Ml, p.Rig.Cap.Length > 0 && !p.Uncapped, p.IceOn && p.Fill > .02f);
         if(LoggingOn && item.From.Length == 0) Log.Trace("props", $"{p.Type} broke at {hit:0.00}, facing {how.Way:0.00}, {how.Hard:0.0} m/s, after {how.K}; its middle at {middle:0.00}");
         // (the same number everywhere: what was said of it, to the letter - and here too it's gone by as that says)
@@ -101,7 +106,7 @@ internal sealed partial class Tumbling {
     internal void RpMayBreak(long id) => rpBreakSoon = id;
 
     /// <summary>How hard it has to be hit to break, metres a second. 0: it doesn't - it's no glass, or that's turned off, or it's somebody else's.</summary>
-    internal float RpBreaksAt(RpItem item) => item.From.Length > 0 || item.P.Rig.Bits.Length == 0 || item.P.Type.Length < 4 ? 0 : Shatter.Breaks(item.P.Type[3..], rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Thrown);
+    internal float RpBreaksAt(RpItem item) => Splats.Bursts(item.P.Type) ? item.From.Length == 0 && rpFalls.TryGetValue(item.P.Id, out var burst) && burst.Thrown ? Splats.Hard : 0 : item.From.Length > 0 || item.P.Rig.Bits.Length == 0 || item.P.Type.Length < 4 ? 0 : Shatter.Breaks(item.P.Type[3..], rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Thrown);
 
     /// <summary>It's hit something, harder than it takes: seen there now.</summary>
     private void RpSmashes(TumbleRun.Thing t) {

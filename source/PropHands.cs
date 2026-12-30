@@ -299,7 +299,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var heading = Quaternion.Normalize(chestTurn * Quaternion.Inverse(RestTurn(pose, chest)));
         var drawn = new PropMouths.Drawn(rootAt, rootTurn, rootScale);
         Span<Vector3> grips = stackalloc Vector3[2], shoulders = stackalloc Vector3[2];
-        var reach = 0f;
+        var reach = 0f; var over = props.Games.Water(who) is { } wet ? wet + .14f * rootScale.Y : -1e9f;   // (in a tub: nothing's held in the water)
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
             int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
@@ -327,7 +327,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             // (one in the lips: in neither hand, but as big)
             if(side == 0) foreach(var item in props.All) if(item.Resize && item.P.Owner == who && item.P is { Mouth: true, Side: null }) (item.P.Size, item.Resize) = (RpSizeBy(who, rootScale.Y * arm.Length) * RpTypeSize(item.P.Type), false);
             shoulders[side] = drawn.World(shoulder);
-            grips[side] = drawn.World(shoulder + Vector3.Transform(rest, heading) * arm.Length);
+            grips[side] = drawn.World(shoulder + Vector3.Transform(rest, heading) * arm.Length); grips[side].Y = MathF.Max(grips[side].Y, over);
             reach = MathF.Max(reach, arm.Length * 1.14f * rootScale.Y);
         }
         Span<Vector3> pockets = stackalloc Vector3[2];
@@ -592,14 +592,14 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         }
 
         Vector3 Facing() {
-            var across = Own(to.Axis(Vector3.UnitX));
+            var across = Own(to.Axis(hold.How.Barred && PartyKinds.Bends(p.Type) ? Vector3.UnitY : Vector3.UnitX));   // (a laptop, carried by its end: that's its X already)
             if(again) arm.FaceSide = RpBringing.Hard(hold, grip, axis, -across, knuckles, toTable) < RpBringing.Hard(hold, grip, axis, across, knuckles, toTable) ? -1 : 1;
             if(brought) arm.FaceSide = p.HandWay is { } facing ? Vector3.Dot(across, Own(facing)) < 0 ? -1 : 1 : arm.Brought ? arm.FaceSide : RpBringing.Hard(hold, grip, axis, -across, knuckles, toTable) - RpBringing.Hard(hold, grip, axis, across, knuckles, toTable) < (arm.HeldFace > 0 ? -45 : arm.HeldFace < 0 ? 45 : 0) ? -1 : 1;   // (the side it's on already, unless that's a good deal harder)
             else if(arm.Brought) arm.FaceSide = arm.HeldFace;
             else arm.HeldFace = arm.FaceSide;
             if(hold.How.Points) arm.FaceSide = Vector3.Dot(hold.Hand(grip, axis, across, knuckles).Fingers, Own(-to.Axis(Vector3.UnitY))) < 0 == p.Above ? 1 : -1;   // (had from over it, off something flat: the other way round)
             // (what's on it up, by the thumb's side of the hand)
-            if(hold.How.Open) { var (_, ahead, out_) = hold.Hand(grip, axis, across, knuckles); arm.FaceSide = Vector3.Dot(Vector3.Cross(out_, ahead), Own(-to.Axis(Vector3.UnitY))) < 0 ? -1 : 1; }
+            if(hold.How.Open) { var (_, ahead, out_) = hold.Hand(grip, axis, across, knuckles); arm.FaceSide = Vector3.Dot(Vector3.Cross(out_, ahead), Own(-to.Axis(Vector3.UnitY))) < 0 ? -1 : 1; } if(hold.How.Kind == RpHoldKind.Box) arm.FaceSide = Vector3.Dot(hold.Hand(grip, axis, across, knuckles).Palm, Own(-to.Axis(Vector3.UnitY))) < 0 ? -1 : 1;   // (a phone: its screen out of the palm)
             return across * arm.FaceSide;
         }
 
@@ -640,8 +640,8 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
                 arm.Roll = RpRollFor(arm.Placed.Arm.Sheet, hold, grip, axis, sideWay, knuckles, toTable, arm.Roll, ++arm.RollFrame % 8 == 0 && !(carrying && !second));
                 (arm.RollGrip, arm.RollAxis) = (grip, axis);
             }
-            arm.RollShown = SwingBetween(arm.RollShown, arm.Roll, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 10));
-            if(!second) { if(!p.Busy) arm.HoldRoll = arm.RollShown; (arm.WasAway, arm.RollEdit) = (away, RpEditOf(item)); }
+            var out_ = !second && !carrying && RpOutOfLips(p); if(out_ && k != 1) arm.Roll = RpRollFor(arm.Placed.Arm.Sheet, hold, grip, axis, sideWay, knuckles, toTable, arm.Roll, ++arm.RollFrame % 8 == 0); arm.RollShown = SwingBetween(arm.RollShown, arm.Roll, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 10));
+            if(!second) { if(!p.Busy || out_) arm.HoldRoll = arm.RollShown; if(out_) from = arm.HoldRoll; (arm.WasAway, arm.RollEdit) = (away, RpEditOf(item)); }
             // (how far round from there it goes: followed on, past half way round too - not the other way all at once)
             arm.RollBy += SwingWrap(arm.RollShown - from - arm.RollBy);
             sideWay = Vector3.Transform(sideWay, Quaternion.CreateFromAxisAngle(axis, second ? arm.RollShown : from + arm.RollBy * away));
@@ -680,7 +680,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             var there = RpFrame(World(f), World(n));
             var inHand = new SlappyProps.Pose(Vector3.Transform(World(grip - wrist), Quaternion.Inverse(there)), Quaternion.Normalize(Quaternion.Inverse(there) * to.Turn));
             // (it's the same both ways round, and held the other way from how it's to be had there: turned round itself instead)
-            arm.Over.Follows = props.Scene?.FedTo(p.Id) is > 0;
+            arm.Over.Follows = props.Scene?.FedTo(p.Id) is > 0 || p.Rig.Kind == "cutlery";   // (a fork: from the plate to the mouth and back, over and over)
             if(first && !arm.Over.Follows && (hold.How.Faces || hold.How.Barred) && !hold.How.Points && arm.Over.Turned(inHand) > 1.75f) p.Round = !p.Round;
             var (w, h, own) = arm.Over.There(HandPlace.Shoulder + wrist * toTable, f, n, p.Away, lastDt, outward, inHand);
             (wrist, f, n) = ((w - HandPlace.Shoulder) / toTable, h.Fingers, h.Palm);
@@ -744,17 +744,17 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     private void RpCarryOn(nint who, RpArm arm, RpItem item, float scale, float outward) {
         var p = item.P;
         var toTable = HandPlace.Arm / (arm.Length * scale);
-        var theirs = item.From.Length > 0;
+        var theirs = item.From.Length > 0; var edit = RpEditOf(item); if(props.Games.Water(who) is { } wet) edit = edit with { Move = edit.Move + Vector3.UnitY * Math.Clamp((wet + .50f * scale - arm.ShoulderWorld.Y) / (arm.Length * scale), 0, .7f) };
         arm.Carry ??= new RpCarry(grips);
         arm.Carry.Shakes = tipsiness.Shakes(who, p.Side == Hand.Left);
         // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
         var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;
         var lips = propFaces.Mouths.LipsOf(who)!.Value.Lips;                // (nothing's carried before they're known)
         // (back in sight: on to where it'd be by now)
-        for(; arm.Missed > 0; arm.Missed -= .1f) arm.Carry.Step(.1f, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), 0,
+        for(; arm.Missed > 0; arm.Missed -= .1f) arm.Carry.Step(.1f, p, edit, arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), 0,
             new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, propFaces.Mouths.LipsFor(who, p, lips), PlacedHands.OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         arm.Missed = 0;
-        arm.Carry.Step(lastDt, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), theirs ? item.Life : config.RpLife,
+        arm.Carry.Step(lastDt, p, edit, arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), theirs ? item.Life : config.RpLife,
             new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, propFaces.Mouths.LipsFor(who, p, lips), PlacedHands.OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         var held = arm.Carry.Prop(outward, toTable);
         p.Held = held;

@@ -20,7 +20,7 @@ public sealed partial class PropScene
     internal static Quaternion OntoIt(Vector3 way)=>Onto(Z,-Y,way,Y);
 
     /// <summary>Held for a bite, down before them: its near end lowest, tipped back so far, its top ahead and a little in. (A left hand's)</summary>
-    internal static Quaternion Ahead(float back,float in_)=>Rot(Y,-in_*MathF.PI/180)*Rot(X,-(90+back)*MathF.PI/180);
+    internal static Quaternion Ahead(float back,float in_)=>SlappyProps.PropTurns.Ahead(back,in_);
 
     // How a crisp's had out of its bag: from the side that hand comes from, its top (under the fingers) ahead of it
     const float BagLean=25,BagIn=20;

@@ -32,6 +32,9 @@ internal sealed record PropPicture(Overlay Overlay, Func<long, PictureFor, bool>
 internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir air, PropFlash flash, PropSounds sounds, Func<bool> smokes) {
     private readonly PropSmoke smoke = new(seen, picture, air);
     private readonly PropSteam steam = new(air);
+    private readonly PropMist mist = new(air);
+    /// <summary>What bursts instead of breaking.</summary>
+    internal Splats Splats { get; } = new(air);
     private readonly PropSoap soap = new(seen, air, sounds);
     private readonly PropPours pours = new(seen, picture, air);
     /// <summary>What's let go of all at once: ash, sparks, glitter.</summary>
@@ -71,6 +74,7 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
             foreach(var item in seen.Props.All) {
                 smoke.Step(item, dt);
                 steam.Step(item, dt);
+                mist.Step(item, dt);
             }
             steam.Shared();
             soap.Step(dt);
@@ -96,6 +100,7 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
         air.Clear();
         smoke.Clear();
         steam.Clear();
+        mist.Clear();
         soap.Clear();
     }
 }

@@ -11,12 +11,18 @@ internal static class PropTurns {
     /// <summary>From one pair of ways to another: the first exactly there, the other as near as it goes.</summary>
     internal static Quaternion Onto(Vector3 way, Vector3 up, Vector3 toWay, Vector3 toUp) => Quaternion.Normalize(Axes(toWay, toUp) * Quaternion.Inverse(Axes(way, up)));
 
+    /// <summary>Lying ahead over the hand: that much tipped back, that much turned in (degrees).</summary>
+    internal static Quaternion Ahead(float back, float in_) => Quaternion.CreateFromAxisAngle(UnitY, -in_ * MathF.PI / 180) * Quaternion.CreateFromAxisAngle(UnitX, -(90 + back) * MathF.PI / 180);
+
+    /// <summary>A phone that's looked at: its page to them.</summary>
+    internal static readonly Quaternion PhoneSeen = Onto(UnitZ, -UnitY, Vector3.Normalize(new(-.08f, .82f, .56f)), new(-.06f, .56f, -.82f));
+
     /// <summary>Food that's shown or given to somebody, as the hand has it easily. Stood up straight, its elbow came up beside the shoulder and the forearm hung from that.</summary>
     internal static Quaternion FoodShown(string type, float side) => type switch {
         // (what lies open in the hand: its filling up)
         "rp_hotdog" or "rp_taco" => Onto(UnitZ, -UnitY, new(-.85f * side, .20f, .45f), UnitY),
         // (a fruit, a cone: straight)
-        "rp_apple" or "rp_icecream" => Upright,
+        "rp_apple" or "rp_icecream" or "rp_tomato" or "rp_carrot" or "rp_banana" => Upright,
         // (the rest between thumb and fingers, its face to them)
         _ => Onto(UnitZ, -UnitY, new(-.80f * side, .55f, .25f), new(.1f * side, .2f, 1)),
     };

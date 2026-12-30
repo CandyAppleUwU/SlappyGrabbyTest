@@ -28,6 +28,7 @@ public sealed partial class PropScene
         internal static readonly Meet Pop=new(new(0.0387f,-0.0851f,0.2693f),new(-0.7069f,0.0002f,-0.0002f,0.7073f),new(-0.8660f,0.0007f,-0.5000f),new(-0.8878f,0.3704f,-0.2519f,0.1052f),new(0.7861f,0.3827f,0.4854f));   // (0 and 0)
         internal static readonly Meet FromBag=new(new(0.0534f,-0.2568f,0.2824f),new(-0.7028f,0.0777f,0.0777f,0.7028f),new(-0.2756f,0.3637f,-0.8898f),new(-0.7071f,0.0000f,0.0000f,0.7071f),new(0.9875f,0.0000f,0.1578f));
         // Where what's only held is held (off the shoulder, arm lengths, x to its own side), and how it's turned there.
+        static TwoHands(){foreach(var (type,held) in GrabbySlappy.PartyKinds.Idle)Idle[type]=held;}
         internal static readonly System.Collections.Generic.Dictionary<string,(Vector3 At,Quaternion Turn)> Idle=new()
         {
         ["rp_cutter"]=(new(0.021f,-0.401f,0.625f),new(-0.5635f,-0.4193f,-0.4271f,0.5694f)),

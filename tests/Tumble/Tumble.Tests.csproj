@@ -11,6 +11,7 @@
 	<ItemGroup>
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\BallShapes.cs" Link="BallShapes.cs"/>
+		<Compile Include="..\..\source\PartyShapes.cs" Link="PartyShapes.cs"/>
 		<Compile Include="..\..\source\RagWorld.cs" Link="RagWorld.cs"/>
 		<Compile Include="..\..\source\Tumble.cs" Link="Tumble.cs"/>
 		<Compile Include="..\..\source\TumbleBalls.cs" Link="TumbleBalls.cs"/>

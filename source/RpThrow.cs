@@ -18,6 +18,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
     MouseOwner mouseOwner, Sounds soundPlayer, Tumbling tumbling, BallGame ballGame, BallKeys ballKeys, Wrecks wrecks, PropPack propPack,
     PropEffects propEffects, Companions companions, IPropConsent consent, Consents.Participants participants, TumbleMap map) {
     private const float ThrowFar = 18;
+    private readonly BallReturns returns = new(props, propDoings, soundPlayer);
     private long rpAimsAt_; private double rpAimsSince, rpAimsFrom; private (float Out, float Up) rpAimWay; private int rpAimSaid;
     /// <summary>One that's leaving a hand: whose arm, how far it's on.</summary>
     private sealed class RpSwing { public long Id; public nint Who; public int Side; public float Since; public Vector3 To; public float Arc; public bool Mine, Let, Again; public nint At; public RpGoal Goal; public Vector3 AtSpot; public (Vector3 Was, Vector3 Speed, bool Seen) AtGoes; public Prop P = null!; public string Type = string.Empty, Dyes = string.Empty; public float Fill; }
@@ -156,7 +157,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
 
     private void RpThrowTo(RpItem item, Vector3 to, float arc, bool again, nint at = 0, RpGoal goal = default) {
         if(SelfActor() is not { } me || item.P.Side is not { } hand || rpSwings.Any(s => s.Mine && !s.Let)) return;
-        rpSwings.Add(new RpSwing { Id = item.P.Id, Who = me.Address, Side = RpSide(hand), Since = 0, To = to, Arc = arc, Mine = true, Again = again, At = at, Goal = goal, AtSpot = at != 0 && Root(at, out var stand, out _, out _) ? to - stand : default, P = item.P, Type = item.P.Type, Dyes = item.Dyes, Fill = item.P.Fill });
+        rpSwings.Add(new RpSwing { Id = item.P.Id, Who = me.Address, Side = RpSide(hand), Since = 0, To = to, Arc = arc, Mine = true, Again = again || item.P.Type is "rp_snowball" or "rp_tennisball", At = at, Goal = goal, AtSpot = at != 0 && Root(at, out var stand, out _, out _) ? to - stand : default, P = item.P, Type = item.P.Type, Dyes = item.Dyes, Fill = item.P.Fill });
         if(!again) rpAimsAt_ = 0;
         propMessages.Changed(item.P.Id);
     }
@@ -164,6 +165,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
     /// <summary>Arms going back to throw, and throwing: yours, and pairs' as they've said.</summary>
     private void RpWinds(PropScene scene, float dt) {
         RpSixOn();
+        if(returns.Step() is not 0 and var again) (rpAimsAt_, rpAimsSince) = (again, RpClock);
         if(!RpAiming && rpSwings.Count == 0 && !RpWinding()) return;
         // yours, back while it's aimed
         foreach(var item in props.All) {
@@ -208,6 +210,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
                         var speed = PropScene.Plays(item.P) ? ballGame.RpHowFast(item, from, to, s.Goal, s.Arc, out spin) : RpThrowSpeed(from, to, s.Arc); if(!PropScene.Plays(item.P)) spin = RpThrowSpin(item.P, speed);
                         if(LoggingOn) Log.Trace("props", $"aimed at {to:0.00}, arc {s.Arc:0.0}, from {from:0.00}, {new OurText(s.At != 0 ? "somebody" : s.Goal.What.ToString())}, {Vector3.Distance(from, to):0.0} m");
                         if(!tumbling.RpLetFly(item, speed, spin, s.At, s.At != 0 ? RpBodyParts(s.At, goes) : null, true)) { scene.Wind(s.Id, 0); rpSwings.RemoveAt(i); continue; }
+                        if(s.At == 0) returns.LetGo(item, s.Side, s.Again);
                     }
                 }
             }
@@ -216,7 +219,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
             // (out of the six in the other hand: the next one)
             if(s.Mine && props.Has(s.Who, 1 - s.Side) is { P: { Rig.Kind: "crate", Count: > 0 } } six && six.P.Rig.Gives == PropScene.LikeOf(s.Type) && props.Has(s.Who, s.Side) == null && RpSixNext(six)) { rpAimsAt_ = 0; continue; }
             // (another of the same, still aiming)
-            if(!s.Again) continue;
+            if(!s.Again || s.Type == "rp_tennisball") continue;     // (that one's thrown again once it's back: BallReturns.cs)
             if(s.Type == "rp_dart") {
                 if(SelfActor() is { } me) {
                     var dart = ballGame.RpDartNext(me.Address, s.Side, s.Dyes);

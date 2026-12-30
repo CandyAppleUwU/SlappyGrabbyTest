@@ -93,6 +93,8 @@ internal sealed class PropMotion {
 
     /// <summary>(As it sets off) the arm it has at the lips.</summary>
     internal void ToLips(ReadOnlySpan<float> arm, float takes) { arm.CopyTo(lipsArm); if(!there) { arm.CopyTo(lips); Array.Clear(lipsFast); } there = true; Go(1, takes); }
+    /// <summary>...and as that goes on: another as what's drunk from is tipped.</summary>
+    internal void AtLips(ReadOnlySpan<float> arm) => arm.CopyTo(lipsArm);
     internal void Back(float takes) => Go(0, takes);
     private void Go(float to, float takes) { (goneFrom, goneFor, goneIn, toward) = (travel, 0, MathF.Max(takes, .1f), to); partFrom = part; }
 
@@ -148,7 +150,7 @@ internal sealed class PropMotion {
             if(sin > 1e-4f) {
                 // (less and less of it as it gets there: all of it till the last moment and then none was a hop, where the wrist
                 // doesn't get to what's asked)
-                var fix = Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(had.Up, up)) * (mouth.Down == Vector3.Zero ? 1 : 1 - MotionMath.Quintic((travel - .3f) / .7f)));
+                var fix = Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(had.Up, up)) * (mouth.Down == Vector3.Zero ? 1 : 1 - MotionMath.Quintic((travel - .7f) / .3f)));
                 if(HandPlace.Guide.TurnHand(now, had.Spot, fix, Vector3.Zero, level, out _).Found) level.CopyTo(shown);
             }
         }

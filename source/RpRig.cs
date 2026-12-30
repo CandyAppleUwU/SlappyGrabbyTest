@@ -137,6 +137,50 @@ public sealed class PropRig
     public float[] Muzzle { get; set; } = [];      // ...where it comes out; a battery's tubes: how many in a row, how far apart
     public float[] Tubes { get; set; } = [];
     public float[] Fuse { get; set; } = [];        // ...where its fuse goes in (Coals: its end)
+    // ---- to eat with, to eat off (RpDining.cs): what it's eaten with; the bone a mouthful is, where that is at rest; strands of it: the first bone, how many, how far apart. A fork's end: where, how wide. A pot's bail: its bone, its hinge
+    public string Eats { get; set; } = "";
+    public float[] Morsel { get; set; } = [];
+    public float[] Lifts { get; set; } = [];
+    public float[] Dip { get; set; } = [];
+    public float[] Bail { get; set; } = [];
+    public bool Foamy { get; set; }
+    /// <summary>(A banana) its peel's joints, six to a strip: where, about what it goes over, how far (degrees), which way is out. Its stalk: where a hand takes it.</summary>
+    public float[][] Peels { get; set; } = [];
+    public float[] PeelTip { get; set; } = [];
+    /// <summary>(A tray, a plate) each place on it: where, how wide.</summary>
+    public float[][] Seats { get; set; } = [];
+    /// <summary>(A candle) where its wicks end; (a balloon) its string: first bone, last, how far apart; how it goes up: how much, how big round; (cuffs) each ring's middle; how wide its hole, how thick; its chain: how long, how many links, the first one's bone; (a grill) where each lies on it, the first's bone and how many each has; (a rose) its flower, where it's bitten on; (a phone) how far it opens, what's at the ear; (a laptop) its keys, the lines on its screen</summary>
+    public float[][] Wicks { get; set; } = [];
+    public float[] Line { get; set; } = [];
+    public float[] Lift { get; set; } = [];
+    public float[][] Hoops { get; set; } = [];
+    public float[] Ring { get; set; } = [];
+    public float[] Links { get; set; } = [];
+    public float[][] Spots { get; set; } = [];
+    public float[] Cooks { get; set; } = [];
+    public float[] Nip { get; set; } = [];
+    public float Opens { get; set; }
+    public float[] Ear { get; set; } = [];
+    public float[] Cards { get; set; } = [];
+    /// <summary>What shines in one of its four colours: which row, whose, how much.</summary>
+    public float[][] Lights { get; set; } = [];
+    public float[] Keys { get; set; } = [];
+    public float[][] Writes { get; set; } = [];
+    // ---- to sit on (Seats.cs): each place, where its hips go, which way round it is; how high the water is, how high its floor; where a hand lies on it (of a tub: how far out)
+    public float[][] Sits { get; set; } = [];
+    public float Wet { get; set; }
+    public float Deep { get; set; }
+    public float[] HandsOn { get; set; } = [];
+    // ---- to ride on (Rides.cs): each wheel's middle, how big, its bone; where its fork turns and which way that leans, its bone; a grip (the left one)
+    public float[][] Wheels { get; set; } = [];
+    public float[] Steer { get; set; } = [];
+    public float[] Bars { get; set; } = [];
+    public float[] Crank { get; set; } = [];       // ...its cranks: their middle, how long, how far out the pedals are; their bone, the pedals' (left, right)
+    public float[] Saddle { get; set; } = [];      // ...the saddle's top, the way its post goes, its bone
+    public float[] Trucks { get; set; } = [];      // ...a skateboard's: the bones of both
+    public float[] Deck { get; set; } = [];        // ...what's stood on: how far its bolts are out, how high, half how long and wide
+    public float[] Stand { get; set; } = [];       // ...what it leans on: its hinge, its bone
+    public float[] Rises { get; set; } = [];       // ...bars that slide up their stem: which way, their bone
     public bool Lies { get; set; }             // put down on its back, not on its end
     public Dictionary<string,string> Paths { get; set; } = new();
     public static Dictionary<string,PropRig> Load(string file) =>
@@ -187,7 +231,7 @@ public sealed class PropRig
         float t=MathF.Max(0,seconds), a=Ease(action), o=Ease(open);
         switch(Kind)
         {
-            case "firework" or "sparkler" or "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
+            case "firework" or "sparkler" or "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "toss" or "spoon" or "food" or "bag" or "console" or "dish" or "cutlery" or "tray" or "candle" or "flower" or "balloon" or "cuffs" or "phone" or "laptop" or "grill" or "ride" or "seat" or "backdrop":break;   // (SampleMore)
             case "drink":
                 // (the drink itself: DrinkLevel. Here: what floats in it)
                 var h=Surface(fill).z;

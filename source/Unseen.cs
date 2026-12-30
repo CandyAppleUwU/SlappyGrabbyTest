@@ -18,6 +18,8 @@ internal static class Unseen {
     internal const float PosedWithin = 16f;
     private const float PosedRoundYou = 5f;
     internal static bool FarFromCamera(nint actor) => FarFromCamera(actor, PosedWithin);
+    /// <summary>Who sits or rides is posed as far as what they sit on is drawn: from further they'd stand in it.</summary>
+    internal const float SatWithin = 60f;
 
     /// <summary>The same, this far from the camera (never you, nor anyone within 5 m of you).</summary>
     internal static bool FarFromCamera(nint actor, float within) => FarAway(actor, within) || OffScreen(actor);

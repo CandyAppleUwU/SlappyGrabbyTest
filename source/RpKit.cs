@@ -114,6 +114,7 @@ public sealed partial class PropScene
             }
             case "crate":Left(p,2);break;
             case "food":case "bag":case "console":SampleSnack(p);break;
+            case "dish":case "cutlery":case "phone":Moves.Sample(p);break;
             case "sweet":
             {
                 float s=MathF.Cbrt(.10f+.90f*p.Fill);var at=new Vector3(0,0,r.Sweet[2]-r.Sweet[3]*.40f);b[2]=Part.Map(at,at,Quaternion.Identity,new(s));
@@ -182,7 +183,7 @@ public sealed partial class PropScene
     // ---- where two hands do something: the spot they meet at (off the middle of the shoulders, the chest's way), how each thing's turned there and
     // which side of it its hand's on. Looked for offline: the easiest for both arms. The one's hand x to its own side.
     // One brought there and back. (near: how far)
-    void Bring(Prop p,Pose goal,Vector3? way,float near,bool round=true)
+    public void Bring(Prop p,Pose goal,Vector3? way,float near,bool round=true)
     {
         // (not begun with yet: which way round the hand has it there is looked for as it sets off, not where that was going to be a moment ago)
         if(near<=0&&p.Up==null){p.Placing=true;p.Away=0;p.Lipped=false;return;}
@@ -214,7 +215,7 @@ public sealed partial class PropScene
         return age>=leaves+go?"complete":null;
     }
     // (their eyes on it)
-    void Watches(long who,Use of,Vector3 spot,float much)
+    public void Watches(long who,Use of,Vector3 spot,float much)
     {
         var a=actors[who];var chest=a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest;
         faces.Add(new(who,of,0,0,0,0,0,.12f*much,0,Math.Max(.001f,.6f*much),0,Vector3.Transform(spot-(a.LeftShoulder+a.RightShoulder)/2,Quaternion.Inverse(chest)),much));

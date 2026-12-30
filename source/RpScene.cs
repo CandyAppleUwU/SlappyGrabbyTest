@@ -16,7 +16,7 @@ namespace SlappyProps;
 /// <summary>Which hand of a character holds or uses an RP prop.</summary>
 public enum Hand { Left, Right }
 /// <summary>Actions a character can perform with an RP prop in the prop scene.</summary>
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed, Wave, Draw, Renew }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed, Wave, Draw, Renew, Dine, Ladle, Scroll, Call, Flip, Cuff, CuffBack }
 /// <summary>Cross-actor prop operations that require pair permission from the host.</summary>
 public enum Access { PourInto, Receive, PickUp, Interview, Light, Feed }
 /// <summary>Position and rotation of a prop or body socket in the prop scene.</summary>
@@ -53,7 +53,7 @@ public sealed partial class Prop
     {
         Parts=new Part[rig.Kind=="book"?PropScene.BookBones:16];Id=id; Type=type; Like=PropScene.LikeOf(type); Rig=rig; Owner=owner; Side=hand; Size=size; Fill=fill;
         // (a cigar, a match, a sweet: whole. An ashtray: empty)
-        if(rig.Burns.Length>0||rig.Kind is "match" or "sweet" or "bong" or "food" or "sparkler")Fill=1;
+        if(rig.Burns.Length>0||rig.Kind is "match" or "sweet" or "bong" or "food" or "sparkler" or "dish")Fill=1;
         Cut=rig.Thins.Length>0&&rig.Sleeve>0;               // (nothing to cut off it)
         Count=rig.Kind=="matchbox"?26:rig.Holds;Uncapped=rig.Can&&rig.Tab.Length==0;
         Capacity=rig.Kind is "drink" or "shaker"?EffectCues.CapacityMl(rig):0;
@@ -127,6 +127,7 @@ public sealed partial class Prop
         return new(Channel(0),Channel(1),Channel(2));
     }
     public float Open {get;internal set;}
+    internal PropWorks Works{get;}=new();                      // (what it's doing just now: PropWorks.cs)
     // ---- (RpKit.cs, RpTaking.cs)
     public int Count {get;internal set;}                        // how many are left in it
     public float Ash {get;internal set;}                        // a cigar's: as much as hangs on, 1
@@ -153,7 +154,7 @@ public sealed partial class Prop
     public float StrawAt {get;set;}                             // which way round its straw is, as drawn
     internal float HeapIs;internal double HeapAt=double.NaN;    // (how high what's in it lies by now)
     internal float Fell=-1,FellFrom,Snipped=-1,Flung=-1;        // (its ash on its way down; its end; a crown)
-    public bool Lipping=>Rig.Kind=="smoke"||Rig.Kind=="sweet"&&Rig.Bulky==0;   // can be left between the lips
+    public bool Lipping=>Rig.Kind is "smoke" or "flower"||Rig.Kind=="sweet"&&Rig.Bulky==0;   // can be left between the lips
     public Vector3 Tip=>PropScene.TipOf(this);                  // where it burns
     // ---- (RpBooks.cs)
     public float Turning {get;internal set;}                    // a leaf on its way over: 0 to 1 forward, 0 to -1 back; how many lay on the left as it was taken
@@ -255,7 +256,7 @@ public sealed partial class Prop
 }
 
 // Single authority per scene. All methods and frame output consumption on the same thread.
-public sealed partial class PropScene
+public sealed partial class PropScene : ISceneHands
 {
     readonly IReadOnlyDictionary<string,PropRig> catalog;
     readonly Dictionary<long,Prop> items=new();
@@ -268,7 +269,12 @@ public sealed partial class PropScene
     readonly List<(Effect Effect,double Start,double End)> tails=new();
     long next,serial;
     double clock;
-    public PropScene(IReadOnlyDictionary<string,PropRig> rigs)=>catalog=rigs;
+    /// <summary>What has a class of its own: eating off a dish, peeling, a phone.</summary>
+    internal SceneMoves Moves {get;}
+    public PropScene(IReadOnlyDictionary<string,PropRig> rigs)
+    {
+        catalog=rigs;Moves=new(this,items,actors,heard,faces,caps,reaches);
+    }
     public IReadOnlyDictionary<long,Prop> Props=>items;
     public IReadOnlyList<Effect> Effects=>effects;
     public IReadOnlyList<FaceCue> Faces=>faces;
@@ -288,6 +294,10 @@ public sealed partial class PropScene
         actors[actor]=pose with {Lips=pose.Lips with {Turn=Quaternion.Normalize(pose.Lips.Turn)}};
     }
     public Prop Held(long actor,Hand hand)=>items.Values.FirstOrDefault(p=>p.Owner==actor && p.Side==hand);
+    bool ISceneHands.Taken(long actor,Hand hand)=>HandTaken?.Invoke(actor,hand)==true;
+    void ISceneHands.Hear(ISceneJob j,int which,float since,string what,Vector3 at)=>Hear(j,which,since,what,at);
+    bool ISceneHands.Open(PropRig rig)=>Open(rig);
+    void ISceneHands.PourIn(Prop into,Prop from,float ml)=>PourIn(into,from,ml);
     public Prop Equip(long actor,Hand hand,string type,float fill=1,float size=1)
     {
         if(!actors.ContainsKey(actor)||!Enum.IsDefined(hand)||Held(actor,hand)!=null)throw new InvalidOperationException("Hand unavailable");
@@ -330,8 +340,9 @@ public sealed partial class PropScene
         }
         // Its front (-Y) up, its length along the surface, balanced on its middle.
         var q=Rot(Y,yaw)*Rot(X,MathF.PI);
-        q=Rot(Y,yaw)*Aimed(Z,-Y);
-        float back=rig.Box.Length==6?rig.Box[4]:.01f, middle=rig.Box.Length==6?(rig.Box[2]+rig.Box[5])/2:0;
+        // (a spatula: its handle flat, its blade up off it. The other way up it stood on the blade)
+        bool bent=rig.Kind=="cutlery"&&rig.Dip.Length>1&&rig.Dip[1]>.02f;q=Rot(Y,yaw)*Aimed(Z,bent?Y:-Y);
+        float back=rig.Box.Length==6?rig.Box[bent?1:4]:.01f, middle=rig.Box.Length==6?(rig.Box[2]+rig.Box[5])/2:0;
         return new(point+Vector3.Transform((rig.Anchor-new Vector3(0,back,middle))*size,q),q);
     }
     /// <summary>Which way round it's put down there; what lies on its side has which one in that too (eight turns more: a left hand's).</summary>
@@ -399,7 +410,7 @@ public sealed partial class PropScene
     // (Handed from one to another: RpTogether.cs)
     public bool SetLit(long actor,long id,bool on)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah" or "firework" or "sparkler")||on&&(BurntOut(p)||p.Rig.Kind=="sparkler"&&p.Fill<=0))return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah" or "firework" or "sparkler" or "candle" or "grill")||on&&(BurntOut(p)||p.Rig.Kind=="sparkler"&&p.Fill<=0))return false;
         Light(p,on);return true;
     }
     void Light(Prop p,bool on)
@@ -496,7 +507,7 @@ public sealed partial class PropScene
         var chest=a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest;
         if(p.Held is {} held){p.Grip=new(a.Shoulder(p.Side.Value)+Vector3.Transform(held.At,chest),Quaternion.Normalize(chest*held.Turn));return;}
         var turn=Facing(Vector3.Transform(Z,chest));
-        if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(p.ByIt>0&&p.Rig.Kind=="food"?Rot(Y,.55f*Smooth(p.ByIt))*idle.Turn:idle.Turn,Sign(p.Side))));return;}   // (out to the side, past a box: its far end no longer across them)
+        if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(p.ByIt>0&&p.Rig.Kind=="food"?Rot(Y,.55f*Smooth(p.ByIt))*idle.Turn:idle.Turn,Sign(p.Side))*(p.Rig.Kind=="cuffs"&&p.Side==Hand.Left?Rot(Z,MathF.PI):Quaternion.Identity)));return;}   // (out to the side, past a box: its far end no longer across them. Handcuffs: hung by the one, the other's down, whichever hand)
         p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="pistol"?turn*PistolTurn(p.Pose,Sign(p.Side)):p.Rig.Kind=="purse"?turn*Rot(X,p.Rig.Lugs.Length==1?-.36f:0)*Rot(Y,Sign(p.Side)*MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*TwoBone.Between(Z,new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*TwoBone.Between(Z,new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
     // (stopped half way open, or with its cap off: shut from there, not shut at once)

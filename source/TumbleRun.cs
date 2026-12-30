@@ -19,7 +19,7 @@ internal sealed record TumbleMap(Action<RagWorld, Vector3, float> Look, Func<Vec
 // While something's in the mouse's hand or a leg's in it, it goes step by step instead. No game in here.
 internal sealed class TumbleRun(TumbleMap map) {
     internal const float Tick = 1 / 60f;
-    internal struct Frame { public Vector3 At; public Quaternion Turn; public Vector3 Speed, Spin; public bool Asleep; }
+    internal struct Frame { public Vector3 At; public Quaternion Turn; public Vector3 Speed, Spin; public bool Asleep; public Vector3? Home; }
     internal sealed class Thing {
         internal Tumble.Body B = null!;
         internal Frame[] Path = Array.Empty<Frame>(); internal int Count; internal long From;   // (Path[k]: how it is after step From + k)
@@ -98,13 +98,13 @@ internal sealed class TumbleRun(TumbleMap map) {
     /// <summary>Off it goes: yours - it sets others going, and where it ends is yours to say.</summary>
     internal void Throw(Thing t, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null, Landing? due = null) {
         Back(Now); t.Due = due; (t.Whom, t.Meets, t.Hits, t.HitSeen, t.B.Meets) = (whom, meets, null, false, null); (t.Via, t.Clean) = (null, null); t.B.Fixed = false; t.B.Wakes = true; t.B.Patience = 9; t.End = null; t.Bent = false; t.Told = false; t.Breaks = null; t.Broken = t.B.Broke = false;
-        Set(t, new Frame { At = at, Turn = turn, Speed = speed, Spin = spin }); lastLive = Now; untold = true; Idle = false;
+        t.B.BackTo(t.B.S.Returns ? at : null); Set(t, new Frame { At = at, Turn = turn, Speed = speed, Spin = spin, Home = t.B.Home }); lastLive = Now; untold = true; Idle = false;
     }
     /// <summary>A pair's: off after so many steps, to end there.</summary>
     internal void Fly(Thing t, int after, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, Vector3 endAt, Quaternion endTurn, Smash? breaks = null, nint whom = 0, Tumble.Leg[]? meets = null, Met? hits = null, (int K, Frame How)? via = null, bool? clean = null) {
         Back(Now); t.Due = null; (t.Whom, t.Meets, t.Hits, t.HitSeen, t.B.Meets) = (whom, meets, hits, false, null); (t.Via, t.Clean) = (via, clean); (t.Breaks, t.Broken, t.B.Broke, t.B.Breaks) = (breaks, false, false, 0);
         t.End = (endAt, endTurn); t.Bent = false; t.Told = true; t.B.Fixed = false; t.B.Patience = 6; starts.RemoveAll(s => s.Id == t.B.Id);
-        starts.Add((Now + Math.Clamp(after, 0, 600), t.B.Id, new Frame { At = at, Turn = turn, Speed = speed, Spin = spin }, false)); Idle = false;
+        starts.Add((Now + Math.Clamp(after, 0, 600), t.B.Id, new Frame { At = at, Turn = turn, Speed = speed, Spin = spin, Home = t.B.S.Returns ? at : null }, false)); Idle = false;
     }
     /// <summary>In the mouse's hand: which place of it (from its middle, its own axes), and where to.</summary>
     internal void Hold(Thing t, Vector3 place, Vector3 to) {
@@ -115,11 +115,11 @@ internal sealed class TumbleRun(TumbleMap map) {
 
     private void Set(Thing t, in Frame f) {
         t.SlipAt = t.At - f.At; t.SlipTurn = Quaternion.Normalize(t.Turn * Quaternion.Conjugate(f.Turn)); if(t.SlipAt.LengthSquared() > 4) { t.SlipAt = default; t.SlipTurn = Quaternion.Identity; }
-        (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin) = (f.At, Quaternion.Normalize(f.Turn), f.Speed, f.Spin); (t.B.Stuck, t.B.Flies, t.B.Fixed) = (false, t.B.S.Tip > 0, false); Tumble.Wake(t.B); t.Count = 0; t.Hit = -1; t.Lost = false; t.From = ahead - 1; Keep(t);
+        (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin) = (f.At, Quaternion.Normalize(f.Turn), f.Speed, f.Spin); t.B.BackTo(f.Home); (t.B.Stuck, t.B.Flies, t.B.Fixed) = (false, t.B.S.Tip > 0, false); Tumble.Wake(t.B); t.Count = 0; t.Hit = -1; t.Lost = false; t.From = ahead - 1; Keep(t);
     }
     private static void Keep(Thing t) {
         if(t.Count == t.Path.Length) Array.Resize(ref t.Path, Math.Max(128, t.Path.Length * 2));
-        t.Path[t.Count++] = new Frame { At = t.B.At, Turn = t.B.Turn, Speed = t.B.Speed, Spin = t.B.Spin, Asleep = t.B.Asleep };
+        t.Path[t.Count++] = new Frame { At = t.B.At, Turn = t.B.Turn, Speed = t.B.Speed, Spin = t.B.Spin, Asleep = t.B.Asleep, Home = t.B.Home };
     }
 
     /// <summary>What's been worked out past that step isn't so any more: everything as it was then.</summary>
@@ -133,7 +133,7 @@ internal sealed class TumbleRun(TumbleMap map) {
             // (not begun yet: it stands there)
             var f = t.Path[Math.Max(k, 0)]; if(k <= 0 && t.Path[0].Speed == default && t.Path[0].Spin == default) f.Asleep = true;
             t.Count = f.Asleep && k <= 0 ? 0 : (int)Math.Max(k, 0) + 1; t.Bent = false; if(t.Hit >= t.Count) t.Hit = -1; if(t.Breaks != null) { t.B.Broke = false; if(!t.Told) t.Breaks = null; } if(!t.Told && !t.HitSeen && t.Hits is { } hits && hits.K >= t.Count) t.Hits = null;
-            (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin, t.B.Asleep, t.B.Still, t.B.Restless) = (f.At, f.Turn, f.Speed, f.Spin, f.Asleep, 0, 0); t.B.Stuck = false; t.B.Flies = t.B.S.Tip > 0 && !f.Asleep;
+            (t.B.At, t.B.Turn, t.B.Speed, t.B.Spin, t.B.Asleep, t.B.Still, t.B.Restless) = (f.At, f.Turn, f.Speed, f.Spin, f.Asleep, 0, 0); t.B.BackTo(f.Home); t.B.Stuck = false; t.B.Flies = t.B.S.Tip > 0 && !f.Asleep;
         }
         knocks.RemoveAll(q => q.Step > step); ahead = step + 1;
     }
@@ -183,6 +183,8 @@ internal sealed class TumbleRun(TumbleMap map) {
             if(t.Hit < 0 && b.Knocked > .2f) t.Hit = t.Count;
             // (out of the world: that's the end of it)
             if(b.At.Y < t.Path[0].At.Y - 25) { t.Lost = true; b.Asleep = true; b.Speed = b.Spin = default; }
+            // (at a wall that only the look along its way knew of: to be heard as well)
+            if(b is { Knocked: > .35f, Broke: false } && !Said(b.Id)) knocks.Add((ahead, new(b.Id, b.Knocked, b.At, false)));
             Keep(t);
             if(t.Via is { } via && t.Count - 1 == via.K) Through(t, via.How);
             if(b.Touched && t.Hits == null && !t.Told) t.Hits = new(t.Count - 1, b.TouchSpeed, b.TouchHard);
@@ -195,15 +197,20 @@ internal sealed class TumbleRun(TumbleMap map) {
         return true;
     }
 
+    private bool Said(long id) { foreach(var k in T.Knocks) if(k.Id == id) return true; return false; }
+
     private readonly HashSet<Tumble.Body> flying = new();
     /// <summary>It's come to what it was thrown at: to pieces there, or off it again.</summary>
     private static void Comes(Tumble.Body b, in Landing on) {
         var off = b.S.Ball > 0 ? b.S.Ball : b.S.Tip > 0 ? .004f : MathF.Min(b.S.Half.X, MathF.Min(b.S.Half.Y, b.S.Half.Z)); var into = Vector3.Dot(b.Speed, on.Normal);
         (b.At, b.Knocked) = (on.At + on.Normal * off, MathF.Max(b.Knocked, -into));
         if(into >= 0) return;
-        if(b.Breaks > 0 && -into > b.Breaks * .6f) { (b.Hard, b.HitAt, b.HitWay, b.HitSpeed, b.HitSpin) = (MathF.Max(-into, b.Breaks + .1f), on.At, on.Normal, b.Speed, b.Spin); b.Broke = b.Asleep = true; b.Speed = b.Spin = default; return; }
-        b.Speed -= on.Normal * (into * (1 + b.S.Bounce)); b.Speed -= (b.Speed - on.Normal * Vector3.Dot(b.Speed, on.Normal)) * .3f; b.Spin *= .7f;
+        if(b.Breaks > 0 && -into > b.Breaks * .6f) { Breaks(b, on.At, on.Normal, -into); return; }
+        b.Speed -= on.Normal * (into * (1 + b.S.Bounce)); b.Speed -= (b.Speed - on.Normal * Vector3.Dot(b.Speed, on.Normal)) * .3f; b.Spin *= .7f; b.Homing(on.Normal, -into);
     }
+
+    /// <summary>To pieces, that hard, there.</summary>
+    private static void Breaks(Tumble.Body b, Vector3 at, Vector3 way, float hard) { (b.Hard, b.HitAt, b.HitWay, b.HitSpeed, b.HitSpin) = (MathF.Max(hard, b.Breaks + .1f), at, way, b.Speed, b.Spin); b.Broke = b.Asleep = true; b.Speed = b.Spin = default; }
 
     /// <summary>Whatever the triangles near it said: it never goes into anything deeper than a little, let alone through it. Back out of it, off it again.</summary>
     private void Caught(Tumble.Body b, Vector3 was) {
@@ -213,7 +220,8 @@ internal sealed class TumbleRun(TumbleMap map) {
         // (on it, as it should be: nothing to do. In it: out again, but for what lets it come to rest there)
         var over = Vector3.Dot(b.At - hit.At, hit.Normal); var least = off - MathF.Min(.015f, off * .4f); if(over >= least || Vector3.Dot(go, hit.Normal) >= 0) return;
         b.At += hit.Normal * (least - over + .001f); var into = Vector3.Dot(b.Speed, hit.Normal);
-        if(into < 0) { b.Speed -= hit.Normal * (into * (into < -.8f ? 1 + b.S.Bounce * .7f : 1)); b.Speed -= (b.Speed - hit.Normal * Vector3.Dot(b.Speed, hit.Normal)) * .03f; b.Spin *= .95f; b.Knocked = MathF.Max(b.Knocked, -into); }
+        if(b.Breaks > 0 && -into > b.Breaks) { Breaks(b, hit.At, hit.Normal, -into); return; }
+        if(into < 0) { b.Speed -= hit.Normal * (into * (into < -.8f ? 1 + b.S.Bounce * .7f : 1)); b.Speed -= (b.Speed - hit.Normal * Vector3.Dot(b.Speed, hit.Normal)) * .03f; b.Spin *= .95f; b.Knocked = MathF.Max(b.Knocked, -into); b.Homing(hit.Normal, -into); }
     }
 
     /// <summary>Whoever it's thrown at, where they'll be by then: going on as they went. Hit, or past them: not there for long any more.</summary>

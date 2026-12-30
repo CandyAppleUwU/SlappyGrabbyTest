@@ -33,6 +33,12 @@ internal sealed class GameList {
     internal void Step(float dt) => every?.Step(dt);
     internal void KeepTheirs() => every?.KeepTheirs();
     internal bool Over() => every?.Over() == true;
+    /// <summary>How high the water is they're sat in. Null: they aren't in any.</summary>
+    internal float? Water(nint who) => every?.Water(who);
+    internal bool Carried(RpItem item) => every?.Carried(item) == true;
+    /// <summary>A spatula used by its own button. False: there's nothing to turn.</summary>
+    internal bool Works(RpItem held) => every?.Works(held) == true;
+    internal void Cuff(RpItem held, bool back) => every?.Cuff(held, back);
 }
 
 /// <summary>What's done for all the games at once.</summary>
@@ -51,4 +57,10 @@ internal interface IEveryGame {
     void KeepTheirs();
     /// <summary>One of their windows is up, or the mouse is on something of theirs: what lies under it isn't clicked, and not dragged about.</summary>
     bool Over();
+    /// <summary>How high the water is they're sat in. Null: they aren't in any.</summary>
+    float? Water(nint who);
+    /// <summary>(The bone update, once what's held is drawn) one that goes along with something else: put there. False: it stands by itself.</summary>
+    bool Carried(RpItem item);
+    bool Works(RpItem held);
+    void Cuff(RpItem held, bool back);
 }

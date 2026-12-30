@@ -31,7 +31,7 @@ internal sealed class PlaceByGrab(Props props, PlacedProps placedProps, PropDoin
         if(clicked < 0) return true;
         if(!near) { propDoings.Say("Too far away. Step closer."); return true; }
         propDoings.Say(string.Empty);
-        propDoings.RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) propDoings.Say(scene.Reason); });
+        propDoings.RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) propDoings.Say(scene.Reason); }, scene.Moves.Dishes.PutWrist(me.Address, p, spot));
         return true;
     }
 }

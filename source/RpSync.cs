@@ -342,7 +342,7 @@ internal sealed partial class PropWords {
             return;
         }
         var number = said.Number;
-        if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.Wave or Use.HandOver or Use.Feed }
+        if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick or Use.Eat or Use.Play or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.Wave or Use.Dine or Use.Scroll or Use.Call or Use.HandOver or Use.Feed }
             // (a lighter they're lighting one with now: left burning for that)
             && !remote.Props.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == number)) scene.Stop(p.Owner, p.Id);
         else if(said.Doing == (int)Use.Feed) PropSharing.RpFedHears(scene, p.Id, tells, said.Held);

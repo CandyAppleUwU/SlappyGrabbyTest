@@ -120,6 +120,7 @@ internal static class TumbleShapes {
     /// <summary>One, as big as that. Null: nothing that lies about.</summary>
     internal static Tumble.Shape? Of(string type, float size) {
         if(BallShapes.Of(type, size, 0) is { } own) return own;
+        if(PartyShapes.Of(type, size) is { } party) return party;
         if(!all.TryGetValue(type, out var l)) return null;
         if(made.TryGetValue((type, (int)(size * 100)), out var had)) return had;
         static float F(string s) => int.Parse(s, CultureInfo.InvariantCulture) / 10000f;

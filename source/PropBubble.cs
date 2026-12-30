@@ -30,12 +30,12 @@ internal sealed class PropBubble {
 internal sealed partial class PropDoings {
     /// <summary>What you'd do most with it.</summary>
     internal static Use BubbleMain(Prop p) => p.Rig.Kind switch {
-        "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" when PropScene.BurntOut(p) => p.Mouth ? Use.TakeOut : Use.Toss, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
-        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" or "bag" => Use.TakeFrom, "food" => p.Fill > .001f ? Use.Bite : Use.PutDown, "console" => Use.Play, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "dumbbell" => Use.Curl, "ball" or "dart" => Use.Throw, "book" => p.Pose == 2 ? Use.Leaf : Use.Read, "bubbles" => Use.Blow, "fan" => Use.Fan, "sparkler" => p.Lit ? Use.Wave : p.Fill > Sparks.Whole ? Use.LightUp : Use.Renew, "towel" => p.Worn > 0 ? Use.TakeOff : Use.Wipe, "cutter" or "ashtray" or "hookah" or "pistol" => Use.PutDown, "purse" => p.Worn > 0 ? Use.TakeOff : Use.PutDown,
+        "drink" => p.Rig.Bail.Length > 0 ? Use.PutDown : p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" when PropScene.BurntOut(p) => p.Mouth ? Use.TakeOut : Use.Toss, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
+        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" or "bag" => Use.TakeFrom, "food" => p.Fill > .001f ? Use.Bite : Use.PutDown, "console" => Use.Play, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "phone" => Use.Scroll, "flower" => Use.Smell, "toss" => Use.Throw, "cuffs" => Use.Cuff, "dish" => Use.Dine, "cutlery" => p.Type switch { "rp_ladle" => Use.Ladle, "rp_spatula" => Use.Flip, _ => Use.Dine }, "dumbbell" => Use.Curl, "ball" or "dart" => Use.Throw, "book" => p.Pose == 2 ? Use.Leaf : Use.Read, "bubbles" => Use.Blow, "fan" => Use.Fan, "sparkler" => p.Lit ? Use.Wave : p.Fill > Sparks.Whole ? Use.LightUp : Use.Renew, "towel" => p.Worn > 0 ? Use.TakeOff : Use.Wipe, "cutter" or "ashtray" or "hookah" or "pistol" => Use.PutDown, "tray" or "laptop" or "seat" or "ride" or "grill" or "backdrop" or "balloon" => Use.PutDown, "candle" => Use.Kindle, "purse" => p.Worn > 0 ? Use.TakeOff : Use.PutDown,
         _ => p.Type switch { "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
 
-    private static bool BubbleGoesOn(Use use) => use is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Talk or Use.Film or Use.Play;
+    private static bool BubbleGoesOn(Use use) => use is Use.Dine or Use.Scroll or Use.Call or Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Talk or Use.Film or Use.Play;
 
     internal readonly record struct BubbleActions(Use Main, bool Auto, bool Making, bool AtBar, bool Busy, bool Goes) {
         // (a click and a hold on the drink itself cover Sip and Finish)
@@ -119,6 +119,12 @@ internal sealed class PropBubbles(Settings config, Props props, PropDoings propD
         if(use == Use.Pour) {
             if(propDoings.BubbleCup(p, b.Slot == 0 ? 0 : 1) is not { } cup) return ("Pour", string.Empty, "Hold a cup in your other hand, or put one down.", null, null);
             return ("Pour", "Hold: keep pouring", string.Empty, () => propDoings.RpDo(item, Use.Pour, cup), () => propDoings.RpDo(item, Use.Pour, cup, fast: ImGui.GetIO().KeyShift, hold: true));
+        }
+        if(use == Use.Kindle) {
+            // (a candle: with a lighter in the other hand, had for it)
+            var with = b.Slot == 0 ? 1 : 0;
+            if(!p.Lit && !propDoings.FreeHand((nint)p.Owner, with) && !propDoings.RpHeldAs((nint)p.Owner, q => q.Rig.Kind == "lighter", out _)) return ("Light it", string.Empty, "Your other hand has to be free for that.", null, null);
+            return (p.Lit ? "Blow it out" : "Light it", string.Empty, string.Empty, () => props.Games.Of(item)?.First(item, with)?.Does(), null);
         }
         if(use == Use.PutDown) return ("Put down", string.Empty, string.Empty, () => { placedProps.StartPlacing(p.Id); propDoings.Say(string.Empty); b.Armed = false; }, null);
         if(use == Use.Puff) {

@@ -23,8 +23,14 @@ namespace SlappyProps {
             ["rp_sandwich"] = (-172, 20, 20, 57), ["rp_burger"] = (-172, 20, 20, 57), ["rp_pizza"] = (-172, 20, 20, 57), ["rp_hotdog"] = (-96, 15, 20, 32), ["rp_taco"] = (-96, 15, 20, 32), ["rp_donut"] = (-172, 20, 20, 57), ["rp_cookie"] = (-172, 20, 20, 57), ["rp_onigiri"] = (-172, 20, 20, 57),
             ["rp_chocolate"] = (-172, 20, 20, 57), ["rp_crisp"] = (-172, 20, 20, 57), ["rp_popcorn_bit"] = (-120, 30, 40, 0), ["rp_fry"] = (-120, 30, 40, 0), ["rp_icecream"] = (-168, 40, 10, 0), ["rp_apple"] = (-175, 30, 40, 0), ["rp_towel"] = (45, 15, 15, 0),
         };
+        // (what came with the party pack says it itself)
+        static bool LaidOf(Prop p, out (float Way, float Less, float More, float Tip) laid) {
+            if(PartyKinds.Lies(p.Type) is not { } way) return Laid.TryGetValue(p.Like, out laid);
+            laid = (way, 30, 30, 0);
+            return true;
+        }
         /// <summary>Which way round it's to lie there, off facing them, for the hand that has it (radians).</summary>
-        public static float LaidBy(Prop p) => p.Side != null && Laid.TryGetValue(p.Like, out var laid) ? laid.Way * MathF.PI / 180 * -Sign(p.Side) : 0;
+        public static float LaidBy(Prop p) => p.Side != null && LaidOf(p, out var laid) ? laid.Way * MathF.PI / 180 * -Sign(p.Side) : 0;
         /// <summary>Lying there, but for the end it's held by: that's still so far up (it stands on its far edge).</summary>
         internal static Pose Tipped(Prop p, Pose lies, float by) {
             if(by <= 0 || p.Rig.Box.Length != 6) return lies;
@@ -35,7 +41,7 @@ namespace SlappyProps {
         }
         /// <summary>As its hand lets go of it there: no further round from that than it goes. The rest of the way once it lies.</summary>
         static Pose LetGoAt(Prop p, Vector3 from) {
-            if(!Laid.TryGetValue(p.Like, out var laid)) return Resting(p.Rig, p.Size, p.PutAt, p.PutYaw);
+            if(!LaidOf(p, out var laid)) return Resting(p.Rig, p.Size, p.PutAt, p.PutYaw);
             const float rad = MathF.PI / 180;
             var side = -Sign(p.Side);                     // (the scene has their hands as somebody across from them sees them)
             var off = from - p.PutAt;

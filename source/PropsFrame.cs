@@ -132,7 +132,11 @@ internal sealed class PropsFrame {
         foreach(var i in props.All) if(i.Going && (i.P.Side is not { } was || hands.RpArmWeight((nint)i.P.Owner, RpSide(was)) is not > 0)) gone.Add(i.P.Id);
         foreach(var id in gone) props.Remove(id);
         foreach(var item in props.All) {
-            var most = (item.Going || item.P.Side is { } on && !item.P.Mouth && stowed((nint)item.P.Owner, RpSide(on))) && item.P.Side is { } side && hands.RpArmWeight((nint)item.P.Owner, RpSide(side)) is { } held ? Math.Clamp((held - .04f) / .30f, 0, 1) : 1;
+            // (taken out, put away: there once the hand's nearly up and round with it, gone before it's down. In a hand that still hung there it lay on its side, a glass
+            // upside down, and swung round on the way. Nobody's arm for it a while: there all the same)
+            var p = item.P; var up = p.Side is { } side && !p.Mouth ? hands.RpArmWeight((nint)p.Owner, RpSide(side)) : null; var most = 1f;
+            if(up is { } down && (item.Going || p.Side is { } on && stowed((nint)p.Owner, RpSide(on)))) most = Math.Clamp((down - .48f) / .34f, 0, 1);
+            else if(up is < 1 and var held && item.There < 1 && !p.Busy && !p.Brought && p.Pack == null && p.Worn <= 0 && item.Way.Waits(lastDtRp, held)) most = MathF.Max(item.There, Math.Clamp((held - .48f) / .30f, 0, 1));
             if(item.PutBy >= 0) most = MathF.Min(most, 1 - Math.Clamp(item.PutBy / .14f, 0, 1));
             item.There = item.Hidden ? most : item.Shown ? MathF.Min(most, item.There + lastDtRp / .22f) : item.There;
         }
@@ -140,11 +144,11 @@ internal sealed class PropsFrame {
         foreach(var item in now4) try {
             if(!props.Has(item.P.Id)) continue;
             if(!item.P.Placed && Sight.Unseen((nint)item.P.Owner) || placed.OnlyGhost(item.P.Id)) drawn.Hide(item);
-            else { item.Hidden = false; if(item.P.Pack == null && !PropsDrawn.Rests(item) && !plain.Stands(item)) drawn.Place(item, lastDtRp); }
+            else { item.Hidden = false; if(item.P.Pack == null && item.P.Works.BiteShown < .02f && !props.Games.Carried(item) && !PropsDrawn.Rests(item) && !plain.Stands(item)) drawn.Place(item, lastDtRp); }
         } catch(Exception ex) { props.PutOff((nint)item.P.Owner, ex); }
         using var lent5 = Spare.List(props.All, out var now5);
         foreach(var item in now5) try {
-            if(item.P.Pack != null && !item.Hidden && props.Has(item.P.Id)) drawn.Place(item, lastDtRp);   // (as its pack's drawn)
+            if((item.P.Pack != null || item.P.Works.BiteShown >= .02f || props.Games.Carried(item)) && !item.Hidden && props.Has(item.P.Id)) drawn.Place(item, lastDtRp);   // (as its pack's drawn)
         } catch(Exception ex) { props.PutOff((nint)item.P.Owner, ex); }
         effects.Flash(scene);
         wrecks.RpPoseWrecks();

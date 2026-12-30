@@ -52,6 +52,8 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
             var owner = way.FromWho;
             (Vector3 At, Quaternion Turn)? stands = owner != 0 && Presence.Has(owner) && Root(owner, out var standsAt, out var standsTurn, out _) ? (standsAt, standsTurn) : null;
             (at, turn) = way.Step((item.DrawnAt, item.DrawnTurn), stands, at, turn, p.Rig.Kind == "smoke", lastDt);
+            // (what stands there and is held upright stays so all the way: a cake, a full glass came up tipped, as the hand it was going to still was)
+            turn = way.Upright(turn, p.Grip.Turn);
             // (a glass: level all the way)
             if(p.Rig.Kind == "drink" && p.Side != null && !p.Busy && !p.Mouth) turn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitZ, p.Grip.Turn)) * turn);
         } else way.Stay(at, turn, !p.Placed && Root(who, out var stoodAt, out var stoodTurn, out _) ? (who, stoodAt, stoodTurn) : default);
@@ -63,6 +65,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         p.Seen = new SlappyProps.Pose(at, turn);
         TurnedOver(item, turn, dt, p.Side is { } lifts && !p.Busy && hands.RpArmWeight(who, RpSide(lifts)) < .75f);
         var parts = Parts(item, at, turn, dt);
+        if(p.Works.BiteShown >= .02f && props.Find(p.Works.BiteBy, out var tool) && tool.Shown) SceneDishes.Mouthful(p, parts, new(at, turn), new(tool.DrawnAt, tool.DrawnTurn), tool.P);
         var by = models.By(who, item.Slot);
         if(!by.There) return;
         // (the one it takes over from: there too, till this one's been drawn)
@@ -103,6 +106,8 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
             // (stirred with: round and round)
             p.StrawAt = item.StrawBy;
             GlassTops.Pose(item.DrinkParts, p.Rig, item.Dropped ? p.Tops & (Top.Salt | Top.Lid) : p.Tops, drink, p.Fill, item.Stands, item.StrawBy + p.Turns);
+            if(p.Rig.Morsel.Length > 1) SceneDishes.Mouthful(p, item.DrinkParts);
+            if(p.Rig.Bail.Length > 1) PotBail.Set(item, step);
         }
         return item.DrinkParts;
     }

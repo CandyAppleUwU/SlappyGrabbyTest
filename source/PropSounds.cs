@@ -56,13 +56,13 @@ internal sealed class PropSounds(PropsSeen seen, SoundEngine sounds, PropSounds.
         "bite" => of switch {
             "rp_apple" => ("rp_bite_apple", .14f, 6),
             "rp_crisp" or "rp_popcorn_bit" or "rp_cookie" or "rp_taco" or "rp_chocolate" => ($"rp_bite_crunchy_{chance.Next(1, RpCrunches + 1)}", of is "rp_popcorn_bit" or "rp_chocolate" ? .08f : .12f, 6),
-            _ => null,   // (what's soft: nothing to hear)
+            _ => PartySounds.Of(what, of, chance),   // (what's soft: nothing to hear)
         },
         "put" => PutSound(of) switch { 2 => ("rp_put_glass", .22f, 7), 1 => ($"rp_put_{chance.Next(1, RpPuts + 1)}", .16f, 6.5f), _ => null },
-        _ => null,
+        _ => PartySounds.Of(what, of, chance),
     };
     /// <summary>Put down: glass and china 2, what else has some weight 1, what has none 0.</summary>
-    private static int PutSound(string type) => type switch {
+    private static int PutSound(string type) => PartyKinds.Put(type) ?? type switch {
         "rp_togo" or "rp_water" => 1,
         "rp_ashtray" => 2,
         _ when type.StartsWith("rp_can_", StringComparison.Ordinal) => 1,

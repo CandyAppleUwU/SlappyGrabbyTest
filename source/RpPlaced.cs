@@ -83,11 +83,13 @@ internal sealed partial class PropOwners(IPropConsent consent, PropKeys keys, Pr
 }
 
 internal sealed partial class PropDoings {
-    internal void RpTakeUp(RpItem item, int side, bool asGripped = false) {
+    internal void RpTakeUp(RpItem item, int side, bool asGripped = false, bool low = true) {
         // (your hand's on it already: that one)
         if(!asGripped && Sips.RpBarAt(item.P.Id) is { Resting: true }) { Sips.RpBarTake(item); return; }
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(!FreeHand(me.Address, side)) { Say("Your hands are full."); return; }
+        // (off the floor: down to it first. It came up to them by itself)
+        if(!asGripped && low && propHands.RpTrack(me.Address) && scene.Moves.Dishes.LowWrist(me.Address, item.P, RpHand(side)) is { } wrist) { RpUpTo(item.P.Grip.At, side, () => { if(item.P.Placed && !item.Going) RpTakeUp(item, side, low: false); }, wrist); return; }
         if(!placed.Adopt(item)) return;
         if(!asGripped || item.P.Rig.Kind == "drink" && item.P.Pose > 0) item.P.AsGripped = null;
         Say(scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason);

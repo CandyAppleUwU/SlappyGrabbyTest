@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 internal sealed partial class PropDoings {
     // ---- up to it first (the steps are SurfaceBody.cs's: only how it's drawn, and you stay there till you walk off)
 
-    private (Vector3 At, int Side, Action Does, double Since, bool Went, Vector3? Hand)? rpStep;
+    private (Vector3 At, int Side, Action Does, double Since, bool Went, Vector3? Hand, float Left, double Still)? rpStep;   // (Left: how far to go when it last got less, Still: when that was)
     internal bool RpOnWay => rpStep != null;
 
     /// <summary>Does that hand get there from where you are?</summary>
@@ -23,7 +23,7 @@ internal sealed partial class PropDoings {
     /// <summary>hand: where that wrist's to be for it, if that's not just over it (a bottle's beside the glass it's poured into, not above it).</summary>
     internal void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
         if(SelfActor() is not { } me || !config.GrabObjects || standing.StayOff || side is not (0 or 1) || (hand is { } there ? RpArmGets(me.Address, side, there, .90f) : RpArmGets(me.Address, side, at + Vector3.UnitY * .18f))) { rpStep = null; does(); return; }
-        rpStep = (at, side, does, clock.Elapsed.TotalSeconds, false, hand);
+        rpStep = (at, side, does, clock.Elapsed.TotalSeconds, false, hand, float.MaxValue, 0);
     }
 
     /// <summary>(The UI, every frame) on the way there.</summary>
@@ -46,7 +46,12 @@ internal sealed partial class PropDoings {
         }
         // (walked off instead)
         if(!standing.Known(me.Address) || standing.Walks(me.Address)) { rpStep = null; return; }
-        if(waited < 3 && (waited < .1 || !standing.Arrived(me.Address))) return;
+        // (there; or as near as they get, no nearer for a moment)
+        if(waited < 3 && (waited < .1 || !standing.Arrived(me.Address))) {
+            var left = standing.ToGo(me.Address); var now = clock.Elapsed.TotalSeconds;
+            if(waited < .1 || left < step.Left - .004f) { rpStep = step with { Left = left, Still = now }; return; }
+            if(now - step.Still < .35) return;
+        }
         rpStep = null;
         step.Does();
     }
@@ -82,7 +87,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
         return true;
     }
 
-    internal static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
+    internal static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Rig.Bail.Length == 0 && p.Fill > .001f;
 
     /// <summary>goes: one sip after another by itself, now and then. only: just the hand on it.</summary>
     internal void RpBarSip(RpItem item, bool goes = false, bool only = false) {

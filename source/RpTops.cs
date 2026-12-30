@@ -5,13 +5,25 @@ using System.Numerics;
 namespace SlappyProps;
 
 /// <summary>What's on a drink, or in it. Kept as one number: that's all a pair has to be told.</summary>
-[Flags] public enum Top { None = 0, Straw = 1, Cream = 2, Cherry = 4, Mint = 8, Umbrella = 16, Salt = 32, Garnish = 64, Slices = 128, Fluff = 256, Pearls = 512, Stick = 1024, Ice = 2048, Lid = 4096 }
+[Flags] public enum Top { None = 0, Straw = 1, Cream = 2, Cherry = 4, Mint = 8, Umbrella = 16, Salt = 32, Garnish = 64, Slices = 128, Fluff = 256, Pearls = 512, Stick = 1024, Ice = 2048, Lid = 4096, Veg = 8192, Croutons = 16384, Noodles = 32768, Herbs = 65536, Hoops = 131072 }
 
 // Toppings are parts of the glass itself, a bone each: shown or shrunk to nothing. They ride the drink - down with it as it's drunk,
 // leaning a little as it's tipped. Ice and marshmallows float by themselves (RpIce.cs).
 public static class GlassTops
 {
     const int StrawAt=8, CreamAt=9, CherryAt=10, SprigAt=11, SaucerAt=12, ExtraAt=13, GarnishAt=14, RimAt=15;
+    /// <summary>What goes in a soup, each a bone of its own.</summary>
+    static readonly (string Word,Top Top,int Bone)[] Soup=[("veg",Top.Veg,8),("croutons",Top.Croutons,9),("noodles",Top.Noodles,10),("herbs",Top.Herbs,11),("hoops",Top.Hoops,13)];
+    public const Top Soups=Top.Veg|Top.Croutons|Top.Noodles|Top.Herbs|Top.Hoops;
+    /// <summary>They swim at its surface: down with it, together as the bowl gets narrower, leaning as it does.</summary>
+    static void Swims(Span<Part> p,PropRig rig,Top on,float at,float wide,Quaternion lean,float left)
+    {
+        foreach(var (word,top,bone) in Soup)
+        {
+            if(!Has(rig,word))continue;var rest=new Vector3(0,0,rig.MaxFill);bool there=(on&top)!=0&&left>.02f;
+            p[bone]=Part.Map(rest,new(0,0,at),there?lean:Quaternion.Identity,there?new(MathF.Min(wide,1.1f),MathF.Min(wide,1.1f),1):None);
+        }
+    }
     static bool Has(PropRig rig,string what)=>Array.IndexOf(rig.Tops,what)>=0;
     /// <summary>What a glass can have.</summary>
     public static Top Can(PropRig rig)
@@ -28,12 +40,13 @@ public static class GlassTops
         if(Has(rig,"fluff"))t|=Top.Fluff;else if(rig.Ice.Length>0)t|=Top.Ice;
         if(Has(rig,"pearls"))t|=Top.Pearls|Top.Lid;
         if(Has(rig,"stick"))t|=Top.Stick;
+        for(int i=0;i<Soup.Length;i++)if(Has(rig,Soup[i].Word))t|=Soup[i].Top;
         return t;
     }
     /// <summary>What floats in it is marshmallows, not ice.</summary>
     public static bool Fluffy(PropRig rig)=>(Can(rig)&Top.Fluff)!=0;
     /// <summary>What one comes with.</summary>
-    public static Top Usual(PropRig rig)=>(rig.Garnish.Length>0||Array.IndexOf(rig.Usual,"garnish")>=0?Top.Garnish:0)|(Has(rig,"pearls")?Top.Lid:0);
+    public static Top Usual(PropRig rig)=>(rig.Garnish.Length>0||Array.IndexOf(rig.Usual,"garnish")>=0?Top.Garnish:0)|(Array.IndexOf(rig.Usual,"cream")>=0?Top.Cream:0)|(Has(rig,"pearls")?Top.Lid:0);
     static readonly Vector3 None=new(.0001f);
     static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
     static float Radius(PropRig rig,float at)
@@ -53,7 +66,7 @@ public static class GlassTops
         float at=drink==null||fill<=0?floor:Math.Clamp(drink.Level/MathF.Max(up.Z,.25f),floor,most);
         float wide=Radius(rig,at)/Radius(rig,most),narrow=wide;
         // (cream and leaves lean with it, but not all the way: they stick to the glass)
-        var tip=Vector3.Cross(Vector3.UnitZ,up);float far=MathF.Min(MathF.Asin(Math.Clamp(tip.Length(),0,1))*.35f,.22f);
+        var tip=Vector3.Cross(Vector3.UnitZ,up);float far=MathF.Min(MathF.Asin(Math.Clamp(tip.Length(),0,1))*(rig.Foamy?.85f:.35f),rig.Foamy?.70f:.22f);
         // (and so wide that its lower side's still in the glass)
         if(rig.Cream.Length>0){float own=rig.Cream[0],c=own*wide;for(int i=0;i<4;i++)c=MathF.Min(own*wide,Radius(rig,at-c*MathF.Sin(far)-.001f)/MathF.Cos(far)-.0006f);narrow=Math.Clamp(c/own,.05f,1.2f);}
         var lean=tip.LengthSquared()<1e-8f?Quaternion.Identity:Quaternion.CreateFromAxisAngle(Vector3.Normalize(tip),far);
@@ -67,7 +80,9 @@ public static class GlassTops
         // cream goes with what's under it: it sinks in a little, and it's gone with the last of the drink
         float left=Ease(fill/.10f),high=(.62f+.38f*fill)*left;
         bool cream=Is(Top.Cream)&&left>.001f;
-        p[CreamAt]=cream?Ride(MathF.Max(narrow*.99f*(.5f+.5f*left),.001f),MathF.Max(high,.001f)):Hide(new(0,0,floor));
+        // (a head of foam: as wide as the beer looks through the glass's own thickness, over the lip of a full one, thinner as it goes down, none while it's tipped right over)
+        if(rig.Foamy&&rig.Cream.Length>3){high=(.30f+.70f*fill*fill)*left;var stays=1-Ease((MathF.Asin(Math.Clamp(tip.Length(),0,1))-.62f)/.30f);high*=stays;cream&=stays>.03f;narrow=(.4f+.6f*stays)*Math.Clamp((Radius(rig,at)+rig.Cream[3]-MathF.Sin(far)*(rig.Cream[1]-most)*high*.5f)/(rig.Cream[2]*MathF.Cos(far)),.05f,1.25f);}
+        p[CreamAt]=cream?Ride(MathF.Max(narrow*(rig.Foamy?1:.99f*(.5f+.5f*left)),.001f),MathF.Max(high,.001f)):Hide(new(0,0,floor));
         if(Has(rig,"inside")){}
         else if(!Is(Top.Cherry))p[CherryAt]=Hide(middle);
         else
@@ -91,6 +106,7 @@ public static class GlassTops
         // (what's on the rim stays there; what floats goes where Sample put it)
         if(!Is(Top.Garnish)&&rig.Cap.Length==0)p[GarnishAt]=Hide(middle);
         if(!Is(Top.Salt))p[RimAt]=Hide(new(rig.Rim));
+        Swims(p,rig,on,at,wide,lean,left);
         if(Has(rig,"inside"))foreach(var (b,own) in Slices)
         {
             if(!Is(Top.Slices)){p[b]=Hide(middle);continue;}

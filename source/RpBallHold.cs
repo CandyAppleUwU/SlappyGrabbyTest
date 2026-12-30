@@ -31,6 +31,8 @@ internal static partial class GripWork {
         for(var f = 2; f < 5; f++) RpSetFinger(shape, hand, f, 66 + 5 * f, 150 + 4 * f, 190 + 4 * f, -2);
         var tip = RpFingerAt(hand, 1, 3, 8, 10, 1, 3); var last = RpFingerAt(hand, 1, 3, 8, 10, 1, 2); var up = Vector3.Normalize(tip - last);
         var knee = RpFingerAt(hand, 2, 76, 158, 198, -2, 1); RpSetThumb(shape, HandShapes.ThumbTo(hand[0], knee + new Vector3(.02f, .16f, .02f), -Vector3.UnitY));
+        // (on a screen: the tip itself, and the way it comes at that a little from below)
+        if(how.Pose == 1) return new RpGripped(how, shape, tip + up * (radius + .012f), Vector3.Normalize(up * .60f + Vector3.UnitY * .80f), Vector3.UnitZ);
         return new RpGripped(how, shape, tip + up * (radius + .055f), up, RpAcross(up, Vector3.UnitZ, Vector3.UnitY));
     }
 }

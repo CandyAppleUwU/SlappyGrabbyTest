@@ -18,7 +18,7 @@ internal sealed partial class Walker {
     private bool jumpFromRunning;
 
     /// <summary>The ground height under a spot (the game's collision, straight down from above) - null: none near (a hole / a drop).</summary>
-    private static unsafe float? GroundAt(Vector3 spot, float around) {
+    internal static unsafe float? GroundAt(Vector3 spot, float around) {
         var origin = new Vector3(spot.X, around + 3, spot.Z);
         if(!FFXIVClientStructs.FFXIV.Common.Component.BGCollision.BGCollisionModule.RaycastMaterialFilter(origin, new Vector3(0, -1, 0), out var hit, 8)) return null;
         return hit.Point.Y;

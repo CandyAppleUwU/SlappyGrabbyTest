@@ -13,10 +13,13 @@ internal sealed partial class PropHands {
     /// <summary>The arm for it: through a straw it's held lower.</summary>
     internal static PropArms.Row RpArmRow(Prop p) {
         if(p.Grasp > 0) return PropArms.All[p.Type] with { Held = RpTopArms[p.Grasp - 1] };
-        // (gripped round its body: one by its handle's held as a glass of its kind is)
-        var type = p.AsGripped == null ? RpKeptType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
+        var type = RpArmType(p);
         return p.ByStraw && PropArms.All.TryGetValue(type + ".straw", out var by) ? by : PropArms.All[type];
     }
+    /// <summary>Whose arm it has: gripped round its body, one with a handle is held as a glass of its kind is.</summary>
+    private static string RpArmType(Prop p) => p.Grasp > 0 ? p.Type : p.AsGripped == null ? RpKeptType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
+    // (out of the lips: had there as it was got hold of, the hand's round to how it's held on the way down. It stayed bent right back)
+    private bool RpOutOfLips(Prop p) => p.Busy && !p.Mouth && p.HandWay == null && p.Rig.Kind is "flower" or "sweet" && props.Scene?.Doing(p.Id) is { Action: Use.TakeOut };
     internal static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(p.Grasp > 0 ? p.Type : RpKeptType(p)));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
@@ -187,13 +190,21 @@ internal sealed partial class PropHands {
                 var square = glass ? Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, face, .55f)) : face;
                 var (up, side) = (row.Up, row.Side);
                 var size = p.Size * b.ToTable;
-                (up, side) = (Vector3.Transform(up, square), Vector3.Transform(side, square));
                 if(glass) {
                     // (over as far as it's asked, from straight up - the world's, whatever the head and the chest do: DrinkSips)
                     // (off them it only ever comes further up, never over again: that was a hop)
                     var to = toLips ? p.Tilt : MathF.Min(float.IsNaN(tipped) ? 9 : tipped, (straw ? GlassTops.StrawTilt(p.Rig) : Tilt(p.Rig, .85f)) * (p.Rig.Cap.Length > 0 ? .77f : .40f));
                     if(float.IsNaN(tipped)) tipped = to;
                     tipped += Math.Clamp((to - tipped) * (1 - MathF.Exp(-dt / .06f)), -3.2f * dt, 3.2f * dt);
+                    // (another arm for each way over: a full glass has the elbow lower, and one arm for all of them swung it off to the side)
+                    Span<float> had = stackalloc float[HandPlace.Joints];
+                    if(!straw && DrinkArms.Of(RpArmType(p), tipped, had, out var its)) {
+                        Motion.AtLips(had);
+                        (up, side) = (new(0, MathF.Cos(tipped), -MathF.Sin(tipped)), its);
+                    }
+                }
+                (up, side) = (Vector3.Transform(up, square), Vector3.Transform(side, square));
+                if(glass) {
                     var straight = Own(Vector3.UnitY);
                     var over = SafeNormal(Vector3.Cross(straight, up), Vector3.UnitX);
                     var fix = Quaternion.CreateFromAxisAngle(over, tipped - MathF.Acos(Math.Clamp(Vector3.Dot(straight, up), -1, 1)));
