@@ -61,8 +61,8 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
 
     /// <summary>What's under the mouse, a wall too. Nothing there: far out that way.</summary>
     private unsafe (Vector3 At, Vector3 Normal, bool There) RpUnder(Vector2 mouse) {
-        if(!GameGui.ScreenToWorld(mouse, out var seen, 60f) || !CameraPosition(out var camera)) return default;
-        var way = SafeNormal(seen - camera, Vector3.UnitZ);
+        // (not by GameGui.ScreenToWorld: it finds nothing with only sky there, and so nobody standing before it above the horizon)
+        if(!LeanPicker.MouseRay(mouse, out var camera, out var way)) return default;
         return map.Hits(camera, way, 60) is { } hit ? (hit.At, hit.Normal, true) : (camera + way * 30, Vector3.UnitY, false);
     }
 

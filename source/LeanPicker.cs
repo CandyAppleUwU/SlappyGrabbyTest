@@ -31,7 +31,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
     }
 
     /// <summary>The way the mouse points, from the camera.</summary>
-    private static bool MouseRay(Vector2 mouse, out Vector3 camera, out Vector3 way) {
+    internal static bool MouseRay(Vector2 mouse, out Vector3 camera, out Vector3 way) {
         way = default;
         var view = ImGui.GetMainViewport();
         return CameraPosition(out camera) && RpViewNow() is { } m && ViewRay((mouse - view.Pos) / view.Size, camera, m, out way);

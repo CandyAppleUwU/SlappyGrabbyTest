@@ -561,8 +561,7 @@ internal sealed partial class PropOffers {
            !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { flame.Stop(); rpDragPressed = 0; return false; }
         var io = ImGui.GetIO();
         var mouse = tipsyScreen.Mouse(io.MousePos);
-        if(!GameGui.ScreenToWorld(mouse, out var seen, 30f)) seen = camera + Vector3.UnitZ;
-        var way = SafeNormal(seen - camera, Vector3.UnitZ);
+        if(!LeanPicker.MouseRay(mouse, out _, out var way)) { flame.Stop(); rpDragPressed = 0; return false; }
         if(flame.Current != null) { RpDragStep(camera, way, Math.Clamp(lastDt, .0005f, .1f)); if(flame.Current is { Goes: false }) return true; }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || pressed || propDoings.Pressing) { rpDragPressed = 0; return false; }
         var all = new List<RpItem>();

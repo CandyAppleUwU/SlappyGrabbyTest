@@ -232,10 +232,10 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
     }
     internal void RpLiftStep(Vector3 rootAt, Vector3 camera, Vector2 mouse) {
         var on = rpRun.Things.TryGetValue(rpLifted, out var t) && props.Find(rpLifted, out _);
-        if(!on || !ImGui.IsMouseDown(ImGuiMouseButton.Left) || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { if(on) { rpRun.LetGo(t!); var let = RpFallOf(rpLifted); (let.Pending, let.Said, let.Foot) = (true, string.Empty, t!.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn)); } rpLifted = 0; return; }
+        if(!on || !ImGui.IsMouseDown(ImGuiMouseButton.Left) || !LeanPicker.MouseRay(mouse, out _, out var way)) { if(on) { rpRun.LetGo(t!); var let = RpFallOf(rpLifted); (let.Pending, let.Said, let.Foot) = (true, string.Empty, t!.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn)); } rpLifted = 0; return; }
         ImGui.SetNextFrameWantCaptureMouse(true); mouseOwner.BlockGrab();
         rpLiftFar = Math.Clamp(rpLiftFar + ImGui.GetIO().MouseWheel * .25f, .8f, 14);
-        var to = camera + SafeNormal(seen - camera, Vector3.UnitZ) * rpLiftFar; var chest = rootAt + Vector3.UnitY * 1.1f; var off = to - chest;
+        var to = camera + way * rpLiftFar; var chest = rootAt + Vector3.UnitY * 1.1f; var off = to - chest;
         if(off.Length() > 3) to = chest + off * (3 / off.Length());   // (as far as an arm and a bit)
         rpRun.Hold(t!, rpLiftPlace, to); var fall = RpFallOf(rpLifted); fall.Pending = false; fall.Said = string.Empty;
         if(SelfActor() is { } me) propFaces.Heads.LookAt(me.Address, t!.At, .25f);
