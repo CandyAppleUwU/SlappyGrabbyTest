@@ -93,8 +93,8 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
         var bringsUp = controlling && !Client.IsGPosing;
         if((!going || !config.ClimaxUi) && !HeartForced && !gposeFluid && !bringsUp) return;
         if(GameGui.GameUiHidden && config.HeartHideWithUi) return;
-        // Plappy draws its own controls. Its presses above and the facial beats still run.
-        if(!controls.Animation.AnimHolding) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
+        // Plappy draws its own controls for those it holds. Its presses above and the facial beats still run.
+        if(!controls.Animation.HoldsYou) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
         climaxes.SoloBeats(self.Address, clock.Elapsed.TotalSeconds);
     }
 

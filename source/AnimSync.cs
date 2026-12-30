@@ -301,6 +301,8 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
     /// <summary>The other plugin times and places this one now: not started over or lined up here - nor sped up, unless it's
     /// left that to us (HoldsSpeed).</summary>
     internal bool AnimHeld(nint actor) => actor != 0 && Environment.TickCount64 - animHeldAt < AnimHereFor && Array.IndexOf(animHeld, actor) >= 0;
+    /// <summary>...and you're one of them: whoever you act as, or your own character. Only others held: what's shown for your own DPS stays.</summary>
+    internal bool HoldsYou => AnimHeld(SelfActor()?.Address ?? 0) || AnimHeld(Objects.LocalPlayer?.Address ?? 0);
     internal bool HoldsSpeed(nint actor) => (AnimHeld(actor) && !animHeldPaced) || timing.PoseTimedByIpc(actor);
 
     private float animPace = 1f;                 // (Anim.Pace: how fast some of those held by HoldPlace play by the other plugin's doing...)
@@ -328,7 +330,7 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
         releaseSequence(animHeld);
     }
 
-    internal bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
+    private bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
 
     /// <summary>One of the other plugin's is on, or getting there: you're in it, or you've asked someone. (Yours that failed is
     /// still told for a moment: over.)</summary>

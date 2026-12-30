@@ -421,6 +421,23 @@ internal static unsafe class Program {
             h.Call("dpsWindow.Follow", me.At);
             Is(wrong, "next ordinary DPS", window.IsOpen, true);
         });
+        Case("Plappy holding somebody else only: your own DPS brings its window up, in GPose too", (h, wrong) => {
+            var window = (Dalamud.Interface.Windowing.Window)h.Its("dpsWindow");
+            h.Setting("DpsAutoOpen", true);
+            h.Setting("GposeAutoOpen", true);
+            h.Call("animationSync.IpcAnimHold", new[] { 2 }, true);
+            h.Call("dpsWindow.Follow", me.At);
+            Dps(h, (pal, me, Pussy));
+            h.Call("dpsWindow.Follow", me.At);
+            Is(wrong, "your DPS", window.IsOpen, true);
+            window.IsOpen = false;
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"), h.Its("actorsPanel"));
+            Is(wrong, "GPose entry", window.IsOpen, true);
+            window.IsOpen = false;
+            h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"), h.Its("actorsPanel"));
+            Is(wrong, "GPose entry, you held as well", window.IsOpen, false);
+        });
         Case("theirs into yours: you're put on their shaft, both held still meanwhile, then the DPS and both play on", (h, wrong) => {
             me.Body->PlaybackSpeed = 1.2f;
             Begin(h, pal, Pussy, true);
