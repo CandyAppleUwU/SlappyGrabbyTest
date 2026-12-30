@@ -30,7 +30,7 @@ internal static unsafe partial class SkinLibrary {
     private static SkinRaces? gameRaces;
     private const int MaxPointsPerPart = 1500;
     private static readonly HashSet<string> TorsoBones = new() {
-        "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_asi_a_l", "j_asi_a_r", "iv_fukubu_phys",
+        "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_asi_a_l", "j_asi_a_r", "iv_fukubu_phys", "ya_fukubu_phys",
     };
 
     /// <summary>A bone whose skin a hand can rest on (the body's - not the face, hair, ears, tail or hands).</summary>
@@ -434,8 +434,8 @@ internal static unsafe partial class SkinLibrary {
                 ReadSlot(worn, seen.Add(file) ? file : $"{file}#{worn.Slot}");
             }
             cloud.EveShaft = EveShaftWorn(found.GetValueOrDefault(ZoneKind.Penis), eveMeshes);
-            cloud.BulgeBone = BulgeBoneWorn(cloud, found, out var bulgeWhy);
-            kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
+            cloud.BulgeBones = BulgeBonesWorn(cloud, found, out var bulgeWhy);
+            kept.Add($"belly bulging by {(cloud.BulgeBones is { } belly ? string.Join(", ", belly) : "the spine")} ({bulgeWhy})");
             Log.Event("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
             for(var side = 0; side < 2; side++) KeepHand(side);
             ChooseThighs();

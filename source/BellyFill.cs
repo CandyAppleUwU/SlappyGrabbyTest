@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace GrabbySlappy;
 
 // Come in your butthole: your belly swells with it - a bit more each time, up to full - and stays that way till you
-// push it out (the heart's Push out), going down slowly by itself otherwise. Swollen on the lower spine bone, the way
-// the belly's depth swelling is (Jiggle.cs). Sent along: the others see yours, you see theirs.
+// push it out (the heart's Push out), going down slowly by itself otherwise. Uses the same bones as depth swelling
+// (Jiggle.cs). Sent along: the others see yours, you see theirs.
 internal sealed class Bellies(Action<nint, double, float> jiggleFill, Settings mainConfig, Pairs pairs) {
     private const float BellyFillEach = 0.45f;      // (each time: this much of full)
     internal const float BellyFillMost = 0.22f;     // (full: this much wider forward)

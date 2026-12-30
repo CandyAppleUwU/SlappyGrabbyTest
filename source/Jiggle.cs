@@ -19,7 +19,7 @@ namespace GrabbySlappy;
 // hard as the two closed in. The belly swells instead: on the one being entered it follows how deep the shaft is - up
 // going in, held while inside, down coming out - with a wobble on each impact. The giver's doesn't.
 internal sealed partial class Jiggles(ActorSettings whose, Reactions reactions, Plaps plaps, Voices voices, Tally tally, MouthSounds mouthSounds,
-    Jiggles.ToyNotes toys, Func<nint, bool> standIn, Func<nint, bool> bulgeBone, float looseWithin) {
+    Jiggles.ToyNotes toys, Func<nint, bool> standIn, Func<nint, string[]?> bulgeBones, float looseWithin) {
     internal sealed record ToyNotes(Action<nint, nint, float> Depth, Action<nint, nint, int, float> Stroke, Action<ToyHit, nint, nint, float> Hit);
     private enum JiggleKind { Thigh, Breast, Butt }
     internal const int JiggleBreasts = 0, JiggleButt = 1, JiggleThighs = 2, JiggleBelly = 3;
@@ -528,15 +528,15 @@ internal sealed partial class Jiggles {
         JiggleBellyOne(actor, run, settings[JiggleBelly], dt);
     }
 
-    /// <summary>The belly: the lower spine made wider - forward, and 60% of that to the sides, none along it. Only what's
-    /// weighted to that bone swells: the chest and all above are where they were.</summary>
+    /// <summary>Depth and fill swell the belly together, widening the lower spine only when no belly bones work.</summary>
     private unsafe void JiggleBellyOne(nint actor, JiggleRun run, float setting, float dt) {
         var pulse = run.PulsePush[run.PulseHead];
         run.PulsePush[run.PulseHead] = 0f;
         run.PulseHead = (run.PulseHead + 1) % 4;
         // (deep: swells quickly going in, held while in, goes down more slowly coming out - never below normal)
         var depth = run.Depth >= 0f ? run.Depth : 0f;
-        var byBone = bulgeBone(actor);   // (BellyBone.cs)
+        var belly = bulgeBones(actor);   // (BellyBone.cs)
+        var byBone = belly != null;
         var rate = depth > run.Swell ? byBone ? BulgeSwells : 10f : byBone ? BulgeSinks : 4f;
         run.Swell += (depth - run.Swell) * (1 - MathF.Exp(-dt * rate));
         run.PulseSpeed += pulse;
@@ -564,7 +564,7 @@ internal sealed partial class Jiggles {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
-        if(byBone && BellyByBone(actor, body, pose, amount)) return;
+        if(belly != null && BellyByBone(actor, body, pose, belly, amount)) return;
         int spine = BoneIndex(body, pose, "j_sebo_a"), next = BoneIndex(body, pose, "j_sebo_b");
         if(spine < 0 || next < 0) return;
         var bone = BoneAt(pose, spine, hkaPose.PropagateOrNot.DontPropagate);
@@ -581,7 +581,7 @@ internal sealed partial class Jiggles {
         var f = forward.X >= forward.Y && forward.X >= forward.Z ? 0 : forward.Y >= forward.Z ? 1 : 2;
         var u = up.X >= up.Y && up.X >= up.Z ? 0 : up.Y >= up.Z ? 1 : 2;
         if(f == u) return;
-        var grow = new float[] { 1f + across, 1f + across, 1f + across };
+        Span<float> grow = stackalloc float[] { 1f + across, 1f + across, 1f + across };
         grow[f] = 1f + amount;
         grow[u] = 1f;
         var result = start;

@@ -1,58 +1,77 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// The belly bulging by the body's own bone for it: nf_bulge_a, in front of the hips, weighted from there up to the navel
-// (Eve's bodies and legs have it). On the skeleton and in what's worn: that bone's moved out and grown - the spine
-// (Jiggle.cs) isn't touched. Not there: the spine made wider, as ever. The bone's own physics is in the pose already by
-// then: this goes on top of it.
+// Prefer Eve's nf_bulge_a (hips to navel), then the YAS belly bones. Their own physics is already in the pose.
+// When neither follows what's worn, Jiggle.cs widens the lower spine.
 internal sealed partial class Jiggles {
-    internal const string BulgeBoneName = "nf_bulge_a";
+    private const string BulgeBoneName = "nf_bulge_a";
     private const float BulgeOut = 0.09f;                         // (m out for an amount of 1: at 100%, all the way in, the skin comes out as far as by the spine - 3 cm)
     private const float BulgeDrop = 0.07f;                        // (...and this much of that down)
     private static readonly Vector3 BulgeGrow = new(6.6f, 4.8f, 7f);   // (how much wider / taller / deeper it gets, per metre out)
     private const float BulgeSwells = 14f, BulgeSinks = 9f;       // (a second: it goes with the strokes closer than the spine does)
 
-    /// <summary>The belly out by <paramref name="amount"/> on its own bone. False: it hasn't one - by the spine, then.</summary>
-    private unsafe bool BellyByBone(nint actor, Body body, hkaPose* pose, float amount) {
-        if(!bulgeBone(actor)) return false;
-        int belly = BoneIndex(body, pose, BulgeBoneName), hips = BoneIndex(body, pose, "j_kosi");
-        if(belly < 0 || hips < 0 || !Read(pose, hips, out _, out var hipsTurn)) return false;
-        var rest = RestTransform(pose, belly);
+    /// <summary>Move the selected belly bones together. A redraw can replace the skeleton before the skin is read again.</summary>
+    private unsafe bool BellyByBone(nint actor, Body body, hkaPose* pose, string[] names, float amount) {
+        int hips = BoneIndex(body, pose, "j_kosi");
+        if(hips < 0 || !Read(pose, hips, out _, out var hipsTurn)) return false;
         var by = amount * BulgeOut;
         // (out the way the hips face - not the bone's own way: its physics swings it)
         var move = Vector3.Transform(new Vector3(0f, -BulgeDrop, 1f) * by, Quaternion.Normalize(hipsTurn * Quaternion.Inverse(RestTransform(pose, hips).Turn)));
-        // (what each of the bone's own axes grows by: which way it points at rest)
-        float Grow(Vector3 axis) { var way = Vector3.Transform(axis, rest.Turn); return 1f + by * Vector3.Dot(way * way, BulgeGrow); }
-        var grow = new Vector3(Grow(Vector3.UnitX), Grow(Vector3.UnitY), Grow(Vector3.UnitZ));
-        if(!float.IsFinite(move.X + move.Y + move.Z + grow.X + grow.Y + grow.Z)) return false;
-        BellyPut(actor, pose, belly, move, grow);
-        foreach(var clothes in JiggleBelow(pose, belly)) BellyPut(actor, pose, clothes, move, grow);   // (the clothes' copies of it, right on it: the same)
-        return true;
+        if(!float.IsFinite(move.X + move.Y + move.Z)) return false;
+        var moved = false;
+        foreach(var name in names) {
+            var belly = BoneIndex(body, pose, name);
+            if(belly < 0 || belly >= pose->ModelPose.Length) continue;
+            // YAS splits the weights across bones with different rest axes, attached to both hips and spine.
+            var rest = RestTransform(pose, belly);
+            float Grow(Vector3 axis) { var way = Vector3.Transform(axis, rest.Turn); return 1f + by * Vector3.Dot(way * way, BulgeGrow); }
+            var grow = new Vector3(Grow(Vector3.UnitX), Grow(Vector3.UnitY), Grow(Vector3.UnitZ));
+            if(!float.IsFinite(grow.X + grow.Y + grow.Z) || !BellyPut(actor, pose, belly, move, grow)) continue;
+            moved = true;
+            if(name == BulgeBoneName)   // (Eve's clothing copies sit right on the bone)
+                foreach(var clothes in JiggleBelow(pose, belly)) BellyPut(actor, pose, clothes, move, grow);
+        }
+        return moved;
     }
 
-    private unsafe void BellyPut(nint actor, hkaPose* pose, int index, Vector3 move, Vector3 grow) {
+    private unsafe bool BellyPut(nint actor, hkaPose* pose, int index, Vector3 move, Vector3 grow) {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return;
+        if(bone == null) return false;
         var start = JiggleStart(pose, index, *bone);
         var result = start;
         result.Translation.X += move.X; result.Translation.Y += move.Y; result.Translation.Z += move.Z;
         result.Scale.X *= grow.X; result.Scale.Y *= grow.Y; result.Scale.Z *= grow.Z;
         JiggleWrite(actor, pose, index, bone, start, result);
+        return true;
+    }
+
+    /// <summary>Choose one set of weighted bones while reading the outfit, before the skin points are thinned.</summary>
+    internal static string[]? BulgeBonesWorn(SkinCloud cloud, Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, out string why) {
+        why = "nothing worn follows it";
+        var nf = new HashSet<int>();
+        var yas = new HashSet<int>();
+        var rue = ZoneDef.RueBelly;
+        for(var i = 0; i < cloud.BoneNames.Count; i++) {
+            var name = cloud.BoneNames[i];
+            if(name.EndsWith(BulgeBoneName, StringComparison.Ordinal)) nf.Add(i);
+            else if(name == rue.Bone || Array.IndexOf(rue.Carry, name) >= 0) yas.Add(i);
+        }
+        if(nf.Count > 0 && cloud.Rest.ContainsKey(BulgeBoneName) && FollowsBelly(found, nf, 0.1f, out why)) return [BulgeBoneName];
+        // Rue+ Yiggle's chest and legs peak at just 24/255 and 25/255 even with the YAS weights added together.
+        if(yas.Count > 0 && FollowsBelly(found, yas, 0.05f, out why)) return yas.Select(i => cloud.BoneNames[i]).ToArray();
+        return null;
     }
 
     /// <summary>(As the skin's read) whether the belly can bulge by its bone: the body or legs worn follow it - their skin,
     /// or a suit in its place - and so does what's right on them: clothes that don't, it would come out through; skin next
     /// to it that doesn't (the other half of the body), it would tear off at the waist.</summary>
-    internal static bool BulgeBoneWorn(SkinCloud cloud, Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, out string why) {
-        const float cube = 0.025f, follows = 0.1f, bare = 0.02f;
-        why = "nothing worn follows it";
-        var slots = new HashSet<int>();   // (it, and the clothes' copies)
-        for(var i = 0; i < cloud.BoneNames.Count; i++) if(cloud.BoneNames[i].EndsWith(BulgeBoneName, StringComparison.Ordinal)) slots.Add(i);
-        if(slots.Count == 0) return false;
+    private static bool FollowsBelly(Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, HashSet<int> slots, float follows, out string why) {
+        const float cube = 0.025f, bare = 0.02f;
         // (by cube: the most each piece there follows it, and whether it's skin)
         var pieces = new Dictionary<long, Dictionary<int, (float Most, bool Skin)>>();
         foreach(var byFile in found.Values)

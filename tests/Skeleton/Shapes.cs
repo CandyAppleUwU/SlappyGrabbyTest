@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -57,7 +58,62 @@ internal static unsafe partial class Program {
         return touched;
     }
 
+    // Two pieces in the same eight cells. The skin reader only numbers bones with some weight in the outfit.
+    private static void BellyShape(string what, (string Name, float Skin, float Clothes)[] weights, string[] expected, bool fill = false) {
+        Case(what, () => {
+            var bones = new List<Bone> {
+                new("j_kosi", -1, default, Quaternion.Identity),
+                new("j_sebo_a", 0, Vector3.UnitY, Quaternion.Identity),
+                new("j_sebo_b", 1, Vector3.UnitY, Quaternion.Identity),
+                new("nf_bulge_a", 0, default, Quaternion.Identity),
+                new("nf_shrt_nf_bulge_a", 3, default, Quaternion.Identity),
+            };
+            foreach(var (name, _, _) in weights)
+                if(name.Contains("fukubu")) bones.Add(new(name, name.StartsWith("ya_") ? 0 : 1, default, Round(30)));
+            var p = new Place(bones.Count).Make(bones.ToArray());
+            var who = Drawn(p, new Place(1).Make(Chain(1, 0, "hat")), 0);
+            Phase();
+            var names = weights.Select(w => w.Name).Append("j_sebo_a").ToList();
+            var skin = Headless.New("SkinCloud", ("Done", true), ("BoneNames", names));
+            var rest = (IDictionary)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!;
+            foreach(var bone in bones) rest[bone.Name] = (bone.At, bone.Turn, Vector3.One);
+            var found = (IDictionary)Activator.CreateInstance(Of("Jiggles").GetMethod("BulgeBonesWorn", Headless.Any)!.GetParameters()[1].ParameterType)!;
+            var files = (IDictionary)Activator.CreateInstance(found.GetType().GetGenericArguments()[1])!;
+            found.Add(Enum.Parse(Of("ZoneKind"), "Body"), files);
+            foreach(var own in new[] { true, false }) {
+                var points = (IList)Activator.CreateInstance(files.GetType().GetGenericArguments()[1])!;
+                files.Add(own ? "skin" : "shirt", points);
+                var shares = weights.Select(w => own ? w.Skin : w.Clothes).ToArray();
+                for(var i = 0; i < 8; i++)
+                    points.Add(Headless.New("SkinVertex", ("Rest", new Vector3(.04f * i, 0, 0)), ("Model", own ? 1 : 2), ("OwnSkin", own),
+                        ("Bones", Enumerable.Range(0, names.Count).ToArray()), ("Weights", shares.Append(1 - shares.Sum()).ToArray())));
+            }
+            Headless.Set(skin, "BulgeBones", Call("jiggles.BulgeBonesWorn", skin, found, null));
+            var skins = (IDictionary)h.Get("skins.there")!;
+            skins[who] = skin;
+            try {
+                var run = Headless.New("Jiggles+JiggleRun", ("Taken", !fill), ("Depth", 1f), ("Swell", 1f), ("Fill", fill ? 1f : 0f));
+                void PoseBelly() => Call("jiggles.JiggleBellyOne", who, run, 1f, 1f / 60);
+                PoseBelly();
+                var once = Bones(p);
+                var grown = bones.Where((b, i) => once[i].Scale.Z > 1).Select(b => b.Name).ToArray();
+                var forward = bones.Where((b, i) => once[i].Translation.Z > b.At.Z).Select(b => b.Name);
+                PoseBelly();
+                return (grown.SequenceEqual(expected) && forward.SequenceEqual(expected.Where(n => n != "j_sebo_a")) && AsWas(p, once), string.Join(", ", grown));
+            } finally { skins.Remove(who); }
+        });
+    }
+
     private static void BoneAndFingerShapes() {
+        BellyShape("NF wins over YAS and carries its clothing copy", [("nf_bulge_a", .2f, 0), ("nf_shrt_nf_bulge_a", 0, .2f), ("ya_fukubu_phys", .08f, .08f)],
+            ["nf_bulge_a", "nf_shrt_nf_bulge_a"]);
+        BellyShape("clothes follow only YAS, with the weight split across all four bones", [("nf_bulge_a", .2f, 0),
+            ("iv_fukubu_phys", .03f, .03f), ("iv_fukubu_phys_l", .01f, .01f), ("iv_fukubu_phys_r", .01f, .01f), ("ya_fukubu_phys", .03f, .03f)],
+            ["iv_fukubu_phys", "iv_fukubu_phys_l", "iv_fukubu_phys_r", "ya_fukubu_phys"]);
+        BellyShape("fill works with just the lower YAS bone and no NF weights", [("ya_fukubu_phys", .08f, .08f)], ["ya_fukubu_phys"], fill: true);
+        BellyShape("a stiff shirt over YAS leaves the bulge to the lower spine", [("iv_fukubu_phys", .08f, 0)], ["j_sebo_a"]);
+        BellyShape("bones on the skeleton without any belly weights leave the bulge to the spine", [], ["j_sebo_a"]);
+
         Case("a bone grown: round by all of it, along by a tenth, and all that hangs on it as it was", () => {
             var p = ArmAndHand(0);
             Phase();

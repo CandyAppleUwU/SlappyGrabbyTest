@@ -113,7 +113,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     internal GhostHandMesh[][] GhostKnee => Ghosts.Knee;
     public string Note = string.Empty;
     public bool EveShaft;                     // (Eve's erect penis is worn - PenisSoftEve.cs)
-    public bool BulgeBone;                    // (its belly can bulge by its own bone - BellyBone.cs)
+    public string[]? BulgeBones;              // (the worn belly bones, null for the spine - BellyBone.cs)
     public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
     public ShaftFit? Fit;                     // (Eve's: the parts under her shaft, its thickness - PenisSoftEve.cs)
     public TailFit? TailFit;                  // (its tail's middle and thickness along its bones - made when first held: TailFit.cs)

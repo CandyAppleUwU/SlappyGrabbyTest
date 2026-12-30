@@ -133,14 +133,13 @@ internal static partial class SkinLibrary {
 /// <summary>Caches per-character skin-read flags recording whether an actor wears Eve's shaft mesh or a bulge bone.</summary>
 internal sealed class ShaftWear {
     // by character: what the last skin read found worn (being read again: as it was till that's done)
-    private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = ByAddress.Shared<(bool EveShaft, bool BulgeBone)>();
+    private readonly ConcurrentDictionary<nint, (bool EveShaft, string[]? BulgeBones)> wornParts = ByAddress.Shared<(bool EveShaft, string[]? BulgeBones)>();
 
-    internal (bool EveShaft, bool BulgeBone) Of(nint actor) {
-        if(Skin(actor) is { } cloud) {
-            ByAddress.MakeRoom(wornParts, 64, actor);
-            return wornParts[actor] = (cloud.EveShaft, cloud.BulgeBone);
-        }
-        return wornParts.TryGetValue(actor, out var was) ? was : default;
+    internal (bool EveShaft, string[]? BulgeBones) Of(nint actor) {
+        wornParts.TryGetValue(actor, out var was);
+        if(Skin(actor) is not { } cloud || was == (cloud.EveShaft, cloud.BulgeBones)) return was;
+        ByAddress.MakeRoom(wornParts, 64, actor);
+        return wornParts[actor] = (cloud.EveShaft, cloud.BulgeBones);
     }
 }
 
