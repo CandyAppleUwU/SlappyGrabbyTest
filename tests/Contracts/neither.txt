@@ -7,7 +7,7 @@ Cages HolePresets DpsPresets
 
 # Points picked on a body and personal overrides stay with that body.
 LipsOffset LipsOffsetSet PenisTipSet PenisTipSetF PenisTip PenisTipF IHavePussy IHavePenis
-PenisSoftTransfer SquirtSpot MilkSpot SquirtSpotSet MilkSpotSet GrabTitsSpot GrabTitsSpotOff GrabTitsSpotSet
+PenisSoftTransfer PenisSoftBend SquirtSpot MilkSpot SquirtSpotSet MilkSpotSet GrabTitsSpot GrabTitsSpotOff GrabTitsSpotSet
 
 # The listener sets the sound mix and how far sounds carry.
 SfxAll SfxReverb SfxRoom SfxDamp SfxWidth SfxPreDelayMs SfxFarReverb SfxMuffle

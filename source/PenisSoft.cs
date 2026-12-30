@@ -474,14 +474,29 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     internal void SoftProfileUpdate() =>
         Spacing.Mine.Look(mainConfig.PenisSoftTransfer, Objects.LocalPlayer?.ObjectIndex, Client.IsGPosing ? () => actorSettings.GposeSelfCopy()?.ObjectIndex : null, Environment.TickCount64);
 
-    /// <summary>("pst") your pairs keep the spacing of yours too: they see how far Customize+ moves your bones, not whether to.</summary>
-    internal string SoftSpacingState() => mainConfig.PenisSoftTransfer && Spacing.Mine.Moves != null ? ",\"pst\":1" : string.Empty;
+    private bool KeepsSpacing => mainConfig.PenisSoftTransfer && Spacing.Mine.Moves != null;
 
-    private unsafe void SoftSpacingPut(nint actor, hkaPose* pose, float length, float eased) {
+    /// <summary>Pairs measure the offsets themselves. They only need the spacing flag and the bend percentage.</summary>
+    internal string SoftSpacingState() => KeepsSpacing ? ",\"pst\":1" : string.Empty;
+
+    internal void RestingBendState(StringBuilder text) {
+        var bend = Math.Clamp(mainConfig.PenisSoftBend, 0, 100);
+        if(bend > 0 && KeepsSpacing) text.Append(CultureInfo.InvariantCulture, $",\"psb\":{bend}");
+    }
+
+    internal static void ReceiveRestingBend(RemotePlayer remote, JsonElement d) {
+        remote.Soft.PenisSoftBend = remote.Soft.PenisSoftTransfer && d.TryGetProperty("psb", out var value) &&
+            value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var bend) && bend is > 0 and <= 100 ? bend : 0;
+    }
+
+    private unsafe bool SoftSpacingPut(nint actor, hkaPose* pose, float length, float eased) {
         // (Customize+ before us: it's in the pose already. And never put on while the part that takes it off again is left out)
-        if(!others.SpacingAllowed()) return;
-        if(mainConfig.PenisSoftTransfer && Spacing.Mine is { Moves: { } mine, Shown: >= 0 and var me } && Objects[me]?.Address == actor) Spacing.Put(actor, pose, mine, null, length, eased, renderFrame);
-        else if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor) is { Soft.PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
+        if(!others.SpacingAllowed()) return false;
+        if(mainConfig.PenisSoftTransfer && Spacing.Mine is { Moves: { } mine, Shown: >= 0 and var me } && Objects[me]?.Address == actor)
+            return Spacing.Put(actor, pose, mine, null, length, eased, renderFrame, mainConfig.PenisSoftBend);
+        if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor) is { Soft.PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair)
+            return Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame, pair.Soft.PenisSoftBend);
+        return false;
     }
 
     internal void SoftSpacingTakeOff() => Spacing.TakeOff();
@@ -551,12 +566,13 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
                 if(bone == null || axis < 0) continue;
                 if(axis == 0) bone->Scale.X *= length; else if(axis == 1) bone->Scale.Y *= length; else bone->Scale.Z *= length;
             }
-            // (before it swings: so it's kept off the legs with them on)
-            if(soft >= 0.002f) SoftSpacingPut(actor, pose, length, eased);
+            // Swing and leg clearance account for the spacing applied before the bend.
+            var carry = soft >= 0.002f && SoftSpacingPut(actor, pose, length, eased);
             // (hard or soft, it moves - hard: a little, stiffly - eased off while it's in someone)
             var physics = PenisPhysicsOf(actor);
             if(free >= 0.01f && (physics || eased > 0.002f)) { if(Root(actor, out _, out var rootTurn, out _)) SoftSwing(actor, body, pose, state, eased, dt, free, rootTurn, physics); }
             else state.ChainOn = false;   // (not swung: started over from where it is, next time)
+            if(carry) Spacing.AfterSwing(actor, pose, length, eased);
             var thin = 1f - 0.08f * soft;
             if(wear.Of(actor).EveShaft) SoftThinEve(body, pose, state, soft >= 0.002f ? eased : 0f, soft >= 0.002f ? length : 1f, free);
             else if(soft >= 0.002f) foreach(var name in ErectBones) {

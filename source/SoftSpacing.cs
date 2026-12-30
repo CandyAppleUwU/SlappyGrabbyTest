@@ -6,9 +6,9 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// A shaft whose bones Customize+ moves apart keeps that shape soft (PR #95 by ginqueerjay). Customize+ moves each bone after us, by its whole offset,
-// turned with the bone: on a shaft made shorter and bent, the bones bunched up or changed places. So the offsets go on here, before the shaft
-// swings, as much shorter as it is, and what Customize+ is about to add is taken off again once everything's posed.
+// Customize+ applies the full offsets after the shaft has shortened, which can bunch up the bones.
+// Scale the spacing with the shaft (PR #95 by ginqueerjay), then cancel the offsets Customize+ will add.
+// By default all spacing goes on before swing. The resting bend slider moves part of it to after swing.
 
 /// <summary>Your own Customize+ profile: how far it moves each of the shaft's bones. No game in here (tests/SoftSpacing).</summary>
 /// <param name="version">Customize+'s, the first number of it (null: it isn't there).</param>
@@ -109,36 +109,53 @@ internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftS
 
     private readonly Dictionary<nint, On> kept = ByAddress.Map<On>();
     private readonly List<On> now = new();
+    // Reuse these buffers between actors. Each actor keeps its own original rotations and applied share.
+    private readonly Vector3[] shift = new Vector3[bones.Length];
+    private readonly Quaternion[] swung = new Quaternion[bones.Length];
     private long offTill;
 
-    /// <summary>(The soft shaft, made shorter, before it swings) its offsets put on: <paramref name="its"/> yours, or as measured of a pair's.</summary>
-    /// <param name="length">How long it is now, against hard.</param>
-    /// <param name="eased">How soft: so much of them. Customize+'s own stay for the rest.</param>
-    internal void Put(nint actor, hkaPose* pose, Vector3[]? its, string? pair, float length, float eased, int frame) {
-        if(clock() < offTill || !float.IsFinite(eased)) return;
+    /// <summary>Applies spacing before swing and returns true if AfterSwing still has work to do.</summary>
+    /// <param name="length">Current length as a fraction of the erect length.</param>
+    /// <param name="eased">Share of the offsets to adjust for softness. Customize+ supplies the rest.</param>
+    /// <param name="bend">Percentage of the spacing that follows the finished bend.</param>
+    internal bool Put(nint actor, hkaPose* pose, Vector3[]? its, string? pair, float length, float eased, int frame, int bend = 0) {
+        if(clock() < offTill || !float.IsFinite(eased)) return false;
         if(!kept.TryGetValue(actor, out var on) || !on.Is(pose) || on.Pair != pair) kept[actor] = on = new(actor, (nint)pose, (nint)pose->Skeleton, pair, bones.Length);
         (on.Share, on.Left) = (0f, false);
         on.Moves = pair == null ? its : on.MeasuredIn == frame - 1 ? on.Measured : null;
         now.Add(on);
-        if(on.Moves == null || !Joints(on, pose, null, on.Turns)) return;
-        if(Carried(on.Moves, on.Turns, length) is not { } by) return;
-        for(var i = 0; i < by.Length; i++) by[i] *= eased;
-        Move(on, pose, by);
+        if(on.Moves == null || !Joints(on, pose, null, on.Turns)) return false;
+        var before = eased * (1f - Math.Clamp(bend, 0, 100) / 100f);
+        if(before > 0f) {
+            if(!Carried(on.Moves, on.Turns, length, shift, null)) return false;
+            Move(on, pose, shift, before);
+            on.Share = before;
+        }
+        return before < eased;
+    }
+
+    internal void AfterSwing(nint actor, hkaPose* pose, float length, float eased) {
+        if(!kept.TryGetValue(actor, out var on) || !on.Is(pose) || on.Moves == null || !(eased > on.Share)) return;
+        if(!Joints(on, pose, null, swung) || !Carried(on.Moves, on.Turns, length, shift, swung)) return;
+        // If this pass fails, TakeOff must cancel only the share applied before swing.
+        Move(on, pose, shift, eased - on.Share);
         on.Share = eased;
     }
 
-    /// <summary>The offsets as they are on it straight, shorter by as much as it is: the first bone's whole, each one after it by how much further it goes
-    /// than the one before. Swung from there on, the shape turns along. Null: too far.</summary>
-    internal static Vector3[]? Carried(Vector3[] moves, Quaternion[] turns, float length) {
-        var by = new Vector3[moves.Length];
+    /// <summary>Keep the root offset whole and shorten each difference between neighbors along its segment.</summary>
+    internal static bool Carried(Vector3[] moves, Quaternion[] turns, float length, Vector3[] by, Quaternion[]? after) {
         var last = by[0] = Vector3.Transform(moves[0], turns[0]);
+        if(!(last.Length() <= SoftProfile.Farthest)) return false;
         for(var i = 1; i < by.Length; i++) {
             var its = Vector3.Transform(moves[i], turns[i]);
-            by[i] = by[i - 1] + (its - last) * length;
-            if(!(by[i].Length() <= SoftProfile.Farthest)) return null;
+            var delta = its - last;
+            // The parent rotates the segment. Using the child's rotation here would kink the bend.
+            if(after != null) delta = Vector3.Transform(delta, after[i - 1] * Quaternion.Conjugate(turns[i - 1]));
+            by[i] = by[i - 1] + delta * length;
+            if(!(by[i].Length() <= SoftProfile.Farthest)) return false;
             last = its;
         }
-        return by;
+        return true;
     }
 
     /// <summary>(The bone update, all posed) what Customize+ is about to add to them taken off.</summary>
@@ -148,9 +165,8 @@ internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftS
             if(!on.Is(pose)) { on.Share = 0f; continue; }
             if(on.Share > 0f) {
                 if(!Joints(on, pose, null, on.Turns)) continue;
-                var by = new Vector3[bones.Length];
-                for(var i = 0; i < by.Length; i++) by[i] = -Vector3.Transform(on.Moves![i], on.Turns[i]) * on.Share;
-                Move(on, pose, by);
+                for(var i = 0; i < shift.Length; i++) shift[i] = Vector3.Transform(on.Moves![i], on.Turns[i]);
+                Move(on, pose, shift, -on.Share);
                 on.Share = 0f;
             }
             if(on.Pair != null) on.Left = Joints(on, pose, on.Before, on.Turns);
@@ -161,12 +177,11 @@ internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftS
     internal void AsDrawn(int frame) {
         foreach(var on in now) {
             if(!on.Left || poseOf(on.Actor) is var pose && !on.Is(pose)) continue;
-            var at = new Vector3[bones.Length];
-            if(!Joints(on, pose, at, null)) continue;
+            if(!Joints(on, pose, shift, null)) continue;
             var any = false;
             var sane = true;
-            for(var i = 0; i < at.Length; i++) {
-                var by = at[i] - on.Before[i];
+            for(var i = 0; i < shift.Length; i++) {
+                var by = shift[i] - on.Before[i];
                 sane &= by.Length() <= SoftProfile.Farthest;
                 any |= by.Length() > 1e-6f;
                 on.Measured[i] = Vector3.Transform(by, Quaternion.Conjugate(on.Turns[i]));
@@ -192,12 +207,13 @@ internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftS
         return true;
     }
 
-    private void Move(On on, hkaPose* pose, Vector3[] by) {
+    private void Move(On on, hkaPose* pose, Vector3[] by, float share) {
         var body = bodyOf(on.Actor);
         for(var i = 0; i < by.Length; i++) {
             var bone = BoneAt(pose, BoneIndex(body, pose, bones[i]), hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            bone->Translation.X += by[i].X; bone->Translation.Y += by[i].Y; bone->Translation.Z += by[i].Z;
+            var delta = by[i] * share;
+            bone->Translation.X += delta.X; bone->Translation.Y += delta.Y; bone->Translation.Z += delta.Z;
         }
     }
 }

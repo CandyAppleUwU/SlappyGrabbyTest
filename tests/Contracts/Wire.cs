@@ -154,6 +154,15 @@ internal static class Wire {
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));
+        yield return ("soft.bend", h => {
+            const string profile = """{"Bones":{"iv_ochinko_c":{"Translation":{"X":-0.03,"Y":0,"Z":0}}}}""";
+            h["penisSoftSent"] = .8f;
+            h.Setting("PenisSoftTransfer", true);
+            h.Setting("PenisSoftBend", 65);
+            Headless.Plugins(new() { ["General"] = _ => (6, 0), ["Profile"] = args => args[0] is Guid ? (0, (string?)profile) : (0, (Guid?)new Guid(1, 0, 0, new byte[8])) });
+            try { h.Call("SoftProfileUpdate"); }
+            finally { Headless.Plugins(null); }
+        });
         yield return ("kept", h => (h["keptSyncMine|keptFluidSync.keptSyncMine"], h["keptSyncAsk|keptFluidSync.keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
         yield return ("cage", h => h["Cages"] = new[] { Headless.New("CageSetup", ("Id", "testcage"), ("Name", "Invented"), ("Pitch", 33f)) });
         yield return ("toys", h => {

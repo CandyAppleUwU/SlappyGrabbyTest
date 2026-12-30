@@ -49,7 +49,7 @@ internal static class SupportSettings {
         SndStrokeVolume SndTitsVolume SndSquelchVolume SndThrobVolume SndHeartVolume LastWindowZoom PairListRows
         ThroatDepthFrom ThroatDepthTo ButtholeOpens ButtholeStrength PussyOpens PussyStrength PussyGapes ButtholeGapes BellyFills PenisRests
         PenisPermaSoft PenisBendMost PenisCollides HolesFit IHavePussy IHavePenis PenisPhysicsOn PenisStaysHard BallPhysics BallDroop BallDroopMost
-        BallLower PenisSoftAfterCums PenisSoftens PenisSwingUp PenisSwingDown PenisSoftOut PenisSoftUp PenisSoftTransfer PenisSwingSides BallsShrink
+        BallLower PenisSoftAfterCums PenisSoftens PenisSwingUp PenisSwingDown PenisSoftOut PenisSoftUp PenisSoftTransfer PenisSoftBend PenisSwingSides BallsShrink
         BjSuckSound BjGagSound BjSucks BjGags BjVolume BjGagVolume OralBob OralBobSpeed OralBobFrom OralBobTo TitsMirror TitsCrouch TitsMove TitsBob
         TitsDepth OralLick OralLickSpeed SquirtSpotSet MilkSpotSet SquirtOnClimax LactateOnClimax MilkDrips PussyDrips MilkDripsDps MilkThickness
         SquirtThickness SquirtAim MilkAim SquirtAimSide MilkAimSide SquirtPower MilkPower OralLickGap OralRimGap OralLickLength OralTongue

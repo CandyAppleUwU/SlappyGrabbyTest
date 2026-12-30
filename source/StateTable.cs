@@ -73,6 +73,7 @@ public sealed partial class Plugin {
         new("cleaning", hearts.CleanSyncState),
         new("cum kept", keptFluidSync.KeptSyncSaysState),
         new("games", () => games.Say()),
+        new("resting bend", shafts.RestingBendState, StateOut.Looks),
     ], json => serverLink.Send(json), () => pairEmotes.DuoStamp() + animationSync.AnimStamp(), keptFluidSync.KeptSyncState, propWords.RpTellSome);
 
     private StateIn MakeStateIn() => new([
@@ -144,5 +145,6 @@ public sealed partial class Plugin {
         new("lead", walkSync.ReceiveLead),
         new("walk", WalkSync.ReceiveWalk),
         new("games", GameHub.Hear),
+        new("resting bend", Shafts.ReceiveRestingBend),
     ]);
 }

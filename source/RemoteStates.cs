@@ -26,6 +26,7 @@ internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consen
         Log.Event("sync", $"{APair(uid)} dropped: their holds let go");
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
+        remote.Soft.PenisSoftBend = 0;
         keptFluidSync.Forget(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
         following.Forget(uid);
         foreach(var item in props.All) item.Refused?.Remove(uid);

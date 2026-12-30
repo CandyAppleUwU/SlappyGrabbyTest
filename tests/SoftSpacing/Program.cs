@@ -55,7 +55,8 @@ internal static unsafe class Program {
         return of.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([null, Built.ShaftNames, poseOf, bodyOf, (Func<long>)(() => ms)]);
     }
     private static void Do(object on, string what, params object?[] args) => Method(on.GetType(), what).Invoke(on, args);
-    private static void Put(object on, Vector3[]? its, string? pair, float length, float eased, int frame) => Do(on, "Put", (nint)1, Built.Ptr, its, pair, length, eased, frame);
+    private static bool Put(object on, Vector3[]? its, string? pair, float length, float eased, int frame, int bend = 0) =>
+        (bool)Method(on.GetType(), "Put").Invoke(on, [(nint)1, Built.Ptr, its, pair, length, eased, frame, bend])!;
 
     /// <summary>Customize+, after us: each bone moved by its offset, turned with it.</summary>
     private static void Customize(Vector3[] moves) {
@@ -104,9 +105,12 @@ internal static unsafe class Program {
             return (none.All(n => n) && said.All(s => s.Length > 0) && said[..3].Distinct().Count() == 3, string.Join(" | ", said));
         });
         Case("carried along the shaft: the first whole, what's between them as much shorter", () => {
-            var by = (Vector3[]?)Method(Of("SoftSpacing"), "Carried").Invoke(null, [Spaced, Enumerable.Repeat(Quaternion.Identity, 6).ToArray(), 0.5f]);
-            var far = Method(Of("SoftSpacing"), "Carried").Invoke(null, [Spaced.Select((s, k) => s + Vector3.UnitX * 0.2f * k).ToArray(), Enumerable.Repeat(Quaternion.Identity, 6).ToArray(), 0.5f]);
-            return (by != null && Near(by, Enumerable.Range(0, 6).Select(k => new Vector3(0, 0.004f, 0.005f * k)).ToArray()) && far == null, by == null ? "none" : string.Join(' ', by));
+            var by = new Vector3[6];
+            bool Carry(Vector3[] moves, Vector3[] result) => (bool)Method(Of("SoftSpacing"), "Carried").Invoke(null,
+                [moves, Enumerable.Repeat(Quaternion.Identity, 6).ToArray(), 0.5f, result, null])!;
+            var far = Spaced.Select((s, k) => s + Vector3.UnitX * 0.2f * k).ToArray();
+            return (Carry(Spaced, by) && Near(by, Enumerable.Range(0, 6).Select(k => new Vector3(0, 0.004f, 0.005f * k)).ToArray()) &&
+                !Carry(far, new Vector3[6]), string.Join(' ', by));
         });
 
         // ---- which profile, and when it's read
@@ -137,6 +141,54 @@ internal static unsafe class Program {
 
         // ---- on a body
         h = Built.Begin();
+        Case("resting bend: the original axes, each parent's bend and only one share of the late translation", () => {
+            var on = New();
+            var before = Enumerable.Range(0, 6).Select(i => Quaternion.CreateFromAxisAngle(Vector3.UnitY, .12f * i)).ToArray();
+            var bends = Enumerable.Range(0, 6).Select(i => Quaternion.CreateFromAxisAngle(Vector3.UnitX, .25f + .2f * i)).ToArray();
+            var moves = Spaced.Select((v, i) => Vector3.Transform(v, Quaternion.Conjugate(before[i]))).ToArray();
+            void SetTurn(int i, Quaternion q) {
+                var b = Built.Its->ModelPose.Data + Built.First + i;
+                (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (q.X, q.Y, q.Z, q.W);
+            }
+            foreach(var bend in new[] { -5, 0, 35, 100, 110 }) foreach(var eased in new[] { 0f, .5f, 1f }) {
+                Built.Pose();
+                var start = Built.Shaft();
+                var length = 1 - .45f * eased;
+                var late = Math.Clamp(bend, 0, 100) / 100f * eased;
+                for(var i = 0; i < 6; i++) SetTurn(i, before[i]);
+                var pending = Put(on, moves, null, length, eased, 1, bend);
+                var early = start.Select((v, i) => v + new Vector3(0, .004f, .01f * i * length) * (eased - late)).ToArray();
+                if(pending != (late > 0) || !Near(early, Built.Shaft())) return (false, ("before", bend, eased));
+                // Change orientation independently at each joint. A uniform turn can't catch using the wrong parent.
+                for(var i = 0; i < 6; i++) SetTurn(i, bends[i] * before[i]);
+                if(pending) Do(on, "AfterSwing", (nint)1, Built.Ptr, length, eased);
+                var offset = Spaced[0];
+                for(var i = 0; i < 6; i++) {
+                    if(i > 0) offset += Vector3.Transform(Vector3.UnitZ, bends[i - 1]) * (.01f * length);
+                    early[i] += offset * late;
+                }
+                if(!Near(early, Built.Shaft())) return (false, ("after", bend, eased));
+                Do(on, "TakeOff");
+                Customize(moves);
+                Do(on, "AsDrawn", 1);
+                var drawn = early.Select((v, i) => v + Vector3.Transform(Spaced[i], bends[i]) * (1 - eased)).ToArray();
+                if(!Near(drawn, Built.Shaft())) return (false, ("drawn", bend, eased));
+            }
+            return (true, null);
+        });
+        Case("an invalid turn after swing cancels only the part already applied", () => {
+            var on = New();
+            Soft(.55f, () => Put(on, Spaced, null, .55f, 1, 1, 50));
+            var early = Built.Shaft();
+            var bone = Built.Its->ModelPose.Data + Built.First + 4;
+            var turn = bone->Rotation;
+            bone->Rotation = default;
+            Do(on, "AfterSwing", (nint)1, Built.Ptr, .55f, 1f);
+            bone->Rotation = turn;
+            Do(on, "TakeOff");
+            Customize(Spaced);
+            return (Near(Built.Shaft(), early.Select((p, i) => p + Vector3.Transform(Spaced[i], Down) * .5f).ToArray()), null);
+        });
         Case("soft and hanging, Customize+ after it: drawn with the spacing it has hard, as much shorter", () => {
             var on = New();
             Soft(0.6f, () => Put(on, Spaced, null, 0.6f, 1, 1));
@@ -189,17 +241,82 @@ internal static unsafe class Program {
         });
 
         // ---- said to pairs, and heard
-        Case("\"pst\": said only with the setting on and a profile that moves the shaft, and never in a preset", () => {
+        Case("a pair sees the same bend after measuring the spacing, even while going soft", () => {
+            var mine = New();
+            var pair = New();
+            var frame = 0;
+            Vector3[] Draw(object on, string? who, float eased, int bend) {
+                var length = 1 - .45f * eased;
+                var pending = false;
+                Soft(length, () => pending = Put(on, who == null ? Spaced : null, who, length, eased, frame, bend));
+                if(pending) Do(on, "AfterSwing", (nint)1, Built.Ptr, length, eased);
+                Do(on, "TakeOff");
+                Customize(Spaced);
+                Do(on, "AsDrawn", frame);
+                return Built.Shaft();
+            }
+            Draw(pair, "PAIR", 1, 0);
+            foreach(var eased in new[] { .5f, 1f }) foreach(var bend in new[] { 0, 35, 100 }) {
+                frame++;
+                if(!Near(Draw(mine, null, eased, bend), Draw(pair, "PAIR", eased, bend))) return (false, (eased, bend));
+            }
+            frame++;
+            return (!Near(Draw(mine, null, 1, 100), Draw(pair, "OTHER", 1, 100)), "reused a previous pair's measurements");
+        });
+        Case("only an active profile sends spacing and bend, and neither goes in a preset", () => {
             var json = Profile(Bone(1, new(0, 0.01f, 0)));
             Headless.Plugins(new() { ["General"] = _ => (6, 0), ["Profile"] = args => args[0] is Guid ? (0, (string?)json) : (0, (Guid?)new Guid(1, 0, 0, new byte[8])) });
-            h.Call("SoftProfileUpdate");
-            var off = (string)h.Call("SoftSpacingState")!;
-            h.Setting("PenisSoftTransfer", true);
-            h.Call("SoftProfileUpdate");
-            var on = (string)h.Call("SoftSpacingState")!;
-            Headless.Plugins(null);
-            var preset = Headless.SettingsFields("DpsPresetFields").Cast<object>().Any(f => f.ToString()!.Contains("PenisSoftTransfer"));
-            return (off == "" && on == ",\"pst\":1" && !preset, $"'{off}' '{on}' {preset}");
+            try {
+                var remote = Headless.New("RemotePlayer");
+                h["penisSoftSent"] = .8f;
+                h.Setting("PenisSoftTransfer", true);
+                h.Setting("PenisSoftBend", 100);
+                string State(int without = 0) => h.Call("stateOut.Write", without)!.ToString()!;
+                if(State().Contains("\"psb\"")) return (false, "no profile yet");
+                h.Call("SoftProfileUpdate");
+                foreach(var bend in new[] { 100, 35, 0, 130, -5 }) {
+                    h.Setting("PenisSoftBend", bend);
+                    using var sent = JsonDocument.Parse(State());
+                    var d = sent.RootElement;
+                    if(d.GetProperty("pst").GetInt32() != 1 || d.TryGetProperty("psb", out _) != (bend > 0)) return (false, bend);
+                    h.Call("stateIn.Read", remote, d);
+                    if((int)Headless.PairValue(remote, "PenisSoftBend")! != Math.Clamp(bend, 0, 100)) return (false, ("received", bend));
+                }
+                h.Setting("PenisSoftBend", 100);
+                if(State(2).Contains("\"psb\"")) return (false, "on a shortened message");
+                h.Setting("PenisSoftTransfer", false);
+                var off = State();
+                var preset = Headless.SettingsFields("DpsPresetFields").Cast<object>().Any(f => f.ToString() is "PenisSoftTransfer" or "PenisSoftBend");
+                return (!off.Contains("\"pst\"") && !off.Contains("\"psb\"") && !preset, preset);
+            } finally { Headless.Plugins(null); }
+        });
+        Case("an older pair, missing spacing or a bad percentage clears an earlier bend", () => {
+            var remote = Headless.New("RemotePlayer");
+            int Heard(string words) {
+                using var msg = JsonDocument.Parse("{\"v\":1,\"h\":[],\"pd\":[1,1],\"ps\":0.6," + words + "}");
+                h.Call("stateIn.Read", remote, msg.RootElement);
+                return (int)Headless.PairValue(remote, "PenisSoftBend")!;
+            }
+            foreach(var words in new[] { "\"pst\":1", "\"psb\":100", "\"pst\":0,\"psb\":50", "\"pst\":1,\"psb\":101",
+                    "\"pst\":1,\"psb\":-1", "\"pst\":1,\"psb\":3.5", "\"pst\":1,\"psb\":\"50\"" })
+                if(Heard("\"pst\":1,\"psb\":65") != 65 || Heard(words) != 0) return (false, words);
+            return (true, null);
+        });
+        Case("disconnect clears the bend on a pair's GPose copy too", () => {
+            using var msg = JsonDocument.Parse("""{"v":1,"h":[],"pd":[1,1],"ps":0.8,"pst":1,"psb":65}""");
+            h.Call("remoteStates.Take", "PAIR", (nint)0, msg.RootElement);
+            var pair = ((System.Collections.IDictionary)h.Get("remotes")!)["PAIR"]!;
+            var had = (int)Headless.PairValue(pair, "PenisSoftBend")!;
+            h.Call("remoteStates.Drop", "PAIR");
+            return (had == 65 && (int)Headless.PairValue(pair, "PenisSoftBend")! == 0, had);
+        });
+        Case("only a reset of your own settings resets the bend", () => {
+            h.Setting("PenisSoftBend", 100);
+            var field = Headless.Field(Headless.SettingsType, "PenisSoftBend")!;
+            h.Call("DpsSectionReset", 13, Headless.New("Settings"), null);
+            var kept = (int)field.GetValue(h.Settings)! == 100;
+            h.Call("DpsSectionReset", 13, h.Settings, h.Settings);
+            return (kept && (int)field.GetValue(h.Settings)! == 0, field.GetValue(h.Settings));
         });
         Case("...heard: 1 with a softness, nothing else", () => {
             bool Heard(string json) {

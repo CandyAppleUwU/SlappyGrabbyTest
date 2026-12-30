@@ -232,7 +232,7 @@ internal sealed partial class OptionsWindow {
         Detail(14,"Climax","heart sequence"),
         Detail(18,"Liquids","milk squirt"),
         Detail(12,"Cum","drip test"),
-        Detail(13,"Penis","shaft cage chastity soft customize+ spacing"),
+        Detail(13,"Penis","shaft cage chastity soft customize+ spacing resting bend curve"),
         Detail(11,"Dangling limbs","dangle"),
         Detail(17,"Sounds","audio volume moan echo impact slap gag distance range pitch voice mute"),
         new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "toys vibrator intiface address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor,Nsfw:true),

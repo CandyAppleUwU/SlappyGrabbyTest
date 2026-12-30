@@ -1141,7 +1141,15 @@ internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSetti
                 changed |= UiToggle("Keep Customize+ spacing (experimental)##penissofttransfer", ref config.PenisSoftTransfer);
                 if(ImGui.IsItemHovered()) PluginTip.Text("If your Customize+ profile moves the bones of your penis, it keeps that shape as it goes soft. Your pairs see it too.");
                 changed |= ResetIcon(config, nameof(Settings.PenisSoftTransfer));
-                if(config.PenisSoftTransfer) ImGui.TextWrapped(shafts.SoftSpacingSaid);
+                if(config.PenisSoftTransfer) {
+                    ImGui.Indent();
+                    ImGui.TextWrapped(shafts.SoftSpacingSaid);
+                    ImGui.SetNextItemWidth(220 * Scale);
+                    changed |= ImGui.SliderInt("Resting bend##penissoftbend", ref config.PenisSoftBend, 0, 100, "%d%%", ImGuiSliderFlags.AlwaysClamp);
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Turn this up if your penis hangs too straight when soft.\nTurn it down if it clips into your thighs.");
+                    changed |= ResetIcon(config, nameof(Settings.PenisSoftBend));
+                    ImGui.Unindent();
+                }
             }
             ImGui.TreePop();
             }

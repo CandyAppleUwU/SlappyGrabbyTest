@@ -14,9 +14,9 @@ internal static class Writers {
         "anim animSent bf cg cgr cla cr cs csp cyr cys dg dgl dgr dgs dgy dp dpa dph dpm dps2 dsp dsq duoSent few fg fm fmd fmg fmlp fms " +
         "fmtg fmtl fmtp fmts fwt fx gc gt gtw hg hgi hnd ho hpa hpp hps hq hsg hsga hsgf hsl hso hsp hss hsw idf idfe idts jg jgd jgr jgs " +
         "kc kcp kcv kn ks l lkb lks ll lm lo lpo lq lsc lt me mk mn mo nl pb pd pdl ph phb phd phf phk phm phr phs pht phw phx phy phz pl " +
-        "pm pp ps pst rk rpd rpp rps rpt rtg rtp rtr rts rw sg ssq stl tj tp tya tyb tyw ykt";
-    /// <summary>Only the game has what they tell of (a wall to lean on, a worn piece, Customize+) - or another suite hears it (tests/Statuses, tests/Games).</summary>
-    private static readonly string[] Unheard = ["leans", "stance", "cage", "soft spacing", "status", "games"];
+        "pm pp ps psb pst rk rpd rpp rps rpt rtg rtp rtr rts rw sg ssq stl tj tp tya tyb tyw ykt";
+    /// <summary>Only the game has what they tell of (a wall to lean on, a worn piece) - or another suite hears it (tests/Statuses, tests/Games).</summary>
+    private static readonly string[] Unheard = ["leans", "stance", "cage", "status", "games"];
 
     private static readonly HashSet<string> spoke = new();
 
