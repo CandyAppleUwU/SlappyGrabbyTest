@@ -17,7 +17,7 @@ internal sealed partial class Consents {
         ["Leash"] = "Leash.\nOn: they can put you on their leash without asking.\nOff: you'll be asked each time.",
         ["Carry"] = "Carry (and tail drag).\nOn: they can carry you or drag you by the tail without asking.\nOff: you'll be asked each time.",
         ["18+"] = "Allows upside-down carrying and crotch, nipple, plug and ring leashes without a second question.\nThey still need your permission for Carry or Leash. Allowing DPS also covers these 18+ options.",
-        ["Kiss"] = "Kissing.\nOn: they can kiss you without asking.\nOff: you'll be asked first (Accept Once, Always Accept, or Deny).",
+        ["Kiss"] = "Kissing.\nOn: they can kiss you without asking.\nOff: you'll be asked for each kiss. Accept Once lasts until they let go or change targets.",
         ["Undress"] = "Undress.\nOn: while grabbing you, their undress key removes that outfit piece without asking.\nOff: you'll be asked first.\nApplies locally via Glamourer; use /slappy redress to restore everything.",
         ["DPS"] = "DPS.\nOn: they can start DPS with you without asking.\nOff: you'll be asked each time.",
         ["Touch"] = "Touch.\nOn: their grabs and slaps can land on you.\nOff: they can't grab or slap you at all, on anyone's screen.\nHand holding, kissing, thrown items and 18+ fluids have their own settings.",

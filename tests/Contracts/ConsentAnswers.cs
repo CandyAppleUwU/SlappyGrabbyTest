@@ -20,6 +20,7 @@ internal static class ConsentAnswers {
         Waiting(wrong);
         Once(wrong);
         StopAll(wrong);
+        StopIncomingKisses(wrong);
         check("what each tick and each once lets a pair do", wrong, "only what was agreed");
         wrong = new();
         Permissions(wrong);
@@ -250,11 +251,26 @@ internal static class ConsentAnswers {
         Expect(wrong, "18+ leash only", Allowed(h), "leash leash18");
         h.Call("SlipLeashes");
         Expect(wrong, "slipped", Allowed(h), "");
+        Kiss(h, Uid, Headless.MyIdent(), -2);
         Answer(h, "Kiss", "Once");
         Expect(wrong, "kiss once, Touch off", Allowed(h), "kiss");
         h["DefTouchOk"] = true;
-        Expect(wrong, "kiss once", Allowed(h), "kiss touch");
-        h.Put("kissOnce", Uid, DateTime.UtcNow.AddMinutes(-1));
+        Kiss(h, Uid, Headless.MyIdent(), 123);
+        Expect(wrong, "same kiss moves", Allowed(h), "kiss touch");
+        Wire.Hear(h, Uid, """{"v":1,"h":[]}""");
+        Answer(h, "Kiss", "Once");
+        Kiss(h, Uid, Headless.MyIdent(), 123);
+        Expect(wrong, "neither the last yes nor a late one covers another kiss", Allowed(h), "touch");
+        object?[] next = [Uid, DateTime.UtcNow, ""];
+        Expect(wrong, "next kiss waits", h.Call("TakeKiss", next), false);
+        Expect(wrong, "next kiss asks again", next[2], Uid);
+        Answer(h, "Kiss", "Once");
+        Kiss(h, Uid, "someone-else", 123);
+        Kiss(h, Uid, Headless.MyIdent(), 123);
+        Expect(wrong, "returning from someone else asks again", Allowed(h), "touch");
+        Answer(h, "Kiss", "Once");
+        Wire.Hear(h, Uid, $$"""{"v":1,"h":[],"ses":1,"ks":["{{Headless.MyIdent()}}",123]}""");
+        Expect(wrong, "a new connection needs a new yes", Allowed(h), "touch");
         Answer(h, "Dps", "Once");
         h.Put("dpsOnceFor", (object)new object[] { Uid, 0, false });
         Expect(wrong, "kiss over, one spot agreed", Allowed(h), "DPS touch");
@@ -267,6 +283,7 @@ internal static class ConsentAnswers {
         h["DefTouchOk"] = true;
         h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Wire.OtherUid), ("HandsOk", true)) };
         h.Call("DenyConsent", Enum.Parse(Headless.Kind("ConsentKind")!, "Lewd"), Wire.OtherUid);
+        Kiss(h, Uid, Headless.MyIdent(), -2);
         h.Call("animationSync.AnimDeny", Pair(h), 1);
         foreach(var kind in new[] { "Hands", "Leash18", "Balloon", "Carry", "TailDrag", "Lewd", "Kiss", "Undress", "Toy", "RemoteToy" })
             Answer(h, kind, "Once");
@@ -287,6 +304,40 @@ internal static class ConsentAnswers {
         Expect(wrong, "mute", ((IDictionary)h.Get("animationSync.animMuted")!).Contains(Uid), true);
         h.Call("RecordDpsConsent", Pair(h), once, "here", 1, false);
         Expect(wrong, "new DPS leaves the old spot off", h.Call("DpsAcceptedFor", Pair(h), 0, false), false);
+    }
+
+    private static void Kiss(Headless h, string uid, string target, int vertex) =>
+        Wire.Hear(h, uid, $$"""{"v":1,"h":[],"ks":["{{target}}",{{vertex}}]}""");
+
+    private static void StopIncomingKisses(List<string> wrong) {
+        var h = Wire.Start();
+        var me = Headless.MyIdent();
+        h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Uid), ("KissOk", true)) };
+        string Reply() => (string)h.Call("kissControls.KissState")!;
+
+        Kiss(h, Uid, me, -2);
+        Kiss(h, Wire.OtherUid, me, 123);
+        h.Call("KeepKissAsk", Wire.OtherUid);
+        h.Call("DrawKissPrompt");
+        var toasts = (IDictionary)h.Get("consentToasts")!;
+        Expect(wrong, "pending kiss notification", toasts.Contains("kiss"), true);
+        Expect(wrong, "saved kiss accepted", Reply().Contains("\"kyk\""), true);
+        h.Call(Headless.StopAll, "test");
+        Expect(wrong, "kiss prompt closed", h.Get("kissAsking"), "");
+        Expect(wrong, "kiss notification closed", toasts.Contains("kiss"), false);
+        Expect(wrong, "saved kiss stopped", h.Call("KissAccepted", Uid), false);
+        using var reply = JsonDocument.Parse("{" + Reply().TrimStart(',') + "}");
+        Expect(wrong, "no kiss still accepted", reply.RootElement.TryGetProperty("kyk", out _), false);
+        Expect(wrong, "both kisses refused", reply.RootElement.GetProperty("kyn").GetArrayLength(), 2);
+
+        Kiss(h, Uid, me, 456);
+        Expect(wrong, "moving the same kiss cannot restart it", h.Call("KissAccepted", Uid), false);
+        Wire.Hear(h, Uid, """{"v":1,"h":[]}""");
+        Kiss(h, Uid, me, -2);
+        Expect(wrong, "new kiss keeps saved permission", h.Call("KissAccepted", Uid), true);
+        Kiss(h, Wire.OtherUid, "someone-else", 123);
+        h.Call(Headless.StopAll, "test");
+        Expect(wrong, "kiss on someone else left alone", h.Call("KissToldNo", Wire.OtherUid, DateTime.UtcNow), false);
     }
 
     private static void Permissions(List<string> wrong) {
@@ -503,6 +554,7 @@ internal static class ConsentAnswers {
 
     private static void Back(List<string> wrong) {
         var h = Wire.Start();
+        Kiss(h, Uid, Headless.MyIdent(), -2);
         var r = Pair(h);
         Headless.Set(r, "Ident", "here");
         Headless.Set(r, "WantedLeashes", new[] { Headless.New("WantedLeash", ("To", "me"), ("Crotch", true)) });
@@ -513,6 +565,7 @@ internal static class ConsentAnswers {
                 Headless.Answer("IClientState.IsLoggedIn", _ => after != "logged out");
                 h.Put("handsOnce", Uid);
                 Answer(h, "Leash18", "Once");
+                Answer(h, "Kiss", "Once");
                 h.Call("DropConsent", Uid, r);
                 if(kept[Uid] is { } saved) {
                     Headless.Set(saved, "At", ((Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds - (after == "21 seconds" ? 21 : 10));
@@ -522,6 +575,7 @@ internal static class ConsentAnswers {
                 if(after == "forgotten") h.Call("ConsentsForget");
                 h["Enabled"] = true;
                 h.Call("OnceAgain", Uid, r);
+                Expect(wrong, "kiss once spent after " + after, h.Call("KissAccepted", Uid), false);
                 Expect(wrong, "back after " + after, h.Call("IAcceptHands", Uid), after == "10 seconds");
                 Expect(wrong, "18+ leash after " + after, h.Call("LeashAccepted", r, "me"), after == "10 seconds");
             }

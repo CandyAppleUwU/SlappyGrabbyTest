@@ -399,7 +399,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
             if(whom != self.Address && FarFromCamera(remote.Owner, Kissing.ShownWithin) && FarFromCamera(whom, Kissing.ShownWithin)) continue;
             (all ??= new()).Add(new(remote.Owner, whom, remote.Kiss.KissVertex, remote.Kiss.KissTilt, remote.Kiss.KissSounds));
         }
-        consents.KeepKissAsk(asking, now);
+        consents.KeepKissAsk(asking);
         // (the short kiss: its seconds counted from when the lips meet)
         if(TimedKissWaiting && all != null && all.Exists(k => k.Kisser == kisser && k.Target == kissTimedOn))
             kissTimedEnd = now.AddSeconds(KissTimedSeconds);
@@ -430,7 +430,8 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
     internal string KissState() =>
         (myLips.Spot is { } k && people.Pairs.IdentOf(k.Actor) is { Length: > 0 } ident ? $",\"ks\":[\"{ident}\",{k.Vertex},{(int)MathF.Round(myLips.Tilt.X)},{(int)MathF.Round(myLips.Tilt.Y)},{KissHow}]" : string.Empty) + KissConsentState();
 
-    internal static void ReceiveKiss(RemotePlayer remote, JsonElement d) {
+    internal void ReceiveKiss(RemotePlayer remote, JsonElement d) {
+        var previousTarget = remote.Kiss.KissTo;
         remote.Kiss.KissTo = string.Empty;
         remote.Kiss.KissVertex = -1;
         remote.Kiss.KissTilt = default;
@@ -450,6 +451,8 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
             if(ks.GetArrayLength() >= 4 && ks[2].NumSingle(out var tx) && ks[3].NumSingle(out var ty) && float.IsFinite(tx) && float.IsFinite(ty))
                 remote.Kiss.KissTilt = new Vector2(Math.Clamp(tx, -24f, 24f), Math.Clamp(ty, -15f, 15f));
         }
+        // A held kiss can move or be sent again. Only letting go or kissing someone else ends that attempt.
+        if(previousTarget.Length > 0 && remote.Kiss.KissTo != previousTarget) consents.EndKiss(remote.Uid);
     }
 
     // ---------------------------------------------------------------- your lips, clicked

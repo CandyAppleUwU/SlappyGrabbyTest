@@ -18,7 +18,10 @@ internal sealed class RemoteStates(Pairs pairs, StateIn stateIn, Consents consen
     }
 
     /// <summary>They've started again: they have nothing of yours any more, the props neither.</summary>
-    internal void Restarted(string uid) => propWords.NewSession(uid);
+    internal void Restarted(string uid) {
+        consents.EndKiss(uid);
+        propWords.NewSession(uid);
+    }
 
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     internal void Drop(string uid) {
