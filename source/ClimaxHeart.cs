@@ -51,7 +51,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     DpsSpeeds dpsSpeeds, DpsCommands dpsCommands, Names names, PenisModes penisModes, HoleSpots holeSpots, ToyPosing toyPosing,
     KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits,
     Actors ownActors, DpsFingers dpsFingers, StatCounts statCounts, ClimaxHearts.Controls controls) {
-    internal sealed record Controls(Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup);
+    internal sealed record Controls(Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup, AnimationSync Animation);
 
     private bool heartDragged;
 
@@ -91,9 +91,11 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
         heartCan = Environment.TickCount64 - heartAskedAt < HeartAskedFor ? HeartCan(self.Address, inDps, idle: !going && !controlling) : 0;
         // (...out of GPose only: there, posing as another actor doesn't bring it up - the DPS window's heart button does)
         var bringsUp = controlling && !Client.IsGPosing;
-        if(!going && !HeartForced && !gposeFluid && !bringsUp) return;
-        // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || HeartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
+        if((!going || !config.ClimaxUi) && !HeartForced && !gposeFluid && !bringsUp) return;
+        if(GameGui.GameUiHidden && config.HeartHideWithUi) return;
+        // Plappy draws its own controls. Its presses above and the facial beats still run.
+        if(!controls.Animation.AnimHolding) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
+        climaxes.SoloBeats(self.Address, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>The heart pressed by pairs in a DPS since the last frame: it's their climax. In one with you, its sequence
@@ -391,7 +393,6 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
         }
         ImGui.End();
         ImGui.PopStyleVar(3);
-        climaxes.SoloBeats(me, now);
     }
 
     /// <summary>(Every frame, the heart drawn or not) the wait after your climax in a DPS. A pair's: not yours, no wait.</summary>

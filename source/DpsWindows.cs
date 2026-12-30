@@ -52,8 +52,8 @@ internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActo
     }
 }
 
-// The DPS window: up for both of you whenever a DPS starts (and on /slappy dps) - who with, the sound, the jiggle, the
-// dangling limbs. Its "DPS configurations" (top right): DPS itself, your spots, the test prop.
+// The DPS window opens on /slappy dps and can open automatically outside Plappy animations.
+// Its "DPS configurations" (top right): DPS itself, your spots, the test prop.
 // The DPS window: any shape you drag it to - wider or narrower, taller or shorter, each on its own - at Dalamud's own
 // size, as other windows are: nothing in it grows or shrinks. What's in it reflows instead: the spots wrap to fit, the
 // settings scroll in whatever height is left.
@@ -65,6 +65,7 @@ internal sealed class DpsWindow : Window {
     private readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
     private readonly Scene scene;
+    private readonly AnimationSync animationSync;
     private readonly Action save;
     private readonly ActorsPanel actorsPanel;
     private readonly Action<Vector2, Vector2, bool, float> drawGposeDrawer;
@@ -72,7 +73,7 @@ internal sealed class DpsWindow : Window {
     private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
     private bool AlignShowing => alignDrawerShown > 0.01f;
 
-    internal DpsWindow(Lazy<DpsPanel> panel, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene,
+    internal DpsWindow(Lazy<DpsPanel> panel, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene, AnimationSync animationSync,
         Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, bool, float> drawGposeDrawer)
         : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
         this.panel = panel;
@@ -80,6 +81,7 @@ internal sealed class DpsWindow : Window {
         this.lineUps = lineUps;
         this.sceneAligns = sceneAligns;
         this.scene = scene;
+        this.animationSync = animationSync;
         this.save = save;
         this.actorsPanel = actorsPanel;
         this.drawGposeDrawer = drawGposeDrawer;
@@ -205,10 +207,15 @@ internal sealed class DpsWindow : Window {
         ImGui.End();
     }
 
-    /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>
+    /// <summary>Plappy has its own controls while it holds the actors, including on entry to GPose.</summary>
+    internal void AutoOpen() {
+        if(!animationSync.AnimHolding) IsOpen = true;
+    }
+
+    /// <summary>Remember the start even when suppressed, so letting go won't open the window later.</summary>
     internal void Follow(nint self) {
         var inIt = scene.Dps.Has(self);
-        if(inIt && !dpsWindowWasIn && actorSettings.Yours().DpsAutoOpen) IsOpen = true;
+        if(inIt && !dpsWindowWasIn && actorSettings.Yours().DpsAutoOpen) AutoOpen();
         dpsWindowWasIn = inIt;
     }
 }

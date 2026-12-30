@@ -639,7 +639,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsFingers = new DpsFingers(scene, testToy, penisModes, pairs);
         var dpsBody = new DpsSession.BodyOf(oral.LickOf, dpsFingers, penisModes);
         dps = new DpsSession(scene, companions, copyForTests, actorSettings, holeSpots, pairs, pairRoster, dpsBody,
-            new(consents.DpsAccepted, consents.DpsAcceptedFor, consents.DpsCanAsk, consents.EndDpsConsent), () => dpsWindow!.IsOpen = true);
+            new(consents.DpsAccepted, consents.DpsAcceptedFor, consents.DpsCanAsk, consents.EndDpsConsent), () => dpsWindow!.AutoOpen());
         dpsSync = new DpsSync(pairs, consents, dps);
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
@@ -956,7 +956,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 testToy, grabTits!, toyRemote, carrying, holds, holdPoses, leashes, Save),
             dpsButtons.Value, bindings, dpsPick, testToy, dpsRates, dpsCommands!, hearts!, toybox, toyboxWindow!,
             dpsPosePage!, lineUps, dpsProfiles, dpsPresets, dpsConfigWindow!, optionsWindow, Save));
-        dpsWindow = new DpsWindow(panel, actorSettings, lineUps, sceneAligns, scene, Save, actorsPanel, gposeWindow.DrawGposeDrawer);
+        dpsWindow = new DpsWindow(panel, actorSettings, lineUps, sceneAligns, scene, animationSync, Save, actorsPanel, gposeWindow.DrawGposeDrawer);
         windows.AddWindow(dpsWindow);
         var playing = new Playing();
         timeline = new TimelineRecorder(scene, copyForTests, playing, dpsSpeeds, lineUps, openHoles, filesAhead);
@@ -990,7 +990,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // ---- the heart, GPose, IPC and the smaller windows
         hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
             standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits,
-            ownActors, dpsFingers, statCounts, new(Save, setSpeed, bindings.HeartBindPopup));
+            ownActors, dpsFingers, statCounts, new(Save, setSpeed, bindings.HeartBindPopup, animationSync));
         dpsPosePage = new DpsPosePage(mainConfig, dpsActors, posedDps, hearts, testToy, carrying, holds, leashes, Save, dpsButtons.Value.DpsSpeedSlider);
         gposeSession = new GposeSession(store, actorSettings, ownActors, ownObjects, standIns, companions, pairs, holds, holdPoses, carrying,
             kissControls.Mine, kissing, poseExport, dps, posedDps, animationSync, stances, standing, oral,

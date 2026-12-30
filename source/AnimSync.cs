@@ -328,7 +328,7 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
         releaseSequence(animHeld);
     }
 
-    private bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
+    internal bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
 
     /// <summary>One of the other plugin's is on, or getting there: you're in it, or you've asked someone. (Yours that failed is
     /// still told for a moment: over.)</summary>

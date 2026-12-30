@@ -392,6 +392,35 @@ internal static unsafe class Program {
     }
 
     private static void LineUp() {
+        Case("Plappy controls DPS until it lets go, with manual opening still available", (h, wrong) => {
+            var window = (Dalamud.Interface.Windowing.Window)h.Its("dpsWindow");
+            h.Setting("DpsAutoOpen", true);
+            h.Setting("GposeAutoOpen", true);
+            h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
+            h.Call("dps.Begin", pal.At, "", Pussy, true, true);
+            Is(wrong, "local start", window.IsOpen, false);
+            Dps(h, (pal, me, Pussy));
+            h.Call("dpsWindow.Follow", me.At);
+            Is(wrong, "first active link", window.IsOpen, false);
+            h.Call("hearts.Force", true);
+            h.Call("hearts.Ask");
+            h.Call("hearts.UpdateClimax");
+            Is(wrong, "Plappy can press the heart without drawing Slappy's overlay", h.Call("hearts.Press", 0), true);
+            Is(wrong, "heart press queued", h.Get("hearts.heartPressed"), 1);
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"), h.Its("actorsPanel"));
+            Is(wrong, "GPose entry", window.IsOpen, false);
+            h.Call("dpsCommands.OpenDps", false);
+            Is(wrong, "manual open", window.IsOpen, true);
+            window.IsOpen = false;
+            h.Call("animationSync.IpcAnimHold", Array.Empty<int>(), true);
+            h.Call("dpsWindow.Follow", me.At);
+            Is(wrong, "same link after release", window.IsOpen, false);
+            Dps(h);
+            h.Call("dpsWindow.Follow", me.At);
+            Dps(h, (pal, me, Pussy));
+            h.Call("dpsWindow.Follow", me.At);
+            Is(wrong, "next ordinary DPS", window.IsOpen, true);
+        });
         Case("theirs into yours: you're put on their shaft, both held still meanwhile, then the DPS and both play on", (h, wrong) => {
             me.Body->PlaybackSpeed = 1.2f;
             Begin(h, pal, Pussy, true);
