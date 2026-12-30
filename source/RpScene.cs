@@ -110,7 +110,7 @@ public sealed partial class Prop
             // (filled up again: as it was made, or as it's always been)
             else if(Ml>.1f&&Mix.Ml<Ml-.5f)
             {
-                if(Mix.Ml<.5f)Mix=RpRecipes.Find(Recipe) is {} made&&made.Glass==Type?RpRecipes.Make(made,Rig,Capacity).Mix:RpRecipes.Starts.TryGetValue(Type,out var own)?RpMix.Full(RpRecipes.Things[own].Drink,Ml):RpMix.Full(new(new(MathF.Pow(MathF.Max(Liquid.X,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Y,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Z,0),1/2.2f))),Ml);
+                if(Mix.Ml<.5f)Mix=RpRecipes.Find(Recipe) is {} made&&made.Fits(Type)?RpRecipes.Make(made,Rig,Capacity).Mix:RpRecipes.Starts.TryGetValue(Type,out var own)?RpMix.Full(RpRecipes.Things[own].Drink,Ml):RpMix.Full(new(new(MathF.Pow(MathF.Max(Liquid.X,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Y,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Z,0),1/2.2f))),Ml);
                 Mix.Be(Ml);
             }
             return Mix;
@@ -432,7 +432,7 @@ public sealed partial class PropScene : ISceneHands
     /// <summary>Made: in the glass it's in, if that's the right one - what's in it, what's on it.</summary>
     internal bool Make(long actor,long id,RpRecipes.Recipe r)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Capacity<=0||p.Type!=r.Glass)return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Capacity<=0||!r.Fits(p.Type))return false;
         var m=RpRecipes.Make(r,p.Rig,p.Capacity);
         (p.Mix,p.Fill,p.Strength,p.Tops,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Tops&~(Top.Ice|Top.Fluff),m.Dress,r.Id);p.Wakes=RpWakes.Made(r.Parts);
         p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.IceOn=(m.Tops&(Top.Ice|Top.Fluff))!=0;p.Heated(r.Hot?1:0);
@@ -441,7 +441,7 @@ public sealed partial class PropScene : ISceneHands
     /// <summary>All of it's in there: from here on it's that drink, as exactly as it's written. What's on it stays as it is.</summary>
     internal bool Finish(long actor,long id,RpRecipes.Recipe r)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Type!=r.Glass)return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||!r.Fits(p.Type))return false;
         var m=RpRecipes.Make(r,p.Rig,p.Capacity);
         (p.Mix,p.Fill,p.Strength,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Dress,r.Id);p.Wakes=RpWakes.Made(r.Parts);p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.Heated(r.Hot?1:0);
         return true;

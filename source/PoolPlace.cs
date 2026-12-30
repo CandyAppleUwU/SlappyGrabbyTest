@@ -10,7 +10,7 @@ internal sealed class PoolPlace(GameParts parts, GameHub games) : Game(parts, ga
     internal const float PoolSmallest = .70f, PoolBiggest = 1.35f;
     // (theirs is 3.9 m by 2.1, its cloth 98 cm up. Ours as long as that would have it at 1.25 m: let into the floor, to where people can play on it)
     internal const float TheirSize = 1.65f, TheirCloth = .86f, TheirSunk = (float)PoolTable.Bed * TheirSize - TheirCloth;
-    private const float TakenWithin = 8, SnapsWithin = 1.1f, SameFloor = 1.5f, There = .30f;   // (metres: just put up; dragged; up or down; in its place)
+    private const float TakenWithin = 1.6f, SnapsWithin = 1.1f, SameFloor = 1.5f, There = .30f;   // (metres: just put up; dragged; up or down; in its place)
     private const int LookEvery = 20;                         // (frames)
 
     /// <summary>The house's furniture: looked through, and one of theirs shown or not.</summary>

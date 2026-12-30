@@ -1177,19 +1177,11 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         crouching.Shifted(who, befores, afters);
     }
 
-    // (a heels plugin's lift taken off a body on its knees - only as much as shoes lift one: more is someone put up on
-    // something on purpose (SimpleHeels' own offset onto a bed, a ledge) - left as it is)
-    private const float HeelsDropMost = 0.2f;
-
     /// <summary>How high a body's drawn above where it stands, in its own (model) size - a heels plugin's lift for its shoes;
-    /// none while you're lined up for a DPS or swimming (that's what's moved you), none past HeelsDropMost.</summary>
-    internal unsafe float HeelsLiftModel(nint actor) {
+    /// none while you're lined up for a DPS or swimming (that's what's moved you), none past what shoes do (BodyState.Lift).</summary>
+    internal float HeelsLiftModel(nint actor) {
         if(actor == 0 || !Root(actor, out _, out _, out var scale)) return 0f;
-        var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor;
-        if(obj->DrawObject == null) return 0f;
         if(SelfActor() is { } me && me.Address == actor && people.Lifted()) return 0f;
-        var lift = obj->DrawObject->Object.Position.Y - obj->Position.Y;
-        if(!float.IsFinite(lift) || lift <= 0.002f || lift > HeelsDropMost) return 0f;
-        return lift / MathF.Max(scale.Y, 0.05f);
+        return BodyState.Lift(actor) / MathF.Max(scale.Y, 0.05f);
     }
 }

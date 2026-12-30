@@ -480,11 +480,19 @@ internal static partial class GripWork {
         RpSetFinger(shape, hand, 2, 3, 10, 15, 1);
         RpSetFinger(shape, hand, 3, 4, 12, 18, -3);
         RpSetFinger(shape, hand, 4, 6, 16, 23, -8);
-        // (under something as wide as a tray the thumb lies flat with the rest, and it's a little higher over them: its knuckle came up through one)
-        var (low, high) = how.Radius > .1f ? (.08f, .43f) : (0, how.Radius > .05f ? .37f : .155f);
-        RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.55f, -.24f - low, .80f)), Vector3.Normalize(new Vector3(.76f, -.10f - low, .64f)), Vector3.Normalize(new Vector3(.2f, .85f, -.4f)));
+        var wide = how.Radius > .05f; var high = wide ? .29f : .155f;
+        if(wide) {
+            // (as a waiter has it: the hand opened under it, each finger up till its pad lies on it, the thumb too, out to its side. Flat it hung a thumb's width under a tray)
+            ReadOnlySpan<float> apart = [9, 2, -6, -15];
+            for(var f = 1; f < 5; f++) {
+                var up = MathF.Asin(Math.Clamp((high - RpHandForm.Skin - hand.Root[f].Y) / (hand.Part[f, 0] + hand.Part[f, 1] + .6f * hand.Part[f, 2]), 0, .5f)) * 180 / MathF.PI;
+                RpSetFinger(shape, hand, f, up, up, up * .6f, apart[f - 1]);
+            }
+            var rise = Math.Clamp((high - .108f - hand.Root[0].Y) / (hand.Part[0, 0] + hand.Part[0, 1]), -.2f, .4f);
+            RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.62f, rise, .78f)), Vector3.Normalize(new Vector3(.80f, rise, .60f)), Vector3.Normalize(new Vector3(.05f, 1, -.05f)));
+        } else RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.55f, -.24f, .80f)), Vector3.Normalize(new Vector3(.76f, -.10f, .64f)), Vector3.Normalize(new Vector3(.2f, .85f, -.4f)));
         var axis = Vector3.UnitY;
-        return new(how, shape, new Vector3(how.Radius > .05f ? 1.24f : 1.18f, high + spot, .02f), axis, Vector3.UnitX);
+        return new(how, shape, new Vector3(wide ? 1.24f : 1.18f, high + spot, .02f), axis, Vector3.UnitX);
     }
 
     /// <summary>A cigarette: between the index and the middle, just past their middle joints - the two opened just so far.</summary>

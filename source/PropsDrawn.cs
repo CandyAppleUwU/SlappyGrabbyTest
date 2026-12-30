@@ -79,7 +79,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
     private Part[] Parts(RpItem item, Vector3 at, Quaternion turn, float dt) {
         var p = item.P;
         if(p.Rig.Many != 0 || p.Rig.Kind == "fan") return others.Held.Parts(item, at, turn) ?? RpManyParts(item, at, turn, dt);
-        if(p.Rig.Kind != "drink") return p.Parts;
+        if(p.Rig.Kind != "drink") return props.Games.Of(item)?.Parts(item) ?? p.Parts;   // (wheels, a laptop's lid, what floats: whoever has it says where they are)
         item.Drink ??= DrinkLevel.For(p.Rig);
         if(item.Drink is not { } drink) return p.Parts;
         item.DrinkParts ??= new Part[DrinkLevel.Bones];

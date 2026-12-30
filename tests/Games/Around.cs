@@ -28,6 +28,38 @@ internal static unsafe partial class Program {
         }
     }
 
+    // ---- as it's seen: a head on its neck, soles on what they stand on, hands on the bars
+    private static Vector3 At(string bone) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == bone) { var t = myPose->ModelPose[i].Translation; return (Vector3)mySkeleton->Transform.Position + Vector3.Transform(new Vector3(t.X, t.Y, t.Z), (Quaternion)mySkeleton->Transform.Rotation); } return default; }
+    private static float FaceOff() { Body.Pose = myPose; return Body.FaceOff(myPose, myFace, Stands("j_kao")); }
+    private static FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf Stands(string bone) { var had = new FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[myPose->ModelPose.Length]; for(var i = 0; i < had.Length; i++) had[i] = myPose->ModelPose[i]; Body.Stand(); var one = myPose->ModelPose[Body.HeadOf(myPose)]; for(var i = 0; i < had.Length; i++) myPose->ModelPose.Data[i] = had[i]; return one; }
+    /// <summary>A spot of the world's, as that thing is made.</summary>
+    private static Vector3 Made(dynamic item, Vector3 world) { float size = item.P.Size; Vector3 at = item.P.Grip.At, anchor = item.P.Rig.Anchor; Quaternion turn = item.P.Grip.Turn; return anchor + Vector3.Transform(world - at, Quaternion.Inverse(turn)) / size; }
+
+    private static void RidingSeen() {
+        _ = Party;
+        foreach(var high in new[] { 0f, .11f }) foreach(var type in new[] { "rp_bike", "rp_scooter", "rp_skateboard" }) foreach(var hill in new[] { 0f, .4f, -.4f }) {
+            shoes = high; stands = Stood; var name = $"{type}, shoes {high}, hill {hill}"; var item = Up(type, Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me)); Frames(40);
+            dynamic r = Party.Rides.Riders[me]; var motion = ((Open)r.Motion).It!; Part_[] was = []; float turned = 0, face = 0, deck = 0, bars = 0, over = 0, low = 9; var n = 0;
+            for(var i = 0; i < 110; i++) {
+                var slope = Headless.Field(motion.GetType(), "slope")!; slope.SetValue(motion, Activator.CreateInstance(slope.FieldType, hill)); stands += new Vector3(0, hill * .06f, .06f); Frame(); if(i < 60) continue; n++;
+                face = MathF.Max(face, FaceOff()); float size = item.P.Size; var shape = r.Shape; Vector3 barAt = shape.Bars; float up = r.Pose.BarsUp; Vector3 way = shape.HeadWay, pivot = shape.HeadFoot; float steer = r.Motion.Steer;
+                if(type != "rp_skateboard") foreach(var side in new[] { 1f, -1f }) { var grip = pivot + way * up + Vector3.Transform(barAt with { Y = side * barAt.Y } - pivot, Quaternion.CreateFromAxisAngle(way, steer)); bars = MathF.Max(bars, Vector3.Distance(Made(item, At(side > 0 ? "j_naka_a_l" : "j_naka_a_r")), grip) * size); }
+                // (the front foot, that never leaves it: the joint of its toes as high over the deck as it's over a floor, and its shoe)
+                if(i % 10 == 0 && type != "rp_bike") { var toe = Made(item, At("j_asi_e_l")); deck = MathF.Max(deck, MathF.Abs((toe.Z - (float)shape.Deck) * size - high - Rest("j_asi_e_l").Y)); } over = MathF.Max(over, MathF.Abs(MathF.Atan2(At("j_kao").Z - At("j_kosi").Z, At("j_kao").Y - At("j_kosi").Y)));
+                object? made = item.DrinkParts is Open o_ ? o_.It : item.DrinkParts; if(made == null) continue; var bones = ((IEnumerable)made).Cast<object>().Select(o => (Quaternion)Headless.Field(o.GetType(), "Turn")!.GetValue(o)!).ToArray(); int wheel = (int)(float)item.P.Rig.Wheels[0][4]; if(was.Length > 0) turned += 1 - MathF.Abs(Quaternion.Dot(bones[wheel], was[wheel].Turn)); was = bones.Select(q => new Part_(q)).ToArray();
+                foreach(var wheel_ in new[] { 0, 1 }) { float[] w = item.P.Rig.Wheels[wheel_]; var spot = (Vector3)item.P.Grip.At + Vector3.Transform((new Vector3(w[0], w[1], w[2] - w[3]) - (Vector3)item.P.Rig.Anchor) * size, (Quaternion)item.P.Grip.Turn); var ground = stands.Y + (spot.Z - stands.Z) * MathF.Tan(hill); low = MathF.Min(low, spot.Y - ground); over = MathF.Max(over, 0); if(MathF.Abs(spot.Y - ground) > .05f && wheel_ == 0 && i == 109) Check(false, name + ": its wheels aren't on the ground", spot.Y - ground); }
+            }
+            if(looks) Console.WriteLine($"     {name}: face {face * 1000:0.0} mm, foot off the deck {deck * 1000:0} mm, knuckles from the bar {bars * 1000:0} mm, back {over * 57.3f:0} deg, wheels {turned:0.00}, lowest {low * 1000:0} mm");
+            Check(face < .003f, name + ": the face isn't on the head", face); Check(turned > .1f, name + ": its wheels don't turn", turned); Check(deck < .025f, name + ": the foot isn't on it", deck); Check(bars < .075f, name + ": the hands aren't on the bars", bars); Check(Finite(), name + ": a body that's nowhere");
+            Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
+        }
+        shoes = 0; stands = Stood; Frames(3);
+        foreach(var type in new[] { "rp_chair", "rp_hottub" }) { var item = Up(type, Stood + new Vector3(0, 0, 2.5f)); Frames(3); Party.Seats.Click(item); Till(9, () => ((string)Party.Seats.Mine).Length > 0); var worst = 0f; for(var i = 0; i < 120; i++) { Frame(); worst = MathF.Max(worst, FaceOff()); } Check(worst < .003f, type + ": the face isn't on the head", worst); Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(3); }
+    }
+    private readonly record struct Part_(Quaternion Turn);
+    private static bool looks = Environment.GetEnvironmentVariable("SEE") == "1";
+    private static Vector3 Rest(string bone) { var had = new FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[myPose->ModelPose.Length]; for(var i = 0; i < had.Length; i++) had[i] = myPose->ModelPose[i]; Body.Pose = myPose; Body.Stand(); var at = At(bone) - (Vector3)mySkeleton->Transform.Position; for(var i = 0; i < had.Length; i++) myPose->ModelPose.Data[i] = had[i]; return at; }
+
     private static void Sitting() { _ = Party;
         foreach(var type in new[] { "rp_chair", "rp_hottub" }) {
             var item = Up(type, Stood + new Vector3(0, 0, 2.5f)); Frames(5); string key = item.Key; int places = item.P.Rig.Sits.Length;
@@ -74,6 +106,36 @@ internal static unsafe partial class Program {
         scene.Put(tray.P.Id, Stood + new Vector3(1, .8f, 1), 0f); Frames(20); Vector3 now = Open.Kind("Trays").SeatAt(tray, 0), stood = glass.P.Grip.At; Check(Vector3.Distance(now with { Y = 0 }, stood with { Y = 0 }) < .03f, "it goes along with it", stood - now);
         Gone(tray); Frames(60); Check(!(bool)Party.Trays.Any && Vector3.Distance((Vector3)glass.P.Grip.At, (Vector3)glass.P.PutAt) < .5f, "its tray's gone: put down there"); Gone(glass); Frames(5);
     }
+
+    /// <summary>Put down anywhere on a tray, on one that's held too: it goes where that goes. And what's got moving parts is drawn with them.</summary>
+    private static void AnywhereOnTrays() {
+        _ = Party;
+        foreach(var type in new[] { "rp_tray_wood", "rp_tray_round" }) foreach(var off in new[] { new Vector3(.02f, 0, .07f), new Vector3(-.10f, 0, .02f), new Vector3(.12f, .01f, -.05f) }) {
+            var tray = Up(type, Stood + new Vector3(0, .8f, .6f)); Frames(8); var glass = props.Equip(me, 0, "rp_woodmug", 1f); glass.Key = "ABCDEF0177"; glass.Shown = true; Frames(10); Vector3 top = tray.P.Grip.At; scene.Put(glass.P.Id, top + off + new Vector3(0, .009f, 0), 0f); Frames(6);
+            Check((bool)Party.Trays.Any, $"{type}: put down {off} from its middle, it isn't on it"); scene.PickUp((long)me, tray.P.Id, SlappyRight); Frames(120); Check(tray.P.Side is not null, type + ": taken up"); Vector3 held = tray.At, on = glass.P.Grip.At; Check(Vector3.Distance(held, on) < .30f && on.Y - held.Y is > -.06f and < .14f, $"{type}: what's on it stayed behind", on - held); Gone(glass); Gone(tray); Frames(4);
+        }
+        // (on one in the hand)
+        var carried = props.Equip(me, 1, "rp_tray_wood", 1f); carried.Key = "ABCDEF0166"; carried.Shown = true; Frames(90); var cup = props.Equip(me, 0, "rp_woodmug", 1f); cup.Key = "ABCDEF0155"; cup.Shown = true; Frames(60); Vector3 seat = Open.Kind("Trays").SeatAt(carried, 0);
+        scene.Place((long)me, cup.P.Id, seat, 0f); Check(Till(5, () => (bool)Party.Trays.Any && cup.P.Placed), "put down on one that's held"); Frames(20); Check(Vector3.Distance((Vector3)cup.P.Grip.At, (Vector3)carried.At) < .3f, "...and there", (Vector3)cup.P.Grip.At - (Vector3)carried.At); Gone(cup); Gone(carried); Frames(5);
+        // (the parts that move: a laptop's lid shut in the hand, open on a table; handcuffs round two wrists)
+        var laptop = Up("rp_laptop", Stood + new Vector3(0, .8f, .5f)); Frames(150); Check(Lid(laptop) < .05f, "a laptop on a table: open", Lid(laptop)); Gone(laptop); Frames(3); laptop = props.Equip(me, 1, "rp_laptop", 1f); laptop.Shown = true; Frames(150); Check(Lid(laptop) > .5f, "a laptop in the hand: shut", Lid(laptop)); Gone(laptop); Frames(3);
+        var cuffs = props.Equip(me, 1, "rp_handcuffs", 1f); cuffs.Key = "ABCDEF0144"; cuffs.Shown = true; Frames(30); Party.Cuffs.PutOn(cuffs, false); Frames(120); Quaternion[] hoops = Turns(cuffs); Check(hoops.Length == 16 && hoops.Take(5).Distinct().Count() > 1, "handcuffs on: round each wrist by itself"); Party.Cuffs.TakeOff(); Frames(3); Gone(cuffs); Frames(3);
+    }
+    private static object SlappyRight => Enum.Parse(Headless.Dll.GetType("SlappyProps.Hand")!, "Right");
+    private static Quaternion[] Turns(dynamic item) { object? made = item.DrinkParts is Open o ? o.It : item.DrinkParts; return made == null ? [] : ((IEnumerable)made).Cast<object>().Select(p => (Quaternion)Headless.Field(p.GetType(), "Turn")!.GetValue(p)!).ToArray(); }
+    /// <summary>How far shut its lid is: 0 open, 1 shut.</summary>
+    private static float Lid(dynamic item) { var all = (Quaternion[])Turns(item); return all.Length < 3 ? -1 : MathF.Min(1, 2 * MathF.Acos(Math.Clamp(MathF.Abs(all[2].W), 0, 1)) / 1.95f); }
+
+    /// <summary>Soup: a pot of it put down, a bowl ladled full. A tankard has drinks of its own; nuggets are eaten out of their box one after another.</summary>
+    private static void Souped() {
+        _ = Party; foreach(var left in new[] { "rp_bowl", "rp_pot", "rp_nuggets" }) { var one = props.Equip(me, 1, left, 1f); Check(one is not null, left + " can be had"); if(one is null) return; Gone(one); Frames(2); } scene = props.Scene; var doings = Open.Of(h.Get("propDoings")!); Check(doings.Drinks is not null, "drinks"); var recipe = Open.Kind("RpRecipes").Find("tomatobowl"); Check(recipe is not null, "the recipe"); if(recipe is null) return; Check((bool)recipe.Fits("rp_pot") && !(bool)recipe.Fits("rp_wine"), "a pot holds soup, a wine glass doesn't"); Check((bool)Open.Kind("RpRecipes").Find("lager").Fits("rp_tankard"), "beer out of a tankard");
+        var bowl = props.Equip(me, 1, "rp_bowl", 0f); bowl.Key = "ABCDEF0133"; bowl.Shown = true; Frames(40); doings.Drinks.RpMakeIn(bowl, recipe, false); Frames(3); var pot = Held("rp_pot"); Check(pot is not null, "a pot of it, to be put down"); if(pot is null) return;
+        Check(((string)doings.Drinks.RpMakingSays).Contains("pot"), "said so", (string)doings.Drinks.RpMakingSays); Frames(40); scene.Put(pot!.P.Id, stands + new Vector3(-.12f, .75f, .52f), 0f); pot.Shown = true;
+        Check(Till(40, () => !(bool)doings.Drinks.RpMakingDrink), "ladled"); Check((float)bowl.P.Fill > .8f, "the bowl's full", (float)bowl.P.Fill); Check((float)pot.P.Fill < 1, "out of the pot", (float)pot.P.Fill); Gone(bowl); Gone(pot); Frames(60);
+        foreach(var left in Mine("cutlery")) Gone(left); Frames(5);
+        var box = props.Equip(me, 1, "rp_nuggets", 1f); box.Key = "ABCDEF0122"; box.Shown = true; Frames(50); int had = box.P.Count; doings.RpUseIt(box, Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, "Eat"), 1); Check(Till(30, () => (int)box.P.Count <= had - 2), "two of them eaten without another click", $"{box.P.Count} of {had}"); Gone(box); Frames(3); foreach(var left in Mine("food")) Gone(left); Frames(5);
+    }
+    private static dynamic? Held(string type) { foreach(var one in ((IDictionary)h.Get("props.items")!).Values) { var item = Open.Of(one!); if((string)item.P.Type == type) return item; } return null; }
 
     /// <summary>Whatever comes over the wire: nothing falls over, nobody's anywhere they shouldn't be.</summary>
     private static void Garbled() { _ = Party;

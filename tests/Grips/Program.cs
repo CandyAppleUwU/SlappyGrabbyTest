@@ -31,6 +31,7 @@ internal static class Program {
         Worked();
         Was.GripPlaceAt = (cup, width) => (float[])Ask("GripPlaceAt", cup, width)!;
         Measured.Run(Check, Holds, Method("RpGripWork", 5), at => Ask("RpFormFrom", at)!);
+        Tray();
         Props();
         Kept();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
@@ -119,6 +120,19 @@ internal static class Program {
         foreach(var (hand, (form, palm)) in hands) foreach(var (name, how, spot) in Holds) {
             var grip = Ask("RpGripWork", how(), form, palm, 1f, spot);
             seen.Add(($"{name.Split(',')[0]}, {hand}{name[name.Split(',')[0].Length..]}", grip == null ? "none" : $"{Said(Of(grip, "At"))} {Said(Of(grip, "Axis"))} {Said(Of(grip, "Side"))} {Said(Of(grip, "Press"))} {Said(Of(grip, "Shape"))} {Said(Of(grip, "After"))}"));
+        }
+    }
+
+    /// <summary>A tray on the open hand lies on all five fingers: none of them through it, none hanging under it.</summary>
+    private static void Tray() {
+        foreach(var (hand, (form, palm)) in hands) {
+            var grip = Ask("RpGripWork", How("Palm", .1300f), form, palm, 1f, 0f)!; var shape = (float[])Of(grip, "Shape")!; var under = ((Vector3)Of(grip, "At")!).Y; var root = (Vector3[])Of(form, "Root")!; var part = (float[,])Of(form, "Part")!; var worst = 0f; var says = "";
+            for(var f = 0; f < 5; f++) {
+                // (its joints as the shape has them: which way each part goes, up out of the palm)
+                var first = f == 0 ? 0 : 2 + (f - 1) * 3; var y = root[f].Y; for(var j = 0; j < (f == 0 ? 2 : 3); j++) y += Vector3.Normalize(new Vector3(shape[(first + j) * 6], shape[(first + j) * 6 + 1], shape[(first + j) * 6 + 2])).Y * part[f, j] * (j == 2 ? .6f : 1);
+                var off = (under - y - (f == 0 ? .108f : .085f)) * palm * 1000; says += $" {off:0.0}"; worst = MathF.Max(worst, MathF.Abs(off));
+            }
+            Check(worst < 4, $"a tray on a {hand} hand lies on every finger", says + " mm");
         }
     }
 

@@ -57,7 +57,7 @@ internal sealed class RaceCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>(Right before the game works out what's seen from where, for the very next picture - PhoneFlipCamera.cs) from exactly there, that way.</summary>
     internal unsafe void RaceEyeSets(nint sceneCamera) {
         if(!raceEyeOn || Client.IsGPosing) return; var front = GameCamera.Active(); if(!raceCam.Is((nint)front) || sceneCamera != (nint)(&front->CameraBase.SceneCamera)) return;
-        var scene = &front->CameraBase.SceneCamera; ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)scene)->Position = raceEye; scene->LookAtVector = raceEyeLook;
+        var scene = &front->CameraBase.SceneCamera; ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)scene)->Position = raceEye; (scene->LookAtVector, scene->Vector_1) = (raceEyeLook, Vector3.UnitY);   // (and which way's up. The game's own stands off the way IT looks, a little round from ours in a turn: seen by that, everything leant over)
     }
     /// <summary>The way from the world to in front of our eye, made the way the game's is. Null: it's not made the way we know.</summary>
     private unsafe Matrix4x4? RaceView(RenderCamera* render) => RaceViewOf(render->ViewMatrix, render->Origin, raceEye, raceEyeLook);

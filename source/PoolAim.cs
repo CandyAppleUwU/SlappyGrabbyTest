@@ -51,7 +51,7 @@ internal sealed class PoolAim(GameParts parts, GameHub games) : Game(parts, game
         var click = (on || free && looks != null) && ImGui.IsMouseClicked(ImGuiMouseButton.Left); if(click) poolPressed = mouse;
         // (along the cue the camera turns, and the aim with it: by the wheel, or dragged with the right button)
         var wheel = io.KeyCtrl ? 0 : io.MouseWheel;
-        var turns = Games.Pool.Camera.poolEye == PoolEye.Cue ? PoolCueTurns(free, looks != null, wheel, io.KeyShift, io.MouseDelta.X) : free ? wheel * (io.KeyShift ? .0004f : .0025f) : 0;
+        var turns = Games.Pool.Camera.poolEye == PoolEye.Cue ? PoolCueTurns(free, looks != null, wheel, io.KeyShift, io.MouseDelta.X) : free && (io.KeyShift || Games.Pool.Camera.poolEye == PoolEye.Plan) ? wheel * (io.KeyShift ? .0004f : .0025f) : 0;
         if(poolDragsView && Games.Pool.Camera.poolEye == PoolEye.Cue) Games.Pool.Camera.PoolTilts(io.MouseDelta.Y / UiScale * PoolDragTurn * .5f);   // (up and down with it: further off, nearer)
         return new(on, at, moved, looks, click, ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseClicked(ImGuiMouseButton.Right), poolHeld ? (Vector2.Dot(mouse - poolPressed, Games.Pool.Camera.PoolBackOnScreen(table, size, act)) - 6 * UiScale) / (PoolDraw * UiScale) : 0, turns);
     }

@@ -10,6 +10,8 @@ namespace GrabbySlappy;
 /// <summary>The camera while it's your shot: down along the cue, or from above.</summary>
 internal sealed class PoolCamera(GameParts parts, GameHub games) : Game(parts, games) {
     private float poolTilt = PoolAim.PoolCueTilt;
+    private const float PoolNearest = .38f, PoolFurthest = 1.45f;   // (from above: of how far off it is to begin with)
+    private float poolZoom = 1, poolUsual; private bool poolFar = true;   // (poolFar: just come to it, the camera's distance isn't ours yet)
 
     internal PoolAim.PoolEye poolEye { get; private set; } private bool poolEyeOn;             // (on: the camera's held)
 
@@ -44,22 +46,29 @@ internal sealed class PoolCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>(Along the cue) further up, or down.</summary>
     internal void PoolTilts(float by) => poolTilt = Math.Clamp(poolTilt + by, PoolAim.PoolCueFlat, PoolAim.PoolCueSteep);
     /// <summary>Along the cue, from above, or your own camera and the plan.</summary>
-    internal void PoolLook(PoolAim.PoolEye eye) { poolEye = eye; poolEyeOn = Games.Pool.poolMine.Length > 0; poolCamTurns = 45; if(eye == PoolAim.PoolEye.Plan || !poolEyeOn) PoolCameraBack(); }
+    internal void PoolLook(PoolAim.PoolEye eye) { poolEye = eye; poolEyeOn = Games.Pool.poolMine.Length > 0; poolCamTurns = 45; poolFar = true; if(eye == PoolAim.PoolEye.Plan || !poolEyeOn) PoolCameraBack(); }
 
     /// <summary>(Every frame) what it turns round, how far out it is. As the phone's camera's held: PhoneCamera.cs.</summary>
     internal unsafe void PoolCameraHeld() {
         if(Games.Pool.poolMine.Length == 0 || poolEye == PoolAim.PoolEye.Plan || phone.IsOut || Games.Pool.PoolItem(Games.Pool.poolMine) is not { } item || SelfActor() is not { } me || !Games.Pool.Bodies.poolActs.TryGetValue(me.Address, out var act)) { PoolCameraBack(); return; }
         var camera = GameCamera.Active(); if(camera == null) return;
         its.Camera.On();
-        if(poolCam.Take(camera)) poolCamAt = default;
+        if(poolCam.Take(camera)) (poolCamAt, poolFar) = (default, true);
         var table = PoolBodies.PoolFrameOf(item.P); var size = item.P.Size; float far;
         var way = poolEye == PoolAim.PoolEye.Cue ? table.Way(act.Way) : table.Way(new Vector2(0, poolFlip)); Vector3 to;
         if(poolEye == PoolAim.PoolEye.Cue) { far = PoolAim.PoolCueFar * MathF.Max(size, .5f); to = table.World(act.BallShown * size, PoolAim.PoolCueUp * MathF.Max(size, .5f)); camera->DirVMin = camera->DirVMax = camera->DirV = -poolTilt; }
-        else { far = PoolAim.PoolCamHigh * size; to = table.World(Vector2.Zero, 0) + way * (PoolAim.PoolCamOn * size); camera->DirVMin = camera->DirVMax = camera->DirV = -1.50f; }
+        else { (far, to) = PoolZooms(camera->Distance, table, size, act.BallShown, way); camera->DirVMin = camera->DirVMax = camera->DirV = -1.50f; }
         poolCamAt = poolCamAt == default ? to : Vector3.Lerp(poolCamAt, to, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 7));
         // (turned to look down the cue, or straight across the table: what's asked for shows a frame or two later, so not every frame)
         if(poolCamTurns > 0 && --poolCamTurns % 3 == 0 && GameCamera.LookYaw() is { } looks) { var by = WrapPi(MathF.Atan2(way.X, way.Z) - looks); if(MathF.Abs(by) < .004f) poolCamTurns = 0; else camera->DirH = WrapPi(camera->DirH + cameraTurnSign * by); }
-        camera->MinDistance = camera->MaxDistance = camera->Distance = camera->InterpDistance = far; camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
+        if(poolEye == PoolAim.PoolEye.Cue) camera->MinDistance = camera->MaxDistance = camera->Distance = camera->InterpDistance = far; else (camera->MinDistance, camera->MaxDistance, camera->Distance) = (poolUsual * PoolNearest, poolUsual * PoolFurthest, far); camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
+    }
+    /// <summary>(From above) nearer and further off with the wheel: the game's own, where it has it (had: how far off that has it now), else what ImGui got of it. Nearer: over the white ball.</summary>
+    private (float Far, Vector3 To) PoolZooms(float had, in PoolBodies.PoolFrame table, float size, Vector2 white, Vector3 way) {
+        var usual = PoolAim.PoolCamHigh * size; if(!poolFar && MathF.Abs(usual - poolUsual) < .001f) poolZoom = had / usual; var io = ImGui.GetIO();
+        if(io.MouseWheel != 0 && !io.KeyShift && !io.KeyCtrl && !Games.Pool.Aim.poolOver && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow)) poolZoom *= MathF.Pow(.88f, io.MouseWheel);
+        poolZoom = Math.Clamp(poolZoom, PoolNearest, PoolFurthest); (poolFar, poolUsual) = (false, usual); var near = Math.Clamp((1 - poolZoom) / (1 - PoolNearest), 0, 1);
+        return (usual * poolZoom, table.World(white * (near * .8f * size), 0) + way * (PoolAim.PoolCamOn * size * (1 - near)));
     }
     internal unsafe void PoolCameraBack() => poolCam.Back();
     /// <summary>The camera's at your table: there's nothing else on the screen.</summary>

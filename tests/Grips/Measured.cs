@@ -43,7 +43,8 @@ internal static class Measured {
             // (a Lalafell's palm to a big Roegadyn's, and what's in it from two thirds to half as big again)
             hands.Add((now, was, In(.040f, .125f), In(.66f, 1.5f)));
         }
-        var cases = holds.SelectMany(h => hands.Select((hand, i) => (h.Name, How: h.How(), h.Spot, Hand: hand, I: i))).ToArray();
+        // (a tray on the open hand is held another way since 0.2.32: every finger up to it. That it lies on all of them is asked in Program.cs)
+        var cases = holds.Where(h => h.Name != "Palm, large").SelectMany(h => hands.Select((hand, i) => (h.Name, How: h.How(), h.Spot, Hand: hand, I: i))).ToArray();
         var off = new (float Tip, float Turn, float Where)[cases.Length];
         Parallel.For(0, cases.Length, k => {
             var c = cases[k];

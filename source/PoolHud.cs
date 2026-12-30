@@ -153,7 +153,8 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
             }) + " Miss, and it's their shot. Pot the white ball or hit a wrong ball first, and they place it anywhere." + (g.Aims(side) == 2 ? "" : " Pot black too early, and you lose.");
         GamePanels.Controls(draw, poolHelpView, config, its.Save, view, "Pool controls", k, a, tip,
             (aim ? cue ? "RMB" : "Mouse" : "", cue ? "Drag to aim" : Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "Aim on table" : "Aim on plan"),
-            (aim ? "Scroll" : "", cue ? "Turn" : "Fine aim"),
+            (aim || Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "Scroll" : "", cue ? "Turn" : Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "Closer / further" : "Fine aim"),
+            (aim && Games.Pool.Camera.poolEye == PoolAim.PoolEye.Above ? "Shift + scroll" : "", "Fine aim"),
             (mine ? "LMB" : "", Games.Pool.Aim.poolPlacing ? "Place cue ball" : "Pull back, release to shoot"),
             (Games.Pool.Aim.poolHeld ? "RMB" : "", "Cancel shot"),
             ("LMB", "Switch view on scoreboard"),

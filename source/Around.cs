@@ -17,6 +17,7 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal PartyBalloons Balloons { get; } = new();
     internal Cuffs Cuffs { get; } = new(its, games);
     internal Flames Flames { get; } = new(its);
+    internal AroundHud Hud { get; } = new(its, games);
     internal bool AnyCuffs { get { foreach(var pair in its.Pairs.All) if(pair.Games.Around.Cuffs != null) return true; return Cuffs.Mine.Length > 0; } }
 
     /// <summary>All of them, to those who ask (GameList).</summary>
@@ -27,7 +28,6 @@ internal sealed class Around(GameParts its, GameHub games) {
         // (nobody on anything: not looked into)
         var (rides, sits, cuffed) = (Rides.Any, Seats.Any, Cuffs.Any); foreach(var pair in its.Pairs.All) { var said = pair.Games.Around; rides |= said.Ride != null; sits |= said.Seat != null; cuffed |= said.Cuffs != null; }
         if(rides) Rides.Step(dt); if(sits) Seats.Step(dt); Trays.Step(); Grills.Step(dt); Laptops.Step(dt); Balloons.Step(); if(cuffed) Cuffs.Step();
-        Poses.Step(Seats.Mine.Length > 0 || games.Cards.cardMine.Length > 0 && games.Cards.cardSat || games.Boards.boardMine.Length > 0 && games.Boards.boardSat);
     }
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() { Rides.Bodies.Pose(); Seats.Bodies.Pose(); }

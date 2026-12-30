@@ -79,7 +79,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
                 propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f);
                 return;
             }
-            var flat = surfaceLook.SpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
+            var flat = PropGhost.SeatUnder(mouse, slid.P, out var spot) || surfaceLook.SpotFor(mouse, rootAt, slid.P, true, out spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
             propGhost.Show(slid.P, slid.P.Grip, can);
@@ -91,8 +91,8 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(UnderMouse(rootAt, camera, way) is not { } here || Behind(camera, here.P)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         rpPlacedOn = here.P.Id;
         mouseOwner.BlockGrab();
-        if(rpPressed == 0) mouseOwner.PassWheel();   // (only pointed at: the wheel's the camera's)
-        ImGui.SetNextFrameWantCaptureMouse(true);
+        // (only pointed at: the wheel's the camera's, and a click is kept from the game by itself. Pressed: all of the mouse is ours till it's let go of)
+        if(rpPressed == 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) mouseOwner.KeepClicks(); else ImGui.SetNextFrameWantCaptureMouse(true);
         // (with something to pour in a hand, into an open glass)
         RpItem? pours = null;
         if(here.P.Lies == null && here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)

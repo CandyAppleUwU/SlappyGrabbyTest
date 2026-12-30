@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -31,8 +32,9 @@ internal sealed class RestBones {
 }
 
 /// <summary>A whole body put as a pose has it, before the hands are seen to: what isn't a limb goes on moving as the game has it.</summary>
-internal sealed class WholeBody {
+internal sealed class WholeBody(KissBones bones, StandingBody standing) {
     private RaceBone[] now = [], next = [];
+    private readonly Dictionary<int, hkQsTransformf> before = new();
     private readonly HashSet<int> touched = new();
 
     /// <summary>Somebody's skeleton as it's made. Null: they aren't drawn.</summary>
@@ -40,10 +42,18 @@ internal sealed class WholeBody {
     /// <summary>How they sit: worked out once for each skeleton there is.</summary>
     internal static unsafe SitPose? SitOf(nint who, RestBones rest) { var pose = Skeletons.Pose(who, out _); return pose == null ? null : Skeletons.Of(pose).Sits ??= new(rest.Names, rest.Parents, rest.Rest); }
     /// <summary>Their bones as they are now. False: they aren't all there.</summary>
-    internal static unsafe bool Reads(nint who, RestBones rest, RaceBone[] into) {
+    internal unsafe bool Reads(nint who, RestBones rest, RaceBone[] into) {
         var pose = Skeletons.Pose(who, out _); if(pose == null || BoneAt(pose, 0, hkaPose.PropagateOrNot.DontPropagate) == null || pose->ModelInSync == 0 || pose->ModelPose.Length < rest.Rest.Length) return false;
-        var data = pose->ModelPose.Data; for(var i = 0; i < rest.Rest.Length; i++) { var b = data + i; into[i] = new(ToVector(b->Translation), Quaternion.Normalize(new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W))); }
+        Starts(who, pose, rest.Rest.Length, into);
         return true;
+    }
+    /// <summary>As the game has them: an animation it didn't go on with this frame has ours on the bones still, and it isn't put on top of that. (Swaying, with a few drinks: on from that)</summary>
+    private unsafe void Starts(nint who, hkaPose* pose, int n, RaceBone[] into) {
+        var body = HandBody(who); var sways = standing.SwayOf(who).Much > 0; var data = pose->ModelPose.Data; before.Clear();
+        for(var i = 0; i < n; i++) {
+            var start = StartOf(body, i, data[i]); before[i] = start; var b = sways ? data[i] : start;
+            into[i] = new(ToVector(b.Translation), Quaternion.Normalize(new Quaternion(b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W)));
+        }
     }
 
     /// <summary>Somebody's bones where the pose has them (own: which it says anything of), as much as w. Null: they couldn't be. Else: which were moved.</summary>
@@ -54,7 +64,7 @@ internal sealed class WholeBody {
         if(n < 1 || BoneAt(pose, 0, dont) == null || pose->ModelInSync == 0) return null;
         if(now.Length < n) (now, next) = (new RaceBone[n + 64], new RaceBone[n + 64]);
         var all = pose->ModelPose.Data;
-        for(var i = 0; i < n; i++) { var b = all + i; now[i] = new(ToVector(b->Translation), Quaternion.Normalize(new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W))); }
+        Starts(who, pose, n, now);
         touched.Clear();
         for(var i = 0; i < n; i++) {
             if(own[i]) next[i] = w >= .999f ? to[i] : new(Vector3.Lerp(now[i].At, to[i].At, w), RaceSeat.Mid(now[i].Turn, to[i].Turn, w));
@@ -70,6 +80,8 @@ internal sealed class WholeBody {
             (b->Translation.X, b->Translation.Y, b->Translation.Z) = (next[i].At.X, next[i].At.Y, next[i].At.Z);
             (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (next[i].Turn.X, next[i].Turn.Y, next[i].Turn.Z, next[i].Turn.W);
         }
+        // (told what was moved, and the face, the hair, the ears along: they hang on the head as skeletons of their own)
+        if(touched.Count > 0) bones.KissDone(who, HandBody(who), pose, n, before, touched);
         return touched;
     }
 }

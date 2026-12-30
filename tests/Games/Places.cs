@@ -23,7 +23,7 @@ internal static unsafe partial class Program {
 
     private static void InTheirPlace() {
         var ball = Open.Of(h.Get("ballGame")!); var place = games.Pool.Place;
-        var there = Stood + new Vector3(3, 0, 4); var hidden = House((7, there, .6f), (9, Stood + new Vector3(0, 0, 30), 0));
+        var there = Stood + new Vector3(.9f, 0, 3.2f); var hidden = House((7, there, .6f), (9, Stood + new Vector3(0, 0, 30), 0));
         ball.RpSetUp("rp_pooltable"); Frames(30); var item = Mine("pool")[0]; item.Shown = true; Frames(30);
         Vector3 at = item.P.PutAt; float size = item.P.Size, yaw = item.P.PutYaw; float sunk = place.TheirSunk;
         Check(Vector3.Distance(at, there - Vector3.UnitY * sunk) < .001f && size > 1.6f && MathF.Abs(MathF.Sin(yaw - .6f)) < .001f, "a billiard table near: ours in its place, as big, the same way round", $"{at - there} {size} {yaw}");

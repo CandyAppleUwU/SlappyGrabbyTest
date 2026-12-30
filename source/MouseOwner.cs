@@ -30,10 +30,10 @@ internal sealed class MouseOwner {
     // The phone asks before this frame's handles. Letting go doesn't clear a hover.
     internal bool BlocksGrab { get; private set; }
     internal void BlockGrab() => BlocksGrab = true;
-    internal void ResetHover() => BlocksGrab = WheelPasses = false;
+    internal void ResetHover() => BlocksGrab = KeepsClicks = false;
     /// <summary>The mouse only rests on something of ours: its clicks are kept from the game, the wheel isn't (PhoneMouse.cs).</summary>
-    internal bool WheelPasses { get; private set; }
-    internal void PassWheel() => WheelPasses = true;
+    internal bool KeepsClicks { get; private set; }
+    internal void KeepClicks() => KeepsClicks = true;
     internal bool AllowsHover(Handle handle) => Allows(handle, BlocksGrab);
 
     /// <param name="right">The button that was clicked: the right one. (Not whether that's down: it may have been before.)</param>

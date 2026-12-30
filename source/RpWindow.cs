@@ -31,7 +31,7 @@ internal static partial class PropNames {
         (RpTab.More, "Fireworks", FontAwesomeIcon.Star, new[] { ("rp_sparkler", "Sparkler"), ("rp_rocket", "Rocket"), ("rp_cake", "Battery") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
         (RpTab.More, "Little things", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_fan", "Hand fan"), ("rp_bubbles", "Soap bubbles"), ("rp_pistol", "Pistol") }),
-        (RpTab.Bar, "Big mugs", FontAwesomeIcon.Beer, [("rp_stein", "Beer mug"), ("rp_tankard", "Pewter tankard"), ("rp_woodmug", "Wooden tankard")]),
+        (RpTab.Bar, "Big mugs", FontAwesomeIcon.Beer, [("rp_tankard", "Pewter tankard"), ("rp_woodmug", "Wooden tankard")]),
         (RpTab.Snacks, "At the table", FontAwesomeIcon.Utensils, [("rp_pot", "Soup pot"), ("rp_ladle", "Ladle"), ("rp_bowl", "Bowl"), ("rp_noodles", "Noodle cup"), ("rp_cake_choc", "Chocolate cake"), ("rp_cake_berry", "Berry cake"), ("rp_cake_lemon", "Lemon cake"), ("rp_fork", "Fork"), ("rp_soupspoon", "Spoon"), ("rp_chopsticks", "Chopsticks"), ("rp_plate", "Plate"), ("rp_tray_round", "Silver tray"), ("rp_tray_wood", "Wooden tray")]),
         (RpTab.Snacks, "Fresh and fried", FontAwesomeIcon.Carrot, [("rp_tomato", "Tomato"), ("rp_carrot", "Carrot"), ("rp_banana", "Banana"), ("rp_nuggets", "Chicken nuggets")]),
         (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_chair", "Plastic chair"), ("rp_hottub", "Hot tub"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),

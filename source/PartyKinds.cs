@@ -9,18 +9,18 @@ namespace GrabbySlappy;
 /// <summary>What came with the party pack: how each is held, how it lies, what it sounds like put down. One place for all of it: the older lists ask here first.</summary>
 internal static class PartyKinds {
     /// <summary>One held as another is: the arm it's drunk by, how it's carried.</summary>
-    internal static string Like(string type) => type is "rp_stein" or "rp_tankard" or "rp_woodmug" ? "rp_mug" : type;
-    internal static readonly string[] Alike = ["rp_stein", "rp_tankard", "rp_woodmug"];
+    internal static string Like(string type) => type is "rp_tankard" or "rp_woodmug" ? "rp_mug" : type;
+    internal static readonly string[] Alike = ["rp_tankard", "rp_woodmug"];
 
     private const float Pen = 1.95f;                          // (how a fork's held, a spoon, chopsticks: as a pen is. Radians, from straight up past the thumb)
     private static RpHow Eared(float thick, float d) => new(RpHoldKind.Wrap, thick, Turned: 82, OverX: .991f * d, OverY: -.135f * d);
     internal static RpHow? How(string type) => type switch {
-        "rp_stein" => Eared(.0088f, .0945f), "rp_tankard" => Eared(.0052f, .0790f), "rp_woodmug" => Eared(.0085f, .0850f),
+        "rp_tankard" => Eared(.0052f, .0790f), "rp_woodmug" => Eared(.0085f, .0850f),
         "rp_bowl" => new(RpHoldKind.Palm, .0350f), "rp_pot" => new(RpHoldKind.Wrap, .0075f, Barred: true), "rp_ladle" => new(RpHoldKind.Wrap, .0046f, Lean: -.60f),
         "rp_noodles" => new(RpHoldKind.Wrap, .0415f), "rp_cake_choc" or "rp_cake_berry" or "rp_cake_lemon" or "rp_plate" => new(RpHoldKind.Palm, .0860f),
         "rp_tray_round" => new(RpHoldKind.Palm, .1550f), "rp_tray_wood" => new(RpHoldKind.Palm, .1300f), "rp_laptop" => new(RpHoldKind.Clutch, .0210f, true, OverX: .1620f, Barred: true),
         "rp_fork" or "rp_soupspoon" => new(RpHoldKind.Tips, .0032f, Lean: Pen), "rp_chopsticks" => new(RpHoldKind.Tips, .0046f, Lean: Pen), "rp_spatula" => new(RpHoldKind.Wrap, .0125f, Lean: .90f),
-        "rp_tomato" => new(RpHoldKind.Wrap, .0340f), "rp_carrot" => new(RpHoldKind.Wrap, .0125f), "rp_banana" => new(RpHoldKind.Wrap, .0182f), "rp_nugget" => new(RpHoldKind.Slab, .0092f, true, Points: true, Front: true), "rp_nuggets" => new(RpHoldKind.Slab, .0290f, true),
+        "rp_tomato" => new(RpHoldKind.Wrap, .0340f), "rp_carrot" => new(RpHoldKind.Wrap, .0125f), "rp_banana" => new(RpHoldKind.Wrap, .0182f), "rp_nugget" => new(RpHoldKind.Slab, .0092f, true, Points: true, Front: true), "rp_nuggets" => new(RpHoldKind.Palm, .0520f),
         "rp_snowball" => new(RpHoldKind.Wrap, .0385f), "rp_tennisball" => new(RpHoldKind.Wrap, .0325f), "rp_rose" => new(RpHoldKind.Tips, .0026f, Lean: 1.10f),
         "rp_candle" => new(RpHoldKind.Palm, .0520f), "rp_candles" => new(RpHoldKind.Palm, .0700f), "rp_partyballoon" or "rp_heartballoon" => new(RpHoldKind.Wrap, .0030f),
         "rp_flipphone" => new(RpHoldKind.Box, .0240f, true, Lean: .75f, Cant: .70f), "rp_phone" => new(RpHoldKind.Box, .0381f, true, Lean: .75f, Cant: .70f), "rp_handcuffs" => new(RpHoldKind.Tips, .0050f, Barred: true),
@@ -59,7 +59,7 @@ internal static class PartyKinds {
     internal static float? Lies(string type) => type switch {
         "rp_fork" or "rp_soupspoon" or "rp_chopsticks" => -120, "rp_spatula" or "rp_ladle" => 158, "rp_carrot" or "rp_banana" => -168, "rp_nugget" => -172, "rp_flipphone" or "rp_phone" => 168, "rp_rose" => -90,
         // (what stands: as it's held - a mug's ear, a candlestick's ring by the hand, a pot's handle along it. Turned to them first, it spun round in the hand)
-        "rp_stein" or "rp_tankard" or "rp_woodmug" => -80, "rp_candle" => -125, "rp_pot" => 90, "rp_nuggets" => 180, "rp_handcuffs" => -150,
+        "rp_tankard" or "rp_woodmug" => -80, "rp_candle" => -125, "rp_pot" => 90, "rp_nuggets" => 180, "rp_handcuffs" => -150,
         _ => null,
     };
 
@@ -74,7 +74,7 @@ internal static class PartyKinds {
     };
     /// <summary>Put down: glass and china 2, what else has some weight 1, nothing to hear 0. Null: not one of these.</summary>
     internal static int? Put(string type) => type switch {
-        "rp_stein" or "rp_bowl" or "rp_plate" or "rp_cake_choc" or "rp_cake_berry" or "rp_cake_lemon" => 2,
+        "rp_bowl" or "rp_plate" or "rp_cake_choc" or "rp_cake_berry" or "rp_cake_lemon" => 2,
         "rp_tankard" or "rp_woodmug" or "rp_pot" or "rp_tray_round" or "rp_tray_wood" or "rp_laptop" or "rp_flipphone" or "rp_phone" or "rp_candle" or "rp_candles" or "rp_noodles" or "rp_nuggets" or "rp_tomato" or "rp_ladle" or "rp_spatula" or "rp_handcuffs" => 1,
         _ => null,
     };

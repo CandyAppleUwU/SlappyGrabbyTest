@@ -126,10 +126,10 @@ internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners p
     /// <summary>What can be made in that glass: the one clicked.</summary>
     internal static RpRecipes.Recipe? RpDrawFor(string glass, float em) {
         RpRecipes.Recipe? picked = null;
-        var n = RpRecipes.All.Count(r => r.Glass == glass);
+        var n = RpRecipes.All.Count(r => r.Fits(glass));
         if(ImGui.BeginChild("##rpfor", new Vector2(17 * em, MathF.Min(n, 12) * ImGui.GetTextLineHeightWithSpacing() + 4), false))
             foreach(var r in RpRecipes.All) {
-                if(r.Glass != glass) continue;
+                if(!r.Fits(glass)) continue;
                 if(ImGui.Selectable(r.Name + "##" + r.Id)) { picked = r; ImGui.CloseCurrentPopup(); }
                 if(ImGui.IsItemHovered()) PluginTip.Text(RpWhatIn(r));
             }

@@ -19,6 +19,7 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
     internal static bool IsTray(Prop p) => p.Rig.Seats.Length > 0;
     internal static bool Fits(Prop p) => !PropScene.Fixture(p.Rig.Kind) && p.Rig.Kind is not ("tray" or "hookah" or "hose" or "ball" or "purse" or "towel" or "balloon" or "cuffs" or "laptop") && p.Rig.Bail.Length == 0;
     internal bool Any => stands.Count > 0;
+    private const float Reach = .115f;                               // (metres round a place that are that place's: between them all of a tray)
 
     private RpItem? Tray(string key) { foreach(var item in props.All) if(!item.Going && IsTray(item.P) && PoolKey(item) == key) return item; return null; }
     /// <summary>What's on that place of it. Null: nothing.</summary>
@@ -31,11 +32,12 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
     internal static Vector3 SeatAt(RpItem tray, int seat) { var s = tray.P.Rig.Seats[seat]; return tray.At + Vector3.Transform((new Vector3(s[0], s[1], s[2]) - tray.P.Rig.Anchor) * tray.P.Size, tray.Turn); }
 
     /// <summary>Which free place the mouse is on, of any tray there is.</summary>
-    internal Vector3? Under(Vector2 mouse) {
-        Vector3? best = null; var far = 26f;
+    internal Vector3? Under(Vector2 mouse, Prop? what) {
+        if(what != null && !Fits(what)) return null;
+        Vector3? best = null; var far = 1f;
         foreach(var item in props.All) {
             if(item.Going || !item.Shown || !IsTray(item.P)) continue;
-            for(var i = 0; i < item.P.Rig.Seats.Length; i++) { var at = SeatAt(item, i); if(GameGui.WorldToScreen(at, out var on) && Vector2.Distance(on, mouse) is var d && d < far && On(item, i) == null) (best, far) = (at, d); }
+            for(var i = 0; i < item.P.Rig.Seats.Length; i++) { var at = SeatAt(item, i); if(On(item, i) != null || !GameGui.WorldToScreen(at, out var on)) continue; var wide = GameGui.WorldToScreen(at + Vector3.UnitY * (Reach * item.P.Size), out var over) ? MathF.Max(26, Vector2.Distance(on, over)) : 26; if(Vector2.Distance(on, mouse) / wide is var d && d < far) (best, far) = (at, d); }   // (anywhere on it: the place that's nearest)
         }
         return best;
     }
@@ -51,7 +53,8 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
             foreach(var tray in props.All) {
                 if(tray.Going || !IsTray(tray.P)) continue;
                 var seat = FreeSeat(tray, p.PutAt); if(seat < 0) continue;
-                var off = SeatAt(tray, seat) - p.PutAt; if(MathF.Abs(off.Y) > .09f * tray.P.Size || new Vector2(off.X, off.Z).Length() > MathF.Max(tray.P.Rig.Seats[seat][3], .05f) * 1.25f * tray.P.Size) continue;
+                // (put down anywhere on it: on it, at the nearest place. Only what stood almost on one of them went along with it, the rest stayed where the tray had been)
+                var off = SeatAt(tray, seat) - p.PutAt; if(MathF.Abs(off.Y) > .09f * tray.P.Size || !(Over(tray, p.PutAt) || new Vector2(off.X, off.Z).Length() < .06f * tray.P.Size)) continue;
                 stands[p.Id] = new() { Tray = PoolKey(tray), Seat = seat, Turned = p.PutYaw - YawOf(tray), PutAt = p.PutAt }; break;
             }
         }
@@ -70,6 +73,12 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
             if(Vector3.Distance(item.P.PutAt, item.P.Grip.At) > 11 && props.Scene is { } scene) { var at = item.P.Grip.At; scene.Put(id, at, item.P.PutYaw); s.PutAt = item.P.PutAt; }
         }
         if(gone != null) foreach(var id in gone) stands.Remove(id);
+    }
+    /// <summary>That's over the tray, a finger past its edge at most.</summary>
+    private static bool Over(RpItem tray, Vector3 at) {
+        if(tray.P.Rig.Box is not { Length: 6 } b) return false; var own = tray.P.Rig.Anchor + Vector3.Transform(at - tray.At, Quaternion.Inverse(tray.Turn)) / tray.P.Size;
+        var round = MathF.Abs((b[3] - b[0]) - (b[4] - b[1])) < .02f; var mid = new Vector2(b[0] + b[3], b[1] + b[4]) / 2; var half = new Vector2(b[3] - b[0], b[4] - b[1]) / 2 + new Vector2(.015f); var off = new Vector2(own.X, own.Y) - mid;
+        return round ? off.Length() < half.X : MathF.Abs(off.X) < half.X && MathF.Abs(off.Y) < half.Y;
     }
     private void Falls(RpItem item) { var at = item.P.Grip.At; props.Scene?.Put(item.P.Id, at with { Y = Walker.GroundAt(at, at.Y) ?? at.Y }, item.P.PutYaw); }
     private static float YawOf(RpItem tray) { var way = Vector3.Transform(-Vector3.UnitY, tray.Turn); return MathF.Atan2(way.X, way.Z); }

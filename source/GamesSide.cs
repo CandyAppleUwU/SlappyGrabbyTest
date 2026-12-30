@@ -8,6 +8,8 @@ internal sealed class GamesSide {
     // (at a pool table: PoolTables.cs)
     internal PoolSaid? Pool, PoolQuick;
     internal double PoolQuickAt;
+    /// <summary>("plw") Which table their camera's right over, if they aren't beside it themselves: they're told every bit of a cue's aim too.</summary>
+    internal string? PoolLooks { get; set; }
     internal List<(string Key, PoolGame Game)>? PoolGames;
     internal Dictionary<string, (string Line, PoolGame Game)> PoolLines { get; } = new();
     // (at a card table: CardTables.cs)

@@ -95,13 +95,14 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
         return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 
-    private static Func<Vector2, Vector3?>? seats;
+    private static Func<Vector2, Prop?, Vector3?>? seats;
     /// <summary>Asked first: a tray's free place under the mouse, if there is one.</summary>
-    internal static void SeatsBy(Func<Vector2, Vector3?> under) => seats = under;
+    internal static void SeatsBy(Func<Vector2, Prop?, Vector3?> under) => seats = under;
+    /// <summary>A free place of a tray's under the mouse, for that to stand on. False: none, or it's nothing for a tray.</summary>
+    internal static bool SeatUnder(Vector2 mouse, Prop? what, out Vector3 spot) { if(seats?.Invoke(mouse, what) is { } seat) { spot = seat; return true; } spot = default; return false; }
     /// <summary>Under the mouse: a flat spot - the one there, or what's straight under it.</summary>
     internal static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
-        if(seats?.Invoke(mouse) is { } seat) { spot = seat; return true; }
-        spot = default;
+        if(SeatUnder(mouse, null, out spot)) return true;
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f) || !CameraPosition(out var camera)) return false;
         spot = seen;
         var way = seen - camera;
@@ -158,7 +159,7 @@ internal sealed partial class PropHandles {
         var rpPlaceYaw = placedProps.TurnBy(mouse.Wheel * 15 * MathF.PI / 180);
         mouseOwner.BlockGrab();
         if(!Root(me, out var rootAt, out _, out _)) return;
-        var flat = surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out var spot, out var why);
+        var why = string.Empty; var flat = PropGhost.SeatUnder(tipsyScreen.Mouse(io.MousePos), p, out var spot) || surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out spot, out why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         // (its front to you, to begin with)
         var toMe = rootAt - spot;

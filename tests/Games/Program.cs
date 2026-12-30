@@ -28,6 +28,8 @@ internal static unsafe partial class Program {
     private static IPlayerCharacter mine = null!, theirs = null!;
     private static nint me, pal;
     private static Vector3 stands = Stood;
+    private static float shoes;                  // (how high a heels plugin has you)
+    private static FFXIVClientStructs.Havok.Animation.Rig.hkaPose* myFace;
     private static bool follows;                // (the character is where its body is: for what asks the game where you are)
     private static FFXIVClientStructs.Havok.Animation.Rig.hkaPose* myPose, palPose;
     private static FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* mySkeleton;
@@ -46,10 +48,10 @@ internal static unsafe partial class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("garbled", Garbled) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("seen-riding", RidingSeen), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("anywhere-trays", AnywhereOnTrays), ("souped", Souped), ("garbled", Garbled) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
-            try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
+            try { part(); } catch(Exception ex) { if(Environment.GetEnvironmentVariable("SEE") == "1") Console.WriteLine(ex); Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
             Console.WriteLine($"{(failed == was ? "ok  " : "FAIL")} {name} ({since.Elapsed.TotalSeconds:0.0} s)");
         }
         foreach(var e in h.Errors.Where(e => !e.Contains("[hook]")).Distinct().Take(8)) Check(false, "an error in the log", e[..Math.Min(e.Length, 1500)]);
@@ -89,7 +91,7 @@ internal static unsafe partial class Program {
         Headless.Answer("IGameGui.ScreenToWorld", with => { var on = (Vector2)with[0]!; with[1] = Stood + new Vector3((on.X - 800) / 80, 0, (700 - on.Y) / 60); return true; });
         var purse = (nint)NativeMemory.AllocZeroed(0x8000); Headless.Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.InventoryManager), "Instance", purse); Headless.Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.InventoryManager), "GetGil", (nint)(delegate* unmanaged<nint, uint>)&Gil);
         Body.Give(pal, There); palPose = Body.Pose;
-        Body.Give(me, Stood); myPose = Body.Pose; mySkeleton = Body.Skeleton;
+        Body.Give(me, Stood); myPose = Body.Pose; mySkeleton = Body.Skeleton; Body.Headed(); myFace = Body.Face;
         h.PropsKnown();
         Action Step(string part, string name) => h.Get(part)!.GetType().GetMethod(name, Headless.Any)!.CreateDelegate<Action>(h.Get(part));
         (pose, ui, hands, heads) = (Step("propsFrame", "Pose"), Step("propsFrame", "Update"), Step("propHands", "RecordRpHands"), Step("propHands", "RecordRpHeads"));
@@ -137,7 +139,8 @@ internal static unsafe partial class Program {
         games.Raise();
         Body.Pose = palPose; Body.Stand();
         Body.Pose = myPose; Body.Stand();
-        mySkeleton->Transform.Position = stands; if(follows) ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me)->Position = stands;
+        if(myFace != null) Body.HeadStands(myPose, myFace);
+        mySkeleton->Transform.Position = stands + Vector3.UnitY * shoes; if(follows) { var its = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me; its->Position = stands; its->DrawObject->Object.Position = stands + Vector3.UnitY * shoes; }
         ((IDictionary)h.Get("handsPosedNow")!).Clear();
         at = "standing"; h.Call("standing.PoseBeforeHands"); at = "bodies"; games.Bodies();
         at = "pose"; pose(); heads(); hands();
@@ -148,7 +151,7 @@ internal static unsafe partial class Program {
         at = "arms"; h.Call("armsAhead.PreparePlacedArms"); at = "ui"; ui(); h.Call("standing.Update");
         // (on your own feet to where the game has you go)
         if(games.Walks() is Vector3 to) { var way = (to - stands) with { Y = 0 }; stands += way.Length() < 3.2f * dt ? way : Vector3.Normalize(way) * 3.2f * dt; }
-        if(draw) { foreach(var part in new[] { "Races.Hud.DrawRaces", "Cards.Camera.CardCameraHeld", "Cards.Hud.DrawCards", "Boards.Hud.DrawBoards", "Pool.Camera.PoolCameraHeld", "Pool.Hide.PoolHides", "Pool.Place.PoolTheirs", "Pool.Hud.DrawPool" }) { at = part; h.Call("games." + part); } at = "menus"; games.Menus(); }
+        if(draw) { foreach(var part in new[] { "Races.Hud.DrawRaces", "Cards.Camera.CardCameraHeld", "Cards.Hud.DrawCards", "Boards.Hud.DrawBoards", "Pool.Camera.PoolCameraHeld", "Pool.Hide.PoolHides", "Pool.Place.PoolTheirs", "Pool.Hud.DrawPool", "Around.Hud.Draw" }) { at = part; h.Call("games." + part); } at = "menus"; games.Menus(); }
         at = "render";
         ImGui.Render();
     }
@@ -267,7 +270,7 @@ internal static unsafe partial class Program {
                 Check(controls.Keyboard.GasLabel == keyboard.Current(0).GasLabel, "race: back to Auto");
             }
             if(name == "chess") {
-                for(var y = 720; y >= 480; y -= 12) {
+                for(var y = 720; y >= 240; y -= 12) {
                     io.MousePos = new(96, y);
                     Frame();
                     if((bool)panels.ControlsOver) break;
@@ -285,8 +288,8 @@ internal static unsafe partial class Program {
                 Frame();
                 Check(views[id] is Vector3 normal && Math.Abs(normal.Z - 1) < .001f, "chess: zoom back");
             }
-            // (down where its right end is, a click on each spot: some are on the panel, one's the cross. Pulled about on the way, but for a race's)
-            var hidden = false; for(var y = 480; y < 800 && !hidden; y += 13) for(var x = 372; x > 310 && !hidden; x -= 13) { io.MousePos = new(x, y); io.MouseDown[0] = false; Frame(); if(!(bool)panels.ControlsOver) continue; io.MouseDown[0] = true; Frame(); io.MouseDown[0] = false; Frame(); hidden = !(bool)panels.ControlsShown(h.Settings, id); }
+            // (down where its right end is - to the right of the screen, a board's to the left of it: its picture's on the right -, a click on each spot: some are on the panel, one's the cross. Pulled about on the way, but for a race's)
+            var hidden = false; var ends = name == "chess" ? 372 : (int)io.DisplaySize.X - 8; for(var y = name == "chess" ? 240 : 380; y < io.DisplaySize.Y && !hidden; y += 13) for(var x = ends; x > ends - 78 && !hidden; x -= 13) { io.MousePos = new(x, y); io.MouseDown[0] = false; Frame(); if(!(bool)panels.ControlsOver) continue; io.MouseDown[0] = true; Frame(); io.MouseDown[0] = false; Frame(); hidden = !(bool)panels.ControlsShown(h.Settings, id); }
             io.MousePos = new(-50, -50); Frame(); Check(hidden, name + ": the cross doesn't put it away"); if(name == "race") Check(on.RpGameViews is null || !((IDictionary)((Open)on.RpGameViews).It!).Contains(id), "race: its keys were moved");
             Frames(3); Check(!(bool)panels.ControlsOver, name + ": away, and still in the mouse's way"); panels.ShowControls(h.Settings, id, true); Check((bool)panels.ControlsShown(h.Settings, id), name + ": not back"); Gone(item); Check(Till(26, () => !AnyLeft()), name + ": something's still on"); stands = Stood; Frames(3);
         }

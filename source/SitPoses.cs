@@ -5,12 +5,10 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-/// <summary>The ways the game has of sitting on a chair or on the floor: which each of them sits by, at whatever of ours. Change pose changes yours, as it does on the game's own chairs.</summary>
+/// <summary>The ways the game has of sitting on a chair or on the floor: which each of them sits by, at whatever of ours.</summary>
 internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, games) {
     private const int Most = 9;
     private ushort[]? chair, floor;
-    private int was = -1;                                  // (which of the game's own it was at: another one, and you've pressed for it)
-    private double changedAt = -9;
 
     private ushort[] Of(bool ground) {
         if((ground ? floor : chair) is { } known) return known;
@@ -33,17 +31,11 @@ internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, gam
         return 0;
     }
     /// <summary>The next of them.</summary>
-    internal void Next(bool ground = false) { config.RpSitPose = (config.RpSitPose + 1) % Math.Max(1, Of(ground).Length); changedAt = RpClock; Save(); }
+    internal void Next(bool ground = false) { config.RpSitPose = (config.RpSitPose + 1) % Math.Max(1, Of(ground).Length); Save(); }
+    /// <summary>There's more than one way to.</summary>
+    internal bool Several => Of(false).Length > 1;
     /// <summary>In the menu of whatever you're sat at.</summary>
     internal void Menu() { var n = Of(false).Length; if(n > 1 && ImGui.Selectable($"Sit another way ({config.RpSitPose % n + 1} of {n})")) Next(); }
-
-    /// <summary>(The UI, every frame) your Change pose: sat on something of ours the game thinks you stand, and has you stand another way. That's taken as another way to sit.</summary>
-    internal void Step(bool sat) {
-        if(!sat || SelfActor() is not { } me) { was = -1; return; }
-        var now = BodyState.ChangePose(me.Address); if(now < 0) return;
-        if(was >= 0 && now != was && RpClock - changedAt > .25) Next();
-        was = now;
-    }
 
     internal string Say(bool sat) => sat && config.RpSitPose > 0 ? $",\"sitp\":{Math.Clamp(config.RpSitPose, 0, Most)}" : string.Empty;
     internal static int Hear(JsonElement d) => d.TryGetProperty("sitp", out var v) && v.NumInt32(out var n) ? Math.Clamp(n, 0, Most) : 0;

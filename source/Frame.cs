@@ -19,7 +19,7 @@ public sealed partial class Plugin {
             Tick: List(CrashNote.Phase.Tick, false,
                 new("stand-in kinds", standIns.KindsBack),   // (first: before the game's own update - StandIns.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
-                new("phone mouse", () => { phoneMouse.On(); phoneMouse.WheelForGame(mouseOwner.WheelPasses); }),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
+                new("phone mouse", () => { phoneMouse.On(); phoneMouse.ClicksForUs(mouseOwner.KeepsClicks); }),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!keys.Typing && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
                 new("game keys", games.Tick),                // (sat at a table, in a kart: Space, E and Q are the game's - GameHub.cs)
                 new("fight keys", fight.FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)

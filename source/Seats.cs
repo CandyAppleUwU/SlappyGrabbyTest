@@ -49,6 +49,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         if(best < 0) { rpSaid = "There's no room left."; return; }
         (wish, wishSeat, wishTill) = (key, best, RpClock + 8);
     }
+    /// <summary>You're where there's room for more.</summary>
+    internal bool Shared => Find(Mine) is { } on && on.P.Rig.Sits.Length > 1;
     internal void GetUp() { Mine = wish = string.Empty; }
     /// <summary>In a tub: the next place round, if that's free.</summary>
     internal void MoveOver() { if(Find(Mine) is not { } item) return; var n = item.P.Rig.Sits.Length; for(var i = 1; i < n; i++) if(At(Mine, (mySeat + i) % n) == 0) { mySeat = (mySeat + i) % n; satAt = RpClock; return; } }

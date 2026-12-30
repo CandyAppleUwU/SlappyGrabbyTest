@@ -227,6 +227,7 @@
   ZoneKind
   ZoneNumber
 2 Scene:
+  BodyState
   Carries
   CarryFit
   CarryPair
@@ -931,6 +932,7 @@
   SoundFx
   Sounds
   Sparks
+  SoupKitchen
   Splats
   SpotShifts
   Springs
@@ -1019,7 +1021,6 @@
   WatchPoses
   WeaponFollow
   Wearables
-  BodyState
   HeldLoop
   WholeBody
   Wrists
@@ -1033,6 +1034,7 @@
   ActorsPanel
   ArmSync
   Around
+  AroundHud
   BallKeys
   BalloonProps
   BoardBodies

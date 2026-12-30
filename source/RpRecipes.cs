@@ -49,6 +49,12 @@ internal static class RpRecipes {
     /// <summary>Pour: 0 let down slowly, so it stays in layers; 1 all stirred together. Froth: millimetres on top, in Foam's colour. Ice shows when Tops has it.</summary>
     internal sealed record Recipe(string Id, string Name, Shelf Shelf, string Glass, string Parts, Top Tops = Top.None, float Pour = 1, float Froth = 0, string Foam = "EFDDBE", Art Art = Art.None, string Slice = "", string Drizzle = "", string Straw = "", bool Hot = false, float Full = 1) {
         internal IEnumerable<(string Thing, float Ml)> In() => Read(Parts);
+        /// <summary>It can be made in that: its own glass; what's drunk out of a beer glass or a mug out of a tankard too; a pot holds any soup.</summary>
+        internal bool Fits(string glass) => glass == Glass || glass switch {
+            "rp_tankard" or "rp_woodmug" => Id is "lager" or "stoutglass" or "ciderglass" or "mulled" or "limsangrog" or "mead" or "darkale",
+            "rp_pot" => Shelf == Shelf.Soup && !Parts.StartsWith("milk", StringComparison.Ordinal),
+            _ => false,
+        };
     }
     /// <summary>"vodka 45, cola 150": what's in it, in ml.</summary>
     internal static IEnumerable<(string Thing, float Ml)> Read(string parts) {
@@ -90,7 +96,7 @@ internal static class RpRecipes {
         new("herbalshot", "Herbal", Shelf.Shots, "rp_shot", "herbal 23"), new("layered", "Three Layers", Shelf.Shots, "rp_shot", "coffeeliqueur 8, irishcream 8, orangeliqueur 7", Pour: 0), new("mintshot", "After Dinner Mint", Shelf.Shots, "rp_shot", "mintliqueur 10, irishcream 12", Pour: 0), new("greenfairy", "Absinthe", Shelf.Shots, "rp_shot", "absinthe 23"),
         // ---- wine and beer
         new("red", "Red wine", Shelf.WineAndBeer, "rp_wine", "redwine 150", Full: .80f), new("white", "White wine", Shelf.WineAndBeer, "rp_wine", "whitewine 150", Full: .80f), new("roseglass", "Rosé", Shelf.WineAndBeer, "rp_wine", "rose 150", Full: .80f), new("bubbly", "Champagne", Shelf.WineAndBeer, "rp_coupe", "champagne 140"), new("sakecup", "Sake", Shelf.WineAndBeer, "rp_shot", "sake 23"),
-        new("mulled", "Mulled wine", Shelf.WineAndBeer, "rp_mug", "redwine 220, orange 30, honey 12", Top.Stick, Hot: true), new("lager", "Beer", Shelf.WineAndBeer, "rp_soda", "beer 330", Froth: 17, Foam: "FBF4E2"), new("stoutglass", "Stout", Shelf.WineAndBeer, "rp_soda", "stout 330", Froth: 15, Foam: "E2C79C"), new("ciderglass", "Cider", Shelf.WineAndBeer, "rp_soda", "cider 330", Top.Ice),
+        new("mulled", "Mulled wine", Shelf.WineAndBeer, "rp_mug", "redwine 220, orange 30, honey 12", Top.Stick, Hot: true), new("lager", "Beer", Shelf.WineAndBeer, "rp_soda", "beer 330", Froth: 17, Foam: "FBF4E2"), new("stoutglass", "Stout", Shelf.WineAndBeer, "rp_soda", "stout 330", Froth: 15, Foam: "E2C79C"), new("mead", "Mead", Shelf.WineAndBeer, "rp_woodmug", "honey 45, water 170, cider 110"), new("darkale", "Dark ale", Shelf.WineAndBeer, "rp_tankard", "beer 180, stout 150", Froth: 14, Foam: "E8D2A6"), new("ciderglass", "Cider", Shelf.WineAndBeer, "rp_soda", "cider 330", Top.Ice),
         // ---- coffee
         new("espresso", "Espresso", Shelf.Coffee, "rp_espresso", "espresso 45", Froth: 2, Foam: "A5662C", Hot: true), new("macchiato", "Macchiato", Shelf.Coffee, "rp_espresso", "espresso 40, milk 6", Froth: 2, Foam: "B57A40", Art: Art.Heart, Hot: true),
         new("black", "Black coffee", Shelf.Coffee, "rp_mug", "coffee 280", Hot: true), new("whitecoffee", "Coffee with milk", Shelf.Coffee, "rp_mug", "coffee 230, milk 45", Hot: true), new("americano", "Americano", Shelf.Coffee, "rp_mug", "espresso 60, hotwater 200", Froth: 1, Foam: "8A5228", Hot: true),
@@ -131,7 +137,7 @@ internal static class RpRecipes {
     /// <summary>A drink as it stands in a glass: what's in it, how strong, what's on it, how it's painted.</summary>
     internal sealed record Made(RpMix Mix, float Fill, float Strength, Top Tops, DrinkDress Dress);
     /// <summary>What a pot, a jug or a cup that's shut comes with.</summary>
-    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange", ["rp_sake"] = "sake", ["rp_stein"] = "beer", ["rp_tankard"] = "beer", ["rp_woodmug"] = "beer", ["rp_pot"] = "tomatosoup", ["rp_bowl"] = "tomatosoup" };
+    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange", ["rp_sake"] = "sake", ["rp_tankard"] = "beer", ["rp_woodmug"] = "beer", ["rp_pot"] = "tomatosoup", ["rp_bowl"] = "tomatosoup" };
     /// <summary>Its colour half way up (linear): what the rest of the plugin takes for the colour of it.</summary>
     internal static Vector3 Middle(RpMix mix) => L(mix.Colour(.5f));
     /// <summary>Can't be seen through: milky, or as dark as coffee. (Its glass's other set of pictures.)</summary>

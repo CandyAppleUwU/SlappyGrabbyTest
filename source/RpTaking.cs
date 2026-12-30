@@ -51,7 +51,8 @@ public sealed partial class PropScene
     static Quaternion AsThere(float[] s,float side)
     {
         Vector3 way=Unit(new(s[3],s[4],s[5]),-Z),flat=Unit(new(s[6],s[7],s[8]),X),like=Vector3.Transform(-Y,InBag(side));var best=flat;
-        for(int i=0;i<4;i++,flat=Vector3.Cross(way,flat))if(Vector3.Dot(flat,like)>Vector3.Dot(best,like))best=flat;
+        // (a nugget has two flat sides, not four)
+        bool two=s.Length>9;for(int i=0;i<4;i++,flat=Vector3.Cross(way,flat))if((!two||(i&1)==0)&&Vector3.Dot(flat,like)>Vector3.Dot(best,like))best=flat;
         return Onto(Z,-Y,way,best);
     }
     static Vector3 WayOut(Prop p,Prop t){if(t.Rig.Kind=="bag"){var s=t.Rig.Slots[p.Slot%Math.Max(1,t.Rig.Slots.Length)];if(s.Length>8)return Unit(-new Vector3(s[3],s[4],s[5]),Z);}return Round(t)?SliceOut(t,p.Slot):OutOf(t).Way;}

@@ -19,10 +19,12 @@ internal sealed class PoolNear(GameParts parts, GameHub games) : Game(parts, gam
         if(!its.Server.Quicker || act.StruckFor >= 0 || now - toldAt is >= 0 and < Tells) return;
         toldAt = now;
         var says = Word + act.Key + "|" + act.Said.Says(); if(says == told) return;
-        told = says; var to = WhoeverIsAbout(r => Sees(on, r.Owner)); if(to.Length > 0) Quickly(to, says);
+        told = says; var to = WhoeverIsAbout(r => Sees(on, r.Owner) || r.Games.PoolLooks == act.Key); if(to.Length > 0) Quickly(to, says);
     }
     /// <summary>Whether they're near enough to look on.</summary>
     internal static bool Sees(RpItem on, nint who) => ObjectAlive(who) && Root(who, out var at, out _, out _) && PoolTables.PoolOff(on.P, at) <= Looks;
+    /// <summary>Your camera's as near as that, wherever you stand yourself.</summary>
+    internal static bool Watched(RpItem on) => CameraPosition(out var eye) && MathF.Abs(eye.Y - on.P.Grip.At.Y) < Looks + 1 && PoolTables.PoolOff(on.P, eye) <= Looks;
 
     /// <summary>(One of those, from a pair.)</summary>
     internal void Hears(string uid, string text) {

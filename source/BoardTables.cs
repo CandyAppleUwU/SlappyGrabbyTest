@@ -22,7 +22,7 @@ internal sealed class BoardTables(GameParts parts, GameHub games) : Game(parts, 
     /// <summary>The board you're at. Empty: none.</summary>
     internal string Mine => boardMine;
 
-    internal const float BoardJoins = 3.2f, BoardSees = 7f; internal const float BoardStays = 3.2f, GardenIs = 8f; internal const double BoardSays = .2;
+    internal const float BoardJoins = 3.2f, BoardSees = 3.6f, BoardLooks = 2.2f; internal const float BoardStays = 3.2f, GardenIs = 8f; internal const double BoardSays = .2;
     internal sealed class BoardLive {
         public string Key = string.Empty, Line = string.Empty; public long Item; public int Seen; public double SeenAt, HeardAt; public BoardKeeper? Keep; public BoardGame? Game; public readonly BoardScene Scene = new(); public Part[]? Parts; public float Off = 99, Size = 1;   // (Off: from its middle, in its own metres)
        

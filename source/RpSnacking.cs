@@ -23,8 +23,8 @@ internal sealed partial class PropDoings {
         var had = props.All.FirstOrDefault(i => i.P.Owner == me.Address && i.P.Side is { } s && RpSide(s) == free);
         if(had != null) {
             // (the last one's still being eaten, or was left in the hand)
-            if(had.P.Rig.Small == 0) rpMunch = 0;
-            else if(!had.P.Busy && !had.P.Spent && !had.Going) RpDo(had, Use.Bite);
+            if(had.P.Rig.Small == 0 && had.P.Type != bag.P.Rig.Gives) rpMunch = 0;
+            else if(!had.P.Busy && !had.P.Spent && !had.Going) RpDo(had, had.P.Rig.Small == 0 ? Use.Eat : Use.Bite);
             return;
         }
         if(!RpTakeFrom(bag, free)) rpMunch = 0;

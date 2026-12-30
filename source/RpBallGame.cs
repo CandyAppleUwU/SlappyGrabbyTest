@@ -98,6 +98,13 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(ImGui.SliderFloat("Height", ref to, RpHangsLeast * 100, RpHangsMost * 100, "%.0f cm", ImGuiSliderFlags.AlwaysClamp) && propOwners.RpAdopt(item)) props.Scene?.Put(p.Id, p.PutAt + Vector3.UnitY * ((to - high) / 100), p.PutYaw);
     }
 
+    /// <summary>(Its menu) a table: how far over your feet it stands, or how far let into the floor.</summary>
+    private void RpStandHigh(RpItem item, float feet) {
+        var p = item.P; var high = (p.PutAt.Y - feet) * 100; var to = high; if(MathF.Abs(high) > 400) return;
+        ImGui.SetNextItemWidth(9 * ImGui.GetFontSize());
+        if(ImGui.SliderFloat("Height", ref to, -60, 200, "%.0f cm") && propOwners.RpAdopt(item)) props.Scene?.Put(p.Id, p.PutAt + Vector3.UnitY * ((Math.Clamp(to, -60, 200) - high) / 100), p.PutYaw);
+    }
+
     /// <summary>(Dragged) along with the mouse, turned with the wheel. A hoop, a board: onto a wall too, up and down that.</summary>
     /// <param name="under">Where it'd stand. Null: nowhere there.</param>
     /// <param name="looked">By what's seen: what stands before a wall is seen then, not the wall.</param>
@@ -124,6 +131,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(OnWalls.Hangs(p)) { if(Root(me, out var feet, out _, out _)) RpHangHigh(item, feet.Y); }
         else if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
         game?.MenuOfYours(item, me);
+        if(p.Rig.Kind is "pool" or "cards" or "board" or "race" or "grill" or "seat" && Root(me, out var foot, out _, out _)) RpStandHigh(item, foot.Y - BodyState.Lift(me));
         ImGui.EndDisabled();
         game?.Menu(item, me);
         ImGui.Separator();

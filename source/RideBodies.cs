@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 /// <summary>Whoever's riding, as they're drawn: all of them on their ride, the ride under them.</summary>
 internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, games) {
-    private readonly WholeBody wholeBody = new();
+    private readonly WholeBody wholeBody = new(parts.KissBones, parts.Standing);
     private RaceBone[] to = [];
 
     /// <summary>(The bone update, before the hands) everyone on one.</summary>
@@ -20,10 +20,10 @@ internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, g
         if(WholeBody.RestOf(who) is not { } rest || !Root(who, out var at, out var turn, out var scale)) return;
         if(r.Pose == null || r.PosedFor != rest) (r.Pose, r.PosedFor) = (new RidePose(rest.Names, rest.Parents, rest.Rest, r.Shape.Kind), rest);
         if(!r.Pose.Good) return;
-        var size = MathF.Max(scale.Y, .05f); var made = r.Pose.Fits * size; r.Motion ??= new(r.Shape.Kind, r.Shape.Wheel * made, r.Seed);
-        var ahead = Vector3.Transform(Vector3.UnitZ, turn); var yaw = MathF.Atan2(ahead.X, ahead.Z); var m = r.Motion; var dt = lastDt;
+        var size = MathF.Max(scale.Y, .05f); r.Pose.Wears(BodyState.Lift(who) / size); var made = r.Pose.Fits * size; r.Motion ??= new(r.Shape.Kind, r.Shape.Wheel * made, r.Seed);
+        var ahead = Vector3.Transform(Vector3.UnitZ, turn); var yaw = MathF.Atan2(ahead.X, ahead.Z); var m = r.Motion; var dt = lastDt; var lift = BodyState.Lift(who); var ground = at - Vector3.UnitY * lift;
         // (in the air: the game knows of you; of others too, mostly. Else: nothing under their feet)
-        var floor = Floor(r, at, m.Heading, made); var jumps = BodyState.Jumps(who) || at.Y - floor.Under > .30f * size && at.Y - floor.Under < 6;
+        var floor = Floor(r, ground, m.Heading, made); var jumps = BodyState.Jumps(who) || ground.Y - floor.Under > .30f * size && ground.Y - floor.Under < 6;
         m.Step(at, yaw, jumps, (floor.Front, floor.Back, (r.Shape.Front - r.Shape.Back) * made), dt, BodyState.Sprints(who));
         if(r.Said > 0 && r.Said != m.Jumps % 1000 && !jumps) m.Jumps = r.Said;   // (the same tricks here as there)
         var left = Free(who, 0); var right = Free(who, 1); var facing = MathF.IEEERemainder(m.Heading - yaw, MathF.Tau); if(to.Length < rest.Rest.Length) to = new RaceBone[rest.Rest.Length + 32];

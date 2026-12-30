@@ -92,7 +92,7 @@ internal sealed partial class PlainModels {
             if(s.At != p.Grip.At || s.Turn != p.Grip.Turn) { (s.At, s.Turn, s.Look, s.Since) = (p.Grip.At, p.Grip.Turn, string.Empty, now); continue; }
             // (a few times a second is often enough to see whether anything of it has changed)
             if(s.Look.Length > 0 && s.Of == item.Look && (renderFrame + p.Id) % 16 != 0 || now - s.Since < RpBakeAfter) continue;
-            var parts = p.Rig.Kind == "drink" && !p.Rig.Can || p.Rig.Many != 0 ? item.DrinkParts : p.Parts;
+            var parts = p.Rig.Kind == "drink" && !p.Rig.Can || p.Rig.Many != 0 ? item.DrinkParts : props.Games.Of(item)?.Parts(item) ?? p.Parts;
             if(parts == null) { s.Since = now; continue; }
             var how = RpHowNow(parts);
             var look = RpBakeLook(item.Look, how);

@@ -17,6 +17,8 @@ namespace GrabbySlappy.Tests;
 internal static unsafe class Body {
     internal static hkaPose* Pose;
     internal static RenderSkeleton* Skeleton;
+    /// <summary>Their face, a skeleton of its own as the game has it, hung on the head: two bones, on the neck's end and a hand over it. (None till Headed.)</summary>
+    internal static hkaPose* Face;
     private static hkQsTransformf[] stands = [];
 
     private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
@@ -101,6 +103,27 @@ internal static unsafe class Body {
         Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&Bone);
         drawn->Skeleton = Skeleton;
         ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject = (DrawObject*)drawn;
+    }
+
+    /// <summary>Given a face to whoever was given a body last.</summary>
+    internal static void Headed() {
+        var head = -1; for(var i = 0; i < Pose->Skeleton->Bones.Length; i++) if(Pose->Skeleton->Bones[i].Name.String == "j_kao") head = i;
+        var rig = Room<hkaSkeleton>(1); Face = Room<hkaPose>(1); var parents = Room<short>(2); (parents[0], parents[1]) = (-1, 0); var named = Room<hkaBone>(2);
+        for(var i = 0; i < 2; i++) { var text = Room<byte>(8); Encoding.UTF8.GetBytes("j_f_" + i).CopyTo(new Span<byte>(text, 8)); *(nint*)&named[i].Name = (nint)text; }
+        rig->Bones.Data = named; rig->ReferencePose.Data = Room<hkQsTransformf>(2); rig->ParentIndices.Data = parents; rig->Bones.Length = rig->ReferencePose.Length = rig->ParentIndices.Length = 2;
+        Face->ModelPose.Data = Room<hkQsTransformf>(2); Face->LocalPose.Data = Room<hkQsTransformf>(2); Face->ModelPose.Length = Face->LocalPose.Length = 2; Face->Skeleton = rig; Face->ModelInSync = 1;
+        var both = Room<PartialSkeleton>(2); both[0] = Skeleton->PartialSkeletons[0]; both[1].HavokPoses[0] = (ulong)Face; both[1].ConnectedParentBoneIndex = (short)head; Skeleton->PartialSkeletons = both; Skeleton->PartialSkeletonCount = 2; HeadStands(Pose, Face);
+    }
+    /// <summary>The game's: the face where the head is.</summary>
+    internal static void HeadStands(hkaPose* body, hkaPose* face) {
+        var on = body->ModelPose.Data[HeadOf(body)]; var turn = new Quaternion(on.Rotation.X, on.Rotation.Y, on.Rotation.Z, on.Rotation.W); var at = new Vector3(on.Translation.X, on.Translation.Y, on.Translation.Z);
+        face->ModelPose.Data[0] = Bone(at, turn); face->ModelPose.Data[1] = Bone(at + Vector3.UnitY * .12f, turn);
+    }
+    internal static int HeadOf(hkaPose* body) { for(var i = 0; i < body->Skeleton->Bones.Length; i++) if(body->Skeleton->Bones[i].Name.String == "j_kao") return i; return -1; }
+    /// <summary>How far the face is off the head it hangs on, metres; how far it's turned off it.</summary>
+    internal static float FaceOff(hkaPose* body, hkaPose* face, hkQsTransformf stood) {
+        var on = body->ModelPose.Data[HeadOf(body)]; var a = face->ModelPose.Data[0]; var b = face->ModelPose.Data[1]; static Vector3 At(hkQsTransformf t) => new(t.Translation.X, t.Translation.Y, t.Translation.Z); static Quaternion Q(hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
+        var by = Quaternion.Normalize(Q(on) * Quaternion.Inverse(Q(stood))); return MathF.Max(Vector3.Distance(At(on), At(a)), Vector3.Distance(At(on) + Vector3.Transform(Vector3.UnitY * .12f, by), At(b)));
     }
 
     /// <summary>As the game poses it, anew each frame.</summary>

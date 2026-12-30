@@ -40,7 +40,7 @@ internal sealed class CardCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>Straight above it, looking down: held there, the wheel brings it nearer and further off, and it's turned as you like once it's come round.</summary>
     private unsafe void CardCameraOver(Vector3 to, Vector3 up, float far) {
         var camera = GameCamera.Active(); if(camera == null) return; its.Camera.On();
-        CardCameraTaken(camera); (cardCamBack, cardCamAt) = (0, to); camera->DirVMin = camera->DirVMax = camera->DirV = -1.50f; (camera->MinDistance, camera->MaxDistance) = (far * .45f, far * 1.4f); if(cardCamFirst > 0) { cardCamFirst--; camera->Distance = camera->InterpDistance = far; }
+        CardCameraTaken(camera); (cardCamBack, cardCamAt) = (0, to); camera->DirVMin = camera->DirVMax = camera->DirV = -1.50f; (camera->MinDistance, camera->MaxDistance) = (far * .45f, far * 1.4f);  /* over a board the mouse is ours, and the wheel with it */  var io = Dalamud.Bindings.ImGui.ImGui.GetIO(); if(Games.Boards.boardMine.Length > 0 && io.MouseWheel != 0 && !io.KeyCtrl && !Dalamud.Bindings.ImGui.ImGui.IsWindowHovered(Dalamud.Bindings.ImGui.ImGuiHoveredFlags.AnyWindow)) camera->Distance = Math.Clamp(camera->Distance * MathF.Pow(.88f, io.MouseWheel), camera->MinDistance, camera->MaxDistance); if(cardCamFirst > 0) { cardCamFirst--; camera->Distance = camera->InterpDistance = far; }
         if(cardCamTurns > 0 && --cardCamTurns % 3 == 0 && GameCamera.LookYaw() is { } looks) { var by = WrapPi(MathF.Atan2(up.X, up.Z) - looks); if(MathF.Abs(by) < .004f) cardCamTurns = 0; else camera->DirH = WrapPi(camera->DirH + cameraTurnSign * by); }
     }
     /// <summary>It's ours from here: how it was's kept, to be given back.</summary>

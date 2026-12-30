@@ -33,7 +33,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>The table you're at. Empty: none.</summary>
     internal string Mine => cardMine;
 
-    internal const float CardSees = 5.5f, CardJoins = 2.4f, CardStays = 1.9f;       // (metres from its edge: what's played there's to be read; near enough to sit down; further off for a while and you've got up)
+    internal const float CardSees = 2.8f, CardJoins = 2.4f, CardStays = 1.9f;       // (metres from its edge: what's played there's to be read; near enough to sit down; further off for a while and you've got up)
     internal const double CardLeaves = 8, CardSays = .2; internal const double CardTellsAgain = 6;
 
     internal sealed class CardLive : CardSide {

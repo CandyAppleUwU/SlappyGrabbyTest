@@ -111,7 +111,6 @@ Props | prop:rp_lipstick | Lipstick
 Props | prop:rp_fan | Hand fan
 Props | prop:rp_bubbles | Soap bubbles
 Props | prop:rp_pistol | Pistol
-Props | prop:rp_stein | Beer mug
 Props | prop:rp_tankard | Pewter tankard
 Props | prop:rp_woodmug | Wooden tankard
 Props | prop:rp_pot | Soup pot

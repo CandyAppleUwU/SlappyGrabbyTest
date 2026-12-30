@@ -17,13 +17,13 @@ internal sealed class PhoneMouse {
     [DllImport("comctl32.dll")] private static extern bool RemoveWindowSubclass(nint window, SubclassProc proc, nuint id);
     [DllImport("comctl32.dll")] private static extern nint DefSubclassProc(nint window, uint message, nint wParam, nint lParam);
 
-    private const uint WmMouseMove = 0x0200, WmRButtonDown = 0x0204, WmRButtonUp = 0x0205, WmRButtonDblClk = 0x0206, WmMouseWheel = 0x020A;
-    private const nint MkRButton = 0x0002;
+    private const uint WmMouseMove = 0x0200, WmLButtonDown = 0x0201, WmLButtonUp = 0x0202, WmLButtonDblClk = 0x0203, WmRButtonDown = 0x0204, WmRButtonUp = 0x0205, WmRButtonDblClk = 0x0206, WmMouseWheel = 0x020A;
+    private const nint MkLButton = 0x0001, MkRButton = 0x0002;
     private const nuint Id = 0x534C4150;   // ("SLAP")
 
     private volatile bool crouchWants, phoneWants;     // (whose the wheel is: the crouch key held; the phone camera's up - its zoom)
     private int crouchTurned, phoneTurned;             // (the wheel's turns, in 120ths, since each last took them)
-    private volatile bool gameHas;                     // (the wheel's the game's, whatever ImGui wants)
+    private volatile bool clicksOurs, leftKept;        // (the mouse rests on something of ours; a left press of it swallowed: its moves, its release are too)
     private volatile bool rightWanted;                 // (Selfie up)
     private volatile bool rightKept;                   // (a right press swallowed: its moves / release are too)
     private int rightClicks;                           // (...not yet taken)
@@ -46,8 +46,9 @@ internal sealed class PhoneMouse {
     /// <summary>Wheel notches since last asked (+: away from you - zoom in).</summary>
     internal float TakePhoneWheel() => Interlocked.Exchange(ref phoneTurned, 0) / 120f;
 
-    /// <summary>(Every frame) the mouse is on something of ours that has no use for the wheel: it zooms the game's camera, though ImGui has the mouse.</summary>
-    internal void WheelForGame(bool on) => gameHas = on;
+    /// <summary>(Every frame) the mouse only rests on something of ours: a click on it is kept from the game here. ImGui isn't asked to have the mouse for it: Dalamud
+    /// then took the wheel as well, before the window or anything on it got to see it, and the camera didn't zoom.</summary>
+    internal void ClicksForUs(bool on) => clicksOurs = on;
 
     internal void KeepRight(bool wanted) => rightWanted = wanted;
     /// <summary>Right clicks kept from the game since last asked.</summary>
@@ -71,7 +72,7 @@ internal sealed class PhoneMouse {
     }
 
     internal void Off() {
-        rightWanted = gameHas = false;
+        rightWanted = clicksOurs = false;
         if(proc is not { } its || window == 0) return;
         var on = window;
         try {
@@ -86,13 +87,6 @@ internal sealed class PhoneMouse {
 
     private nint Detour(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data) {
         try { if(Keeps(message, ref wParam)) return 0; } catch(Exception) { }
-        if(message == WmMouseWheel && gameHas && !Dalamud.Bindings.ImGui.ImGui.GetCurrentContext().IsNull) {
-            // (Dalamud, next in line, keeps it from the game while ImGui wants the mouse: for this one message it doesn't)
-            var io = Dalamud.Bindings.ImGui.ImGui.GetIO();
-            var wants = io.WantCaptureMouse;
-            io.WantCaptureMouse = false;
-            try { return DefSubclassProc(window, message, wParam, lParam); } finally { io.WantCaptureMouse = wants; }
-        }
         return DefSubclassProc(window, message, wParam, lParam);
     }
 
@@ -103,9 +97,15 @@ internal sealed class PhoneMouse {
                 rightKept = true;
                 Interlocked.Increment(ref rightClicks);   // (a right click in Selfie: the phone to the other hand)
                 return true;
+            case WmLButtonDown or WmLButtonDblClk:
+                leftKept = clicksOurs;
+                return leftKept;
+            case WmLButtonUp when leftKept:
+                leftKept = false;
+                return true;
             case WmRButtonDown or WmRButtonDblClk:
-                rightKept = false;   // (a press the game gets: its release is the game's too)
-                break;
+                rightKept = clicksOurs;   // (a press the game gets: its release is the game's too)
+                return rightKept;
             case WmRButtonUp when rightKept:
                 rightKept = false;
                 return true;
@@ -115,8 +115,9 @@ internal sealed class PhoneMouse {
             case WmMouseWheel when phoneWants:
                 Interlocked.Add(ref phoneTurned, (short)(((long)wParam >> 16) & 0xFFFF));
                 break;
-            case WmMouseMove when rightKept:
-                wParam &= ~MkRButton;
+            case WmMouseMove when rightKept || leftKept:
+                if(rightKept) wParam &= ~MkRButton;
+                if(leftKept) wParam &= ~MkLButton;
                 break;
         }
         return false;

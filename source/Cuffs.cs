@@ -17,6 +17,8 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
     internal string Mine { get; private set; } = string.Empty;
     internal bool Any => Mine.Length + on.Count > 0;
     private bool back;
+    internal bool Behind => back;
+    internal void Turn() => back = !back;
 
     private RpItem? Find(string key) { foreach(var item in props.All) if(!item.Going && item.P.Rig.Kind == "cuffs" && PoolKey(item) == key) return item; return null; }
     internal bool Has(nint who) => on.ContainsKey(who);
@@ -48,6 +50,8 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
 
     // ---- the arms
     internal bool Holds(nint who) => on.ContainsKey(who);
+    /// <summary>Somebody has these on: round their wrists, its parts where those are (Carried).</summary>
+    internal bool Worn(RpItem item) { foreach(var o in on.Values) if(o.Item == item.P.Id) return true; return false; }
     internal LaidHand? Aim(nint who, int side, in RpArmView arm) {
         if(!on.TryGetValue(who, out var o) || LeanArm(who, side, arm) is not { } b) return null; var h = o.How; var way = side == 0 ? 1f : -1; var reach = arm.Length * arm.WorldScale; var k = reach / .47f;
         Vector3 W(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), b.Frame); var middle = b.Shoulder - W(way * .125f * k, 0, 0);
@@ -118,6 +122,7 @@ internal sealed class CuffProps(GameHub Games) : TableGame {
     internal override bool Has(string kind) => kind == "cuffs";
     internal override bool Stirs(RpItem item) => Cuffs.Mine.Length > 0 || Games.Around.AnyCuffs;
     internal override bool Played(RpItem item) => false;
+    internal override SlappyProps.Part[]? Parts(RpItem item) => Cuffs.Worn(item) ? item.DrinkParts : null;
     internal override (string Name, Action Does)? First(RpItem item, int free) => Cuffs.Mine == Game.PoolKey(item) ? ("Take them off", Cuffs.TakeOff) : null;
     internal override void Menu(RpItem item, nint me) => Cuffs.Menu(item);
     internal override bool Holds(nint who, int side) => Cuffs.Holds(who);

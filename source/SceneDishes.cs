@@ -69,7 +69,7 @@ internal sealed class SceneDishes(ISceneHands scene,Dictionary<long,Prop> items,
         var turn=Quaternion.Slerp(into_,out_,mouth);if(g.Side==null){var past=Onto(Z,-Y,Unit(-own*.94f+up*.10f+ahead*.12f,-X),Unit(up-ahead*.2f,Y));turn=Quaternion.Slerp(Quaternion.Slerp(into_,past,mouth),Quaternion.Slerp(past,out_,mouth),mouth);}
         var dip=new Vector3(p.Rig.Dip[0],p.Rig.Dip[1],p.Rig.Dip[2]);var over=dish+up*(.075f*p.Size);var at=Vector3.Lerp(over,dish+ahead*(.010f*Ease((t-.36f)/.2f)),dt);
         // (up in a bow, clear of the plate's edge, not straight through the chin)
-        var there=lips+m.Axis(Z)*((.010f-.022f*Ease((t-1.40f)/.14f)*(1-Ease((t-leaves+.18f)/.16f)))*p.Size)+m.Axis(Y)*(-.004f*p.Size);at=Vector3.Lerp(at,there,mouth)+(m.Axis(Z)*.035f-up*.012f)*(MathF.Sin(MathF.PI*mouth)*p.Size);
+        var there=lips+m.Axis(Z)*((strands?.014f:.010f-.022f*Ease((t-1.40f)/.14f)*(1-Ease((t-leaves+.18f)/.16f)))*p.Size)+m.Axis(Y)*(-.004f*p.Size);at=Vector3.Lerp(at,there,mouth)+(m.Axis(Z)*.035f-up*.012f)*(MathF.Sin(MathF.PI*mouth)*p.Size);
         // (the hand a little further round it than its hollow: so far, no wrist minds)
         scene.Bring(p,AtSocket(p,dip,at,turn),Vector3.Transform(Vector3.Transform(-Y,turn),Quaternion.CreateFromAxisAngle(Vector3.Transform(Z,turn),s*.45f)),Math.Clamp(near,0,1),false);
         // it's on it; it's off it

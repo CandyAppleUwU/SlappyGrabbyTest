@@ -30,6 +30,9 @@ public sealed class RidePose {
     /// <summary>How long their legs are, foot and all; how big a ride that has made for somebody of the usual size is for them.</summary>
     public float Legs => upperLeg + lowerLeg + ankle;
     public float Fits { get; }
+    private float sole;
+    /// <summary>How thick their shoes are under where their feet are made to end (a heels plugin lifts them by it): what they ride is that much lower than they are.</summary>
+    public void Wears(float thick) => sole = thick;
     /// <summary>Where it is, as last worked out, and how it's turned; how far its post and its bars are out for them (as it's made: metres); its wheels off the ground, tucked up.</summary>
     public Vector3 RideAt { get; private set; }
     public Quaternion RideTurn { get; private set; } = Quaternion.Identity;
@@ -110,26 +113,33 @@ public sealed class RidePose {
 
     /// <summary>All of them, now. facing: the way they look, off the way they stand (radians, left is more). left, right: that hand's the ride's to use (it holds nothing). to: where each bone is.</summary>
     public void Pose(RideMotion m, RideShape r, float facing, bool left, bool right, float dt, RaceBone[] to) {
-        Array.Clear(set); var k = Fits; var yaw = facing * 180 / MathF.PI; float leanBy = m.Lean * 180 / MathF.PI, pitch = m.Pitch * 180 / MathF.PI, still = Ease(m.Stands), rides = 1 - still;
+        Array.Clear(set); var k = Fits; var yaw = facing * 180 / MathF.PI; float leanBy = m.Lean * 180 / MathF.PI, pitch = (m.Pitch - m.Slope) * 180 / MathF.PI, hill = m.Slope * 180 / MathF.PI, still = Ease(m.Stands), rides = 1 - still;
         // the ride: round, over, its nose up; stood still a bicycle leans on the foot that's down. Tucked up under them in the air
         var rests = r.Kind == RideKind.Bike ? 9f : 0; var rolls = leanBy * (r.Kind == RideKind.Skateboard ? .55f : 1) + rests * still + (r.Kind == RideKind.Bike ? m.Rushes * 5.5f * MathF.Sin(m.Cranks + MathF.PI / 2) + m.Effort * 2.5f * MathF.Sin(m.Cranks + MathF.PI / 2) : 0);
         var base_ = Y(yaw) * X(-pitch); RideTurn = Quaternion.Normalize(base_ * Zed(-rolls)); var lift = m.Tuck * (r.Kind switch { RideKind.Skateboard => .20f, RideKind.Bike => .13f, _ => .075f }) * Legs + MathF.Abs(MathF.Sin(m.Pitch - m.Slope)) * MathF.Abs(r.Front - r.Back) * .5f * k * .92f;
-        RideAt = new(0, lift, 0); var ride = RideTurn; var where = RideAt; Vector3 On(Vector3 spot) => where + Vector3.Transform(Of(spot) * k, ride); Vector3 Way(float x, float y, float z) => Vector3.Transform(Of(new(x, y, z)), base_);
+        RideAt = new(0, lift - sole, 0); var ride = RideTurn; var where = RideAt; Vector3 On(Vector3 spot) => where + Vector3.Transform(Of(spot) * k, ride); Vector3 Way(float x, float y, float z) => Vector3.Transform(Of(new(x, y, z)), base_);
+        // (a foot on it: its shoe's between)
+        Vector3 Trod(Vector3 spot) => On(spot) + Vector3.Transform(Vector3.UnitY, base_) * sole;
         // (on the ground, whatever the ride does)
-        Vector3 Ground(float x, float y) { var p = Vector3.Transform(Of(new(x, y, 0)) * k, Y(yaw)); return p with { Y = -p.Z * 0 + MathF.Tan(m.Slope) * x * k }; }
+        Vector3 Ground(float x, float y) { var p = Vector3.Transform(Of(new(x, y, 0)) * k, Y(yaw)); return p with { Y = 0 }; }
         Span<Foot> feet = stackalloc Foot[2]; Vector3 hips; Quaternion pelvis; float over, round = 0, side = 0, look = 0, chestRound = 0;
         switch(r.Kind) {
             case RideKind.Bike: Bike(feet, out hips, out pelvis, out over); break;
             case RideKind.Skateboard: Board(feet, out hips, out pelvis, out over, out round, out side, out chestRound); break;
             default: Scooter(feet, out hips, out pelvis, out over); break;
         }
+        // (on a hill all of it's tilted at the end. Stood on one they lean half of the way back up: over their feet, not off behind)
+        var stands = r.Kind == RideKind.Bike ? 0 : hill * (hill > 0 ? .55f : .25f); if(stands != 0) { var by = Quaternion.Normalize(Y(yaw) * X(stands) * Y(-yaw)); hips = Vector3.Transform(hips * (1 - .0035f * MathF.Abs(stands)), by); pelvis = Quaternion.Normalize(by * pelvis); }
         // the back: over as far as it takes, each piece a little further than the one under it; the head up again, level, looking where it goes
-        var face = Y(yaw + round); var upright = r.Kind == RideKind.Bike ? .55f : .75f; Quaternion Bow(float much, float side_, float more) => Quaternion.Normalize(Y(yaw + round + chestRound * more) * X(over * much) * Zed(-side_));
+        var face = Y(yaw + round); var upright = r.Kind == RideKind.Bike ? .55f : .75f; Quaternion Bow(float much, float side_, float more) => Quaternion.Normalize(Y(yaw + round + chestRound * more) * X(over * much + stands) * Zed(-side_));
         var tilt = leanBy * (1 - upright * .5f) + side; Turn(hara, pelvis); Turn(kosi, pelvis); Turn(waist, Bow(.62f, tilt * .85f, .25f)); Turn(spine, Bow(.86f, tilt * .65f, .60f)); Turn(chest, Bow(1, tilt * .45f, 1)); _ = face;
-        look = yaw + m.Steer * 24 + leanBy * .30f; var nods = r.Kind == RideKind.Bike ? 5 + over * .10f : 3 + over * .10f; Turn(neck, Quaternion.Normalize(Y(Mix(yaw + round + chestRound, look, .45f)) * X(over * .42f) * Zed(-leanBy * .22f))); Turn(head, Quaternion.Normalize(Y(Mix(yaw + round + chestRound, look, .92f)) * X(nods - m.Crouch * 4) * Zed(-leanBy * .12f)));
+        look = yaw + m.Steer * 24 + leanBy * .30f; var nods = r.Kind == RideKind.Bike ? 5 + over * .10f : 3 + over * .10f; Turn(neck, Quaternion.Normalize(Y(Mix(yaw + round + chestRound, look, .45f)) * X(over * .42f + Mix(stands, hill, .4f)) * Zed(-leanBy * .22f))); Turn(head, Quaternion.Normalize(Y(Mix(yaw + round + chestRound, look, .92f)) * X(nods - m.Crouch * 4 + hill * .85f) * Zed(-leanBy * .12f)));
         Run(hips); for(var s = 0; s < 2; s++) Leg(s, feet[s]);
         var ribs = turn[chest]; if(left) Hand(0); if(right) Hand(1); Run(hips);
-        for(var i = 0; i < to.Length && i < at.Length; i++) to[i] = new(at[i], Quaternion.Normalize(turn[i] * rest[i].Turn));
+        // (up or down a hill: they and their ride, round where it stands)
+        var tilt_ = Quaternion.Normalize(Y(yaw) * X(-hill) * Y(-yaw)); var foot_ = new Vector3(0, -sole, 0); Vector3 Tilted(Vector3 v) => foot_ + Vector3.Transform(v - foot_, tilt_);
+        for(var i = 0; i < to.Length && i < at.Length; i++) to[i] = new(Tilted(at[i]), Quaternion.Normalize(tilt_ * turn[i] * rest[i].Turn));
+        (RideAt, RideTurn) = (Tilted(RideAt), Quaternion.Normalize(tilt_ * RideTurn));
 
         void Hand(int s) {
             if(r.Kind == RideKind.Skateboard) { Free(s); return; } var way = s == 0 ? 1f : -1; var turned = Quaternion.Normalize(base_ * Zed(-rolls) * Quaternion.CreateFromAxisAngle(Vector3.Normalize(Of(r.HeadWay)), m.Steer)); var spot = r.Bars with { Y = way * r.Bars.Y }; spot = r.HeadFoot + r.HeadWay * BarsUp + Vector3.Transform(spot - r.HeadFoot, Quaternion.CreateFromAxisAngle(r.HeadWay, m.Steer));
@@ -145,20 +155,20 @@ public sealed class RidePose {
         // ---- on the saddle, a foot on each pedal
         void Bike(Span<Foot> f, out Vector3 hip, out Quaternion turned, out float bowed) {
             var pedal = stackalloc_(); float cr = r.CrankLong, a = m.Cranks; var (sn, cs) = MathF.SinCos(a);
-            // (how far its post is out: the leg nearly straight at the bottom, never quite)
+            // (how far its post is out: the leg nearly straight at the bottom, never quite. High shoes don't raise it: the bars would be out of reach, so the knees bend for them)
             var low = r.Crank + new Vector3(.035f, 0, -cr); var wants = (upperLeg + lowerLeg) * .958f / k; var top = r.Saddle; for(var g = 0; g < 8; g++) { var h = top + new Vector3(.012f, 0, sits / k); var an = low + new Vector3(-ball * .97f / k + .02f, 0, (ankle * 1.18f) / k + .012f); top += r.PostWay * Math.Clamp((wants - Vector3.Distance(h, an)) * .8f, -.08f, .08f); }
             Post = Math.Clamp(Vector3.Dot(top - r.Saddle, r.PostWay), -.17f, .10f); top = r.Saddle + r.PostWay * Post;
             // out of the saddle: at a sprint, setting off, in a jump
             var rises = Math.Clamp(m.Rushes * .9f + m.Effort * .55f + m.Up * .95f, 0, 1) * rides; var bob = MathF.Sin(2 * a) * .0045f + rises * .016f * MathF.Sin(2 * a + .6f); var sways = MathF.Sin(a) * (.0060f + .022f * rises);
-            var seat = top + new Vector3(.012f, sways, sits / k + bob); var out_ = new Vector3(Mix(top.X, r.Crank.X, .62f) + .02f, sways, seat.Z + .055f); var stood = new Vector3(top.X + .205f, .030f, MathF.Min(seat.Z - .060f, (upperLeg + lowerLeg + ankle) * .975f / k));
+            var seat = top + new Vector3(.012f, sways, sits / k + bob); var out_ = new Vector3(Mix(top.X, r.Crank.X, .62f) + .02f, sways, seat.Z + .055f); var stood = new Vector3(top.X + .205f, .030f, MathF.Min(seat.Z - .060f, ((upperLeg + lowerLeg + ankle) * .975f + sole) / k));
             var p = Vector3.Lerp(Vector3.Lerp(seat, out_, rises), stood, still); hip = On(p) - Vector3.UnitY * (m.Crouch * .15f * Legs * Mix(.35f, 1, MathF.Max(rises, m.Up)));
             for(var s = 0; s < 2; s++) {
                 var way = s == 0 ? -1f : 1; var spot = r.Crank + new Vector3(way * cr * cs, s == 0 ? r.PedalOut : -r.PedalOut, -way * cr * sn + .010f);
                 // (the heel: a little up over the top and going down behind, level as it pushes)
-                var phase = a + (s == 0 ? MathF.PI : 0); var toe = 9 + 13 * MathF.Sin(phase + 2.5f) * (1 - still) - 4 * rises; var fy = s == 0 ? 5f : -5; f[s] = new(On(spot), Quaternion.Normalize(base_ * Zed(-rolls * .5f) * Y(fy) * X(toe)), Way(1, s == 0 ? .10f : -.10f, .30f));
+                var phase = a + (s == 0 ? MathF.PI : 0); var toe = 9 + 13 * MathF.Sin(phase + 2.5f) * (1 - still) - 4 * rises; var fy = s == 0 ? 5f : -5; f[s] = new(Trod(spot), Quaternion.Normalize(base_ * Zed(-rolls * .5f) * Y(fy) * X(toe)), Way(1, s == 0 ? .10f : -.10f, .30f));
             }
             // stood still: the left foot down beside it, flat
-            var down = new Foot(Ground(.115f, .235f), Quaternion.Normalize(Y(yaw + 12) * X(-m.Slope * 57)), Way(1, .16f, .2f)); var lifts = f[0]; f[0] = Between(lifts, down, still); f[0] = f[0] with { Ball = f[0].Ball + Vector3.UnitY * (.075f * Legs * MathF.Sin(MathF.PI * still)) };
+            var down = new Foot(Ground(.115f, .235f), Y(yaw + 12), Way(1, .16f, .2f)); var lifts = f[0]; f[0] = Between(lifts, down, still); f[0] = f[0] with { Ball = f[0].Ball + Vector3.UnitY * (.075f * Legs * MathF.Sin(MathF.PI * still)) };
             // over the bars as far as the arms ask for it: 2 or 3 fingers of give left in the elbows
             var grip = r.Bars + r.HeadWay * 0; var want = Reaches(hip, On(grip with { Y = grip.Y }), On(grip with { Y = -grip.Y }), 6, 62, rises * 6 + still * -4); bowed = Follow(want, dt); BarsUp = 0;
             turned = Quaternion.Normalize(Y(yaw + 3.0f * MathF.Sin(a) * rides) * X(bowed * .42f + pitch * -.35f) * Zed(-leanBy * .7f - rests * still * .25f + 2.0f * MathF.Sin(a) * rides * (1 + rises)));
@@ -170,8 +180,8 @@ public sealed class RidePose {
             var p = m.Push; float P(float a, float b) => p < 0 ? 0 : Ease((p - a) / (b - a)); var opens = p < 0 ? 0 : P(0, .22f) * (1 - P(.72f, 1)); var off = p < 0 ? 0 : P(.06f, .20f) * (1 - P(.70f, .92f)); var open = MathF.Max(opens, still * .80f);
             faces = Mix(-66, -14, open); chests = Mix(30, 8, open); var deck = r.Deck; var tail = r.Back - .055f; var pops = m.Up * Math.Clamp(1 - m.Air * 5, 0, 1);
             // on it: over the bolts ahead, on the tail behind; their own width on a small one
-            var ahead = new Vector3(Mix(r.Front - .045f, r.Front - .075f, open), Mix(-.012f, 0, open), deck + .002f); var front = new Foot(On(ahead), Quaternion.Normalize(base_ * Zed(-rolls) * Y(Mix(-58, -9, open)) * X(pops * 14)), Way(Mix(.30f, 1, open), Mix(-1, -.05f, open), .15f));
-            var behind = new Vector3(tail + .02f, -.010f, deck + .006f); var back = new Foot(On(behind), Quaternion.Normalize(base_ * Zed(-rolls) * Y(-82) * X(pops * 18)), Way(-.12f, -1, .15f));
+            var ahead = new Vector3(Mix(r.Front - .045f, r.Front - .075f, open), Mix(-.012f, 0, open), deck + .002f); var front = new Foot(Trod(ahead), Quaternion.Normalize(base_ * Zed(-rolls) * Y(Mix(-58, -9, open)) * X(pops * 14)), Way(Mix(.30f, 1, open), Mix(-1, -.05f, open), .15f));
+            var behind = new Vector3(tail + .02f, -.010f, deck + .006f); var back = new Foot(Trod(behind), Quaternion.Normalize(base_ * Zed(-rolls) * Y(-82) * X(pops * 18)), Way(-.12f, -1, .15f));
             // the push: down beside the front foot, back along the ground, up behind and on again
             if(p >= 0) {
                 var sweep = P(.24f, .60f); var gone = P(.58f, .80f); var x = Mix(Mix(.24f, -.50f, sweep), tail, gone); var y = Mix(-.205f, -.03f, gone); var up = (.10f * MathF.Sin(MathF.PI * P(.06f, .24f)) + .18f * MathF.Sin(MathF.PI * P(.58f, .90f))) * Legs; var heel = Mix(-6, 34, P(.40f, .62f)) * (1 - P(.72f, .9f)) + 26 * MathF.Sin(MathF.PI * P(.60f, .9f));
@@ -183,7 +193,7 @@ public sealed class RidePose {
             // (a kickflip: both feet well clear of it while it goes round)
             if(m.Flip is > 0 and < 1) { var clear = Vector3.UnitY * (.085f * Legs * MathF.Sin(MathF.PI * m.Flip)); f[0] = f[0] with { Ball = f[0].Ball + clear }; f[1] = f[1] with { Ball = f[1].Ball + clear }; }
             var deep = Math.Clamp(.055f + .030f * MathF.Abs(m.Lean) * 3 + m.Crouch * .22f + opens * .045f + m.Tuck * .015f, 0, .34f) * rides + m.Crouch * .05f * still; var height = Legs * (1 - deep) - sits * .10f; var hx = Mix(Mix(-.045f, .105f, opens), -.045f, still); var hy = Mix(.018f, Mix(.0f, -.105f, still), open) - leanBy * -.0016f;
-            hip = Ground(hx, hy) + Vector3.UnitY * (height + (deck * k + .002f) * Mix(1, .08f, still)); hip = hip with { Y = hip.Y + m.Tuck * 0 }; if(m.Up > 0) hip.Y = MathF.Max(hip.Y, where.Y + deck * k + Legs * .58f);
+            hip = Ground(hx, hy) + Vector3.UnitY * (height + (deck * k + .002f) * Mix(1, .08f, still)); hip = hip with { Y = hip.Y + m.Tuck * 0 }; if(m.Up > 0) hip.Y = MathF.Max(hip.Y, where.Y + sole + deck * k + Legs * .58f);
             hip += Way(0, 1, 0) * (leanBy * .0042f * Legs); leans = -leanBy * .35f; bowed = Mix(Mix(9, 17, opens), 2, still) + m.Crouch * 24 + m.Tuck * 9 + MathF.Abs(leanBy) * .18f + Math.Clamp(m.Thrust * 1.2f, -5, 7);
             turned = Quaternion.Normalize(Y(yaw + faces) * X(bowed * .40f) * Zed(-leanBy * .5f)); Post = BarsUp = 0;
         }
@@ -191,14 +201,14 @@ public sealed class RidePose {
         // ---- stood on a scooter, one foot ahead of the other, both hands on the bars
         void Scooter(Span<Foot> f, out Vector3 hip, out Quaternion turned, out float bowed) {
             var deck = r.Deck; var p = m.Push; float P(float a, float b) => p < 0 ? 0 : Ease((p - a) / (b - a)); var off = p < 0 ? 0 : P(.04f, .20f) * (1 - P(.70f, .94f));
-            f[0] = new(On(new(.135f, .022f, deck)), Quaternion.Normalize(base_ * Zed(-rolls) * Y(4)), Way(1, .10f, .1f)); var back = new Foot(On(new(-.120f, -.030f, deck)), Quaternion.Normalize(base_ * Zed(-rolls) * Y(-30)), Way(1, -.32f, .1f));
+            f[0] = new(Trod(new(.135f, .022f, deck)), Quaternion.Normalize(base_ * Zed(-rolls) * Y(4)), Way(1, .10f, .1f)); var back = new Foot(Trod(new(-.120f, -.030f, deck)), Quaternion.Normalize(base_ * Zed(-rolls) * Y(-30)), Way(1, -.32f, .1f));
             if(p >= 0) { var sweep = P(.22f, .58f); var gone = P(.56f, .82f); var on = new Foot(Ground(Mix(Mix(.16f, -.46f, sweep), -.16f, gone), Mix(-.190f, -.05f, gone)) + Vector3.UnitY * ((.08f * MathF.Sin(MathF.PI * P(.04f, .22f)) + .13f * MathF.Sin(MathF.PI * P(.56f, .92f))) * Legs + deck * k * gone), Quaternion.Normalize(Y(yaw - 4) * X(Mix(-4, 34, P(.38f, .60f)) * (1 - gone))), Way(1, -.10f, .1f), 20 * P(.42f, .58f) * (1 - gone)); back = Between(back, on, off); }
             var down = new Foot(Ground(-.020f, -.215f), Quaternion.Normalize(Y(yaw - 14)), Way(1, -.12f, .1f)); if(still > 0) { back = Between(back, down, still); back = back with { Ball = back.Ball + Vector3.UnitY * (.07f * Legs * MathF.Sin(MathF.PI * still)) }; } f[1] = back;
-            var deep = Math.Clamp(.030f + m.Crouch * .22f + off * .035f + MathF.Abs(m.Lean) * .05f, 0, .34f) * rides + m.Crouch * .05f * still; hip = Ground(Mix(-.045f, -.035f, still) + Math.Clamp(m.Thrust * .010f, -.05f, .05f) + off * .06f, Mix(0, -.085f, still)) + Vector3.UnitY * (Legs * (1 - deep) - sits * .10f + deck * k * Mix(1, .06f, still)); if(m.Up > 0) hip.Y = MathF.Max(hip.Y, where.Y + deck * k + Legs * .62f);
+            var deep = Math.Clamp(.030f + m.Crouch * .22f + off * .035f + MathF.Abs(m.Lean) * .05f, 0, .34f) * rides + m.Crouch * .05f * still; hip = Ground(Mix(-.045f, -.035f, still) + Math.Clamp(m.Thrust * .010f, -.05f, .05f) + off * .06f, Mix(0, -.085f, still)) + Vector3.UnitY * (Legs * (1 - deep) - sits * .10f + deck * k * Mix(1, .06f, still)); if(m.Up > 0) hip.Y = MathF.Max(hip.Y, where.Y + sole + deck * k + Legs * .62f);
             hip += Way(0, 1, 0) * (leanBy * .0050f * Legs);
             // (its bars come up or down on their stem to where the elbows are easy)
-            var elbow = hip.Y + (rest[upper[0]].At.Y - Middle(rest).Y) - upperArm * .93f; var bars = On(r.Bars).Y; var goal = Math.Clamp((elbow - bars) / k, -.42f, .14f); BarsUp = BarsUp == 0 ? goal : BarsUp + (goal - BarsUp) * (1 - MathF.Exp(-dt * 2)); var grip = r.Bars + r.HeadWay * BarsUp;
-            var want = Reaches(hip, On(grip), On(grip with { Y = -grip.Y }), 1, 30, 0); bowed = Follow(MathF.Max(want, 3), dt) + m.Crouch * 16 + Math.Clamp(m.Thrust * 1.6f, -5, 8) * rides;
+            var elbow = hip.Y + (rest[upper[0]].At.Y - Middle(rest).Y) - upperArm * .93f; var bars = On(r.Bars).Y; var goal = Math.Clamp((elbow - bars) / k, -.42f, .14f + sole / k); BarsUp = BarsUp == 0 ? goal : BarsUp + (goal - BarsUp) * (1 - MathF.Exp(-dt * 2)); var grip = r.Bars + r.HeadWay * BarsUp;
+            var want = Reaches(hip, On(grip), On(grip with { Y = -grip.Y }), 1, 40, 0); bowed = Follow(MathF.Max(want, 3), dt) + m.Crouch * 16 + Math.Clamp(m.Thrust * 1.6f, -5, 8) * rides;
             turned = Quaternion.Normalize(Y(yaw - 7 * rides - 4 * still) * X(bowed * .40f) * Zed(-leanBy * .5f));
         }
 

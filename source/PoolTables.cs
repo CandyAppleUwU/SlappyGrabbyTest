@@ -124,8 +124,8 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         else PoolStrikes(live, act, shot);
         live.Works = -1; PoolWorks(live, shot);
     }
-    /// <summary>Whether you see all that's done at it: you're in the game, or close enough to look on.</summary>
-    private bool PoolSees(RpItem item) => PoolMineIs(item) || SelfActor() is { } me && PoolNear.Sees(item, me.Address);
+    /// <summary>Whether you see all that's done at it: you're in the game, or close enough to look on, you or your camera.</summary>
+    private bool PoolSees(RpItem item) => PoolMineIs(item) || PoolNear.Watched(item) || SelfActor() is { } me && PoolNear.Sees(item, me.Address);
     /// <summary>The shot that's on, worked out once: as it's hit, or as you come up while it rolls.</summary>
     private void PoolWorks(PoolLive live, PoolShot shot) {
         if(live.Works == live.Shown.Shots || !props.Find(live.Item, out var item) || !PoolSees(item)) return;
@@ -290,10 +290,13 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         if(any) text.Append(']');
         if(poolMine.Length > 0 && SelfActor() is { } me && Bodies.poolActs.TryGetValue(me.Address, out var act))
             text.Append(",\"pa\":[\"").Append(poolMine).Append("\",").Append(act.Said.Says()).Append(']');
+        // (your camera's at somebody else's table, not you: whoever's in the game there is to know)
+        if(SelfActor() is { } self) foreach(var item in props.All)
+            if(item.P.Rig.Kind == "pool" && item.P.Placed && !item.Going && item.Key.Length > 0 && item.Key != poolMine && PoolNear.Watched(item) && !PoolNear.Sees(item, self.Address)) { text.Append(",\"plw\":\"").Append(item.Key).Append('"'); break; }
         return poolSaid = text.ToString();
     }
     internal static void PoolHeardFrom(RemotePlayer remote, JsonElement d) {
-        remote.Games.PoolGames = null; remote.Games.Pool = null;
+        remote.Games.PoolGames = null; remote.Games.Pool = null; remote.Games.PoolLooks = d.TryGetProperty("plw", out var looks) && looks.ValueKind == JsonValueKind.String && looks.GetString() is { Length: > 0 and < 24 } watched ? watched : null;
         if(d.TryGetProperty("plt", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
             if((remote.Games.PoolGames?.Count ?? 0) >= 4) break;
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 2 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || one[1].GetString() is not { } line) continue;

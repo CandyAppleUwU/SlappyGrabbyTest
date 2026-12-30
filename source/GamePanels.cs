@@ -257,7 +257,9 @@ internal static class GamePanels {
         if(tip.Length > 0) height += Lines(draw, tip, default, width - 24 * k, size, Dim, a, false) + 12 * k;
         var whole = new Vector2(width, height);
         var views = config.RpGameViews ??= new();
-        var (min, by) = panel.Place(views, view.Pos, view.Size, whole, new(24 * k, view.Size.Y - height - 72 * k));
+        // (to the right, over a race's map and under a card table's panel: bottom left is where people have their chat. A board's picture is there: beside it, on the other side)
+        var picture = config.RpBoardFlat && panel.Id is "chesshelp" or "checkershelp";
+        var (min, by) = panel.Place(views, view.Pos, view.Size, whole, picture ? new(24 * k, (view.Size.Y - height) / 2) : new(view.Size.X - width - 24 * k, MathF.Max(view.Size.Y * .3f, view.Size.Y - height - 170 * k)));
         var unit = k * by;
         size *= by;
         var left = min.X + 12 * unit;
@@ -351,7 +353,7 @@ internal sealed class GameView(string id, bool stays = false) {
     /// <summary>Its upper left corner, and how much bigger it's been made. size: as it comes; rest: where it is till it's been moved (its corner, from the screen's).</summary>
     internal (Vector2 Min, float Scale) Place(Dictionary<string, Vector3>? saved, Vector2 pos, Vector2 view, Vector2 size, Vector2 rest) {
         var at = saved != null && saved.TryGetValue(id, out var had) && float.IsFinite(had.X + had.Y + had.Z) ? had : new Vector3(-1, -1, 1); var room = MathF.Min(view.X / MathF.Max(1, size.X), view.Y / MathF.Max(1, size.Y));
-        var scale = Math.Clamp(at.Z, Least, MathF.Max(Least, MathF.Min(Most, room))); var left = Vector2.Max(view - size * scale, Vector2.Zero); if(stays) (at, rest) = (at with { X = -1 }, rest + new Vector2(id == "racehelp" ? 0 : size.X, size.Y) * (1 - scale)); var min = at.X < 0 ? Vector2.Clamp(rest, Vector2.Zero, left) : new Vector2(at.X, at.Y) * left;
+        var scale = Math.Clamp(at.Z, Least, MathF.Max(Least, MathF.Min(Most, room))); var left = Vector2.Max(view - size * scale, Vector2.Zero); if(stays) (at, rest) = (at with { X = -1 }, rest + new Vector2(size.X, size.Y) * (1 - scale)); var min = at.X < 0 ? Vector2.Clamp(rest, Vector2.Zero, left) : new Vector2(at.X, at.Y) * left;
         return (new(MathF.Round(pos.X + Math.Clamp(min.X, 0, left.X)), MathF.Round(pos.Y + Math.Clamp(min.Y, 0, left.Y))), scale);
     }
     /// <summary>The mouse on it. free: nothing else is meant by a click there, so it's pulled about. drawn: as much of it as there is just now. over: it's on it. True: let go of, to be saved.</summary>
