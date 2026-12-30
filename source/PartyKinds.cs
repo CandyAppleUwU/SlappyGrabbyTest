@@ -20,8 +20,8 @@ internal static class PartyKinds {
         "rp_noodles" => new(RpHoldKind.Wrap, .0415f), "rp_cake_choc" or "rp_cake_berry" or "rp_cake_lemon" or "rp_plate" => new(RpHoldKind.Palm, .0860f),
         "rp_tray_round" => new(RpHoldKind.Palm, .1550f), "rp_tray_wood" => new(RpHoldKind.Palm, .1300f), "rp_laptop" => new(RpHoldKind.Clutch, .0210f, true, OverX: .1620f, Barred: true),
         "rp_fork" or "rp_soupspoon" => new(RpHoldKind.Tips, .0032f, Lean: Pen), "rp_chopsticks" => new(RpHoldKind.Tips, .0046f, Lean: Pen), "rp_spatula" => new(RpHoldKind.Wrap, .0125f, Lean: .90f),
-        "rp_tomato" => new(RpHoldKind.Wrap, .0340f), "rp_carrot" => new(RpHoldKind.Wrap, .0125f), "rp_banana" => new(RpHoldKind.Wrap, .0182f), "rp_nugget" => new(RpHoldKind.Slab, .0092f, true, Points: true, Front: true), "rp_nuggets" => new(RpHoldKind.Palm, .0520f),
-        "rp_snowball" => new(RpHoldKind.Wrap, .0385f), "rp_tennisball" => new(RpHoldKind.Wrap, .0325f), "rp_rose" => new(RpHoldKind.Tips, .0026f, Lean: 1.10f),
+        "rp_tomato" => new(RpHoldKind.Wrap, .0340f), "rp_carrot" => new(RpHoldKind.Wrap, .0125f), "rp_nugget" => new(RpHoldKind.Slab, .0092f, true, Points: true, Front: true), "rp_nuggets" => new(RpHoldKind.Palm, .0520f),
+        "rp_snowball" => new(RpHoldKind.Wrap, .0385f), "rp_tennisball" => new(RpHoldKind.Wrap, .0325f),
         "rp_candle" => new(RpHoldKind.Palm, .0520f), "rp_candles" => new(RpHoldKind.Palm, .0700f), "rp_partyballoon" or "rp_heartballoon" => new(RpHoldKind.Wrap, .0030f),
         "rp_flipphone" => new(RpHoldKind.Box, .0240f, true, Lean: .75f, Cant: .70f), "rp_phone" => new(RpHoldKind.Box, .0381f, true, Lean: .75f, Cant: .70f), "rp_handcuffs" => new(RpHoldKind.Tips, .0050f, Barred: true),
         _ => null,
@@ -49,15 +49,15 @@ internal static class PartyKinds {
         ["rp_noodles"] = (new(.030f, -.400f, .600f), ToThem), ["rp_nuggets"] = (new(.030f, -.400f, .600f), Upright), ["rp_candles"] = (new(.030f, -.400f, .620f), ToThem), ["rp_candle"] = (new(.030f, -.400f, .600f), RingIn),
         ["rp_fork"] = (new(.060f, -.420f, .560f), Ready), ["rp_soupspoon"] = (new(.060f, -.420f, .560f), Ready), ["rp_chopsticks"] = (new(.060f, -.420f, .560f), Ready), ["rp_spatula"] = (new(.060f, -.440f, .600f), Onto(Vector3.UnitZ, Vector3.UnitY, Vector3.Normalize(new(-.15f, .64f, .75f)), Vector3.UnitY)), ["rp_ladle"] = (new(.060f, -.420f, .620f), Onto(Vector3.UnitZ, Vector3.UnitY, Vector3.Normalize(new(.05f, .84f, -.54f)), -Vector3.UnitZ)),
         ["rp_pot"] = (new(.400f, -1.080f, .100f), new(-.5042f, .4957f, .4957f, .5042f)),
-        ["rp_tomato"] = (new(.030f, -.400f, .600f), Upright), ["rp_carrot"] = (new(.030f, -.400f, .600f), Upright), ["rp_banana"] = (new(.030f, -.420f, .580f), Upright), ["rp_nugget"] = (new(.030f, -.350f, .620f), Ahead(2, 26)),
-        ["rp_snowball"] = (new(.040f, -.420f, .580f), Upright), ["rp_tennisball"] = (new(.040f, -.420f, .580f), Upright), ["rp_rose"] = (new(.050f, -.340f, .560f), Onto(Vector3.UnitZ, -Vector3.UnitY, Vector3.Normalize(new(-.30f, .86f, .42f)), new(.10f, -.40f, .90f))),
+        ["rp_tomato"] = (new(.030f, -.400f, .600f), Upright), ["rp_carrot"] = (new(.030f, -.400f, .600f), Upright), ["rp_nugget"] = (new(.030f, -.350f, .620f), Ahead(2, 26)),
+        ["rp_snowball"] = (new(.040f, -.420f, .580f), Upright), ["rp_tennisball"] = (new(.040f, -.420f, .580f), Upright),
         ["rp_handcuffs"] = (new(.050f, -.260f, .610f), Onto(Vector3.UnitZ, -Vector3.UnitY, Vector3.Normalize(new(-.50f, 0, .87f)), new(-.87f, 0, -.50f))),
         ["rp_partyballoon"] = (new(.080f, -.320f, .560f), Upright), ["rp_heartballoon"] = (new(.080f, -.320f, .560f), Upright), ["rp_flipphone"] = (new(-.100f, -.380f, .580f), Glanced), ["rp_phone"] = (new(-.100f, -.380f, .580f), Glanced),
     };
 
     /// <summary>Which way round it lies easiest as it's put down, for a right hand (degrees off facing them): RpEasy.cs.</summary>
     internal static float? Lies(string type) => type switch {
-        "rp_fork" or "rp_soupspoon" or "rp_chopsticks" => -120, "rp_spatula" or "rp_ladle" => 158, "rp_carrot" or "rp_banana" => -168, "rp_nugget" => -172, "rp_flipphone" or "rp_phone" => 168, "rp_rose" => -90,
+        "rp_fork" or "rp_soupspoon" or "rp_chopsticks" => -120, "rp_spatula" or "rp_ladle" => 158, "rp_carrot" => -168, "rp_nugget" => -172, "rp_flipphone" or "rp_phone" => 168,
         // (what stands: as it's held - a mug's ear, a candlestick's ring by the hand, a pot's handle along it. Turned to them first, it spun round in the hand)
         "rp_tankard" or "rp_woodmug" => -80, "rp_candle" => -125, "rp_pot" => 90, "rp_nuggets" => 180, "rp_handcuffs" => -150,
         _ => null,
@@ -68,7 +68,7 @@ internal static class PartyKinds {
 
     /// <summary>What it sounds like dropped: which clips, how many, how loud.</summary>
     internal static (string Name, int Many, float Loud)? Knock(string type) => type switch {
-        "rp_tomato" or "rp_carrot" or "rp_banana" or "rp_nugget" => ("rp_knock_food_", 3, .9f), "rp_nuggets" or "rp_noodles" => ("rp_knock_bag_", 2, .9f),
+        "rp_tomato" or "rp_carrot" or "rp_nugget" => ("rp_knock_food_", 3, .9f), "rp_nuggets" or "rp_noodles" => ("rp_knock_bag_", 2, .9f),
         "rp_fork" or "rp_soupspoon" or "rp_ladle" or "rp_spatula" or "rp_handcuffs" or "rp_tankard" or "rp_pot" or "rp_tray_round" => ("rp_knock_metal_", 2, 1), "rp_woodmug" or "rp_tray_wood" or "rp_chopsticks" => ("rp_knock_wood_", 3, .8f), "rp_flipphone" or "rp_phone" or "rp_laptop" => ("rp_knock_wood_", 2, .6f),
         _ => null,
     };

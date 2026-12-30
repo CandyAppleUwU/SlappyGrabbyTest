@@ -307,7 +307,7 @@ internal static class Program {
         Check("an actor's stays where it was put", ComesOff(() => h.Call("mouseOwner.Clear"), whose: other) == false);
         var goesOn = false;
         ComesOff(() => {
-            h.Call("leanFrame.UpdateLeans");
+            h.Call("leanFrame.UpdateLeans", false);
             goesOn = (int)h.Call("mouseOwner.Side", lean)! == Left;
             h.Call("mouseOwner.Clear");
         }, whose: other);

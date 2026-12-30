@@ -61,6 +61,8 @@ public sealed class RideMotion(RideKind kind, float wheel, uint seed) {
     public float Push { get; private set; } = -1;
     /// <summary>(A skateboard) how far round its long axis a kickflip has it: 0 to 1.</summary>
     public float Flip => jump.Flip;
+    /// <summary>How long they've ridden (seconds): what sways goes by it. (Not by the wheels: they're only told as far as once round, and jump back there)</summary>
+    public float Time => clock;
     /// <summary>In the air: since when; landed: how long ago, how hard (0 to 1).</summary>
     public float Air => jump.Air;
     public float Landed => jump.Landed;

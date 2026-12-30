@@ -19,6 +19,17 @@ internal sealed partial class Grabbing {
     private readonly ConcurrentDictionary<nint, float[]> othersSwing = ByAddress.Shared<float[]>();   // (...of whoever else you've worked on: an actor, someone targeted in GPose)
     private (float Left, float Right) preGposeSwing;     // (yours as you went into GPose: so for your pairs meanwhile, and for you after)
 
+    private (float Left, float Right)? standingSwing;    // (yours from before you got into a tub, onto a bicycle: there you've others)
+
+    /// <summary>Something has all of you, or it doesn't any more: elbows swung in there were for the arms as they lay there. Out of it they're as they were before -
+    /// left so, they stuck out of arms that hang.</summary>
+    private void SwingsElsewhere(bool seated) {
+        if(seated == standingSwing.HasValue || Client.IsGPosing) return;
+        mouseOwner.End(MouseOwner.Kind.HoldElbow);
+        if(standingSwing is { } before) { (freeSwing[0], freeSwing[1]) = before; standingSwing = null; }
+        else { standingSwing = (freeSwing[0], freeSwing[1]); freeSwing[0] = freeSwing[1] = 0; }
+    }
+
     internal void GposeSaveElbows() => preGposeSwing = (freeSwing[0], freeSwing[1]);
     internal void GposeGiveElbowsBack() => (freeSwing[0], freeSwing[1]) = preGposeSwing;
     internal void ForgetFreeSwing(nint who) => othersSwing.TryRemove(who, out _);
@@ -48,6 +59,7 @@ internal sealed partial class Grabbing {
     internal void FreeElbowsLetGo() {
         mouseOwner.End(MouseOwner.Kind.HoldElbow);
         freeSwing[0] = freeSwing[1] = 0;
+        if(standingSwing != null) standingSwing = (0, 0);
         foreach(var set in othersSwing.Values) set[0] = set[1] = 0;
         preGposeSwing = default;
     }
@@ -59,7 +71,9 @@ internal sealed partial class Grabbing {
     }
 
     /// <summary>(The bone update, before the hands) every arm with its elbow swung by hand.</summary>
-    internal void SwingFreeElbows(nint actorHandsShown, bool grabOverlayUp) {
+    /// <param name="seated">You're sat in something of ours, or on it: it has your arms.</param>
+    internal void SwingFreeElbows(nint actorHandsShown, bool grabOverlayUp, bool seated) {
+        SwingsElsewhere(seated);
         var you = FreeElbowYou();
         var mouse = FreeElbowMouse(actorHandsShown, out var held);
         using var lent = Spare.Set(out HashSet<nint> freeSwung);

@@ -33,10 +33,10 @@ internal static partial class PropNames {
         (RpTab.More, "Little things", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_fan", "Hand fan"), ("rp_bubbles", "Soap bubbles"), ("rp_pistol", "Pistol") }),
         (RpTab.Bar, "Big mugs", FontAwesomeIcon.Beer, [("rp_tankard", "Pewter tankard"), ("rp_woodmug", "Wooden tankard")]),
         (RpTab.Snacks, "At the table", FontAwesomeIcon.Utensils, [("rp_pot", "Soup pot"), ("rp_ladle", "Ladle"), ("rp_bowl", "Bowl"), ("rp_noodles", "Noodle cup"), ("rp_cake_choc", "Chocolate cake"), ("rp_cake_berry", "Berry cake"), ("rp_cake_lemon", "Lemon cake"), ("rp_fork", "Fork"), ("rp_soupspoon", "Spoon"), ("rp_chopsticks", "Chopsticks"), ("rp_plate", "Plate"), ("rp_tray_round", "Silver tray"), ("rp_tray_wood", "Wooden tray")]),
-        (RpTab.Snacks, "Fresh and fried", FontAwesomeIcon.Carrot, [("rp_tomato", "Tomato"), ("rp_carrot", "Carrot"), ("rp_banana", "Banana"), ("rp_nuggets", "Chicken nuggets")]),
-        (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_chair", "Plastic chair"), ("rp_hottub", "Hot tub"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),
+        (RpTab.Snacks, "Fresh and fried", FontAwesomeIcon.Carrot, [("rp_tomato", "Tomato"), ("rp_carrot", "Carrot"), ("rp_nuggets", "Chicken nuggets")]),
+        (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_hottub", "Hot tub"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),
         (RpTab.More, "To throw", FontAwesomeIcon.Snowflake, [("rp_snowball", "Snowball"), ("rp_tennisball", "Tennis ball")]),
-        (RpTab.More, "Romance", FontAwesomeIcon.Heart, [("rp_rose", "Rose"), ("rp_candle", "Candle"), ("rp_candles", "Three candles"), ("rp_partyballoon", "Balloon"), ("rp_heartballoon", "Heart balloon")]),
+        (RpTab.More, "Romance", FontAwesomeIcon.Heart, [("rp_candle", "Candle"), ("rp_candles", "Three candles"), ("rp_partyballoon", "Balloon"), ("rp_heartballoon", "Heart balloon")]),
         (RpTab.More, "Desk and studio", FontAwesomeIcon.Laptop, [("rp_laptop", "Laptop"), ("rp_phone", "Phone"), ("rp_flipphone", "Flip phone"), ("rp_handcuffs", "Handcuffs"), ("rp_greenscreen", "Green screen")]),
     ];
 
@@ -49,8 +49,10 @@ internal static partial class PropNames {
     /// <summary>What a button puts up: the model, and which way.</summary>
     internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
-    // (what only the dev would see till it's ready: nothing, just now)
-    internal static bool RpDevOnly(string type) => false;
+    // (what only the dev sees till it's ready)
+    private static readonly HashSet<string> RpNotReady = ["rp_bike", "rp_skateboard", "rp_scooter", "rp_flipphone", "rp_phone", "rp_laptop", "rp_handcuffs", "rp_partyballoon", "rp_heartballoon", "rp_grill", "rp_spatula", "rp_hottub",
+        "rp_pot", "rp_ladle", "rp_bowl", "rp_noodles", "rp_cake_choc", "rp_cake_berry", "rp_cake_lemon", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate"];
+    internal static bool RpDevOnly(string type) => RpNotReady.Contains(type);
     internal const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>

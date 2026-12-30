@@ -28,15 +28,13 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
     }
     internal override Part[]? Parts(RpItem item) {
         if(!(item.P.Rig.Wet > 0)) return null;
-        var parts = item.DrinkParts?.Length == 16 ? item.DrinkParts : item.DrinkParts = new Part[16]; var t = (float)(RpClock % 3600); var wet = item.P.Rig.Wet;
+        var parts = item.DrinkParts?.Length == 16 ? item.DrinkParts : item.DrinkParts = new Part[16]; var t = (float)(RpClock % 3600);
         for(var i = 0; i < parts.Length; i++) parts[i] = Part.Identity;
-        // two sheets that turn slowly against each other and heave a little; the froth over each jet comes and goes, never two alike
-        parts[2] = new(new(0, 0, .0030f * MathF.Sin(t * 1.10f)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t * .035f), Vector3.One);
-        parts[3] = new(new(0, 0, .0024f * MathF.Sin(t * 1.63f + 1)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -t * .052f), Vector3.One);
-        for(var i = 0; i < 6; i++) {
-            var a = MathF.Tau * i / 6 + MathF.PI / 12; var c = new Vector3(.60f * MathF.Cos(a), .60f * MathF.Sin(a), wet); var k = .84f + .13f * MathF.Sin(t * (2.1f + .23f * i) + i * 1.9f) + .07f * MathF.Sin(t * (4.3f - .31f * i) + i);
-            parts[4 + i] = Part.Map(c, c + new Vector3(.018f * MathF.Sin(t * .9f + i * 2.2f), .018f * MathF.Cos(t * .77f + i), .002f * MathF.Sin(t * 3.1f + i)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .55f * MathF.Sin(t * .31f + i) + t * .06f), new(k, k, .7f + .5f * k));
-        }
+        // two sheets that turn slowly against each other and heave a little: less than they're apart, or one comes through the other in patches
+        parts[2] = new(new(0, 0, .0008f * MathF.Sin(t * 1.10f) - .0010f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t * .035f), Vector3.One);
+        parts[3] = new(new(0, 0, .0008f * MathF.Sin(t * 1.63f + 1) + .0010f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -t * .052f), Vector3.One);
+        // (the froth over the jets: six bright patches that came and went on it. Out of sight, under the floor)
+        for(var i = 4; i < 10; i++) parts[i] = new(new(0, 0, -.7f), Quaternion.Identity, new(.001f));
         return parts;
     }
 }

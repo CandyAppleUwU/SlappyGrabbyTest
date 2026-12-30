@@ -13,6 +13,7 @@ internal static partial class Program {
         private static object mouse = null!;
         private static bool over, keeps;
         private static int told;                                             // (Dalamud's: which presses it told ImGui of)
+        private static readonly bool[] finger = new bool[2];                // (what the mouse itself says: down)
         private static readonly List<uint> game = new();
         private static readonly int[] clicked = new int[2], down = new int[2], up = new int[2];
         private static float wheel;
@@ -22,6 +23,7 @@ internal static partial class Program {
         private static void Message(uint what) {
             var io = ImGui.GetIO();
             var button = what is LeftDown or LeftUp ? 0 : 1;
+            if(what != Wheel) finger[button] = what is LeftDown or RightDown;
             if(io.WantCaptureMouse) {
                 if(what is LeftDown or RightDown) { told |= 1 << button; io.AddMouseButtonEvent(button, true); return; }
                 if(what is LeftUp or RightUp && (told & 1 << button) != 0) { told &= ~(1 << button); io.AddMouseButtonEvent(button, false); return; }
@@ -54,8 +56,14 @@ internal static partial class Program {
 
         internal static void Run() {
             mouse = Headless.New("PhoneMouse");
+            Headless.Set(mouse, "held", (Func<ImGuiMouseButton, bool>)(button => finger[(int)button]));
             ImGui.GetIO().MousePos = new Vector2(700, 400);
             foreach(var (name, press, release, i) in new[] { ("left", LeftDown, LeftUp, 0), ("right", RightDown, RightUp, 1) }) {
+                // (let go of where the window doesn't hear of it: the game has its mouse again)
+                over = true; Rest(5); Anew(); Frame(press); Rest(3); over = false; finger[i] = false; Rest(6);
+                Check(!ImGui.GetIO().WantCaptureMouse && up[i] == 1, $"a {name} press let go of outside the window", $"captured {ImGui.GetIO().WantCaptureMouse}, {up[i]} releases");
+                Anew(); Frame(press); Frame(release); Rest(4); Check(game.Count == 2, $"...the next {name} click is the game's", string.Join(" ", game));
+                over = true; Rest(5); Anew(); Frame(press); Rest(2); finger[i] = false; Frame(); Frame(release); Rest(5); Check(game.Count == 0 && clicked[i] == 1 && up[i] == 1, $"a {name} release that's told late", $"{game.Count} to the game, {up[i]} releases");
                 over = true; Rest(5); Anew();
                 Frame(press); Rest(12); Frame(release); Rest(6);
                 Check(clicked[i] == 1 && up[i] == 1, $"a {name} click on a prop", $"{clicked[i]} clicks, {up[i]} releases");

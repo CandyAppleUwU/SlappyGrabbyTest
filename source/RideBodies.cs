@@ -19,7 +19,7 @@ internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, g
     private void Rides(nint who, Rides.Rider r, bool unseen) {
         if(WholeBody.RestOf(who) is not { } rest || !Root(who, out var at, out var turn, out var scale)) return;
         if(r.Pose == null || r.PosedFor != rest) (r.Pose, r.PosedFor) = (new RidePose(rest.Names, rest.Parents, rest.Rest, r.Shape.Kind), rest);
-        if(!r.Pose.Good) return;
+        if(!r.Pose.Good) return; if(AsDrawn(who, r.Pose) is { } drawn) r.Pose.Seen(drawn, lastDt);
         var size = MathF.Max(scale.Y, .05f); r.Pose.Wears(BodyState.Lift(who) / size); var made = r.Pose.Fits * size; r.Motion ??= new(r.Shape.Kind, r.Shape.Wheel * made, r.Seed);
         var ahead = Vector3.Transform(Vector3.UnitZ, turn); var yaw = MathF.Atan2(ahead.X, ahead.Z); var m = r.Motion; var dt = lastDt; var lift = BodyState.Lift(who); var ground = at - Vector3.UnitY * lift;
         // (in the air: the game knows of you; of others too, mostly. Else: nothing under their feet)
@@ -35,6 +35,22 @@ internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, g
         if(unseen) return;
         if(wholeBody.Put(who, rest, to, r.Pose.Own, w) is { } touched) its.Crouching.NotePosed(who, touched);
     }
+    /// <summary>What Customize+ made of their legs, by how they were posed a frame ago and how that was drawn. Null: not known.</summary>
+    private static RidePose.Drawn? AsDrawn(nint who, RidePose pose) {
+        var legs = BodyFor(who).Legs; if(!legs.Known(renderFrame - 1)) return null;
+        var (upper, lower, hips, shoulders) = (0f, 0f, Vector3.Zero, Vector3.Zero);
+        for(var side = 0; side < 2; side++) {
+            var j = pose.Joints(side); if(!legs.Has(j.Hip) || !legs.Has(j.Knee) || !legs.Has(j.Ankle) || !legs.Has(j.Shoulder)) return null;
+            upper += Vector3.Distance(legs.DrawnAt(j.Hip), legs.DrawnAt(j.Knee)) / MathF.Max(Vector3.Distance(legs.LeftAt(j.Hip), legs.LeftAt(j.Knee)), .01f) / 2;
+            lower += Vector3.Distance(legs.DrawnAt(j.Knee), legs.DrawnAt(j.Ankle)) / MathF.Max(Vector3.Distance(legs.LeftAt(j.Knee), legs.LeftAt(j.Ankle)), .01f) / 2;
+            hips += (legs.DrawnAt(j.Hip) - legs.LeftAt(j.Hip)) / 2; shoulders += (legs.DrawnAt(j.Shoulder) - legs.LeftAt(j.Shoulder)) / 2;
+        }
+        return new(upper, lower, hips, shoulders);
+    }
+    /// <summary>Whose legs are to be measured as they're drawn.</summary>
+    internal bool Measures(nint who) => Games.Around.Rides.Riders.TryGetValue(who, out var r) && r.W > 0;
+    internal void Measured(List<nint> all) { foreach(var who in Games.Around.Rides.Riders.Keys) if(Measures(who) && !all.Contains(who) && Presence.Has(who)) all.Add(who); }
+
     /// <summary>Nothing in that hand, and nothing of ours has it.</summary>
     // (something taken up: the arm goes from where it is, not from hanging down first)
     private bool Free(nint who, int side) => props.Held(who, side) == null && its.Hands.RpHelped(who, side, true) == null || its.Hands.RpArmOf(who, side) is not { Weight: >= 1 };

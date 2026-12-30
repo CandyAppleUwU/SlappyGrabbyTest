@@ -8,8 +8,13 @@ namespace GrabbySlappy;
 // The UI step brings the hands, the body and the mouse together. StandingBody already asks Leans where the hands are.
 internal sealed class LeanFrame(Settings config, Leans leans, LeanAgain leanAgain, LeanPicker picker, LeanPoses poses, StandingBody standing,
     PropPack propPack, Props props, PropHands propHands, MouseOwner mouseOwner, Dictionary<string, RemotePlayer>.ValueCollection pairs) {
+    private bool sat;
+
     /// <summary>(The UI, every frame) yours slid along and let go of; pairs' as they've said.</summary>
-    internal void UpdateLeans() {
+    /// <param name="seated">You're in a tub, on a bicycle: a hand put on something from there doesn't stay on it once you're up.</param>
+    internal void UpdateLeans(bool seated) {
+        if(sat && !seated) leans.LetGo();
+        sat = seated;
         // (where you've stepped to: not kept in a fight, switched off. The crouch key's level: till you walk off)
         var mine = leans.Self?.Address ?? 0;
         leans.Follow(mine);

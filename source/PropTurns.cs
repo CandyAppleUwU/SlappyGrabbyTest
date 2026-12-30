@@ -22,7 +22,7 @@ internal static class PropTurns {
         // (what lies open in the hand: its filling up)
         "rp_hotdog" or "rp_taco" => Onto(UnitZ, -UnitY, new(-.85f * side, .20f, .45f), UnitY),
         // (a fruit, a cone: straight)
-        "rp_apple" or "rp_icecream" or "rp_tomato" or "rp_carrot" or "rp_banana" => Upright,
+        "rp_apple" or "rp_icecream" or "rp_tomato" or "rp_carrot" => Upright,
         // (the rest between thumb and fingers, its face to them)
         _ => Onto(UnitZ, -UnitY, new(-.80f * side, .55f, .25f), new(.1f * side, .2f, 1)),
     };

@@ -84,7 +84,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         foreach(var (who, s) in Sitting) {
             var item = Find(s.Key); if(item != null) s.Item = item.P.Id;
             s.Wants = s.Known && item != null && CanSit(who); var had = s.W; s.W = Math.Clamp(s.W + (s.Wants ? 1 : -1.3f) * dt / .75f, 0, 1);
-            if(had < .55f && s.W >= .55f && item != null) PlaySound(item.P.Rig.Wet > 0 ? "rp_tub_in" : "rp_chair_sit", SpotOf(item.P, s.Seat), item.P.Rig.Wet > 0 ? .45f : .30f, 14, who);
+            if(had < .55f && s.W >= .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_in", SpotOf(item.P, s.Seat), .45f, 14, who);
             if(had >= .55f && s.W < .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_out", SpotOf(item.P, s.Seat), .40f, 14, who);
             Moves(who, s); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
         }

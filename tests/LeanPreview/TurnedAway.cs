@@ -23,7 +23,7 @@ internal static unsafe partial class Program {
                 h["lastDt"] = 1f / fps;
                 float yaw = 0, letGo = -1;
                 void Frame(bool turning) {
-                    h.Call("leanFrame.UpdateLeans");
+                    h.Call("leanFrame.UpdateLeans", false);
                     h.Call("standing.Update");
                     h["renderFrame"] = ++frame;
                     Body.Skeleton->Transform.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);

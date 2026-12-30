@@ -22,7 +22,7 @@ internal sealed class Rides(GameParts parts, GameHub games) : Game(parts, games)
         internal uint Seed { get; } = seed;
         internal long Item { get; set; }
         internal bool Wants { get; set; } = true; internal bool Known { get; set; }
-        internal float W { get; set; } internal float Rolls { get; set; } internal float Hums { get; set; }                      // (how far on it they are; since the last of its sounds)
+        internal float W { get; set; } internal float Rolls { get; set; } internal float Hums { get; set; }                      // (how far on it they are; how loud it rolls, its freewheel ticks)
         internal SlappyProps.Pose From { get; set; } internal SlappyProps.Pose At { get; set; }                 // (where it stood as they got on; where it is)
         internal int Said { get; set; } internal int Frame { get; set; }                           // (jumps, as it's told)
         internal ushort Anim { get; set; }

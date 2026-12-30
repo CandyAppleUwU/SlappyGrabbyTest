@@ -32,6 +32,8 @@ internal sealed class Around(GameParts its, GameHub games) {
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() { Rides.Bodies.Pose(); Seats.Bodies.Pose(); }
     internal Vector3? Walks() => Rides.Walks() ?? Seats.Walks();
+    /// <summary>You're on one of them, all of you.</summary>
+    internal bool HasYou => Rides.Mine.Length + Seats.Mine.Length > 0;
     /// <summary>Something of it goes on, whatever became of what it's at.</summary>
     internal bool On => Trays.Any || Laptops.Any || Rides.Riders.Count + Seats.Sitting.Count > 0 || Rides.Mine.Length + Seats.Mine.Length > 0;
     internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); }

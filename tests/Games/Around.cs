@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
@@ -35,6 +36,58 @@ internal static unsafe partial class Program {
     /// <summary>A spot of the world's, as that thing is made.</summary>
     private static Vector3 Made(dynamic item, Vector3 world) { float size = item.P.Size; Vector3 at = item.P.Grip.At, anchor = item.P.Rig.Anchor; Quaternion turn = item.P.Grip.Turn; return anchor + Vector3.Transform(world - at, Quaternion.Inverse(turn)) / size; }
 
+    private static int Bone(string name) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == name) return i; throw new InvalidOperationException(name); }
+    private static List<Matrix4x4> Bones() { var all = new List<Matrix4x4>(); for(var i = 0; i < myPose->ModelPose.Length; i++) { var b = myPose->ModelPose[i]; var m = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W))); m.Translation = new(b.Translation.X, b.Translation.Y, b.Translation.Z); all.Add(m); } return all; }
+    private static Vector3 World(Vector3 model) => (Vector3)mySkeleton->Transform.Position + Vector3.Transform(model * (Vector3)mySkeleton->Transform.Scale, (Quaternion)mySkeleton->Transform.Rotation);
+
+    /// <summary>Fast along a road: the arms sway, they don't twitch; and what an elbow was swung to in a tub isn't kept out of it.</summary>
+    private static void CalmArms() { _ = Party;
+        foreach(var type in new[] { "rp_skateboard", "rp_scooter", "rp_bike" }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me)); Frames(30);
+            Vector3 b = default, c = default; var worst = 0f; var sways = (Low: 9f, High: -9f);
+            for(var i = 0; i < 240; i++) {
+                stands += new Vector3(0, 0, .035f); Frame(); dynamic r = Party.Rides.Riders[me]; var a = At("j_te_l") - stands;
+                if(i > 60 && (float)r.Motion.Push < 0) { worst = MathF.Max(worst, (a - 2 * b + c).Length()); sways = (MathF.Min(sways.Low, a.X), MathF.Max(sways.High, a.X)); }
+                (b, c) = (a, b);
+            }
+            if(looks) Console.WriteLine($"     {type}: the hand jumps by {worst * 1000:0.0} mm a frame at most, sways {(sways.High - sways.Low) * 1000:0} mm");
+            Check(worst < .012f, type + ": the arms twitch", $"{worst * 1000:0.0} mm"); Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
+        }
+        stands = Stood; Frames(3); var swing = (float[])h.Get("grabbing.freeSwing")!; swing[0] = .3f; void Elbows() { h["inBoneUpdate"] = true; h.Call("grabbing.SwingFreeElbows", (nint)0, false, (bool)Party.HasYou); h["inBoneUpdate"] = false; }
+        var tub = Up("rp_hottub", Stood + new Vector3(0, 0, 2.5f)); Frames(5); Party.Seats.Click(tub); Till(9, () => ((string)Party.Seats.Mine).Length > 0); for(var i = 0; i < 20; i++) { Frame(); Elbows(); }
+        Check(swing[0] == 0, "in a tub: the elbow's as it was stood", swing[0]); swing[0] = 1.2f; swing[1] = -.8f; for(var i = 0; i < 20; i++) { Frame(); Elbows(); } Check(swing[0] == 1.2f, "swung in a tub: it stays there", swing[0]);
+        Party.Seats.GetUp(); for(var i = 0; i < 20; i++) { Frame(); Elbows(); } Check(swing[0] == .3f && swing[1] == 0, "out of it: the elbows as before", $"{swing[0]} {swing[1]}"); swing[0] = 0; Elbows(); Till(4, () => !(bool)Party.Seats.Any); Gone(tub); stands = Stood; Frames(3);
+    }
+
+    /// <summary>Longer legs by Customize+, put on after the pose: the feet as they're drawn are on the pedals, and the knees come up no higher than short ones do.</summary>
+    private static void LongLegs() { _ = Party;
+        var heights = new List<(string What, float Knee, float Foot)>();
+        foreach(var (upper, lower, high) in new[] { (1f, 1f, 0f), (1f, 1f, .11f), (1.18f, 1.18f, 0f), (1.30f, 1.22f, .11f) }) {
+            shoes = high; stands = Stood; var item = Up("rp_bike", Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me));
+            var legs = Headless.Field(h.Call("BodyFor", me)!.GetType(), "Legs")!.GetValue(h.Call("BodyFor", me))!; var up = new Vector3(0, (upper + lower - 2) * .42f, 0);
+            Vector3[] seen = new Vector3[6]; string[] names = ["j_asi_a_l", "j_asi_b_l", "j_asi_d_l", "j_asi_a_r", "j_asi_b_r", "j_asi_d_r"]; float knee = -9, foot = 0, reach = 0; var n = 0;
+            for(var i = 0; i < 200; i++) {
+                stands += new Vector3(0, 0, .05f); Frame();
+                // (as it's left, and as it'd be drawn)
+                var left = Bones().ToArray(); var drawn = left.Select(m => { m.Translation += up; return m; }).ToArray();
+                for(var s = 0; s < 2; s++) {
+                    int a = Bone(names[s * 3]), b = Bone(names[s * 3 + 1]), d = Bone(names[s * 3 + 2]); var hip = left[a].Translation + up; var kneeAt = hip + (left[b].Translation - left[a].Translation) * upper; var ankle = kneeAt + (left[d].Translation - left[b].Translation) * lower;
+                    drawn[b].Translation = kneeAt; drawn[d].Translation = ankle; (seen[s * 3], seen[s * 3 + 1], seen[s * 3 + 2]) = (hip, kneeAt, ankle);
+                }
+                legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, (int)h.Get("renderFrame")!]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]);
+                if(i < 120) continue; n++;
+                // (how far over the hips the higher knee gets, by the thigh; how far the foot's joint is from its pedal, by what it is with legs as made)
+                float thigh = Vector3.Distance(seen[0], seen[1]); knee = MathF.Max(knee, MathF.Max(seen[1].Y - seen[0].Y, seen[4].Y - seen[3].Y) / thigh);
+                dynamic r = Party.Rides.Riders[me]; Vector3 barAt = r.Shape.Bars; reach = MathF.Max(reach, Vector3.Distance(Made(item, At("j_naka_a_l")), (Vector3)r.Shape.HeadFoot + Vector3.Transform(barAt - (Vector3)r.Shape.HeadFoot, Quaternion.CreateFromAxisAngle((Vector3)r.Shape.HeadWay, (float)r.Motion.Steer))) * (float)item.P.Size); float[] crank = item.P.Rig.Crank; float turns = r.Motion.Cranks; var (sn, cs) = MathF.SinCos(turns); float size = item.P.Size;
+                for(var s = 0; s < 2; s++) { var way = s == 0 ? -1f : 1; var pedal = new Vector3(crank[0] + way * crank[3] * cs, s == 0 ? crank[4] : -crank[4], crank[2] - way * crank[3] * sn); var at = Made(item, World(seen[s * 3 + 2])); foot = MathF.Max(foot, MathF.Abs(Vector3.Distance(at, pedal) * size - high - .125f)); }
+            }
+            heights.Add(($"legs {upper:0.00} {lower:0.00}, shoes {high}", knee, foot)); if(looks) Console.WriteLine($"     {heights[^1].What}: knee {knee * 100:0} % of the thigh over the hip, foot off by {foot * 1000:0} mm, ride {(float)item.P.Size:0.00}, hands off the bars {(reach - up.Y) * 1000:0} mm, post {(float)((dynamic)Party.Rides.Riders[me]).Pose.Post:0.000}");
+            Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
+        }
+        foreach(var (what, knee, foot) in heights) { Check(knee < heights[0].Knee + .16f, "bicycle, " + what + ": the knees come up too high", $"{knee:0.00}, as made {heights[0].Knee:0.00}"); Check(foot < heights[0].Foot + .03f, "bicycle, " + what + ": the feet aren't on the pedals", $"{foot * 1000:0} mm, as made {heights[0].Foot * 1000:0}"); }
+        shoes = 0; stands = Stood; Frames(3);
+    }
+
     private static void RidingSeen() {
         _ = Party;
         foreach(var high in new[] { 0f, .11f }) foreach(var type in new[] { "rp_bike", "rp_scooter", "rp_skateboard" }) foreach(var hill in new[] { 0f, .4f, -.4f }) {
@@ -54,14 +107,14 @@ internal static unsafe partial class Program {
             Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
         }
         shoes = 0; stands = Stood; Frames(3);
-        foreach(var type in new[] { "rp_chair", "rp_hottub" }) { var item = Up(type, Stood + new Vector3(0, 0, 2.5f)); Frames(3); Party.Seats.Click(item); Till(9, () => ((string)Party.Seats.Mine).Length > 0); var worst = 0f; for(var i = 0; i < 120; i++) { Frame(); worst = MathF.Max(worst, FaceOff()); } Check(worst < .003f, type + ": the face isn't on the head", worst); Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(3); }
+        foreach(var type in new[] { "rp_hottub" }) { var item = Up(type, Stood + new Vector3(0, 0, 2.5f)); Frames(3); Party.Seats.Click(item); Till(9, () => ((string)Party.Seats.Mine).Length > 0); var worst = 0f; for(var i = 0; i < 120; i++) { Frame(); worst = MathF.Max(worst, FaceOff()); } Check(worst < .003f, type + ": the face isn't on the head", worst); Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(3); }
     }
     private readonly record struct Part_(Quaternion Turn);
     private static bool looks = Environment.GetEnvironmentVariable("SEE") == "1";
     private static Vector3 Rest(string bone) { var had = new FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[myPose->ModelPose.Length]; for(var i = 0; i < had.Length; i++) had[i] = myPose->ModelPose[i]; Body.Pose = myPose; Body.Stand(); var at = At(bone) - (Vector3)mySkeleton->Transform.Position; for(var i = 0; i < had.Length; i++) myPose->ModelPose.Data[i] = had[i]; return at; }
 
     private static void Sitting() { _ = Party;
-        foreach(var type in new[] { "rp_chair", "rp_hottub" }) {
+        foreach(var type in new[] { "rp_hottub" }) {
             var item = Up(type, Stood + new Vector3(0, 0, 2.5f)); Frames(5); string key = item.Key; int places = item.P.Rig.Sits.Length;
             Party.Seats.Click(item); Check(Till(9, () => (string)Party.Seats.Mine == key), type + ": over to it and down"); Check(Till(3, () => (bool)Party.Seats.Any && Told("seat", d => d[0].GetString() == key)), type + ": told of", Said());
             Frames(90); Check(Finite(), type + ": a body that's nowhere"); Check((int)Party.Seats.Free(item) == places - 1, type + ": one place less", (int)Party.Seats.Free(item));
@@ -143,6 +196,6 @@ internal static unsafe partial class Program {
         foreach(var name in new[] { "ride", "seat", "sitp", "tray", "gr", "lap", "cuff" }) foreach(var value in new[] { "null", "true", "7", "-1", "1e30", "\"\"", "\"x\"", "[]", "{}", "[[]]", "[null,null,null,null,null]", $"[\"{bike}\",1e30,1e30,1e30,1e30]", $"[\"{bike}\",-5,-5,-5,-5]", "[\"" + new string('a', 60) + "\",0,0,0,0]", $"[[1,\"{bike}\",99,1e39]]" }) { try { Tells($",\"{name}\":{value}"); Frames(1); } catch(Exception ex) { Check(false, name + " " + value, Short(ex)); } }
         Check(Finite(), "a body that's nowhere"); Quiet(); Check(Till(4, () => !(bool)Party.Rides.Any && !(bool)Party.Seats.Any && !(bool)Party.Trays.Any && !(bool)Party.Laptops.Any && !(bool)Party.Cuffs.Any), "something's still on"); Gone(ride); Gone(tub); Frames(5);
         // (turned off in the middle of it)
-        var chair = Up("rp_chair", Stood + new Vector3(0, 0, 2)); Party.Seats.Click(chair); Till(9, () => ((string)Party.Seats.Mine).Length > 0); Frames(30); h.Call("games.Off"); Check(!(bool)Party.On, "turned off: nobody's at anything"); Frames(5); Gone(chair); stands = Stood; Frames(5);
+        var chair = Up("rp_hottub", Stood + new Vector3(0, 0, 2)); Party.Seats.Click(chair); Till(9, () => ((string)Party.Seats.Mine).Length > 0); Frames(30); h.Call("games.Off"); Check(!(bool)Party.On, "turned off: nobody's at anything"); Frames(5); Gone(chair); stands = Stood; Frames(5);
     }
 }

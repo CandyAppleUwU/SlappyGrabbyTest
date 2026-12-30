@@ -89,6 +89,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(props.Games.Over() || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !LeanPicker.MouseRay(mouse, out _, out var way)) { RpPlacedNone(); return; }
         if(UnderMouse(rootAt, camera, way) is not { } here || Behind(camera, here.P)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         rpPlacedOn = here.P.Id;
+        if(rpPressed != 0 && rpPressed != here.P.Id && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) rpPressed = 0;   // (let go of over another one: no click on either, and the mouse isn't kept for it)
         mouseOwner.BlockGrab();
         // (only pointed at: the wheel's the camera's, and a click is kept from the game by itself. Pressed: all of the mouse is ours till it's let go of)
         if(rpPressed == 0 && !ImGui.IsAnyMouseDown()) mouseOwner.KeepClicks(); else ImGui.SetNextFrameWantCaptureMouse(true);
