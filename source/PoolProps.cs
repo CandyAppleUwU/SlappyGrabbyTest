@@ -18,7 +18,7 @@ internal sealed class PoolProps(GameParts its, GameHub Games) : TableGame {
 
     internal override bool Has(string kind) => kind == "pool";
     internal override string PutUpSays(string type) => "Shift + drag moves it: onto another table, and it's only its top. Click it to play.";
-    internal override bool Stands(PropScene scene, RpItem item, Vector3 spot, float yaw, bool sliding) { Games.Pool.PoolStands(scene, item, spot, yaw, sliding); return true; }
+    internal override bool Stands(PropScene scene, RpItem item, Vector3 spot, float yaw, bool sliding) { Games.Pool.Place.PoolStands(scene, item, spot, yaw, sliding); return true; }
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => (PoolTables.RpPoolPoses, PoolTables.RpPoolTips, PoolTables.RpPoolDyes, PoolTables.RpPoolSets);
     internal override bool Stirs(RpItem item) => Games.Pool.PoolStirs(item);
     internal override bool Played(RpItem item) => Games.Pool.PoolPlayed(item);
@@ -36,7 +36,7 @@ internal sealed class PoolProps(GameParts its, GameHub Games) : TableGame {
         }
         ImGui.SetNextItemWidth(150 * UiScale);
         var big = p.Size * 100;
-        if(ImGui.SliderFloat("Size", ref big, PoolTables.PoolSmallest * 100, PoolTables.PoolBiggest * 100, "%.0f%%")) Games.Pool.PoolSized(item, big / 100);
+        if(ImGui.SliderFloat("Size", ref big, PoolPlace.PoolSmallest * 100, PoolPlace.PoolBiggest * 100, "%.0f%%")) Games.Pool.Place.PoolSized(item, big / 100);
         if(ImGui.IsItemDeactivatedAfterEdit()) its.Balls.RpStandsAgain(item);
     }
     internal override bool Holds(nint who, int side) => Games.Pool.Bodies.PoolHoldOf(who, side) != null;

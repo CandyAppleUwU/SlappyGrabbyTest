@@ -24,6 +24,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
     internal PoolCamera Camera { get; } = new(parts, games);
     internal PoolWalk Walk { get; } = new(parts, games);
     internal PoolNear Near { get; } = new(parts, games);
+    internal PoolPlace Place { get; } = new(parts, games);
 
     /// <summary>The table you're in a game at. Empty: none.</summary>
     internal string Mine => poolMine;
@@ -378,14 +379,6 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
     internal static readonly (string Name, string Dyes)[] RpPoolSets = {
         ("Green", "1d65464a26161b1a1cc9a562"), ("Blue", "1f4f8f2b1d1818181bb9bec6"), ("Wine", "7a1f2e3a22161b1a1cc9a562"), ("Pink", "e985adf1ece8f7b7cdd9a441"), ("Lilac", "7f5fc02a2140171420c3b1ea"), ("Black", "1d1e2217171a101012c9a562"), ("Sand", "b79a66f1e6d2b98a56b9bec6"),
     };
-    /// <summary>What's to stand on what's under the mouse: on the floor it's a whole table, on something higher only its top.</summary>
-    internal void PoolStands(PropScene scene, RpItem item, Vector3 spot, float yaw, bool own) {
-        if(own && SelfActor() is { } me && Root(me.Address, out var at, out _, out _)) {
-            var high = spot.Y - at.Y; var pose = high > .25f ? 1 : high < .12f ? 0 : item.P.Pose;
-            if(pose != item.P.Pose && poolMine.Length == 0) scene.SetPose(item.P.Owner, item.P.Id, pose);
-        }
-        scene.Put(item.P.Id, spot, yaw);
-    }
     /// <summary>(Its menu) How it's played, while nobody's at it yet; how you play.</summary>
     internal void PoolMenu(RpItem item) {
         var live = PoolLiveOf(PoolKey(item)); var g = live.Next ?? live.Game;
@@ -402,6 +395,4 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         if(UiToggle("Hide players inside table", ref config.RpPoolHides)) Save();
         if(UiToggle("Left-handed", ref config.RpPoolLeft)) Save();
     }
-    internal const float PoolSmallest = .70f, PoolBiggest = 1.35f;
-    internal void PoolSized(RpItem item, float to) { if(!RpAdopt(item)) return; item.P.Size = Math.Clamp(to, PoolSmallest, PoolBiggest); props.Scene?.Put(item.P.Id, item.P.PutAt, item.P.PutYaw); PoolLiveOf(PoolKey(item)).Stirs = true; }
 }

@@ -1122,6 +1122,7 @@
   PoolHide
   PoolHud
   PoolNear
+  PoolPlace
   PoolProps
   PoolStance
   PoolTables
