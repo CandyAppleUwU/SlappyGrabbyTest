@@ -47,10 +47,12 @@ public sealed partial class PropScene
     public void Wind(long id,float how,float out_=0,float up=0)
     {
         if(!items.TryGetValue(id,out var p))return;
-        p.Wind=p.Busy||p.Side==null||p.Pack!=null?0:Math.Clamp(how,0,1);if(p.Wind<=0){p.Swung=-1;return;}
+        p.Wind=p.Busy||p.Side==null||p.Pack!=null?0:Math.Clamp(how,0,1);if(p.Wind<=0){Unwind(p);return;}
         if(float.IsFinite(out_)&&float.IsFinite(up))(p.AimOut,p.AimUp)=(out_,up);
     }
-    /// <summary>On its way out of the hand: so long now.</summary>
+    /// <summary>Nothing of a throw is left. (How long it had been swung, too: taken up again and aimed, it was still being thrown, and pairs saw it thrown over and over.)</summary>
+    static void Unwind(Prop p)=>(p.Wind,p.Swung)=(0,-1);
+    /// <summary>On its way out of the hand: so long now. 0: it's been thrown and is still there, the arm back again.</summary>
     public void Swing(long id,float since){if(items.TryGetValue(id,out var p)&&p.Wind>0)p.Swung=since;}
     /// <summary>In pieces.</summary>
     public void Smash(long id){if(!items.TryGetValue(id,out var p))return;p.Smashed=true;p.Busy=true;p.Show=0;p.Side=null;p.Mouth=false;}

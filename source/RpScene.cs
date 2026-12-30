@@ -357,7 +357,7 @@ public sealed partial class PropScene
     public bool Lie(long id,Pose grip,Vector3 spot)
     {
         if(!items.TryGetValue(id,out var p)||p.Busy||!Finite(grip.At)||!Finite(spot))return false;
-        if(!p.Placed){p.Side=null;p.Mouth=false;p.Worn=0;p.Held=null;p.AsGripped=null;p.GoesBack=false;p.Wind=0;RestBy(p);}
+        if(!p.Placed){p.Side=null;p.Mouth=false;p.Worn=0;p.Held=null;p.AsGripped=null;p.GoesBack=false;Unwind(p);RestBy(p);}
         p.PutAt=spot;p.Lies=grip.Turn;p.Grip=grip;return true;
     }
     // Another's, put down: touched, it's this one's, where it stands.
