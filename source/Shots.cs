@@ -149,10 +149,14 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         }
     }
 
+    // The jets have stepped by now. A body can peak even on a frame without shots.
+    internal event Action<double, double>? PanelFrame;
+
     internal (double Now, float Dt) BeginFrame() {
         DropLeftOut();
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(climaxLastAt > 0 ? now - climaxLastAt : 0, 0, 0.05);
+        PanelFrame?.Invoke(climaxLastAt, now);
         climaxLastAt = now;
         return (now, dt);
     }
@@ -375,6 +379,8 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         }
     }
 
+    internal event Action<nint, float>? Pulse;
+
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
     internal void Emit(nint from, int pulse, double now) {
         if(!needs.CumOn()) return;   // (cum off: the throbs, nothing out)
@@ -397,6 +403,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         if(strandLength > 0 && amount >= 1.8f && strength >= 0.6f)
             StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from);
         var drops = !style.Droplets ? 0 : (int)MathF.Floor(ClimaxPulseDrops[pulse] * amount + (float)climaxRandom.NextDouble());
+        if(strandLength > 0 || drops > 0) Pulse?.Invoke(from, strength);
         for(var d = 0; d < drops; d++)
             shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
                 0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));

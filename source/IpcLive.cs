@@ -21,6 +21,7 @@ internal sealed partial class Ipc {
         // (asked again after a while: nothing till the next frame's worked it out)
         ipcGates.Add("Heart.State", hearts.Ask, 0, anyThread: true);
         ipcGates.Add<int, bool>("Heart.Press", hearts.Press, false);
+        hearts.RegisterSplashes();
     }
 
     /// <summary>With the pair at that object table index: theirs into your spot (<paramref name="receive"/>), or yours into

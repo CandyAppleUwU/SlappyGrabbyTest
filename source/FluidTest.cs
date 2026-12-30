@@ -65,6 +65,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         public readonly FluidDrop[] DropList;
         public readonly FluidJet[] JetList;
         public double Start = -100, Until = -100, LastAt, NextDrop, DripUntil = -100, NextDrip;
+        public int NextGush;   // (one UI pulse per gush, even if the source first appeared part way through it)
         public bool Burst;   // (squirting with something in the pussy: bursting out round it in drops, no stream)
         public bool Steady;  // (dripping on and on - a titjob, fingered a while: a drop every so often, not slowing)
         public float Strength;   // (eased: how hard it's coming now)
@@ -112,6 +113,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     private readonly Random fluidRandom = new();
     private static readonly Vector3 SquirtColour = new(0.5f, 0.56f, 0.64f), MilkColour = new(1f, 1f, 0.98f);   // (squirting dark: its glow its colour - light, it glowed white)
 
+    internal event Action<nint, float>? Gush;
     private bool squirtLoop, milkLoop;
     internal bool JetLoop(bool milk) => milk ? milkLoop : squirtLoop;
     internal void LoopJet(bool milk, bool on) { if(milk) milkLoop = on; else squirtLoop = on; }
@@ -142,7 +144,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         var runs = FluidRunsOf(who);
         var run = milk ? runs.Milk : runs.Squirt;
         var now = clock.Elapsed.TotalSeconds;
-        run.Start = now;
+        (run.Start, run.NextGush) = (now, 0);
         run.Until = now + (run.Type == SquirtType ? 3.4 : 4.6);
         run.DripUntil = run.Until + (run.Type == SquirtType ? 5 : 7);
         run.FloorAt = -100;
@@ -401,7 +403,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         // (the floor under it: found as it starts - and again every second, dripping on and on as they move about)
         if(now - run.FloorAt > 1.0) { run.FloorAt = now; for(var s = 0; s < sources; s++) run.Floor[s] = CumFloor(at[s], who); }
 
-        var strength = JetStrength(run, now);
+        var strength = JetStrength(run, who, now);
         // (squirting with something in the pussy - a shaft, fingers, a toy, a mouth: it bursts out round it in drops)
         // (in a cage: a stream, or a splash - as its owner set it)
         if(run.Type == SquirtType) run.Burst = needs.CageSquirtMode(who) is var caged && caged != 0 ? caged == 2 : PussyBusy(who);
@@ -421,23 +423,23 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     }
 
     /// <summary>How hard it's coming now (0..1) - squirting in gushes, each weaker; milk in squeezes.</summary>
-    private static float JetStrength(FluidRun run, double now) {
-        var t = now - run.Start;
-        float strength;
+    private float JetStrength(FluidRun run, nint who, double now) {
+        var strength = 0f;
         if(run.Type == SquirtType) {
             ReadOnlySpan<double> gush = [0.0, 0.75, 1.4, 2.0, 2.55, 3.05];
             ReadOnlySpan<float> gushPower = [1f, 0.9f, 0.75f, 0.6f, 0.45f, 0.3f];
-            strength = 0f;
             for(var g = 0; g < gush.Length; g++) {
-                var into = t - gush[g];
-                if(into is >= 0 and < 0.45) strength = MathF.Max(strength, gushPower[g] * (float)Math.Sin(Math.PI * Math.Min(into / 0.45, 1.0)) * 0.6f + gushPower[g] * 0.4f);
+                var into = now - run.Start - gush[g];
+                if(into is < 0 or >= 0.45) continue;
+                if(g >= run.NextGush && run.Flowing(now)) { run.NextGush = g + 1; Gush?.Invoke(who, gushPower[g]); }
+                strength = MathF.Max(strength, gushPower[g] * (float)Math.Sin(Math.PI * Math.Min(into / 0.45, 1.0)) * 0.6f + gushPower[g] * 0.4f);
             }
         } else {
             // (milked by hand: with each of the hand's squeezes - MilkKey.cs)
             var byHand = now < run.HandUntil && now >= run.FullUntil;
             var every = byHand ? MilkHandEvery : 1.15;   // (a squeeze every 1.15 s, flowing for 0.55 of it)
             var flow = byHand ? MilkHandFlow : 0.55;
-            var phase = t % every;
+            var phase = (now - run.Start) % every;
             strength = phase < flow ? (float)Math.Sin(Math.PI * phase / flow) : 0f;
         }
         return run.Flowing(now) ? strength : 0f;

@@ -51,7 +51,11 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     DpsSpeeds dpsSpeeds, DpsCommands dpsCommands, Names names, PenisModes penisModes, HoleSpots holeSpots, ToyPosing toyPosing,
     KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits,
     Actors ownActors, DpsFingers dpsFingers, StatCounts statCounts, ClimaxHearts.Controls controls) {
-    internal sealed record Controls(Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup, AnimationSync Animation);
+    internal sealed record Controls(Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup, AnimationSync Animation) {
+        internal HeartSplashes Splashes { get; } = new(Animation);
+    }
+
+    internal void RegisterSplashes() => controls.Splashes.Register(shots, jets, climaxes, config);
 
     private bool heartDragged;
 
@@ -78,6 +82,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
                 if(GameGui.WorldToScreen(tip + tipDir * 0.06f, out var ahead)) draw.AddLine(screen, ahead, 0xFFB469FF, 2f);
             }
         }
+        controls.Splashes.Publish(config);
         climaxes.UpdateOthers(self.Address);
         TakeHeartsPressed();
         var inDps = dpsSpeeds.Group().Count > 0;
@@ -437,7 +442,10 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
         return true;
     }
 
-    internal void Clear() => heartCan = heartPressed = 0;
+    internal void Clear() {
+        heartCan = heartPressed = 0;
+        controls.Splashes.Clear();
+    }
 
     /// <summary>You're coming, or about to: Cum has nothing to start - and would start the body's over each time.</summary>
     private bool HeartCumBusy => climaxes.ClimaxOn || climaxes.ReceiverClimaxOn || climaxes.ReceiverPending || climaxes.SoloSeqOn;
