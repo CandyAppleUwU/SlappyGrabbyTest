@@ -142,6 +142,7 @@ internal static class Program {
 
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         Built.Run();
+        Case("the hanging drip follows the picked point as drawn", () => DripChecks.Run(Built.Begin()));
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

@@ -16,7 +16,7 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
     /// <summary>Where the opening of a shaft's tip is (world) and which way it points: past the chain's last joint by about
     /// a tenth of its length, then moved as set (along / up / to the side - cm). <paramref name="drawn"/>: read from the
     /// bones as posed this frame (the bone update) - else as the game last drew them (the UI).</summary>
-    internal unsafe bool PenisTipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false) {
+    internal unsafe bool PenisTipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false, DripAnchor? drip = null) {
         at = dir = default;
         // (a cage set up as one: out of its hole - its drip point for the drips)
         if(cages.CageOf(actor) is { } cage) return cages.CageHole(actor, cage, skinTip, out at, out dir);
@@ -50,11 +50,11 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
             }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
-            var measured = measuredTips.At(actor, setUp, out var skinEnd);   // (left as it comes, on a measured body: where its skin ends - MeasuredTips.cs)
+            var measured = measuredTips.At(actor, setUp, out var skinEnd, drip);   // (left as it comes, on a measured body: where its skin ends - MeasuredTips.cs)
             if(skinTip) {
                 if(measured) { at = skinEnd; return true; }
                 // (clicked by its owner: right there)
-                if(setUp != null && shaftTips.ClickedTipWorld(actor, setUp, out at)) return true;
+                if(setUp != null && shaftTips.ClickedTipWorld(actor, setUp, out at, drip)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
                 // so a soft, shorter one's tip is still where its skin ends)
                 var past = dpsBender.TipPast(actor, chain == chains[0] ? 0 : 1);

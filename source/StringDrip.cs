@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 // opening, drawn as two of the strands' tubes end to end; the falling piece a third. One per person.
 internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, MeasuredTips measuredTips,
     FluidLooks fluidLooks, Puddles puddles, Strings.TipWorld penisTipWorld, Func<nint, TipSettings?> tipSettingsOf, PropModels propModels) {
-    internal delegate bool TipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false);
+    internal delegate bool TipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false, DripAnchor? drip = null);
 
     private const int StringPoints = 9;
 
@@ -25,6 +25,7 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
         public readonly StringBit[] Fall = MakeStringBits(5);
         public float FallSeg, FallMass;
         public bool Falling;
+        public DripAnchor? Anchor { get; init; }
     }
 
     private readonly Dictionary<nint, Run> runs = ByAddress.Map<Run>();
@@ -77,6 +78,11 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
         foreach(var (actor, run) in runs) Step(run, actor == 0 ? self.Address : actor, now, dt);
     }
 
+    internal void DripsDrawn() {
+        foreach(var (actor, run) in runs)
+            run.Anchor?.Drawn(actor == 0 ? SelfActor()?.Address ?? 0 : actor);
+    }
+
     private void UpdateRuns(nint me, double now) {
         // (in GPose you're whoever is targeted: their own string goes on, unless yours hangs there too - one stand-in for both)
         bool YoursToo(nint actor) => actor == me && (runs.ContainsKey(0) || asked.ContainsKey(0));
@@ -94,7 +100,11 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
         }
         foreach(var (actor, spot) in asked) {
             if(!Allowed(actor) || !MakeRoom(runs, actor, me)) continue;
-            var run = new Run { Actor = actor, Spot = spot, Until = now + (spot == 2 ? 30 + stringRandom.NextDouble() * 30 : 14) };
+            var run = new Run {
+                Actor = actor, Spot = spot,
+                Anchor = spot == 2 ? new DripAnchor() : null,
+                Until = now + (spot == 2 ? 30 + stringRandom.NextDouble() * 30 : 14)
+            };
             NewString(run, Vector3.Zero, true);
             runs[actor] = run;
         }
@@ -122,7 +132,7 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
         Vector3 outward, mouth;
         if(run.Spot == 2) {
             // (the tip: hanging off it as it points)
-            if(!penisTipWorld(me, true, out var tipAt, out var tipDir, skinTip: true)) return;
+            if(!penisTipWorld(me, true, out var tipAt, out var tipDir, skinTip: true, drip: run.Anchor)) return;
             outward = SafeNormal(tipDir, -Vector3.UnitY);
             // (moved as set: along the shaft, up / down, left / right of it - cm)
             var tipUp = Root(me, out _, out var tipTurn, out _) ? Vector3.Transform(Vector3.UnitY, tipTurn) : Vector3.UnitY;

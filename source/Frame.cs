@@ -162,8 +162,7 @@ public sealed partial class Plugin {
                 // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
                 new("soft spacing off", shafts.SoftSpacingTakeOff),
                 new("games: small", games.Shrink)),          // (whoever's in a kart, for the picture alone: raised again before anything looks at them)
-            // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
-            Drawn: List(CrashNote.Phase.Bones, false,
+            Drawn: List(CrashNote.Phase.Bones, false,   // Measure the final pose after Customize+ and before removing any actors.
                 new("soft spacing as drawn", shafts.SoftSpacingAsDrawn, shafts.SoftSpacingOver),
                 new("faces as drawn", () => { faces.Record(); PosedBones.Drawn(); }, () => { faces.ForgetDrawn(); PosedBones.ForgetDrawn(); }),
                 new("prop hands as drawn", () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }),
@@ -173,6 +172,7 @@ public sealed partial class Plugin {
                 }, handleGhost.DropHandleGhost),
                 new("shafts as drawn", shafts.RecordShaftsDrawn, shafts.ForgetDrawn),
                 new("shaft lengths as drawn", shafts.ShaftsAsDrawn, shafts.ForgetShaftsAsked),
+                new("drip tips as drawn", strings.DripsDrawn),
                 new("pose record as drawn", () => PoseRecorder.Now?.Drawn()),
                 // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
                 // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's

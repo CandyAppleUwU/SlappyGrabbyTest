@@ -11,7 +11,7 @@ internal sealed class MeasuredTips(Settings config, PenisModes modes, Cages cage
     /// <summary>The very end of its shaft as measured, now (world) - for one whose tip nobody set up (TipLeftAlone): the cum and
     /// the drip start right out of it then, without the way off it that was made for the usual one. False: not measured, set up
     /// by hand, another shaft than the one measured, or in a cage.</summary>
-    internal unsafe bool At(nint actor, TipSettings? tips, out Vector3 at) {
+    internal unsafe bool At(nint actor, TipSettings? tips, out Vector3 at, DripAnchor? drip = null) {
         at = default;
         if(!config.MeasuredSpots) return false;
         var mode = modes.PenisModeOf(actor);
@@ -19,9 +19,14 @@ internal sealed class MeasuredTips(Settings config, PenisModes modes, Cages cage
            MeasuredAsk(actor)?.Rests is not { Tip: { } tip } rests || rests.TipSoft != (mode == PenisFlaccid)) return false;
         // (as ClickedTipWorld - but only looked at: this is asked from the UI too, in sync or not)
         var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !PeekModel(pose, BoneIndex(HandBody(actor), pose, TipBone(mode)), out var bone)) return false;
-        var turn = new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W);
-        at = rootAt + Vector3.Transform((ToVector(bone.Translation) + Vector3.Transform(tip * ToVector(bone.Scale), turn)) * rootScale, rootTurn);
+        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var index = BoneIndex(HandBody(actor), pose, TipBone(mode));
+        if(!PeekModel(pose, index, out var bone)) return false;
+        var scale = ToVector(bone.Scale);
+        var turn = TurnOf(bone);
+        var offset = drip?.Offset(renderFrame, Presence.Number(actor), Skeletons.Of(pose), index, tip, scale, turn)
+            ?? Vector3.Transform(tip * scale, turn);
+        at = rootAt + Vector3.Transform((ToVector(bone.Translation) + offset) * rootScale, rootTurn);
         if(OnBoneThread && shaftTips.Fix(actor)?.Delta is { } off) at += Vector3.Transform(off * rootScale, rootTurn);
         return float.IsFinite(at.X + at.Y + at.Z);
     }

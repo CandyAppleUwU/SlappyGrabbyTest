@@ -129,6 +129,7 @@ Drawn | prop hands as drawn | () => { propHands.RecordRpHeads(); propHands.Recor
 Drawn | handle ghost | () => { try { overlay.Follow(); } catch(Exception ex) { Ghosts.OverlayFollowFailed(ex); } handleGhost.RecordHandleGhost(); } | handleGhost.DropHandleGhost
 Drawn | shafts as drawn | shafts.RecordShaftsDrawn | shafts.ForgetDrawn
 Drawn | shaft lengths as drawn | shafts.ShaftsAsDrawn | shafts.ForgetShaftsAsked
+Drawn | drip tips as drawn | strings.DripsDrawn
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
 Drawn | deleting objects | ownObjects.DeleteQueuedObjects
 UiFirst | games raised (ui) | games.Raise

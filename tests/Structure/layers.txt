@@ -469,6 +469,7 @@
   DrinkSips
   DrinkTables
   DrinkTip
+  DripAnchor
   DripPool
   Drips
   Drool
