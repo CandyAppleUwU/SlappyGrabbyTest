@@ -197,7 +197,12 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     private void RpShoutAt(Vector3 at, string says, bool big = false) { if(rpShouts.Count > 12) rpShouts.RemoveAt(0); rpShouts.Add(new RpShout { At = at, Says = says, Since = RpClock, Big = big }); }
     internal void RpShoutsDrawn(Func<float> uiScale, Action<ImDrawListPtr, Vector2, string, Vector4, float> bigText) {
         if(rpShouts.Count == 0) return;
-        var now = RpClock; rpShouts.RemoveAll(s => now - s.Since > 2 || now < s.Since);
+        // Capturing the clock in RemoveAll allocates even on the empty frames above.
+        var now = RpClock;
+        for(var i = rpShouts.Count - 1; i >= 0; i--) {
+            var since = rpShouts[i].Since;
+            if(now - since > 2 || now < since) rpShouts.RemoveAt(i);
+        }
         if(GameGui.GameUiHidden) return;
         var draw = ImGui.GetForegroundDrawList();
         foreach(var s in rpShouts) {
