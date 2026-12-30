@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt, DrawnDeltas drawnDeltas) {
+    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt, DrawnDeltas drawnDeltas, Action propsToCome) {
         // (what's set on a thread while someone else's hands are worked on: nobody's - one that threw may have left it)
         Action clear = Acting.Scope.Clear;
         Action<string, Action> timed = frameWatch.RunStep, drawn = frameWatch.RunUiStep;
@@ -274,7 +274,7 @@ public sealed partial class Plugin {
                 new("standard movement", () => walker.GameSettingsTick(following.StandardWhyNow(phone.IsOut, fight.Active), following.MovesTogether || games.HasYou || phone.IsOut || fight.Active)),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs. The camera doesn't swing round after you meanwhile - StillCamera.cs)
                 new("phone", phone.Update),
                 new("toybox", () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)),
-                new("game bars", games.Bars, games.Bars),
+                new("game bars", games.Bars, games.Bars), new("props to come", propsToCome),   // (before the props: what's been downloaded is taken in this frame - PropFetch.cs)
                 new("rp props", () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); }, props.Clear),
                 new("rp tumble", throwing.UpdateRpTumble, throwing.RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),

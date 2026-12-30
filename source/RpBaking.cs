@@ -138,7 +138,7 @@ internal sealed partial class PlainModels {
     }
 
     private void RpBakeNew(RpBake bake, Prop p, Part[] parts, double now) {
-        var from = Path.Combine(propPack.Folder, "assets", p.Type, $"m8146b0001_{p.Type}.mdl");
+        var from = Path.Combine(propPack.FolderOf(p.Type), "assets", p.Type, $"m8146b0001_{p.Type}.mdl");
         var to = Path.Combine(propPack.Looks, $"plain_{p.Type}_{SkinPart(bake.Look)}_{System.Threading.Interlocked.Increment(ref rpBakeNumber)}.mdl");
         var (as_, many, anchor) = ((Part[])parts.Clone(), p.Rig.Kind == "drink" || p.Rig.Many != 0, p.Rig.Anchor);
         (bake.File, bake.UsedAt) = (to, now);

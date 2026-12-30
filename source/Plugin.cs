@@ -483,7 +483,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             },
             Gone = who => leading!.ForgetLed(who),
         });
-        propPack = new PropPack(look => plainModels!.RpBakePaths(look), () => standInLooks!.BasePaths, name => standInLooks!.Resource(name));
+        // (their models come by themselves: PropFetch.cs)
+        var propShelf = new PropShelf(System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops"), PropPack.Beside, PropPack.ListBeside());
+        var propFetch = new PropFetch(propShelf, PropPack.Downloads(), PropPack.From(propShelf.List), () => mainConfig.FetchPropsAhead, static (said, ex) => Log.Warning(ex, $"[props] {said}"));
+        propPack = new PropPack(propShelf, propFetch, look => plainModels!.RpBakePaths(look), () => standInLooks!.BasePaths, name => standInLooks!.Resource(name));
         standInLooks = new StandInLooks(whose, filesAhead, propPack, () => clock.Elapsed.TotalSeconds);
         standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), companions.Unparent, names.Who);
         var looks = new LooseLooks(mainConfig, filesAhead, propPack, standInLooks);
@@ -729,7 +732,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         surfaceLook = new SurfaceLook(overlay, picture, Ghosts.GhostHostReady, PropGhost.RpSpotUnder, standIns);
         handleScreen = new HandleScreen(phone.LensNow);
         handleGhost = new HandleGhost(config, mouseOwner, handleScreen, Ghosts, overlay, picture);
-        drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, propModels.ModelOf, () => propPack.Folder);
+        drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, propModels.ModelOf, propPack.FolderOf);
         dpsActors = new DpsActors(ownActors.All, ownActors.Guests, standIns, ownActors.LabelOf, pairs);
         dpsProfiles = new DpsProfiles(actorSettings, dpsActors, pairs, actor => actorStyles.RebuildStyle(actorSettings, actor));
         dpsPresets = new DpsPresets(actorSettings, dpsProfiles, dpsActors, posedDps, pairs, Save);
@@ -1073,7 +1076,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         onlineCount = new OnlineCount(serverLink);
 
         // ---- what there is to play (GameHub.cs: where it comes in)
-        games = new GameHub(new(mainConfig, Save, props, propPack, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
+        var propWishes = new PropWishes(propPack, propDoings, side => props.Held(props.Me, side)?.P.Id ?? 0);   // (picked before it was here)
+        games = new GameHub(new(mainConfig, Save, props, propPack, propWishes, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
             ballGame, pairs, pairRoster, pairSounds, serverLink, soundPlayer, sounds, phone, phoneCamera, phoneFlipCamera, walker, standing, leanView, tipsiness, crouching, kissBones, scene, leashes, fight, ledAnimation,
             overlay, Ghosts, quickBar, keys));
         games.Join();
@@ -1090,13 +1094,13 @@ public sealed partial class Plugin : IDalamudPlugin {
 
         // ---- the Quick Bar and the last windows
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
-        windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propPack, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
+        windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propWishes, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
             devKey, Save, phone, quickBar, ballGame, throwing, tumbling));
         propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone);
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)
         quickCatalog.Add(new QuickTiles(mainConfig, quickTiles).Sources);
-        quickCatalog.Add(new QuickProps(mainConfig, propPack, props, propDoings, propWaits, holds, devKey, ballGame, placedProps).Source);
+        quickCatalog.Add(new QuickProps(mainConfig, propPack, propWishes, props, propDoings, propWaits, holds, devKey, ballGame, placedProps).Source);
         quickCatalog.Add(new QuickSigns(mainConfig, phone, phoneFaces, signSelection, pairEmotes, signs).Source);
         quickCatalog.Add(new QuickFaces(mainConfig, phone, phoneFaces, wornFace, heldFaces, Save).Source);
         quickCatalog.Add(new QuickDps(mainConfig, dps, lineUps, dpsCommands).Source);
@@ -1184,7 +1188,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
         hiddenNamePlates.Listen();
         targetCircle.Listen();
-        frames.Start(MakeFrameLists(slapsFelt, new DrawnDeltas()));   // (last: from here on the frame runs)
+        var fetchBubble = new FetchBubble(mainConfig, propWishes, Save, () => phone.IsOut);
+        frames.Start(MakeFrameLists(slapsFelt, new DrawnDeltas(), () => { propPack.Keep(); propWishes.Step(); fetchBubble.Draw(); }));   // (last: from here on the frame runs)
     }
 
     // ---- where somebody's spot is (HoleSpots.cs)

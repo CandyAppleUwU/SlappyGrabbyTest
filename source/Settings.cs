@@ -106,6 +106,8 @@ public sealed class Settings : IPluginConfiguration {
     public Dictionary<string, int[]>? RpFireSets;   // (...how each kind was last set: which, its two colours, how high)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)
     public bool RpLoose = true;                                  // (the props' models with no character to them: RpWeapon.cs)
+    public bool FetchPropsAhead = true, FetchBubble = true;      // (props' models: downloaded before anybody uses them, and a bubble that says so: PropFetch.cs)
+    public System.Numerics.Vector2 FetchBubbleAt = new(-1, -1);  // (...where it was left; -1: not moved yet)
     public float RpBubbleScale = 1, RpBubbleOpacity = 1;
     public System.Numerics.Vector2 RpBubbleAt = new(-1, -1);      // (...where it was left; -1: not placed yet)
     public bool RpIce = true;                     // (a glass taken out that comes with ice: with it)

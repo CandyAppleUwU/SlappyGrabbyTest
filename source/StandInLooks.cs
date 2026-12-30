@@ -57,7 +57,7 @@ internal sealed class StandInLooks(ActorSettings whose, FilesAhead filesAhead, P
 
     /// <summary>A look's files for its Penumbra collection, written off the game's thread. Null: not yet.</summary>
     /// <param name="pays">Who has one new look less for it, 0: nobody.</param>
-    private Dictionary<string, string>? FilesOf(string look, nint pays = 0) => (coming ??= new(filesAhead)).Take(look, seconds(), () => {
+    private Dictionary<string, string>? FilesOf(string look, nint pays = 0) => propPack.Has(TypePart(look)) && !propPack.Here(TypePart(look)) ? null : (coming ??= new(filesAhead)).Take(look, seconds(), () => {
         if(pays != 0) Take(pays, look);
         // (its colours by the settings, as they are now: made here)
         var bytes = propPack.Has(TypePart(look)) || SkinPart(look) == LeashSkinClassic ? null : Material(look);

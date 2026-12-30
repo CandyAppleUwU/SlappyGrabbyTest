@@ -39,7 +39,7 @@ internal static class TryAgain {
 
     private static void Pack(Action<string, bool, object?> check, string root) {
         var pack = Zip(("catalog.json", "all"), ("smoke/atlas.r8", "smoke"), ("a/b.mdl", new string('x', 200_000)));
-        string Ready(TimeSpan patience) => PackFolder.Ready(new MemoryStream(pack), root, patience);
+        string Ready(TimeSpan patience) => PackFolder.Ready(new MemoryStream(pack), root, "rp_cup_1", patience);
         static bool Whole(string folder) => File.Exists(Path.Combine(folder, "unpacked")) && File.ReadAllText(Path.Combine(folder, "catalog.json")) == "all" && new FileInfo(Path.Combine(folder, "a", "b.mdl")).Length == 200_000;
         string[] Left() => Directory.GetDirectories(root).Select(d => Path.GetFileName(d)!).ToArray();
         static bool Throws(Action run) { try { run(); return false; } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException) { return true; } }
@@ -80,15 +80,9 @@ internal static class TryAgain {
             check($"four games at once{(round > 0 ? ", half of one there" : "")}: one whole folder, everyone's", said == null && games.All(g => g.Result == folder) && Whole(folder) && Left().Length == 1, said ?? string.Join(" ", Left()));
         }
 
-        // (a version before's, one half unpacked by it, what a game that closed left, somebody else's)
-        void Make(string name, bool whole, int days = 0) { var at = Directory.CreateDirectory(Path.Combine(root, name)).FullName; if(whole) File.WriteAllText(Path.Combine(at, "unpacked"), ""); Directory.SetLastWriteTimeUtc(at, DateTime.UtcNow.AddDays(-days)); }
-        Make("0123456789ab", true); Make("0123456789ac", false); Make("0123456789ab.11111111", false, 2); Make("0123456789ab.22222222", false); Make("looks", false, 9); Make("0123456789ab-mine", false, 9);
-        Ready(Short);
-        check("tidied: a version before's and a try's of days ago, nothing else", Left().Order(StringComparer.Ordinal).SequenceEqual(new[] { Path.GetFileName(folder), "0123456789ac", "0123456789ab.22222222", "looks", "0123456789ab-mine" }.Order(StringComparer.Ordinal)), string.Join(" ", Left()));
-
         var before = Left().Length;
-        check("a pack that's broken: not taken, nothing left", Throws(() => PackFolder.Ready(new MemoryStream(Encoding.ASCII.GetBytes("not a zip")), root, Short)) && Left().Length == before, null);
-        check("a name that leads out of the folder: not taken, nothing left", Throws(() => PackFolder.Ready(new MemoryStream(Zip(("../out", "x"))), root, Short)) && !File.Exists(Path.Combine(root, "out")) && Left().Length == before, null);
+        check("a pack that's broken: not taken, nothing left", Throws(() => PackFolder.Ready(new MemoryStream(Encoding.ASCII.GetBytes("not a zip")), root, "rp_cup_2", Short)) && Left().Length == before, null);
+        check("a name that leads out of the folder: not taken, nothing left", Throws(() => PackFolder.Ready(new MemoryStream(Zip(("../out", "x"))), root, "rp_cup_2", Short)) && !File.Exists(Path.Combine(root, "out")) && Left().Length == before, null);
     }
 
     private static byte[] Zip(params (string Name, string Text)[] files) {

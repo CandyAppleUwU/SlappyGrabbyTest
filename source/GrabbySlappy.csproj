@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.2.27</Version>
+		<Version>0.2.28</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -78,8 +78,11 @@
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
-		<!-- (beside the dll, not in it: what's in it is in memory all the time) -->
-		<None Include="RpProps\*.pack" Link="GrabbySlappy.RpProps.pack" CopyToOutputDirectory="PreserveNewest"/>
+		<!-- (what the props are, and the list of their files: tools/PropPieces writes both. The files themselves are downloaded: PropFetch.cs) -->
+		<None Include="Props\*" Link="Props\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+		<!-- (beside a build to try things with: nothing's downloaded then, and a new prop needn't be up yet. Debug builds have them, a Release build with
+		     -p:WithProps=true. Never one that goes out: tools/props_release.sh refuses a zip with them in it) -->
+		<None Include="..\props\*.prop" Condition="'$(WithProps)' == 'true' or ('$(WithProps)' == '' and '$(Configuration)' == 'Debug')" Link="Props\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
 		<!-- (what drink does to the sound, native: the game's own sound can't wait for .NET. RpHearing.cs, Ears\SlappyEars.c) -->
 		<None Include="Ears\SlappyEars.dll" Link="SlappyEars.dll" CopyToOutputDirectory="PreserveNewest"/>
 		<EmbeddedResource Include="PropUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>

@@ -47,6 +47,7 @@ RpKick RpPassOut RpSleepFor RpScreenOut RpTipsyBody RpTipsyWalk RpScreenDrunk
 RpScreenHigh RpScreen RpTab RpSections RpCaffeineBody RpScreenCaffeine RpCaffeineLooks RpScreenCalm
 RpEarsOn RpEarsAll RpEars RpMixes RpFed RpLetIn RpBurnsFor RpTossStays
 RpTossSpent RpRealSmokes RpShare RpBubble RpLoose RpBubbleScale RpBubbleOpacity RpBubbleAt
+FetchPropsAhead FetchBubble FetchBubbleAt
 RpIce RpLipAt RpLollyAt RpSmoke RpHolds RpPuffs RpLife PhoneEyesByGame
 PhoneMe PhoneSelfie PhoneBack PhoneRemote PhoneSeen SignPlaces SignEdits PreserveEmotion
 PreserveSign IdleFace IdleFaceStrength IdleFaceLinked IdleMouthStrength IdleFaceTongueSide IdleCheekStrength IdleFaceInEmotes

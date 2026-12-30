@@ -68,28 +68,23 @@ internal sealed class Headless {
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 
-    /// <summary>What's known of each prop, out of the props' pack beside the plugin - or their zip, from before there was one - into that folder.</summary>
-    public static void PropCatalog(string folder) {
-        const string name = "catalog.json";
-        var beside = Path.Combine(Path.GetDirectoryName(Dll.Location)!, "GrabbySlappy.RpProps");
-        if(!File.Exists(beside + ".pack")) {
-            using var zip = System.IO.Compression.ZipFile.OpenRead(beside + ".zip");
-            using var said = zip.GetEntry(name)!.Open();
-            using var to = File.Create(Path.Combine(folder, name));
-            said.CopyTo(to);
-            return;
-        }
-        // (the plugin's own way of reading it, all of it: there's no other. Kept for the next suite, as long as it's that pack)
-        var pack = new FileInfo(beside + ".pack");
-        var all = Path.Combine(Path.GetTempPath(), $"slappy-props-{pack.Length:x}-{pack.LastWriteTimeUtc.Ticks:x}");
-        if(!File.Exists(Path.Combine(all, name))) {
-            var part = all + "-" + Environment.ProcessId;
-            using(var from = File.OpenRead(beside + ".pack")) Dll.GetType("SlappyProps.PackedProps", true)!.GetMethod("Unpack", Any)!.Invoke(null, [from, part]);
-            Directory.CreateDirectory(all);
-            File.Copy(Path.Combine(part, name), Path.Combine(all, name), true);
-            Directory.Delete(part, true);
-        }
-        File.Copy(Path.Combine(all, name), Path.Combine(folder, name), true);
+    /// <summary>What's known of each prop, as it comes with the plugin - and all of them taken as here: nothing's drawn, so nobody looks for their files.</summary>
+    public void PropsKnown() {
+        var pack = Its("propPack");
+        Set(pack, "rigs", Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Any)!.Invoke(null, [Path.Combine(Path.GetDirectoryName(Dll.Location)!, "Props", "catalog.json")]));
+        var shelf = Field(pack.GetType(), "shelf")!.GetValue(pack)!;
+        Array.Fill((bool[])Field(shelf.GetType(), "here")!.GetValue(shelf)!, true);
+    }
+
+    /// <summary>Their files here as well, all of them: out of the pieces beside the Debug build, as they'd be downloaded.</summary>
+    public void PropsHere() {
+        var pack = Its("propPack");
+        object? Ask(object of, string name, params object?[] args) => of.GetType().GetMethod(name, Any)!.Invoke(of, args);
+        var fetch = Field(pack.GetType(), "fetch")!.GetValue(pack)!;
+        var shelf = Field(pack.GetType(), "shelf")!.GetValue(pack)!;
+        for(var until = Environment.TickCount64 + 120_000; Environment.TickCount64 < until; System.Threading.Thread.Sleep(10))
+            if((bool)Ask(pack, "Ready")! && Ask(fetch, "Tick", false) == null && !((bool[])Field(shelf.GetType(), "here")!.GetValue(shelf)!).Contains(false)) return;
+        throw new TimeoutException($"the props' pieces aren't beside the build (props/, tools/PropPieces): {Field(pack.GetType(), "problem")!.GetValue(pack)} {Ask(fetch, "Seen")}");
     }
 
     /// <summary>Settings as Dalamud writes them.</summary>
@@ -174,7 +169,7 @@ internal sealed class Headless {
 
     public static FieldInfo? Field(Type type, string name) {
         for(var t = type; t != null; t = t.BaseType) if(t.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) return field;
-        return name.StartsWith('<') ? null : Field(type, $"<{name}>k__BackingField");   // (a property that keeps it itself)
+        return name.StartsWith('<') ? null : Field(type, $"<{name}>k__BackingField") ?? Field(type, $"<{name}>P");   // (a property that keeps it itself, what a class was made with)
     }
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>

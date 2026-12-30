@@ -138,6 +138,8 @@ internal sealed partial class OptionsWindow {
             Control.Slider,1,100,"%.0f%%", Requires:HeadRequired),
         Toggle(Page.Interface, "RP Props", "RpBubble", "Prop bubble", "A small bubble for whatever you're holding. Click to use it, hover for more, drag to move it, scroll to size it.", "rp drink smoke cigarette button heart", c=>ref c.RpBubble),
         Toggle(Page.Interface, "RP Props", "RpLoose", "Light models", "Props, phone, toys, leashes and liquids. Room for more at once. Turn off if they don't show.", "rp prop model weapon character slot invisible toy leash phone liquid", c=>ref c.RpLoose),
+        Toggle(Page.Interface, "RP Props", "FetchPropsAhead", "Download props ahead", "Off: each one the first time you or someone near you uses it.", "rp prop model download fetch internet data github", c=>ref c.FetchPropsAhead),
+        Toggle(Page.Interface, "RP Props", "FetchBubble", "Download bubble", "Shows when props are being downloaded. Drag to move it.", "rp prop model download progress fetch", c=>ref c.FetchBubble),
         new(Page.Interface, "RP Props", "RpBubbleScale", "Bubble size", "Or scroll with the mouse on it.", "rp prop", c=>c.RpBubbleScale,(c,v)=>c.RpBubbleScale=v,
             Control.Slider,BubbleLeast,BubbleMost,"%.2fx", Requires:c=>c.RpBubble ? null : "Enable Prop bubble."),
         new(Page.Interface, "RP Props", "RpBubbleOpacity", "Bubble opacity", "", "rp prop transparent", c=>c.RpBubbleOpacity,(c,v)=>c.RpBubbleOpacity=v,

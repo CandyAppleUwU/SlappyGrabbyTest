@@ -231,8 +231,7 @@ internal static unsafe class Program {
         palPose = Body.Pose;
         Body.Give(me, Stood);
         myPose = Body.Pose;
-        Headless.PropCatalog(h.Folder);
-        Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
+        h.PropsKnown();
         pose = Step("propsFrame.Pose");
         ui = Step("propsFrame.Update");
         (hands, heads) = (Step("propHands.RecordRpHands"), Step("propHands.RecordRpHeads"));

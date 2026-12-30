@@ -171,15 +171,17 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     }
     internal static string LooseModelPath(ushort weapon) => $"chara/weapon/w{weapon:0000}/obj/body/b0001/model/w{weapon:0000}b0001.mdl";
 
-    /// <summary>Every prop's pictures, by the names their materials have for them: no two props' are the same, and nothing else has them.</summary>
-    internal static Dictionary<string, string> LoosePictures(string folder, IReadOnlyDictionary<string, SlappyProps.PropRig> rigs) {
+    /// <summary>Every prop's pictures, by the names their materials have for them: no two props' are the same, and nothing else has them. Those that aren't
+    /// here yet as well: where they'll be is known, and Penumbra looks whether a file's there each time it's asked. (All of them once: each time it's
+    /// given any, it goes through everybody's collection.)</summary>
+    internal static Dictionary<string, string> LoosePictures(Func<string, string> folderOf, IReadOnlyDictionary<string, SlappyProps.PropRig> rigs) {
         var to = new Dictionary<string, string>();
         foreach(var (type, rig) in rigs)
             foreach(var (game, file) in rig.Paths) {
                 if(!game.EndsWith(".tex", StringComparison.Ordinal) || !game[(game.LastIndexOf('/') + 1)..].StartsWith("rp_", StringComparison.Ordinal)) continue;
-                to[game] = Path.GetFullPath(Path.Combine(folder, "assets", type, file));
+                to[game] = Path.GetFullPath(Path.Combine(folderOf(type), "assets", type, file));
                 // (the same with a drink that can't be seen through, for the glasses that have one: SlappyProps.PropFiles)
-                if(rig.Strips != 0 && file == $"rp_{type}_n.tex" && Path.GetFullPath(Path.Combine(folder, "assets", type, $"rp_{type}_c_n.tex")) is var thick && File.Exists(thick)) to[game.Replace($"rp_{type}_n.tex", $"rp_{type}_k.tex")] = thick;
+                if(rig.Strips != 0 && file == $"rp_{type}_n.tex") to[game.Replace($"rp_{type}_n.tex", $"rp_{type}_k.tex")] = Path.GetFullPath(Path.Combine(folderOf(type), "assets", type, $"rp_{type}_c_n.tex"));
             }
         return to;
     }
@@ -217,7 +219,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
         return () => {
             var from = System.Diagnostics.Stopwatch.GetTimestamp();
             var paths = LoosePaths(look, bytes);
-            return new(paths, pictures && pack.Rigs is { } rigs ? LoosePictures(pack.Folder, rigs) : null, System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+            return new(paths, pictures && pack.Rigs is { } rigs ? LoosePictures(pack.FolderOf, rigs) : null, System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
         };
     });
 
@@ -252,7 +254,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     /// <summary>Our pictures given to every collection, any that aren't yet.</summary>
     private bool LoosePicturesIn(string look, Dictionary<string, string>? pictures = null) {
         if(pack.Has(TypePart(look))) {
-            if(!looseTextures && pack.Rigs is { } rigs) looseTextures = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, pictures ?? LoosePictures(pack.Folder, rigs), string.Empty, 99) == 0;
+            if(!looseTextures && pack.Rigs is { } rigs) looseTextures = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, pictures ?? LoosePictures(pack.FolderOf, rigs), string.Empty, 99) == 0;
             return looseTextures;
         }
         if(!looseSkinsIn) looseSkinsIn = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseSkinTag, new Dictionary<string, string>(looseSkinPictures), string.Empty, 99) == 0;
@@ -307,6 +309,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
         if(slot.Look != look) {
             // (too many new looks at once - someone going through colours: what there is stays for now)
             var skin = !pack.Has(TypePart(look));
+            if(!skin && !pack.Here(TypePart(look))) return false;   // (being downloaded: PropFetch.cs)
             if(skin && looseFiles?.Has(look) != true && leash.Left(owner, look) < 1) return false;
             // (written first, a frame or a few: asked for again as long as it's this one that's wanted)
             if(LooseFilesOf(look, now, owner) is not { } written) return false;

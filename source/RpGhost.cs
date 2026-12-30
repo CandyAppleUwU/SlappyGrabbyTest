@@ -74,7 +74,7 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
         var key = (type, open);
         if(!rpGhosts.TryGetValue(key, out var shape)) {
             if(propPack.Rigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
-            var file = Path.Combine(propPack.Folder, "assets", type, $"m8146b0001_{type}.mdl");
+            var file = Path.Combine(propPack.FolderOf(type), "assets", type, $"m8146b0001_{type}.mdl");
             var bookOpen = open;   // (capture only locals from here, so a kept shape needs no closure)
             rpGhosts[key] = shape = new GhostKept.Shape("prop's ghost", _ => RpGhostFrom(File.ReadAllBytes(file), rig, open: bookOpen));
         }

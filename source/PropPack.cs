@@ -1,51 +1,61 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using System.Numerics;
 using System.Threading.Tasks;
+using Dalamud.Game.ClientState.Conditions;
 using SlappyProps;
 
 namespace GrabbySlappy;
 
-/// <summary>The props' pack: unpacked and read, or why it couldn't be; what each kind is made of; the files a prop's look is drawn with.</summary>
+/// <summary>What each kind of prop is made of, and the files its look is drawn with - as they come (PropFetch.cs).</summary>
 /// <param name="baked">(Off the game's thread) the files of a plain model's look (RpBaking.cs). Null: it has none.</param>
 /// <param name="leash">The leash's own files: what a look has none of is from there.</param>
 /// <param name="resource">One of the leash's files in the plugin, written out: where it is.</param>
-internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, Func<Dictionary<string, string>> leash, Func<string, string> resource) {
+internal sealed class PropPack(PropShelf shelf, PropFetch fetch, Func<string, Dictionary<string, string>?> baked, Func<Dictionary<string, string>> leash, Func<string, string> resource) {
     private volatile Dictionary<string, PropRig>? rigs;
     private Task<long>? loading;                         // (when it was done with, ready or not)
     private const long AgainAfter = 30_000;              // (ms: couldn't be made ready - tried again)
+    private const long SettledAfter = 10_000;            // (ms: logged in, everything else first)
     private volatile string problem = string.Empty;
-    private string folder = string.Empty, looks = string.Empty;
+    private string looks = string.Empty;
     private int lookVersion;
+    private long loggedInAt;
+
+    /// <summary>Where the props come from: the plugin's own releases.</summary>
+    internal static Uri From(PropList list) => new($"{PluginInfo.Repository}/releases/download/{list.Release}/");
+    /// <summary>What comes with the plugin itself: the list, what each kind is, the smoke's pictures.</summary>
+    internal static string Beside => Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "Props");
 
     /// <summary>What each kind is made of. Null: not ready.</summary>
     internal Dictionary<string, PropRig>? Rigs => rigs;
     /// <summary>Why it couldn't be made ready. Empty: nothing's wrong.</summary>
     internal string Problem => problem;
-    /// <summary>Where it's unpacked, and this session's own files. (There once it's ready.)</summary>
-    internal string Folder => folder;
+    /// <summary>This session's own files. (There once it's ready.)</summary>
     internal string Looks => looks;
+    internal PropFetch Fetch => fetch;
 
-    /// <summary>The models unpacked (once a version) and read, off the game's thread. True: ready.</summary>
+    /// <summary>What each kind is read off the game's thread. True: ready - the files of each come by themselves (Here).</summary>
     internal bool Ready() {
         if(rigs != null) return true;
         if(loading is { } last && (!last.IsCompletedSuccessfully || Environment.TickCount64 - last.Result < AgainAfter)) return false;   // (it throws nothing: not done yet, or unloading)
         problem = string.Empty;
         var root = Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops");
-        loading = Background.Run("props unpacked", stopping => {
+        var beside = Beside;
+        loading = Background.Run("props read", stopping => {
             try {
-                using var packed = Open() ?? throw new FileNotFoundException("the props are missing from the plugin");
-                var folder = PackFolder.Ready(packed, root, TimeSpan.FromSeconds(5), stopping);
                 // (each session's materials in a folder of their own; the ones from before let go of)
                 var looks = Path.Combine(root, "looks");
                 if(Directory.Exists(looks)) foreach(var old in Directory.GetDirectories(looks))
                     try { if(Directory.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) Directory.Delete(old, true); } catch(Exception) { }
                 this.looks = Path.Combine(looks, $"{Environment.ProcessId}_{DateTime.UtcNow.Ticks:x}");
-                this.folder = folder;
-                smokePictures = File.ReadAllBytes(Path.Combine(folder, "smoke", "atlas.r8"));
-                rigs = PropRig.Load(Path.Combine(folder, "catalog.json"));
-            } catch(Exception ex) {
+                if(shelf.List.All.Count == 0 || !File.Exists(Path.Combine(beside, "catalog.json"))) throw new FileNotFoundException("the props are missing from the plugin");
+                var read = PropRig.Load(Path.Combine(beside, "catalog.json"));
+                smokePictures = File.ReadAllBytes(Path.Combine(beside, "smoke.r8"));
+                shelf.Open(stopping);
+                rigs = read;
+            } catch(Exception ex) when(ex is not OperationCanceledException) {
                 problem = ex.Message;
                 Log.Warning(ex, $"[props] couldn't be made ready - tried again in {AgainAfter / 1000} s");
             }
@@ -54,13 +64,43 @@ internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, 
         return false;
     }
 
-    /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
-    internal static Stream? Open() {
-        var beside = Interface.AssemblyLocation.DirectoryName ?? string.Empty;
-        var file = Path.Combine(beside, "GrabbySlappy.RpProps.pack");   // (PackedProps.cs. A zip, from a version before it: as good)
-        if(!File.Exists(file)) file = Path.Combine(beside, "GrabbySlappy.RpProps.zip");
-        return File.Exists(file) ? File.OpenRead(file) : typeof(PropPack).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
+    /// <summary>The list that came with the plugin. Empty: it's missing, and there are no props.</summary>
+    internal static PropList ListBeside() {
+        try { return PropList.Read(File.ReadAllText(Path.Combine(Beside, "props.list"))); }
+        catch(Exception ex) { Log.Warning(ex, "[props] the list of them can't be read"); return new("props", []); }
     }
+
+    /// <summary>What fetches them. (Connecting has a limit, what comes then hasn't: only that something does. A connection nobody uses is let go of soon:
+    /// none is left when the plugin's unloaded, what runs then is told to stop with all the other work.)</summary>
+    internal static PropDownload Downloads() =>
+        new(new SocketsHttpHandler { UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(20), PooledConnectionIdleTimeout = TimeSpan.FromSeconds(5) }, PluginInfo.BuildVersion, TimeSpan.FromSeconds(30));
+
+    /// <summary>(The UI, every frame) what's missing is had, a while after you've logged in.</summary>
+    internal void Keep() {
+        var now = Environment.TickCount64;
+        if(!Client.IsLoggedIn) { loggedInAt = 0; return; }
+        if(loggedInAt == 0) loggedInAt = now;
+        if(now - loggedInAt < SettledAfter || !Ready()) return;
+        fetch.Tick(BetweenAreas || Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.BoundByDuty]);
+    }
+
+    /// <summary>Its files are here: it can be drawn.</summary>
+    internal bool Here(string type) => shelf.Here(shelf.List.IndexOf(type));
+
+    /// <summary>It's needed now: before all the others - and what comes out of it, or goes with it.</summary>
+    internal void Want(string type, PropFetch.For who) {
+        fetch.Want(shelf.List.IndexOf(type), who);
+        if(rigs is not { } all || !all.TryGetValue(type, out var rig)) return;
+        if(rig.Gives.Length > 0) fetch.Want(shelf.List.IndexOf(rig.Gives), who);
+        if(GoesWith(rig.Kind) is { } with) fetch.Want(shelf.List.IndexOf(with), who);
+    }
+    private static string? GoesWith(string kind) => kind switch { "smoke" => "rp_lighter", "pack" => "rp_cigarette", "hookah" => "rp_hose", "camera" => "rp_flash", _ => null };
+
+    /// <summary>How far it is: 0 to 1. Below 0: nobody's asked for it yet.</summary>
+    internal float Share(string type) => fetch.Share(shelf.List.IndexOf(type));
+
+    /// <summary>Where a prop's files are, or will be: assets, its type, the files.</summary>
+    internal string FolderOf(string type) => shelf.FolderOf(shelf.List.IndexOf(type));
 
     /// <summary>(Off the game's thread, one after another: FilesAhead) the files a prop's stand-in's drawn with - null: not one of these.</summary>
     internal Dictionary<string, string>? Paths(string key) {
@@ -69,7 +109,8 @@ internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, 
         if(rigs is not { } all || !Has(type)) return null;
         var paths = new Dictionary<string, string>(leash());
         Vector3? tint = HandlePart(key) is { } c ? new Vector3(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f)) : null;
-        foreach(var (game, file) in PropFiles.Stage(folder, looks, key, ++lookVersion, all, tint)) paths[game] = file;
+        try { foreach(var (game, file) in PropFiles.Stage(FolderOf(type), looks, key, ++lookVersion, all, tint)) paths[game] = file; }
+        catch(FileNotFoundException) { shelf.Lost(shelf.List.IndexOf(type)); throw; }   // (somebody's been at them: had again)
         // (a drink's points are a bone each: on the fluids' skeleton, the leash's with many more)
         if(all[type].Kind == "drink" || all[type].Many != 0 || SkinPart(key).EndsWith(PropFiles.InBits, StringComparison.Ordinal)) paths[LeashSkeletonPath] = resource(CumSkeleton);
         return paths;

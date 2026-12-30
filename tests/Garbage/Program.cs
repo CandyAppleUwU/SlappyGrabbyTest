@@ -130,7 +130,7 @@ internal static class Program {
         IPlayerCharacter me = Headless.Someone("Testa Probe", 0, at);
         Headless.Around(me);
         Body.Give(me.Address, at);
-        for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("propPack.Ready")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
+        h.PropsHere();
         var (take, scene) = (h.Its("props").GetType().GetMethod("Equip", Headless.Any)!, h.Call("props.SceneNow")!);
         var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
         var types = new[] { "rp_highball", "rp_cup", "rp_can_cola", "rp_whiskey", "rp_lighter" };
@@ -163,7 +163,7 @@ internal static class Program {
         IPlayerCharacter me = Headless.Someone("Testa Probe", 0, at);
         Headless.Around(me);
         Body.Give(me.Address, at);
-        for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("propPack.Ready")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
+        h.PropsHere();
         h["lastDt"] = 1 / 60f;
         var (take, scene) = (h.Its("props").GetType().GetMethod("Equip", Headless.Any)!, h.Call("props.SceneNow")!);
         var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;

@@ -87,7 +87,7 @@ internal static class Program {
 
     private static void Say(string what, object? of) => said.Add(Known($"{what}: {of}"));
     // (folders are others each time)
-    private static string Known(string text) => Regex.Replace(text.Replace(h.Folder, "~").Replace(Path.DirectorySeparatorChar, '/'), "looks/[0-9]+_[0-9a-f]+", "looks/#").Replace(Path.GetFileName((string?)Kept("rpFolder|folder")) is { Length: > 0 } pack ? pack : "\0", "#").Replace('\n', ' ');
+    private static string Known(string text) => Regex.Replace(Regex.Replace(text.Replace(h.Folder, "~").Replace(Path.DirectorySeparatorChar, '/'), "looks/[0-9]+_[0-9a-f]+", "looks/#"), "rpprops/models/rp_[a-z0-9_]+_[0-9a-f]{16}", "rpprops/#").Replace('\n', ' ');
     private static string Files(object? paths) => paths is IDictionary all ? string.Join(", ", all.Keys.Cast<string>().Order(StringComparer.Ordinal).Select(k => $"{k} = {all[k]}")) : "none";
 
     // ---- the plugin, and a Penumbra
@@ -140,13 +140,14 @@ internal static class Program {
     private static void Pack() {
         Start();
         Say("the pack", $"{PackReady()} {Till(PackReady, r => r)} '{Kept("rpProblem|problem")}'");
+        h.PropsHere();
         Say("...its smoke's pictures", ((byte[])Headless.Dll.GetType("GrabbySlappy.PictureFrames")!.GetField("smokePictures", Headless.Any)!.GetValue(null)!).Length);
         foreach(var type in new[] { "rp_rocks", "rp_cigarette", "rp_flash", "rp_can_cola", "rp_purse_baguette", "rp_smoke", "rp_nothing", "rocks", "chain", "phone", "" })
             Say($"is '{type}' a prop, and one with many bones", $"{Ask("RpType|Has", type)} {Ask("RpBigType|Big", type)}");
         Till(() => (bool)h.Call("standInLooks.Ready")!, r => r);
         foreach(var look in new[] { "rp_rocks/silver", "rp_rocks/silver|5a1020", "rp_rocks/milky", "rp_cigarette/silver", "chain/gold", "gold", "phone/silver" })
             Say($"the files of {look}", Files(Ask("RpPaths|Paths", look)));
-        var pictures = (IDictionary)Plain("LoosePictures", Kept("rpFolder|folder"), Kept("rpRigs|rigs"))!;
+        var pictures = (IDictionary)Plain("LoosePictures", (Func<string, string>)(type => (string)Ask("FolderOf", type)!), Kept("rpRigs|rigs"))!;
         Say("every prop's pictures", $"{pictures.Count}, {string.Join(" ", pictures.Keys.Cast<string>().Order(StringComparer.Ordinal).Where((_, i) => i % 60 == 0).Select(k => $"{k}={pictures[k]}"))}");
         Say("a look's files on a weapon", Files(Plain("LooseFiles", Ask("RpPaths|Paths", "rp_cigarette/silver"), (ushort)1951)));
         Say("a material's names here", System.Text.Encoding.ASCII.GetString((byte[])Plain("LooseRenamed", System.Text.Encoding.ASCII.GetBytes("a/v01_m8146b0001_n.tex b/v01_m8146b0001_id.tex c/v02_m8146b0001_m.tex"))!));
@@ -169,7 +170,7 @@ internal static class Program {
 
     private static void Penumbras() {
         Start();
-        Till(PackReady, r => r);
+        h.PropsHere();
         string With(string setting, bool to) { h.Setting(setting, to); var zone = Ask("LooseZone|Zone"); h.Setting(setting, !to); return $"{zone}"; }
         Say("where they can be: on, off, props as stand-ins", $"{Ask("LooseZone|Zone")} {With("Enabled", false)} {With("RpLoose", false)}");
         Say("not known to work: to be tried", Ask("LooseMay|May", 5.0));
@@ -379,7 +380,7 @@ internal static class Program {
 
     private static void Ending() {
         Start();
-        Till(PackReady, r => r);
+        h.PropsHere();
         Headless.Answer("IFramework.RunOnFrameworkThread", a => { ((Action)a[0]!)(); return System.Threading.Tasks.Task.CompletedTask; });
         // (its row in the list of what's to be ended)
         void End() {

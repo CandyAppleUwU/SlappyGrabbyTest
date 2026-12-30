@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- The props' models fetched (source/PropFetch.cs, PropDownload.cs, PropShelf.cs, PropList.cs), from a small server in here that's slow, drops the line, sends rubbish. No game needed. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>PropFetch.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
+		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
+		<Compile Include="..\..\source\PackFolder.cs" Link="PackFolder.cs"/>
+		<Compile Include="..\..\source\PackedProps.cs" Link="PackedProps.cs"/>
+		<Compile Include="..\..\source\PropPiece.cs" Link="PropPiece.cs"/>
+		<Compile Include="..\..\source\PropList.cs" Link="PropList.cs"/>
+		<Compile Include="..\..\source\PropShelf.cs" Link="PropShelf.cs"/>
+		<Compile Include="..\..\source\PropDownload.cs" Link="PropDownload.cs"/>
+		<Compile Include="..\..\source\PropFetch.cs" Link="PropFetch.cs"/>
+	</ItemGroup>
+</Project>

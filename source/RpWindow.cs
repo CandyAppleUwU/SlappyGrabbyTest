@@ -54,7 +54,7 @@ internal static partial class PropNames {
 
     internal static string RpName(string type) {
         foreach(var group in RpMenu) foreach(var (id, name) in group.Props) if(id == type) return name;
-        return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", _ => type };
+        return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", "rp_flash" => "Camera flash", _ => type };
     }
     internal static string RpName(Prop p) => p.Type == "rp_chess" ? "Board" : RpName(p is { Type: "rp_cardtable", Pose: 1 } ? RpJack : p.Type);
 
@@ -253,7 +253,7 @@ internal sealed partial class PropDoings {
 }
 
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
-internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
+internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes, Props allProps, PropDoings propDoings, HeldThings heldThings,
     PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, DevKey devKey, Action Save,
     Phone phone, QuickBar quickBar, BallGame ballGame, Throwing throwing, Tumbling tumbling)
     : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
@@ -261,6 +261,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };
     private static readonly string[] RpPoseTips = { "Held low between two fingers.", "Held up beside your face.", "Pinched between thumb and fingertips.", "Held deep between fingers, hand cupped over mouth when puffing.", "Held up by your shoulder, pinched with the lit end pointing down." };
+
+    private PropPack propPack => wishes.Pack;
 
     /// <summary>The window, at what's in that hand (2: the lips).</summary>
     internal void Show(int which) { hand = which; seek = true; IsOpen = true; }
@@ -335,6 +337,21 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         return open;
     }
 
+    /// <summary>One picked: into the hand that's chosen, or up on the ground - now, or as soon as its files are here.</summary>
+    private void Take(nint me, string type, float fill) {
+        if(ballGame.RpTooSoon()) return;
+        if(hand >= 2) hand = phone.IsOut ? 1 - phone.HandSide : allProps.Has(me, 1) == null ? 1 : 0;
+        var (into, stands) = (hand, propPack.StandsUp(type));
+        if(!wishes.Later(stands ? PropWishes.Ground : into, type, () => TakeNow(into, type, fill, stands))) TakeNow(into, type, fill, stands);
+    }
+
+    private void TakeNow(int into, string type, float fill, bool stands) {
+        if(SelfActor() is not { } me) return;
+        toybox.PutAway(into);   // (one thing in a hand)
+        if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, into)) return;
+        if(stands) ballGame.RpSetUp(type); else propDoings.Equip(me.Address, into, type, fill);
+    }
+
     private static void Gap() => ImGui.Dummy(new Vector2(0, .3f * ImGui.GetFontSize()));
 
     protected override void DrawBody() {
@@ -361,6 +378,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             if(phoneHand == hand) { hand = 1 - phoneHand; item = InIt(); }
             phoneWas = phoneHand;
         }
+
+        FetchMarks.Strip(propPack.Fetch, width);
 
         // ---- the hands
         var spots = 2 + (lips == null ? 0 : 1) + (worn == null ? 0 : 1);
@@ -450,12 +469,13 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     var vessel = propPack.Rigs!.TryGetValue(type, out var rig) && PropScene.Open(rig);
                     ImGui.BeginDisabled(phoneHand == hand);
                     if(Look.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(Look.ActionBackground, accent, here ? .42f : .16f) : Look.PanelSelection) && !quickBar.Dragging) {
-                        if(here) allProps.LetGo(item!.P.Id); else Take(type, vessel ? 0f : 1f);
+                        if(here) allProps.LetGo(item!.P.Id); else Take(me.Address, type, vessel ? 0f : 1f);
                     }
                     quickBar.DragFrom("prop:" + type);
                     Look.PanelOutline(here);
+                    if(!here) FetchMarks.Mark(propPack, type);
                     var packed = type == "rp_cigarette" && !here;
-                    if((vessel || packed) && ImGui.IsItemClicked(ImGuiMouseButton.Right)) Take(type, vessel ? 1f : 0f);
+                    if((vessel || packed) && ImGui.IsItemClicked(ImGuiMouseButton.Right)) Take(me.Address, type, vessel ? 1f : 0f);
                     ImGui.EndDisabled();
                     if(!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) continue;
                     if(phoneHand == hand) PluginTip.Text("Your phone is in that hand.");
@@ -725,15 +745,6 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             if(to < 0) { propDoings.Say("Your hands are full. Water needs one."); return; }
             if(propDoings.Equip(me.Address, to, "rp_water", 1) == null) return;
             hand = to; propDoings.Say("Drink it: a few mouthfuls sober you up.");
-        }
-
-        void Take(string type, float fill) {
-            if(ballGame.RpTooSoon()) return;
-            if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : allProps.Has(me.Address, 1) == null ? 1 : 0;
-            toybox.PutAway(hand);   // (one thing in a hand)
-            if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, hand)) return;
-            if(propPack.StandsUp(type)) { ballGame.RpSetUp(type); return; }
-            propDoings.Equip(me.Address, hand, type, fill);
         }
 
         // The button just drawn: at its right end, one of its own for puffing on by itself. True: the mouse is on that.

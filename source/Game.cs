@@ -6,7 +6,7 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 /// <summary>What the games ask of the rest of the plugin.</summary>
-internal sealed record GameParts(Settings Config, Action Save, Props Props, PropPack Pack, PropModels Models, PropDoings Doings, PropWaits Waits, PropOwners Owners, PropKeys Keys, PlacedProps Placed,
+internal sealed record GameParts(Settings Config, Action Save, Props Props, PropPack Pack, PropWishes Wishes, PropModels Models, PropDoings Doings, PropWaits Waits, PropOwners Owners, PropKeys Keys, PlacedProps Placed,
     PropHandles Handles, PropSharing Sharing, PropHands Hands, PropFaces Faces, PropEffects Effects, LooseModels Loose, Grips Grips, BallGame Balls, Pairs Pairs, PairRoster Roster, PairSounds PairSounds, ServerLink Server,
     Sounds Sounds, SoundEngine Engine, Phone Phone, PhoneCamera Camera, PhoneFlipCamera Eye, Walker Walker, StandingBody Standing, LeanView View, Tipsiness Tipsy, Crouching Crouching, KissBones KissBones, Scene Scene,
     Leashes Leashes, Fight Fight, LedAnimation Timelines, Overlay Overlay, GhostPicture Ghosts, QuickBar QuickBar, Keys Pressed);

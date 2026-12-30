@@ -154,6 +154,12 @@
   Presence
   PresenceGame
   PresenceNotes
+  PropDownload
+  PropFetch
+  PropList
+  PropListed
+  PropPiece
+  PropShelf
   PropSlots
   QuickBarSettings
   RaceAir
@@ -806,6 +812,7 @@
   PropThroats
   PropWait
   PropWaits
+  PropWishes
   Puddles
   PullOutRope
   PurseHold
@@ -1047,6 +1054,8 @@
   DpsWindow
   FaceCaptureWindow
   FaceRows
+  FetchBubble
+  FetchMarks
   FightWindow
   FireMenuWindow
   FireProps
@@ -1364,6 +1373,7 @@ plain data, kept by the one class it stands in, which nobody else sees:
   CardStay.CardWas
   Carrying.CarryOne
   Leading.Retake
+  PropFetch.One
   Shafts.SoftState
   StandIns.StandIn
   TailDrag.TailDragOne

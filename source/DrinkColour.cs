@@ -15,8 +15,8 @@ namespace GrabbySlappy;
 /// <param name="props">The props there are.</param>
 /// <param name="clock">Seconds.</param>
 /// <param name="modelOf">What a prop's drawn with now, by whose it is and its slot. 0: nothing yet.</param>
-/// <param name="folder">Where the props' files are.</param>
-internal sealed partial class DrinkColour(Props props, Func<double> clock, Func<nint, nint, nint> modelOf, Func<string> folder) {
+/// <param name="folderOf">Where a prop's files are.</param>
+internal sealed partial class DrinkColour(Props props, Func<double> clock, Func<nint, nint, nint> modelOf, Func<string, string> folderOf) {
     internal static readonly (string Name, Vector3 Colour)[] RpColours = {
         ("Water", new(.83f, .90f, .93f)), ("Whisky", new(.64f, .38f, .06f)), ("Beer", new(.91f, .66f, .13f)), ("Champagne", new(.93f, .82f, .50f)), ("Red wine", new(.29f, .04f, .09f)), ("Cola", new(.17f, .06f, .03f)),
         ("Orange", new(.98f, .56f, .08f)), ("Pineapple", new(.98f, .84f, .25f)), ("Lime", new(.62f, .82f, .20f)), ("Melon", new(.35f, .80f, .30f)), ("Absinthe", new(.55f, .85f, .45f)), ("Blue", new(.05f, .42f, .85f)),
@@ -178,7 +178,7 @@ internal sealed partial class DrinkColour(Props props, Func<double> clock, Func<
         var key = type + (solid ? "_b" : string.Empty);
         if(tables.TryGetValue(key, out var had)) return had;
         byte[]? table = null;
-        var file = Path.Combine(folder(), "assets", type, $"skin_rp_{key}.mtrl");
+        var file = Path.Combine(folderOf(type), "assets", type, $"skin_rp_{key}.mtrl");
         if(File.Exists(file)) {
             var data = File.ReadAllBytes(file);
             var at = 40 + BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(8));

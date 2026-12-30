@@ -107,6 +107,8 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
         if(!pack.Ready()) { why = pack.Problem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
         if(LeftOut(who)) { why = "Something went wrong with the props. Try again in a moment."; return null; }
         if(!pack.Has(type) || test == 0 && CountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
+        // (its files aren't here yet: before all the others now. A pair's is asked for again every frame, yours is by PropWishes)
+        if(!pack.Here(type)) { pack.Want(type, Me == who ? PropFetch.For.You : PropFetch.For.Someone); why = "Downloading it. One moment."; return null; }
         var scene = SceneNow();
         var mine = Me == who;
         if(!others.Hands().RpTrack(who)) { why = "Your character isn't ready."; return null; }

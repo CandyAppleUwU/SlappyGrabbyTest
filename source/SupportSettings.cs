@@ -19,7 +19,7 @@ internal static class SupportSettings {
         RpEars RpFed RpLetIn RpBurnsFor RpTossStays RpTossSpent RpRealSmokes RpLollyAt RpPuffs HonorificOn HonorificUnder HonorificColourOn
         HonorificSupporter HonorificAlways HonorificSeconds HonorificGlowKind HonorificGradient HonorificMotion
         RpPoolEye RpPoolHides RpPoolWalks RpPoolLeft RpCardEye RpCardWalks RpBoardFlat RpRaceSeen RpRaceHead RpRaceSize RpRaceLift RpGameHidesHud RpFire RpFireLight RpFireSoft
-        RpBubbleScale RpBubbleOpacity RpIce RpLipAt RpSmoke RpHolds RpLife ShowPosePreview DrawInPicture MeshPick SurfaceSkin ArmRebuild MeasuredSpots
+        FetchPropsAhead FetchBubble RpBubbleScale RpBubbleOpacity RpIce RpLipAt RpSmoke RpHolds RpLife ShowPosePreview DrawInPicture MeshPick SurfaceSkin ArmRebuild MeasuredSpots
         DpsRestHands PickDistance UseHands GrabApproach GposePuppet GposeWindowOpens GrabObjects GrabTwist HairOff HandSlaps HandDistance FingerCurl
         ThumbCurl PalmTurn ElbowDrop ElbowOut ElbowDown ElbowBack ElbowTurn AvoidBody ElbowFlip FlipHeightButt FlipHeightBreasts FlipBlend LetGoPast
         FaceAwayAngle ThumbSpread ThumbLift ThumbTwist ThumbHinge ThumbBaseBend ThumbTipBend ArmClearance ElbowEase GrabSqueeze MoveCarriedBones

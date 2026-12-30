@@ -542,7 +542,7 @@ internal static class Arrive {
         }
 
         void Glass(bool withdraw) {
-            h["RpLetIn"] = false;
+            h.PropsKnown(); h["RpLetIn"] = false;
             var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
             var id = (long)Of(Of(item, "P"), "Id")!;
             Headless.Set(item, "Shown", true);

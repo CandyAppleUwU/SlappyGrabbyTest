@@ -257,8 +257,7 @@ internal static unsafe class Program {
         Body.Give(me, Stood);
         myPose = Body.Pose;
         mySkeleton = Body.Skeleton;
-        Headless.PropCatalog(h.Folder);
-        Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
+        h.PropsKnown();
         (pose, ui, hands, heads) = (Step("propsFrame.Pose"), Step("propsFrame.Update"), Step("propHands.RecordRpHands"), Step("propHands.RecordRpHeads"));
         var remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal));
         ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = remote;

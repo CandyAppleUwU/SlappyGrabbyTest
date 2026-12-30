@@ -89,8 +89,7 @@ internal static unsafe partial class Program {
         var purse = (nint)NativeMemory.AllocZeroed(0x8000); Headless.Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.InventoryManager), "Instance", purse); Headless.Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.InventoryManager), "GetGil", (nint)(delegate* unmanaged<nint, uint>)&Gil);
         Body.Give(pal, There); palPose = Body.Pose;
         Body.Give(me, Stood); myPose = Body.Pose; mySkeleton = Body.Skeleton;
-        Headless.PropCatalog(h.Folder);
-        Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
+        h.PropsKnown();
         Action Step(string part, string name) => h.Get(part)!.GetType().GetMethod(name, Headless.Any)!.CreateDelegate<Action>(h.Get(part));
         (pose, ui, hands, heads) = (Step("propsFrame", "Pose"), Step("propsFrame", "Update"), Step("propHands", "RecordRpHands"), Step("propHands", "RecordRpHeads"));
         remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal), ("Ident", "0123456789ABCDEF01234567"));

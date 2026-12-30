@@ -13,13 +13,13 @@ $ape = Join-Path $root 'Ape\Ape.Tests\Ape.Tests.csproj'
 $needGame = @('PerfBench')   # (not offline)
 $quickOnes = @('Structure', 'Contracts', 'FrameSteps', 'StopAll', 'SettingsStore', 'SupportLog', 'Presence', 'Gone', 'Counts')
 # (they count bytes or wait for threads and files: beside others they fail for nothing)
-$alone = @('Garbage', 'Background', 'FilesAhead', 'Hooks', 'CrashNote', 'SettingsStore', 'FirstUse')
+$alone = @('Garbage', 'Background', 'FilesAhead', 'Hooks', 'CrashNote', 'SettingsStore', 'FirstUse', 'PropFetch')
 # What isn't in the repository (assets.ps1 gets it), and which suites need it. The plugin builds without.
 $assets = [ordered]@{
     'source\Sounds' = @('Fluids')
     'source\LeashFiles' = @('PropModels')
     'source\HeartUi' = @()
-    'source\RpProps' = @('AdultOptions', 'Contracts', 'Games', 'Garbage', 'PropArms', 'PropFaces', 'PropModels', 'PropTake', 'Props')
+    'props' = @('AdultOptions', 'Contracts', 'Games', 'Garbage', 'PropArms', 'PropFaces', 'PropModels', 'PropTake', 'Props')
 }
 
 # APE returns after the first named suite. Some checks only run with no arguments.

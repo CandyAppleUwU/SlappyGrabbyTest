@@ -139,8 +139,7 @@ internal static unsafe class Program {
         Headless.Around(who);
         Headless.Answer("IClientState.IsLoggedIn", _ => true);
         Body.Give(me, Stood);
-        Headless.PropCatalog(h.Folder);
-        Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
+        h.PropsKnown();
 
     }
 
