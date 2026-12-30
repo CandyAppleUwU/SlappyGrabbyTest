@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
@@ -27,6 +29,8 @@ internal sealed class PhoneMouse {
     private volatile bool rightWanted;                 // (Selfie up)
     private volatile bool rightKept;                   // (a right press swallowed: its moves / release are too)
     private int rightClicks;                           // (...not yet taken)
+    private volatile bool rightTold;                   // (...it was on something of ours: ImGui has it)
+    private readonly ConcurrentQueue<(ImGuiMouseButton Button, bool Down)> presses = new();   // (swallowed, and not handed to ImGui yet)
 
     // (if it couldn't be taken off the window on unload, it's kept alive passing everything on - never a call into freed code)
     private SubclassProc? proc;
@@ -49,6 +53,16 @@ internal sealed class PhoneMouse {
     /// <summary>(Every frame) the mouse only rests on something of ours: a click on it is kept from the game here. ImGui isn't asked to have the mouse for it: Dalamud
     /// then took the wheel as well, before the window or anything on it got to see it, and the camera didn't zoom.</summary>
     internal void ClicksForUs(bool on) => clicksOurs = on;
+
+    /// <summary>(Every frame, before ImGui's) those clicks handed to ImGui, which nobody else does: Dalamud tells it of a press only while ImGui has the mouse already, and
+    /// until it has, takes every button down for up again each frame. So first the mouse is asked for, and a frame later the press goes in.</summary>
+    internal void HandOver() {
+        if(presses.IsEmpty && !leftKept && !rightTold) return;
+        ImGui.SetNextFrameWantCaptureMouse(true);   // (as long as it's held: all of the mouse is ours)
+        var io = ImGui.GetIO();
+        if(!io.WantCaptureMouse) return;
+        while(presses.TryDequeue(out var press)) io.AddMouseButtonEvent((int)press.Button, press.Down);
+    }
 
     internal void KeepRight(bool wanted) => rightWanted = wanted;
     /// <summary>Right clicks kept from the game since last asked.</summary>
@@ -73,6 +87,7 @@ internal sealed class PhoneMouse {
 
     internal void Off() {
         rightWanted = clicksOurs = false;
+        presses.Clear();
         if(proc is not { } its || window == 0) return;
         var on = window;
         try {
@@ -99,15 +114,20 @@ internal sealed class PhoneMouse {
                 return true;
             case WmLButtonDown or WmLButtonDblClk:
                 leftKept = clicksOurs;
+                if(leftKept) presses.Enqueue((ImGuiMouseButton.Left, true));
                 return leftKept;
             case WmLButtonUp when leftKept:
                 leftKept = false;
+                presses.Enqueue((ImGuiMouseButton.Left, false));
                 return true;
             case WmRButtonDown or WmRButtonDblClk:
-                rightKept = clicksOurs;   // (a press the game gets: its release is the game's too)
+                rightKept = rightTold = clicksOurs;   // (a press the game gets: its release is the game's too)
+                if(rightTold) presses.Enqueue((ImGuiMouseButton.Right, true));
                 return rightKept;
             case WmRButtonUp when rightKept:
                 rightKept = false;
+                if(rightTold) presses.Enqueue((ImGuiMouseButton.Right, false));
+                rightTold = false;
                 return true;
             case WmMouseWheel when crouchWants:   // (the crouch key held: the wheel's the crouch's - and not the camera's)
                 Interlocked.Add(ref crouchTurned, (short)(((long)wParam >> 16) & 0xFFFF));

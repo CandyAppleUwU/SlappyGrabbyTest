@@ -91,7 +91,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         rpPlacedOn = here.P.Id;
         mouseOwner.BlockGrab();
         // (only pointed at: the wheel's the camera's, and a click is kept from the game by itself. Pressed: all of the mouse is ours till it's let go of)
-        if(rpPressed == 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) mouseOwner.KeepClicks(); else ImGui.SetNextFrameWantCaptureMouse(true);
+        if(rpPressed == 0 && !ImGui.IsAnyMouseDown()) mouseOwner.KeepClicks(); else ImGui.SetNextFrameWantCaptureMouse(true);
         // (with something to pour in a hand, into an open glass)
         RpItem? pours = null;
         if(here.P.Lies == null && here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
