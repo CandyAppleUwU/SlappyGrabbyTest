@@ -47,7 +47,7 @@ internal sealed partial class Consents {
     internal void TrackHands(string uid, bool together, bool requested, DateTime now, ref string? asking) {
         if(together) handsJoinedAt[uid] = now;
         // (accepted once: over once the hands have been apart a couple of seconds)
-        else if(handsOnce.Contains(uid) && handsJoinedAt.TryGetValue(uid, out var joined) && (now - joined).TotalSeconds > 2)
+        else if(handsOnce.Contains(uid) && !around.Along.Keeps(uid, TripTie.Hand, true) && handsJoinedAt.TryGetValue(uid, out var joined) && (now - joined).TotalSeconds > 2)
             handsOnce.Remove(uid);
         if(!requested || IAcceptHands(uid) || HandsToldNo(uid, now)) return;
         if(asking == null || uid == handsAsking) asking = uid;   // (the one already asked about stays)

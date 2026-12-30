@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt, DrawnDeltas drawnDeltas, Action propsToCome) {
+    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt, DrawnDeltas drawnDeltas, Action propsToCome, Trips trips) {
         // (what's set on a thread while someone else's hands are worked on: nobody's - one that threw may have left it)
         Action clear = Acting.Scope.Clear;
         Action<string, Action> timed = frameWatch.RunStep, drawn = frameWatch.RunUiStep;
@@ -197,7 +197,7 @@ public sealed partial class Plugin {
                 new("gpose settings over", () => { if(!Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
                 new("legacy movement back", walker.GameSettingsOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
-                new("sync", serverLink.UpdateSync),
+                new("trip ahead", trips.Ahead, trips.Forget), new("sync", serverLink.UpdateSync),   // (in that order: whoever you lead is told which door, then the server that you're somewhere else)
                 new("hand consent", handAsking.Update),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", animationSync.UpdateAnimSync),
@@ -248,7 +248,7 @@ public sealed partial class Plugin {
                 new("gpose", gposeSession.GposeTick),
                 new("late hands", following.LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
-                new("walk with pair", following.Tick, () => following.End(Following.EndWhy.FrameFailed)),
+                new("trip after", trips.After, trips.Forget), new("walk with pair", following.Tick, () => following.End(Following.EndWhy.FrameFailed)),
                 new("first person camera", walker.TurnFirstPersonCamera),
                 new("watching pairs", leading.UpdateWatchers),
                 new("target circle", targetCircle.Update),

@@ -57,7 +57,7 @@ internal static class Wire {
             (h["holdHandsDown|holdHandsKey.holdHandsDown"], h["holdHandsWith|holdHandsKey.holdHandsWith"]) = (true, Pal.Address);
             h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", PalUid), ("HandsOk", true)) };
             h.Put("syncPeers", PalUid, Headless.New("PeerInfo", ("Online", true), ("Ident", Ident(Pal)), ("Zone", "0:0")));
-            h["lastHere"] = "here";
+            h["lastHere|hereSaid.last"] = "here";
         });
         // (a pair asking for it all at once: taken, and turned away)
         yield return ("asked.yes", h => { Every(h, f => f.FieldType == typeof(bool), _ => true); Hear(h, PalUid, Asks); });

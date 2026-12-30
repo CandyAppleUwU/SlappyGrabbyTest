@@ -115,6 +115,17 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         return false;
     }
 
+    /// <summary>Which place this one has with you, and how they're carried. Null: you don't.</summary>
+    internal (int Slot, int Kind)? Way(nint who) => CarryOf(who) is { On: true } one ? (one.Slot, one.Kind) : null;
+    internal nint RealOf(nint who) => people.Pairs.RealOf(who);
+    /// <summary>A pair picked up again as they were, the other side of a door (TripTies.cs). They're asked, as ever.</summary>
+    internal bool Again(nint who, string ident, int slot, int kind) {
+        if(ident.Length == 0 || CarryOf(who) != null || carries.Count >= CarryMost || people.Dragging() != null || carriedByOwner != 0) return false;
+        var one = CarryStart(who, ident, slot);
+        if(Objects.LocalPlayer is { } self && CarryOffered(kind, self.Address, who)) one.Kind = kind;
+        return true;
+    }
+
     internal bool CarriesMe(RemotePlayer remote) => carriedByOwner != 0 && remote.Owner == carriedByOwner;
 
     /// <summary>You're carrying someone (agreed).</summary>

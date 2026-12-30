@@ -224,9 +224,9 @@ internal sealed partial class Consents {
                 open |= !IAcceptLeash(uid, w);
             }
         // (accepted once: over once it's been off a couple of seconds)
-        if(leashOnce.Contains(uid) && (!leashOnAt.TryGetValue(uid, out var on) || (now - on).TotalSeconds > 2)) leashOnce.Remove(uid);
+        if(leashOnce.Contains(uid) && !around.Along.Keeps(uid, TripTie.Leash, remote.Owner != 0) && (!leashOnAt.TryGetValue(uid, out var on) || (now - on).TotalSeconds > 2)) leashOnce.Remove(uid);
         if(leash18Once.Contains(uid) && (!leashOnce.Contains(uid) || !OnceOn('L', uid, lewd))) leash18Once.Remove(uid);
-        if(balloonOnce.Contains(uid) && (!balloonOnAt.TryGetValue(uid, out var up) || (now - up).TotalSeconds > 2)) balloonOnce.Remove(uid);
+        if(balloonOnce.Contains(uid) && !around.Along.Keeps(uid, TripTie.Balloon, remote.Owner != 0) && (!balloonOnAt.TryGetValue(uid, out var up) || (now - up).TotalSeconds > 2)) balloonOnce.Remove(uid);
         return open && !LeashCrossed(uid) && !(leashDenied.TryGetValue(uid, out var until) && until > now);
     }
 

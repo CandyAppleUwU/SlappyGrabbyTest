@@ -402,7 +402,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Func<nint, bool> localOne = who => ownActors!.IsLocal(who);
         actorSettings = new ActorSettings(mainConfig, scene, pairs, (actor, mirror) => actorStyles!.RebuildStyle(actorSettings!, actor, mirror));
         names = new Names(pairs, actorSettings, who => copyForTests!.Is(who), () => ownActors!.Shown);
-        var participants = new Consents.Participants(pairs, pairRoster, devKey, names, localOne, remote => handAsking!.IAsk(remote), who => holdHandsKey!.LetGoOf(who));
+        var participants = new Consents.Participants(pairs, pairRoster, devKey, names, localOne, remote => handAsking!.IAsk(remote), who => holdHandsKey!.LetGoOf(who), new OnceAlong());
         consents = new Consents(mainConfig, pairs, pairRoster, pairList, participants,
             new(leashLines, line => leashes!.FreeFor(line), line => leashes!.TakeOff(line, quiet: true), () => walker!.Unlock()), Save);
         var carryPeople = new Carrying.CarryPeople(pairs, pairRoster, who => companions!.RealOf(who),
@@ -1076,6 +1076,20 @@ public sealed partial class Plugin : IDalamudPlugin {
             stateIn, stateOut, endpoint, remoteHands, pairEmotes, holds);
         onlineCount = new OnlineCount(serverLink);
 
+        // ---- through a door after whoever leads you
+        var tripSheets = new TripSheets();
+        var tripDoors = new TripDoors(tripSheets);
+        var tripTies = new TripTies(holds, handGrips, leashes, leashCommands, carrying, tailDrag);
+        var tripAgain = new TripAgain(pairs, leading, tripTies, participants.Along);
+        var tripFollow = new TripFollow(mainConfig, pairs, pairRoster, walker, following, tripDoors, new TripMenus(tripSheets), tripTies, tripAgain, participants.Along);
+        var tripLead = new TripLead(mainConfig, serverLink, pairs, leading, tripDoors, tripTies, tripAgain, () => tripFollow.Going);
+        serverLink.Also(() => tripLead.Going);
+        serverLink.Quick += tripFollow.Hears;
+        serverLink.Ahead += tripFollow.Hears;
+        following.Also(tripFollow.Goal);
+        var trips = new Trips(tripLead, tripFollow, tripAgain);
+        letGo.Add("going after somebody", trips.Forget);
+
         // ---- what there is to play (GameHub.cs: where it comes in)
         var propWishes = new PropWishes(propPack, propDoings, side => props.Held(props.Me, side)?.P.Id ?? 0);   // (picked before it was here)
         games = new GameHub(new(mainConfig, Save, props, propPack, propWishes, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
@@ -1190,7 +1204,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         hiddenNamePlates.Listen();
         targetCircle.Listen();
         var fetchBubble = new FetchBubble(mainConfig, propWishes, Save, () => phone.IsOut);
-        frames.Start(MakeFrameLists(slapsFelt, new DrawnDeltas(), () => { propPack.Keep(); propWishes.Step(); fetchBubble.Draw(); }));   // (last: from here on the frame runs)
+        frames.Start(MakeFrameLists(slapsFelt, new DrawnDeltas(), () => { propPack.Keep(); propWishes.Step(); fetchBubble.Draw(); }, trips));   // (last: from here on the frame runs)
     }
 
     // ---- where somebody's spot is (HoleSpots.cs)

@@ -147,6 +147,7 @@ UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if(frames.OffFor < 1.5) serverLink.UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }
 UiOff | legacy movement back | walker.GameSettingsOff
+UiOn | trip ahead | trips.Ahead | trips.Forget
 UiOn | sync | serverLink.UpdateSync
 UiOn | hand consent | handAsking.Update
 UiOn | pair emotes | pairEmotes.UpdateDuo
@@ -195,6 +196,7 @@ UiOn | hands waiting | handAsking.WaitForYes
 UiOn | slap back | slapBack.SlapBackTick
 UiOn | gpose | gposeSession.GposeTick
 UiOn | late hands | following.LateHandsTick
+UiOn | trip after | trips.After | trips.Forget
 UiOn | walk with pair | following.Tick | () => following.End(Following.EndWhy.FrameFailed)
 UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | leading.UpdateWatchers

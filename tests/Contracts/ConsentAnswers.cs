@@ -579,7 +579,28 @@ internal static class ConsentAnswers {
                 Expect(wrong, "back after " + after, h.Call("IAcceptHands", Uid), after == "10 seconds");
                 Expect(wrong, "18+ leash after " + after, h.Call("LeashAccepted", r, "me"), after == "10 seconds");
             }
-        } finally { StandIn.Answers.TryRemove("IClientState.IsLoggedIn", out _); }
+            // (gone through a door after them: the yes to what the two of you were at counts again there, and no other)
+            var along = Headless.PairValue(h.Get("around")!, "Along")!;
+            void Goes(string how, params object[] with) => along.GetType().GetMethod(how, Headless.Any)!.Invoke(along, with);
+            foreach(var tie in new[] { "Hand", "Leash", "Carry", "none" }) {
+                h["Enabled"] = true;
+                Headless.Answer("IClientState.IsLoggedIn", _ => true);
+                Headless.Answer("IClientState.TerritoryType", _ => 282u);
+                foreach(var once in new[] { "handsOnce", "carryOnce", "dpsOnce" }) h.Put(once, Uid);
+                Answer(h, "Leash18", "Once");
+                h.Call("DropConsent", Uid, r);
+                Headless.Set(kept[Uid]!, "Place", (ushort)1);
+                Goes("Clear");
+                if(tie != "none") Goes("After", Uid, Enum.Parse(Headless.Kind("TripTie")!, tie), 282u);
+                h.Call("OnceAgain", Uid, r);
+                Expect(wrong, "hands along a door, " + tie, h.Call("IAcceptHands", Uid), tie == "Hand");
+                Expect(wrong, "carried along a door, " + tie, h.Call("CarryAccepted", Uid), tie == "Carry");
+                Expect(wrong, "18+ leash along a door, " + tie, h.Call("LeashAccepted", r, "me"), false);
+                Expect(wrong, "DPS along a door, " + tie, h.Call("DpsAccepted", Uid), false);
+                h.Call("DropConsent", Uid, r);
+                h.Call("ConsentsForget");
+            }
+        } finally { StandIn.Answers.TryRemove("IClientState.IsLoggedIn", out _); StandIn.Answers.TryRemove("IClientState.TerritoryType", out _); }
     }
 
     private static void Questions(List<string> wrong) {

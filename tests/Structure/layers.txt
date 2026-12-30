@@ -99,6 +99,7 @@
   GatedLog
   HandSpares
   HandStroke
+  HereSaid
   HolePreset
   HonorificStat
   HookOriginal
@@ -123,6 +124,7 @@
   ModPaths
   Newest
   Occupants
+  OnceAlong
   OrderLooks
   OurText
   Own
@@ -214,6 +216,16 @@
   TableTops
   TipSettings
   ToyRoute
+  Trip
+  TripDoor
+  TripEnd
+  TripKnown
+  TripNear
+  TripPlace
+  TripRules
+  TripTie
+  TripTook
+  TripWords
   Turns
   UndressPiece
   WarmList
@@ -381,6 +393,10 @@
   TitsData
   Target
   TouchArea
+  TripDoors
+  TripMenus
+  TripSheets
+  TripTexts
   Unseen
   WornLooks
   Written
@@ -1271,6 +1287,11 @@
   ToySettings
   Toggles
   Trays
+  TripAgain
+  TripFollow
+  TripLead
+  Trips
+  TripTies
   TuningRows
   TuningWindow
   UiTidy

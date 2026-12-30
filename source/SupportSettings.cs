@@ -25,7 +25,7 @@ internal static class SupportSettings {
         FaceAwayAngle ThumbSpread ThumbLift ThumbTwist ThumbHinge ThumbBaseBend ThumbTipBend ArmClearance ElbowEase GrabSqueeze MoveCarriedBones
         ShoulderHelp PenisRadius TailRadius EarRadius PenisFit MoreArmExamples SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance
         SnapToSkin WrapFingers ThumbOpen FlipPalm HandDebug ClickTime CancelArmChanges NpcsThroughTeleports KeepNpcsInView LeadByHand ClickMoveTest
-        VanillaFollow WalkWithPair LeadTrail LeadStart LeadSettle PhoneEyesByGame DelayedFollowDrawn KeybindHuds KeybindNoWeapon OverrideGameKeybinds
+        VanillaFollow FollowThroughDoors WalkWithPair LeadTrail LeadStart LeadSettle PhoneEyesByGame DelayedFollowDrawn KeybindHuds KeybindNoWeapon OverrideGameKeybinds
         SlideKey LeftHandKey RightHandKey HideLockNote HideMirrorNote StatusNoteWays NotesLocked NoteX NoteY CarryKey LeashKey TailDragKey DangleStyle
         LipsOffsetSet PermaDangle DangleParts DangleNoLeft DangleNoRight DangleNpcs MilkKey ClimaxKey CumKey CumAimKey HeartHideWithUi HugKey
         CrouchKey LipKissKey KissKey KissToggle LipKissToggle GposeAutoOpen KissCrouch GrabCrouchOn KissSounds DelayedFollowSeconds DelayedFollowing

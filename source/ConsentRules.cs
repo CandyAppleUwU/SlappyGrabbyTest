@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // nothing lands on.
 internal sealed partial class Consents {
     internal sealed record Participants(Pairs Pairs, PairRoster Roster, DevKey DevKey, Names Names, Func<nint, bool> LocalOne,
-        Func<RemotePlayer, bool> IAskHands, Action<nint> ReleaseHandsOn);
+        Func<RemotePlayer, bool> IAskHands, Action<nint> ReleaseHandsOn, OnceAlong Along);
 
     internal sealed record LeashActions(List<LeashLine> Lines, Func<LeashLine?, bool> FreeFor,
         Action<LeashLine> TakeOff, Action Slipped);
@@ -136,6 +136,7 @@ internal sealed partial class Consents {
     /// <summary>Stop All ends a "once" even if they haven't used it yet or are away for a moment.</summary>
     internal void EndOneTimePermissions() {
         onceKept.Clear();
+        around.Along.Clear();
         onceAt.Clear();
         handsOnce.Clear();
         handsJoinedAt.Clear();
@@ -172,7 +173,14 @@ internal sealed partial class Consents {
     }
 
     internal void OnceAgain(string uid, RemotePlayer remote) {
-        if(!onceKept.Remove(uid, out var had) || had.Ident != remote.Ident || had.Place != (ushort)Client.TerritoryType || clock.Elapsed.TotalSeconds - had.At > OnceKeptFor) return;
+        if(!onceKept.Remove(uid, out var had) || had.Ident != remote.Ident) return;
+        // (somewhere else: only gone there after them, and only a yes to what the two of you were at - OnceAlong.cs)
+        if(had.Place != (ushort)Client.TerritoryType || clock.Elapsed.TotalSeconds - had.At > OnceKeptFor) {
+            var tie = around.Along.Into(uid, Client.TerritoryType);
+            if(tie == TripTie.None) return;
+            had = had with { Hands = had.Hands && tie == TripTie.Hand, Leash = had.Leash && tie == TripTie.Leash, Balloon = had.Balloon && tie == TripTie.Balloon,
+                Carry = had.Carry && tie == TripTie.Carry, Tail = had.Tail && tie == TripTie.Tail, Dps = false, Lewd = false, Leash18 = false };
+        }
         var now = DateTime.UtcNow;
         if(had.Hands) { handsOnce.Add(uid); handsJoinedAt[uid] = now; }
         if(had.Leash) { leashOnce.Add(uid); leashOnAt[uid] = now; }
@@ -331,8 +339,8 @@ internal sealed partial class Consents {
     }
 
     private void KeepOnce(string mine, nint self) {
-        carryOnce.RemoveWhere(uid => !OnceOn('c', uid, pairs.ByCode.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
-        tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, pairs.ByCode.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
+        carryOnce.RemoveWhere(uid => !around.Along.Keeps(uid, TripTie.Carry, pairs.ByCode.TryGetValue(uid, out var c) && c.Owner != 0) && !OnceOn('c', uid, pairs.ByCode.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
+        tailDragOnce.RemoveWhere(uid => !around.Along.Keeps(uid, TripTie.Tail, pairs.ByCode.TryGetValue(uid, out var c) && c.Owner != 0) && !OnceOn('t', uid, pairs.ByCode.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
     }
 
     internal void DrawCarryPrompt(string asking, ConsentKind kind) {

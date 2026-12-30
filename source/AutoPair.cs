@@ -253,7 +253,7 @@ internal sealed partial class ServerLink {
         roster.ReplaceAuto(next);
         foreach(var uid in autoWaiting.Keys.ToArray()) if(!next.Contains(uid)) autoWaiting.Remove(uid);
         // (someone new: where you are sent again now - with what you hold - so they have you without the 30 s wait)
-        if(added) { hereAt = hereSentAt = DateTime.MinValue; }
+        if(added) { hereSaid.Now(); }
         Log.Trace("auto", $"{roster.AutoUids.Count} auto pair(s) now");
     }
 

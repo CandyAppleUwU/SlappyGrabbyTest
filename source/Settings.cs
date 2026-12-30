@@ -190,6 +190,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool LeadByHand = true;              // holding someone's hand and slow-walking: they walk along (on your screen)
     public bool ClickMoveTest = false;          // test: Shift + left-click the ground to walk there
     public bool VanillaFollow = false;          // led by the hand / on a leash: your game's own /follow does the walking (not the plugin's)
+    public bool FollowThroughDoors;            // (off) whoever leads you goes through a door, to another area, by a shard: you go after them. And leading somebody, they're told where you went
     public bool WalkWithPair = true;            // a pair leading you by the hand: your character walks with them (the game's movement input - instead of /follow)
     public float LeadTrail = 0.05f;             // leading by the hand: how far they walk behind your shoulder, more the quicker you go (0 = level beside you)
     public float LeadStart = 0.4f;              // leading by the hand: the trail / drag they start with as you set off (eased to the sliders over the catch up time)

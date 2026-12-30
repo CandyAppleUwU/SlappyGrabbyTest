@@ -188,3 +188,4 @@ let go | leading somebody
 let go | holding hands
 let go | leashes
 let go | pairs' leashes on you
+let go | going after somebody

@@ -58,6 +58,12 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         Start(self, who);
     }
 
+    /// <summary>Taken by the tail again, the other side of a door (TripTies.cs). They're asked, as ever.</summary>
+    internal bool Again(nint who) {
+        if(tailDrag == null && Objects.LocalPlayer is { } self) Start(self, who);
+        return Dragging(who);
+    }
+
     private void Start(IPlayerCharacter self, nint who) {
         if(tailDrag != null) { Say($"[Slappy & Grabby] You're already dragging {tailDrag.Name} by the tail - let go first (/slappy tail on them)."); return; }
         if(!config.Enabled) { Say("[Slappy & Grabby] The plugin is disabled."); return; }

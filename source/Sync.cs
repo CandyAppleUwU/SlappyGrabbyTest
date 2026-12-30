@@ -366,13 +366,11 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     private SyncClient? sync;
     private string syncProblem = string.Empty;
-    private string lastHere = string.Empty;
-    private DateTime hereAt, hereSentAt;
+    private readonly HereSaid hereSaid = new();
     // (another number with each connection, in your state: a pair back within moments - reloaded, updated - was never gone
     // on your screen, but has nothing of yours any more. Theirs a new one: yours sent again, not up to 30 s later)
     private int syncSession = NewSyncSession();
     private readonly Dictionary<string, int> pairSessions = new();   // (0: an older version, which has none)
-    private bool hereAgain;
 
     internal bool Active => sync != null;
     internal string? Status => sync?.Status;
@@ -380,12 +378,18 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal string Problem => syncProblem;
     internal int Session => syncSession;
     internal bool Replaying => autoReplaying || directReplaying;
-    internal bool SaidHere => lastHere.Length > 0;
+    internal bool SaidHere => hereSaid.Said;
     internal void Send(string json) => sync?.Send(json);
     /// <summary>The server passes quick little messages on, besides everybody's state (version 2 of it: a race with more than six of you).</summary>
     internal bool Quicker => sync?.Quicker == true;
     /// <summary>One of those, from a pair: their code, and what it says.</summary>
     internal event Action<string, string>? Quick;
+    /// <summary>...from a pair who isn't around you any more: gone ahead, through a door (TripFollow.cs).</summary>
+    internal event Action<string, string>? Ahead;
+    /// <summary>One of those, to this pair alone (letters and numbers, no quotes).</summary>
+    internal void Tell(string uid, string what) { if(Quicker) Send("{\"t\":\"quick\",\"to\":[\"" + uid + "\"],\"d\":\"" + what + "\"}"); }
+    /// <summary>On your way through a door, with somebody to tell where to: till they are, the connection stays and you're where you were (TripLead.cs).</summary>
+    internal void Also(Func<bool> goes) => hereSaid.Also(goes);
     /// <summary>A pair's gone from one area to another: their character.</summary>
     internal event Action<string>? Moved;
 
@@ -393,7 +397,8 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
     internal void UpdateSync() {
-        if(ConnectSync() is not { } client) return;
+        if(ConnectSync() is not { } client || hereSaid.Away) return;
+        hereSaid.Back();
         var pending = Math.Min(200, client.Pending);
         if(pending > 0 || pairs.ByCode.Count > 0 || (DateTime.UtcNow - identsAt).TotalSeconds > 0.25) {
             identsAt = DateTime.UtcNow;
@@ -415,7 +420,11 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     private SyncClient? ConnectSync() {
         // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
         var character = config.SyncEnabled ? LocalCharacterId() : 0;
-        if(character == 0) { if(sync != null) StopSync(); return null; }
+        if(character == 0) {
+            if(sync != null && config.SyncEnabled && hereSaid.Away) { if(hereSaid.Leaves()) { directWaiting.Clear(); remoteStates.DropAll(); } }   // (whoever's around you, though: gone, as ever)
+            else if(sync != null) StopSync();
+            return null;
+        }
         if(pairList.SwitchSyncCharacter(character) && sync != null) StopSync();
         var before = config.SyncKey;
         if(!pairList.LoadSyncFile(character, ref syncProblem)) return null;
@@ -439,16 +448,11 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         // where we are: now and then, and whenever it changes
         // (and again every 30 s unchanged: the server takes zone / character changes only so often - one it didn't take
         // goes in then. Not while loading: you're still who / where you were)
-        if(roster.Uid.Length > 0 && Objects.LocalPlayer != null && (DateTime.UtcNow - hereAt).TotalSeconds > 1) {
-            hereAt = DateTime.UtcNow;
+        if(roster.Uid.Length > 0 && Objects.LocalPlayer != null && hereSaid.Due()) {
             var here = HereMessage();
             // (several back at once: one for them all)
-            if(here != lastHere || (DateTime.UtcNow - hereSentAt).TotalSeconds > (hereAgain ? 2 : 30)) {
-                hereAgain = false;
-                var moved = here != lastHere;
+            if(hereSaid.Says(here, out var moved)) {
                 if(moved) Log.Trace("sync", $"you are here: {here}");
-                lastHere = here;
-                hereSentAt = DateTime.UtcNow;
                 client.Send(here);
                 // (somewhere new: the server forgets what you'd sent for the old place - sent again, after this, so the
                 // pairs here have it without waiting for something of yours to change)
@@ -478,7 +482,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     private void ResetSyncSession() {
         roster.SetUid(string.Empty);
-        lastHere = string.Empty;
+        hereSaid.Anew();
         stateOut.Anew();
         syncSession = NewSyncSession();
         roster.ClearPeers();
@@ -493,7 +497,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     /// it anyway if they're an auto pair - ReceiveAutoPairs.)</summary>
     private bool NotePairSession(string uid, int session) {
         var known = pairSessions.TryGetValue(uid, out var last);
-        if(known ? last != session : roster.AccessOf(uid) == PairAccess.Direct) hereAgain = true;
+        if(known ? last != session : roster.AccessOf(uid) == PairAccess.Direct) hereSaid.Someone();
         if(!known && pairSessions.Count >= 500) pairSessions.Clear();
         pairSessions[uid] = session;
         return known && last != session;
@@ -580,7 +584,9 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     private void ReceiveQuick(JsonElement root) {
         var uid = Str(root, "from");
-        if(roster.OwnerOf(uid, out _) && root.TryGetProperty("d", out var what) && what.ValueKind == JsonValueKind.String && what.GetString() is { Length: > 0 and < 1000 } said) Quick?.Invoke(uid, said);
+        if(roster.AccessOf(uid) == PairAccess.None || !root.TryGetProperty("d", out var what) || what.ValueKind != JsonValueKind.String || what.GetString() is not { Length: > 0 and < 1000 } said) return;
+        if(roster.OwnerOf(uid, out _)) Quick?.Invoke(uid, said);
+        else Ahead?.Invoke(uid, said);
     }
 
     private void ReceivePairs(JsonElement root) {
@@ -611,7 +617,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         }
         var peer = roster.Peer(uid);
         // (an auto pair just come in: where you are sent again, so theirs has you too - had yours come too early)
-        if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
+        if(!peer.Online && access == PairAccess.Auto) hereSaid.Now();
         if(ident != peer.Ident || zone != peer.Zone) {
             if(ident == peer.Ident && zone.Length > 0 && peer.Zone.Length > 0) Moved?.Invoke(ident);
             remoteStates.Drop(uid);
@@ -716,7 +722,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         ForgetPeer(pair.Uid);
         consents.ForgetOnce(pair.Uid);
         // (an auto pair all along: one again - the server only says so when that changes)
-        if(config.AutoPair && autoPairSaid.Contains(pair.Uid)) { roster.RestoreAuto(pair.Uid); hereAt = hereSentAt = DateTime.MinValue; }
+        if(config.AutoPair && autoPairSaid.Contains(pair.Uid)) { roster.RestoreAuto(pair.Uid); hereSaid.Now(); }
         SendPairs();
     }
 }
