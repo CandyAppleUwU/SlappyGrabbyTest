@@ -92,7 +92,7 @@ internal sealed class ActorPenumbra() : ActorPlugin("Penumbra") {
 
     /// <summary>Whether Penumbra goes by this one itself, not by another character it's a copy of.</summary>
     internal bool IsOwn(int index) {
-        var parent = Interface.GetIpcSubscriber<int, int>("Penumbra.GetCutsceneParentIndex.V5").InvokeFunc(index);
+        var parent = Interface.GetIpcSubscriber<int, int>("Penumbra.GetCutsceneParentIndex").InvokeFunc(index);
         return parent == -1 || parent == index;
     }
 
