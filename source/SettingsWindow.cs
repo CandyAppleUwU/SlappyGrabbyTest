@@ -1348,9 +1348,11 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 : "Hold: active while held. Toggle: press once to turn on, again to turn off. Click to switch.");
         }
         ImGui.TableNextColumn();
-        if(binding.Clearable && key != 0 && ImGui.SmallButton($"Clear##clear{which}")) { key = 0; changed = true; }
-        // (the ones that can't be unset: back to what they start as)
-        if(!binding.Clearable && binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"Reset##reset{which}")) { key = start; changed = true; }
+        if(binding.Clearable && key != 0) {
+            if(ImGui.SmallButton($"Clear##clear{which}")) { key = 0; changed = true; }
+        }
+        // (unset, or one that can't be: back to what it starts as)
+        else if(binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"Reset##reset{which}")) { key = start; changed = true; }
         return changed;
     }
 

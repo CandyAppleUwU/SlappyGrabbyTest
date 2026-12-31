@@ -142,10 +142,12 @@ internal sealed partial class Grabbing {
         if(!lit[near] || !handleGhost.HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
         if(over < 0) return false;
         if(overIdle) {
-            showTip("Elbow", "Keeps the hand in place.", ("Swing", comboLabel(input.PhoneHand != null || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + drag"), ("Reset to automatic", "Double-click"), ("Both arms", comboLabel(config.GroupKey)));
+            var swing = comboLabel(input.PhoneHand != null || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + drag";
+            if(config.GroupKey != 0) showTip("Elbow", "Keeps the hand in place.", ("Swing", swing), ("Reset to automatic", "Double-click"), ("Both arms", comboLabel(config.GroupKey)));
+            else showTip("Elbow", "Keeps the hand in place.", ("Swing", swing), ("Reset to automatic", "Double-click"));
             return false;   // (the other hand may still take the arm)
         }
-        if(HoldElbowFree(1 - over)) showTip("Elbow", "Keeps the hand in place.", ("Swing", "LMB + drag"), ("Reset to automatic", "Double-click"), ("Both arms", comboLabel(config.GroupKey)));
+        if(config.GroupKey != 0 && HoldElbowFree(1 - over)) showTip("Elbow", "Keeps the hand in place.", ("Swing", "LMB + drag"), ("Reset to automatic", "Double-click"), ("Both arms", comboLabel(config.GroupKey)));
         else showTip("Elbow", "Keeps the hand in place.", ("Swing", "LMB + drag"), ("Reset to automatic", "Double-click"));
         return true;
 

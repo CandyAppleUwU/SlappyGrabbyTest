@@ -263,9 +263,11 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         KissMode = !KissMode;
         myLips.End(keepTilt: true, releaseMouse: true);
         kissByButton = false;
-        Say(KissMode
-            ? $"[Slappy & Grabby] Kissing on. Hold {ComboLabel(config.GroupKey)} + LMB on someone nearby (MMB slides; {ComboLabel(config.Key)} still grabs). Use /slappy kiss again to turn off."
-            : "[Slappy & Grabby] Kissing off.");
+        var hold = config.GroupKey != 0 ? config.GroupKey : config.KissKey;   // (either does it: Interaction)
+        var grabs = config.Key != 0 ? $"; {ComboLabel(config.Key)} still grabs" : string.Empty;
+        Say(!KissMode ? "[Slappy & Grabby] Kissing off."
+            : hold == 0 ? "[Slappy & Grabby] Kissing on, but no key is set for it. Set Group grab or Kiss in Settings > Keybinds."
+            : $"[Slappy & Grabby] Kissing on. Hold {ComboLabel(hold)} + LMB on someone nearby (MMB slides{grabs}). Use /slappy kiss again to turn off.");
     }
 
     /// <summary>The grab key's held, kissing on: the mouse held down on someone's skin - your lips go there.</summary>

@@ -12,8 +12,8 @@ internal static class KeyList {
     internal enum Extra { None, Grab, Target, LeftHand, Wheel }
     internal sealed record Row(int Number, string Id, Shortcut Field, bool Clearable = true, Extra With = Extra.None, Mode? Toggle = null);
 
-    internal static Row Grab { get; } = new(1, nameof(Settings.Key), c => ref c.Key, false);
-    internal static Row Group { get; } = new(2, nameof(Settings.GroupKey), c => ref c.GroupKey, false);
+    internal static Row Grab { get; } = new(1, nameof(Settings.Key), c => ref c.Key);
+    internal static Row Group { get; } = new(2, nameof(Settings.GroupKey), c => ref c.GroupKey);
     internal static Row HandLock { get; } = new(3, nameof(Settings.HandLockKey), c => ref c.HandLockKey);
     internal static Row UpDownMirror { get; } = new(4, nameof(Settings.UpDownMirrorKey), c => ref c.UpDownMirrorKey);
     internal static Row HoldHands { get; } = new(5, nameof(Settings.HoldHandsKey), c => ref c.HoldHandsKey);
