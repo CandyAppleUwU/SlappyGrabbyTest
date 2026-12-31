@@ -26,10 +26,11 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         foreach(var item in props.All) {
             var p = item.P;
             if(!p.Placed || p.Busy || p.Fly != null || !item.Shown || props.Games.Of(item)?.MineIs(item) == true || item.From.Length != 0 && item.Key.Length == 0) continue;
-            var reach = PropScene.Fixture(p.Rig.Kind) ? PlacedProps.RpSetUpFar : PropScene.PutReach;
-            if(Vector3.Distance(p.Grip.At, rootAt) < reach && propModels.ModelOf((nint)p.Owner, item.Slot) != 0) {
+            // (as near as you'd stand to use it: from its edge, for what's big. It lit up from across the street)
+            var box = BoxOf(p);
+            if((PropScene.Fixture(p.Rig.Kind) ? Beside(box, rootAt) < Near : Vector3.Distance(p.Grip.At, rootAt) < PropScene.PutReach) && propModels.ModelOf((nint)p.Owner, item.Slot) != 0) {
                 near.Add(item);
-                boxes.Add(BoxOf(p));
+                boxes.Add(box);
             }
         }
         if(near.Count == 0) return null;
@@ -130,6 +131,11 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(!placedProps.IsPlacing) propGhost.Drop();
     }
 
+    private const float Near = 3.5f;                     // (metres)
+    /// <summary>How far off somebody is from it, along the ground.</summary>
+    private static float Beside(in RpPlacedPick.Box box, Vector3 at) {
+        var own = Vector3.Transform(at - box.At, Quaternion.Inverse(box.Turn)); var off = Vector3.Transform(own - Vector3.Clamp(own, box.Least, box.Most), box.Turn); return new Vector2(off.X, off.Z).Length();
+    }
     private static RpPlacedPick.Box BoxOf(Prop p) {
         var (least, most) = OnWalls.Box(p);
         return new(p.Grip.At - Vector3.Transform(p.Rig.Anchor * p.Size, p.Grip.Turn), p.Grip.Turn, least * p.Size, most * p.Size);

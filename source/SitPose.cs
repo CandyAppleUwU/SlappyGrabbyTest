@@ -1,18 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using static GrabbySlappy.PlainMath;
 
 namespace SlappyProps;
 
-/// <summary>Where a hand rests while somebody sits: under its palm; which way its fingers lie, which way is up there; its elbow over that (on a rim), not hanging down behind.</summary>
-public readonly record struct SitHand(Vector3 At, Vector3 Fingers, Vector3 Up, bool Over = false);
+/// <summary>Where a hand rests while somebody sits: under its palm; which way its fingers lie, which way is up there; its elbow over that (on a rim), not hanging down behind; or right there.</summary>
+public readonly record struct SitHand(Vector3 At, Vector3 Fingers, Vector3 Up, bool Over = false, Vector3? Elbow = null);
 
 // Somebody sat down by the game's own animation, put on a seat of ours: turned the way it faces, their hips where they'd be on it, their feet on what's under them, their arms along its arms if they've nothing in hand.
 // How they sit, legs crossed, leaning, is the animation's; only what doesn't fit this seat is changed. Their own room: y up, z ahead, x left; metres as their skeleton's made.
 /// <summary>Somebody on a seat: every bone of them.</summary>
 public sealed class SitPose {
-    private readonly int[] parents; private readonly RaceBone[] rest; private readonly bool[] with; private readonly int kosi, chest; private readonly int[] thigh = new int[2], shin = new int[2], foot = new int[2], collar = new int[2], upper = new int[2], fore = new int[2], hand = new int[2], first = new int[2], last = new int[2], mid = new int[2]; private readonly int root;
+    private readonly int[] parents; private readonly RaceBone[] rest; private readonly bool[] with; private readonly int kosi, chest, spine, neck, head; private readonly bool[] over; private readonly int[] thigh = new int[2], shin = new int[2], foot = new int[2], collar = new int[2], upper = new int[2], fore = new int[2], hand = new int[2], first = new int[2], last = new int[2], mid = new int[2]; private readonly int root;
     private readonly float upperLeg, lowerLeg, ankle, upperArm, lowerArm, palm; private readonly List<int>[] fingers = [new(), new()]; private readonly HashSet<int> thumb = new();
     public bool Good { get; }
     /// <summary>All that's moved: everything that hangs on their hips.</summary>
@@ -22,18 +23,27 @@ public sealed class SitPose {
     /// <summary>...and how tall they are to be sat: a small one's feet don't reach the ground.</summary>
     public float Legs => upperLeg + lowerLeg + ankle;
 
+    /// <summary>How high their shoulders are over what they sit on; how high the top of their legs is.</summary>
+    public float Torso => rest[upper[0]].At.Y - rest[thigh[0]].At.Y + Flesh;
+    public float Thigh => Flesh * 2;
+    public float Shin => lowerLeg + ankle;
+    public float ThighBone => upperLeg;
+    public float UpperArm => upperArm;
+    public float LowerArm => lowerArm;
+    public float Palm => palm;
+
     /// <summary>How far out to the side a hand lies with the arm along a rim, nearly straight.</summary>
     public float Span => MathF.Abs(rest[upper[0]].At.X - rest[upper[1]].At.X) / 2 + (upperArm + lowerArm) * .93f;
 
     public SitPose(string[] names, int[] parents, RaceBone[] rest) {
-        (this.parents, this.rest) = (parents, rest); var n = names.Length; (with, Own) = (new bool[n], new bool[n]); var ix = new Dictionary<string, int>(); for(var i = 0; i < n; i++) ix.TryAdd(names[i], i); int I(string s) => ix.TryGetValue(s, out var i) ? i : -1;
-        root = I("n_hara"); if(root < 0) root = I("j_kosi"); (kosi, chest) = (I("j_kosi"), I("j_sebo_c")); if(root < 0 || kosi < 0 || chest < 0) return;
+        (this.parents, this.rest) = (parents, rest); var n = names.Length; (with, Own, over) = (new bool[n], new bool[n], new bool[n]); var ix = new Dictionary<string, int>(); for(var i = 0; i < n; i++) ix.TryAdd(names[i], i); int I(string s) => ix.TryGetValue(s, out var i) ? i : -1;
+        root = I("n_hara"); if(root < 0) root = I("j_kosi"); (kosi, chest) = (I("j_kosi"), I("j_sebo_c")); (spine, neck, head) = (I("j_sebo_a"), I("j_kubi"), I("j_kao")); if(root < 0 || kosi < 0 || chest < 0) return;
         for(var s = 0; s < 2; s++) {
             var e = s == 0 ? "_l" : "_r"; (thigh[s], shin[s], foot[s], collar[s], upper[s], fore[s], hand[s]) = (I("j_asi_a" + e), I("j_asi_b" + e), I("j_asi_d" + e), I("j_sako" + e), I("j_ude_a" + e), I("j_ude_b" + e), I("j_te" + e)); (first[s], mid[s], last[s]) = (I("j_hito_a" + e), I("j_naka_a" + e), I("j_ko_a" + e));
             foreach(var b in new[] { thigh[s], shin[s], foot[s], upper[s], fore[s], hand[s], first[s], mid[s], last[s] }) if(b < 0) return;
         }
         (upperLeg, lowerLeg, ankle) = (Far(thigh[0], shin[0]), Far(shin[0], foot[0]), MathF.Max(.02f, rest[foot[0]].At.Y)); (upperArm, lowerArm, palm) = (Far(upper[0], fore[0]), Far(fore[0], hand[0]), Far(hand[0], mid[0])); if(!(upperLeg > .02f && lowerLeg > .02f && upperArm > .02f && lowerArm > .02f)) return;
-        for(var i = 0; i < n; i++) { Own[i] = i == root || parents[i] >= 0 && Own[parents[i]]; for(var s = 0; s < 2; s++) if(i != hand[s] && Under(i, hand[s])) { fingers[s].Add(i); if(names[i].Contains("oya", StringComparison.Ordinal)) thumb.Add(i); } } Good = true;
+        for(var i = 0; i < n; i++) { Own[i] = i == root || parents[i] >= 0 && Own[parents[i]]; over[i] = i == spine || parents[i] >= 0 && over[parents[i]]; for(var s = 0; s < 2; s++) if(i != hand[s] && Under(i, hand[s])) { fingers[s].Add(i); if(names[i].Contains("oya", StringComparison.Ordinal)) thumb.Add(i); } } Good = true;
         float Far(int a, int b) => Vector3.Distance(rest[a].At, rest[b].At); bool Under(int i, int of) { for(; i >= 0; i = parents[i]) if(i == of) return true; return false; }
     }
 
@@ -53,6 +63,35 @@ public sealed class SitPose {
         }
         if(left is { } l) Rests(to, 0, l); if(right is { } r) Rests(to, 1, r);
     }
+    /// <summary>One arm of somebody laid already.</summary>
+    public void Arm(RaceBone[] to, int side, in SitHand on) => Rests(to, side, on);
+    public Vector3 Shoulder(RaceBone[] to, int side) => to[upper[side]].At;
+
+    /// <summary>Leant back from the hips by so much (radians), with something behind them. The head stays up.</summary>
+    public void LeansBack(RaceBone[] to, float faces, float by) {
+        if(spine < 0 || by == 0) return; var side = Vector3.Transform(-Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces));
+        Moves(to, spine, to[spine].At, Quaternion.CreateFromAxisAngle(side, by), default); if(neck >= 0) Moves(to, neck, to[neck].At, Quaternion.CreateFromAxisAngle(side, -by * .7f), default);
+    }
+
+    /// <summary>What does an emote (stands) from the hips up, on whoever sits: so much of it.</summary>
+    public void Over(RaceBone[] sits, RaceBone[] stands, RaceBone[] into, float much) {
+        var from = spine < 0 ? -1 : parents[spine]; var by = from < 0 ? Quaternion.Identity : Quaternion.Normalize(sits[from].Turn * Quaternion.Inverse(stands[from].Turn));
+        for(var i = 0; i < rest.Length; i++) {
+            if(from < 0 || !over[i]) { into[i] = sits[i]; continue; }
+            var at = sits[from].At + Vector3.Transform(stands[i].At - stands[from].At, by);
+            into[i] = new(Vector3.Lerp(sits[i].At, at, much), Quaternion.Slerp(sits[i].Turn, Quaternion.Normalize(by * stands[i].Turn), much));
+        }
+    }
+
+    private const float LookShare = .72f, LookMost = 1.15f, NeckShare = .45f;   // (the eyes do the rest; as far round as a head goes)
+    private static readonly Vector2 Behind = new(1.5f, 2.2f);                   // (right behind them: not looked at)
+    /// <summary>The head to a spot: first square on the shoulders, off where the game has it, from there on APE's (HeadSolver).</summary>
+    public void Looks(RaceBone[] to, Vector3 at, float much) {
+        if(neck < 0 || head < 0) return; var ribs = Quaternion.Normalize(to[chest].Turn * Quaternion.Inverse(rest[chest].Turn));
+        Turned(to, HeadSolver.Keep(Frame(), Quaternion.Normalize(ribs * rest[head].Turn), much, MathF.PI)); Turned(to, HeadSolver.Follow(Frame(), at, much, LookShare, LookMost, Behind, default, NeckShare));
+        GazeFrame Frame() => new(to[neck].At, to[head].At, default, ribs, to[neck].Turn, to[head].Turn, rest[neck].Turn, rest[head].Turn);
+    }
+    private void Turned(RaceBone[] to, in GazeResult by) { if(!by.Found) return; Moves(to, neck, to[neck].At, by.NeckDelta, default); Moves(to, head, to[head].At, by.HeadDelta, default); }
 
     /// <summary>A piece of them round something, and along.</summary>
     private void Moves(RaceBone[] to, int from, Vector3 pivot, Quaternion by, Vector3 along) {
@@ -67,7 +106,7 @@ public sealed class SitPose {
         var side = s == 0 ? 1f : -1; var ribs = Quaternion.Normalize(to[chest].Turn * Quaternion.Inverse(rest[chest].Turn)); var ahead = Vector3.Normalize(on.Fingers); var up = Vector3.Normalize(on.Up - ahead * Vector3.Dot(on.Up, ahead)); var thumbs = Vector3.Normalize(Vector3.Cross(up, ahead)) * -side;
         // (the palm on it, the wrist a finger over it)
         var wrist = on.At - ahead * palm * .55f + up * palm * .30f; var from = to[upper[s]].At; var reach = (upperArm + lowerArm) * .985f; if(Vector3.Distance(from, wrist) > reach) wrist = from + Vector3.Normalize(wrist - from) * reach;
-        var out_ = Vector3.Transform(on.Over ? new Vector3(side * .15f, 1f, -.10f) : new Vector3(side * .55f, -.60f, -.62f), ribs); Limb(to, upper[s], fore[s], hand[s], wrist, out_, false);
+        var out_ = Vector3.Transform(on.Over ? new Vector3(side * .15f, 1f, -.10f) : new Vector3(side * .55f, -.60f, -.62f), ribs); if(on.Elbow is { } joint) out_ = joint - (from + wrist) / 2; Limb(to, upper[s], fore[s], hand[s], wrist, out_, false);
         var te = TurnFrame(Vector3.Normalize(rest[mid[s]].At - rest[hand[s]].At), Vector3.Normalize(rest[first[s]].At - rest[last[s]].At), ahead, thumbs); var straight = Quaternion.Normalize(to[hand[s]].Turn * Quaternion.Inverse(rest[hand[s]].Turn));
         // (the forearm goes half of the way round with it)
         var axis = Vector3.Normalize(to[hand[s]].At - to[fore[s]].At); var rel = te * Quaternion.Inverse(straight); var p = Vector3.Dot(new Vector3(rel.X, rel.Y, rel.Z), axis); var twist = Quaternion.Normalize(new Quaternion(axis * p, rel.W)); var half = Quaternion.Slerp(Quaternion.Identity, twist.W < 0 ? -twist : twist, .5f);

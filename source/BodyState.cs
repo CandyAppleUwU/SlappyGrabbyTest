@@ -1,11 +1,18 @@
+using System.Numerics;
+
 namespace GrabbySlappy;
 
 /// <summary>What the game says somebody is doing with all of them: swimming, jumping, running fast, stood in high shoes.</summary>
 internal static unsafe class BodyState {
     /// <summary>How high they're drawn over where they stand, metres: what a heels plugin does for their shoes. More than shoes do: somebody put up on something, that's none.</summary>
     internal static float Lift(nint who) {
-        if(who == 0 || !Presence.Has(who)) return 0; var at = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who; if(at->DrawObject == null) return 0;
-        var lift = at->DrawObject->Object.Position.Y - at->Position.Y; return float.IsFinite(lift) && lift is > .002f and <= .2f ? lift : 0;
+        var lift = Off(who).Y; return lift is > .002f and <= .2f ? lift : 0;
+    }
+    /// <summary>...and all of it, to any side: as that plugin lets them move themselves about.</summary>
+    internal static Vector3 Off(nint who) {
+        if(who == 0 || !Presence.Has(who)) return default; var at = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who; if(at->DrawObject == null) return default;
+        var off = new Vector3(at->DrawObject->Object.Position.X - at->Position.X, at->DrawObject->Object.Position.Y - at->Position.Y, at->DrawObject->Object.Position.Z - at->Position.Z);
+        return float.IsFinite(off.LengthSquared()) && off.LengthSquared() < 4 ? off : default;
     }
     internal static bool Swims(nint who) { var c = CharacterAt(who); return c != null && c->IsSwimming; }
     internal static bool Jumps(nint who) { var c = CharacterAt(who); return c != null && c->IsJumping(); }

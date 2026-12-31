@@ -135,7 +135,14 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         ImGui.EndDisabled();
         game?.Menu(item, me);
         ImGui.Separator();
-        if(ImGui.BeginMenu("Colours")) {
+        // (each part any colour at all; or some that go together)
+        var dyed = PropDyes.RpDyesOf(item);
+        if(p.Rig.Zones.Length == 4) for(var zone = 0; zone < words.Dyes.Length; zone++) {
+            var shown = PropDyes.RpDyeAt(dyed, zone);
+            if(ImGui.ColorEdit3(words.Dyes[zone] + "##dye" + zone, ref shown, ImGuiColorEditFlags.NoInputs) && propOwners.RpAdopt(item)) PropDyes.RpDye(config, item, PropDyes.RpDyeWith(dyed, zone, shown));
+            if(ImGui.IsItemDeactivatedAfterEdit()) Save();
+        }
+        if(ImGui.BeginMenu(p.Rig.Zones.Length == 4 && words.Dyes.Length > 0 ? "Ready colours" : "Colours")) {
             foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && propOwners.RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
             ImGui.EndMenu();
         }

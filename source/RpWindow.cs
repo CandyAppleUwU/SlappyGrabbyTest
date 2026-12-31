@@ -865,7 +865,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
                     Gap();
                     var often = config.RpPuffs * 100;
                     var done = false;
-                    if(PanelSlider("How often", ref often, 40, 250, 100, "%.0f%%", "Auto puff. Real smokers are at about 50.", width, ref done)) config.RpPuffs = often / 100;
+                    if(PanelSlider("How often", ref often, 10, 250, 50, "%.0f%%", "Auto puff. Real smokers are at about 50.", width, ref done)) config.RpPuffs = often / 100;
                     if(done) Save();
                     n = 0;
                 }

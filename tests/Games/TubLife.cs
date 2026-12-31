@@ -1,0 +1,68 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Numerics;
+
+namespace GrabbySlappy.Tests;
+
+// What goes on in a hot tub: a lap, somebody to look at, a smoke, a drink, passing out, an emote.
+internal static unsafe partial class Program {
+    private static dynamic Inside(out string key, float big = 1) {
+        _ = Party; stands = Stood; mySkeleton->Transform.Scale = Vector3.One; var tub = Up("rp_hottub", Stood + new Vector3(0, 0, 2.5f)); tub.P.Size = big; Frames(3); key = tub.Key; string at = key;
+        Party.Seats.Click(tub); Till(9, () => (string)Party.Seats.Mine == at); Frames(80); return tub;
+    }
+    private static void Outside(dynamic tub) { Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(tub); stands = Stood; Quiet(); Frames(5); }
+    private static Vector3 Ahead(string bone) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == bone) { var r = myPose->ModelPose[i].Rotation; var rest = RestTurnOf(i); return Vector3.Transform(Vector3.Transform(Vector3.UnitZ, new Quaternion(r.X, r.Y, r.Z, r.W) * Quaternion.Inverse(rest)), (Quaternion)mySkeleton->Transform.Rotation); } return default; }
+    private static Quaternion RestTurnOf(int bone) { var t = Quaternion.Identity; for(var i = bone; i >= 0; i = myPose->Skeleton->ParentIndices[i]) { var r = myPose->Skeleton->ReferencePose[i].Rotation; t = new Quaternion(r.X, r.Y, r.Z, r.W) * t; } return Quaternion.Normalize(t); }
+
+    private static void TubLife() {
+        var tub = Inside(out var key); int seat = Said().GetProperty("seat")[1].GetInt32();
+        Check((bool)props.Games.Of(tub).MineIs(tub), "it still lights up under the mouse for whoever's in it");
+        // where things can be put down
+        var tops = Headless.Kind("TableTops")!.GetMethod("Hit", Headless.Any)!; Vector3 mid = tub.P.Grip.At;
+        bool Lands(Vector3 at, out Vector3 on) { object?[] with = [at + Vector3.UnitY * 2, -Vector3.UnitY, 5f, null]; var hit = (bool)tops.Invoke(null, with)!; on = hit ? (Vector3)with[3]! : default; return hit; }
+        Check(!Lands(mid, out _), "a table that isn't there"); Check(Lands(mid + new Vector3(1.0f, 0, 0), out var rim) && MathF.Abs(rim.Y - mid.Y - .866f) < .01f, "nothing can be put on its rim", rim); scene.SetPose((long)me, tub.P.Id, 1); Frames(3); Check((int)tub.P.Pose == 1 && Lands(mid, out var top) && MathF.Abs(top.Y - mid.Y - .856f) < .01f, "nothing can be put on its table");
+        // somebody to look at, all round
+        var worst = 0f; foreach(var round in new[] { -1.2f, -.6f, 0, .6f, 1.2f }) {
+            var ahead = (Vector3)Headless.Kind("Seats")!.GetMethod("FacesAt", Headless.Any)!.Invoke(null, [((Open)tub.P).It, seat])!; var to = Drawn("j_kao") + Vector3.Transform(ahead, Quaternion.CreateFromAxisAngle(Vector3.UnitY, round)) * 3;
+            Party.Seats.Sitting[me].Looks = to; for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Looks = to; Frame(); }
+            var face = Ahead("j_kao"); var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to - Drawn("j_kao")), face), -1, 1)); if(looks) Console.WriteLine($"     looks {round * 57.3f:0} deg round: off by {off * 57.3f:0} deg"); worst = MathF.Max(worst, off);
+        }
+        Check(worst < .5f, "the head isn't turned to whom they've picked", worst * 57.3f);
+        // on a lap: a pair's there, you go over
+        var host = (seat + 2) % 6; for(var i = 0; i < 60; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); } Check((bool)Party.Seats.AnyLap, "no lap to sit on"); Party.Seats.NextLap(); for(var i = 0; i < 90; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); }
+        dynamic my = Party.Seats.Sitting[me].Place, on = Party.Seats.Sitting[pal].Place; Check(((Vector3)my.Spot).Z > ((Vector3)on.Spot).Z + .08f && Vector3.Distance(my.Spot, on.Spot) < .45f, "not on their lap", $"{my.Spot} {on.Spot}"); Check(Told("seat", d => d[1].GetInt32() == host && d[3].GetInt32() == 2), "told of the lap", Said());
+        Quiet(); Frames(40); Check(Finite() && ((string)Party.Seats.Mine).Length > 0, "whoever had you on their lap is gone"); Check((int)Party.Seats.Free(tub) == 5, "...and you're down on a place of your own", (int)Party.Seats.Free(tub));
+        // nonsense from a pair: not sat anywhere it isn't
+        foreach(var bad in new[] { "[]", "[1,2,3]", $"[\"{key}\",99,1]", $"[\"{key}\",1,1,7,\"x\"]", $"[\"{key}\",1,1,1,1e30,-1e30,1e30,1e30]", $"[\"{key}\",1,1,2]" }) { Tells(",\"seat\":" + bad); Frames(12); Check(Finite(), "a body that's nowhere, told " + bad); } Quiet(); Outside(tub);
+    }
+
+    private static void TubHands() {
+        var tub = Inside(out _); var wet = (float)(float?)Party.Seats.Water(me)!; var use = Headless.Dll.GetType("SlappyProps.Use")!; var doings = Open.Of(h.Get("propDoings")!); var n = 0;
+        dynamic Had(string type, int side) { var item = props.Equip(me, side, type, 1f); item.Key = $"ABCDEF02{n++:00}"; item.Shown = true; return item; }
+        // the lowest that hand and what's in it get, how much a hand jumps from one frame to the next
+        void Through(string what, dynamic item, int frames, params string[] hands) {
+            var which = ""; var low = 9f; var jump = 0f; var had = hands.Select(b => Drawn(b)).ToArray(); var by = new Vector3[hands.Length];
+            for(var i = 0; i < frames; i++) { Frame(); low = MathF.Min(low, ((Vector3)item.P.Grip.At).Y - wet); for(var k = 0; k < hands.Length; k++) { var at = Drawn(hands[k]); if(at.Y - wet < low) { low = at.Y - wet; which = hands[k] + " " + i; } var moved = at - had[k]; if(i > 1) jump = MathF.Max(jump, (moved - by[k]).Length()); (had[k], by[k]) = (at, moved); } }
+            if(looks) Console.WriteLine($"     {what}: {low * 100:0.0} cm over the water at the lowest ({which}), a jerk of {jump * 1000:0.0} mm"); Check(low > 0, what + ": under water", $"{low * 100:0.0} cm"); Check(jump < .02f, what + ": it jerks", $"{jump * 1000:0.0} mm");
+        }
+        bool Does(dynamic item, string what, long target = 0) { doings.RpDo(item, Enum.Parse(use, what), target); Frames(2); return (bool)item.P.Busy; }
+        var smoke = Had("rp_cigarette", 1); scene.SetLit((long)me, smoke.P.Id, true); Frames(120); Through("a cigarette in the hand", smoke, 120, "j_te_r"); var high = Drawn("j_te_r").Y - wet; Check(high < .30f, "held far too high over the water", high); Check(Does(smoke, "Puff"), "a puff", scene.Reason); Through("a puff", smoke, 420, "j_te_r"); Gone(smoke); Frames(40);
+        var wine = Had("rp_wine", 1); Frames(120); Through("a glass in the hand", wine, 60, "j_te_r"); Check(Does(wine, "Sip"), "a sip", scene.Reason); Through("a sip", wine, 420, "j_te_r");
+        var bottle = Had("rp_winebottle", 0); Frames(120); Headless.Set(((Open)wine.P).It!, "Fill", .2f); Check(Does(bottle, "Pour", (long)wine.P.Id), "pouring", scene.Reason); Through("pouring", bottle, 480, "j_te_l", "j_te_r"); Gone(bottle); Gone(wine); Frames(60);
+        var pack = Had("rp_pack", 0); Frames(120); Check((bool)doings.RpTakeOne(me, 1), "taking one out", scene.Reason); Through("taking one out", pack, 420, "j_te_l", "j_te_r"); foreach(var left in ((IEnumerable)props.All).Cast<object>().Select(o => Open.Of(o)).ToArray()) if((long)((dynamic)left).P.Id != (long)tub.P.Id) Gone(left);
+        Frames(60); var cigar = Had("rp_cigar", 1); var cutter = Had("rp_cutter", 0); Frames(120); if(Does(cigar, "Snip", (long)cutter.P.Id)) Through("cutting a cigar", cigar, 420, "j_te_l", "j_te_r"); else Check(false, "cutting a cigar", scene.Reason); Gone(cigar); Gone(cutter); Frames(30); Outside(tub);
+    }
+
+    private static void TubSleep() {
+        shoes = .1f; var tub = Inside(out _); var hips = Drawn("j_kosi"); var bare = InTub(tub, "j_kosi"); if(looks) Console.WriteLine($"     hips {bare}");
+        // (high shoes don't sit anybody higher; what they move themselves by after that does)
+        shoes = .25f; Frames(80); var up = Drawn("j_kosi").Y - hips.Y; Check(MathF.Abs(up - .15f) < .012f, "moved up by the heels plugin", up); Check(Told("seat", d => d.GetArrayLength() == 8 && d[5].GetInt32() == 15), "told of that", Said()); shoes = .1f; Frames(80); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .01f, "and back down", Drawn("j_kosi") - hips);
+        // an emote: the hips stay, the arms are free for it
+        var hand = Drawn("j_te_l"); for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); } Check(Vector3.Distance(Drawn("j_kosi"), hips) < .02f, "an emote gets them off their seat", Drawn("j_kosi") - hips); Check(Vector3.Distance(Drawn("j_te_l"), hand) > .1f, "an emote with the arms on the rim"); Frames(90); Check(Vector3.Distance(Drawn("j_te_l"), hand) < .02f, "the arms don't come back", Drawn("j_te_l") - hand);
+        // out cold: they stay in it, the head goes down
+        var sleep = h.Get("passedOut")!; var sleepy = Headless.Field(sleep.GetType(), "sleepy")!.GetValue(sleep)!; h.Setting("RpPassOut", true); var chin = Ahead("j_kao").Y; sleepy.GetType().GetMethod("GoNow", Headless.Any)!.Invoke(sleepy, [60f]);
+        for(var i = 0; i < 240; i++) { Frame(); h.Call("passedOut.Update"); h.Call("passedOut.Pose"); } Check((bool)Headless.Kind("PassedOut")!.GetMethod("Is", Headless.Any)!.Invoke(null, [me])!, "not out"); Check(((string)Party.Seats.Mine).Length > 0, "out: not in the tub any more"); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .03f, "out: sunk through it", Drawn("j_kosi") - hips); Check(Ahead("j_kao").Y < chin - .15f, "out: the head stays up", $"{chin:0.00} {Ahead("j_kao").Y:0.00}"); Check(Drawn("j_kao").Y - ((Vector3)tub.P.Grip.At).Y > .80f, "out: the face in the water", InTub(tub, "j_kao")); Check(Finite(), "out: a body that's nowhere");
+        h.Call("passedOut.Clear"); shoes = 0; Frames(20); Outside(tub);
+    }
+}

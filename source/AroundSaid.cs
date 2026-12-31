@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace GrabbySlappy;
 
 /// <summary>What a pair rides, sits on, has on a tray, turns on a grill, types at, has on.</summary>
-internal sealed record AroundSaid((string Key, int Jumps)? Ride = null, (string Key, int Seat, bool Arms)? Seat = null, int SitPose = 0, List<(int Number, string Tray, int Seat, float Turned)>? OnTrays = null,
+internal sealed record AroundSaid((string Key, int Jumps)? Ride = null, SeatSaid? Seat = null, int SitPose = 0, List<(int Number, string Tray, int Seat, float Turned)>? OnTrays = null,
     (string Key, int Count, AroundSaid.Turning Act, int Spot)? Grill = null, string? Laptop = null, AroundSaid.Worn? Cuffs = null) {
     /// <summary>At a grill. (Sent as a number: only new ones at the end)</summary>
     internal enum Turning { Flip, Put, Take }

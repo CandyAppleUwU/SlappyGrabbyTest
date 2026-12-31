@@ -27,7 +27,7 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal void Step(float dt) {
         // (nobody on anything: not looked into)
         var (rides, sits, cuffed) = (Rides.Any, Seats.Any, Cuffs.Any); foreach(var pair in its.Pairs.All) { var said = pair.Games.Around; rides |= said.Ride != null; sits |= said.Seat != null; cuffed |= said.Cuffs != null; }
-        if(rides) Rides.Step(dt); if(sits) Seats.Step(dt); Trays.Step(); Grills.Step(dt); Laptops.Step(dt); Balloons.Step(); if(cuffed) Cuffs.Step();
+        if(rides) Rides.Step(dt); if(sits) Seats.Step(dt); Seats.Tops(); Trays.Step(); Grills.Step(dt); Laptops.Step(dt); Balloons.Step(); if(cuffed) Cuffs.Step();
     }
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() { Rides.Bodies.Pose(); Seats.Bodies.Pose(); }

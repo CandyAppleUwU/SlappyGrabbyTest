@@ -23,10 +23,10 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
     /// <param name="Kept">A duty, a fight, GPose, another plugin's animation with you in it: nobody passes out now, and whoever's out gets up.</param>
     internal readonly record struct Around(Func<nint> Me, Pairs Pairs, Func<bool> Kept);
 
-    /// <param name="Sits">Whether they're sat down, and whether they lean on something.</param>
+    /// <param name="Sits">Whether they're sat down, and whether they lean on something; whether they stay sat right there, in a tub: only their head goes down then.</param>
     /// <param name="Shape">Which of its bones the floor poses know.</param>
     /// <param name="Done">What's been turned is kept track of.</param>
-    internal unsafe readonly record struct Limbs(Func<nint, (bool Down, bool Leans)> Sits, ShapeOf Shape, Posed Done);
+    internal unsafe readonly record struct Limbs(Func<nint, (bool Down, bool Leans, bool Stays)> Sits, ShapeOf Shape, Posed Done);
     internal unsafe delegate FightSkeleton ShapeOf(hkaPose* pose, int count);
 
     /// <summary>Something that ends as you go down: what it is, for the log, and how. Each on its own: one that fails doesn't keep the others going.</summary>
@@ -88,7 +88,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
         if(may && breath.OutFor is { } seconds) sleepy.GoNow(seconds);
         // (as it was the last time it was looked at: told to go in between, it had gone already by now, and nobody fell)
         var was = stageWas;
-        sleepy.Step(dt, tipsiness.Drunk, may, moves, me != 0 && limbs.Sits(me) is var (down, leans) && (down || leans), Woken(me, dt),
+        sleepy.Step(dt, tipsiness.Drunk, may, moves, me != 0 && limbs.Sits(me) is var (down, leans, _) && (down || leans), Woken(me, dt),
             mine == null ? 3 : RpOutPose.Falls(mine.Way), mine == null ? 5 : RpOutPose.Rises(mine.Way));
         if(sleepy.Now != was) {
             stageWas = sleepy.Now;
@@ -191,6 +191,9 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
 
     // ---------------------------------------------------------------- the body
 
+    private const int Neck = 4;                          // (RpOutPose.Names)
+    /// <summary>Asleep sat up: the chin on the chest, a little over to a side.</summary>
+    private static Quaternion Nods(bool other, float much) => Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(1, 0, other ? .30f : -.30f)), much);
     private static readonly int[] likes = { 0, 1, 2, 2, 0, 0, 2, 2, 2, 2, 2 };   // (fingers and tail: as one of the fight's floor poses has them)
 
     /// <summary>(The bone update, after StandingBody, before the hands.)</summary>
@@ -208,6 +211,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
         var body = HandBody(who);
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
         if(count <= 0 || count > 1024) return;
+        var stays = limbs.Sits(who).Stays; if(stays) o.Way = RpOutPose.Way.Chair;
         var info = limbs.Shape(pose, count);
         var rig = Skeletons.Of(pose);
         if(rig.OutBones is not { } map || map.Count != count) {
@@ -261,16 +265,18 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
             before[i] = StartOf(body, i, *bone);
-            asIs[i] = sways ? *bone : before[i];
+            asIs[i] = sways || stays ? *bone : before[i];
         }
         Span<MotionTransform> start = stackalloc MotionTransform[count], posed = stackalloc MotionTransform[count];
         for(var i = 0; i < count; i++) start[i] = StanceReach.Transform(asIs[i]);
         var lying = PoseFromRest(pose, count, start, posed);
+        Span<bool> nods = stackalloc bool[count];   // (sat in a tub: the neck and all on it)
         for(var i = 0; i < count; i++) {
-            if(!lying.Hangs(i)) { lying.Leave(i); continue; }
+            nods[i] = map.Mine[i] == Neck || parents[i] >= 0 && parents[i] < i && nods[parents[i]];
+            if(!lying.Hangs(i) || stays && !nods[i]) { lying.Leave(i); continue; }
             var from = lying.Change(i);
             var at = o.Mirror ? info.Mirror[i] : info.Data[i];
-            var to = map.Mine[i] >= 0 ? turns[map.Mine[i]] : at >= 0 && like[at].LengthSquared() > .5f ? FightTurn(like[at], o.Mirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
+            var to = stays ? map.Mine[i] == Neck ? Nods(o.Mirror, .30f) : map.Mine[i] == Neck + 1 ? Nods(o.Mirror, .42f) : from : map.Mine[i] >= 0 ? turns[map.Mine[i]] : at >= 0 && like[at].LengthSquared() > .5f ? FightTurn(like[at], o.Mirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
             var turn = Quaternion.Slerp(from, to, w);
             if(!(i == info.Hara ? lying.Put(i, lying.Turned(parents[i]) * turn, Vector3.Lerp(start[i].Position, hips * size, w)) : lying.Put(i, turn))) continue;
             StanceReach.Place(BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate), posed[i]);

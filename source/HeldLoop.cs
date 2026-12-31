@@ -21,6 +21,11 @@ internal static unsafe class HeldLoop {
         if(want == 0 || had == want && c->Timeline.BaseOverride == want || had == 0 && c->Timeline.BaseOverride != 0) return had;
         c->Timeline.BaseOverride = want; c->Timeline.TimelineSequencer.PlayTimeline(want); return want;
     }
+    /// <summary>Whoever's held in that one does something else over it, an emote: all of them, or from the hips up. (The loop's gone back to by itself)</summary>
+    internal static bool Emotes(nint who, ushort had) {
+        if(had == 0) return false; var c = CharacterAt(who); if(c == null || c->Timeline.BaseOverride != had) return false;
+        var body = c->Timeline.TimelineSequencer.GetSlotTimeline(0); return body != 0 && body != had && body != LedAnimation.Idle || c->Timeline.TimelineSequencer.GetSlotTimeline(1) != 0;
+    }
     /// <summary>Up from it: stood at once, not when the loop's over.</summary>
     internal static ushort Up(nint who, ushort had) {
         if(had == 0 || !ObjectAlive(who)) return had; var c = CharacterAt(who);

@@ -156,6 +156,10 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
     internal void PutAway(nint who) {
         foreach(var id in Of(who)) LetGo(id);
     }
+    /// <summary>...what they have in their hands, on them: what they've put up or down somewhere stays, a tub with them in it.</summary>
+    internal void EmptyHands(nint who) {
+        foreach(var id in Of(who)) if(!items.TryGetValue(id, out var item) || !item.P.Placed) LetGo(id);
+    }
 
     internal void Remove(long id) {
         scene?.Remove(id);

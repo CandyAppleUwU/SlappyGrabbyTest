@@ -104,3 +104,4 @@ cc2c698/ipc/GrabbySlappy.Gpose.Actor.SettingsSchema()[moanGender] = {"key":"moan
 cc2c698/wire-in/broken.rpo: as it is = Out.Stage=Out(2), Out.Way=Side(1), Out.Mirror=true, Out.At=now, Out.Shift=(X=0, Y=0.25), Out.Seen=0, Out.Heels=-1, Out.P... 0951CF7E1CD251A4  # how far they're into it is kept with it now (RpOutShown.cs): what's read of theirs is the same
 cc2c698/wire-in/broken.rpo: one more = Out.Stage=Out(2), Out.Way=Side(1), Out.Mirror=true, Out.At=now, Out.Shift=(X=0, Y=0.25), Out.Seen=0, Out.Heels=-1, Out.P... 0951CF7E1CD251A4  # how far they're into it is kept with it now (RpOutShown.cs): what's read of theirs is the same
 cc2c698/types/GrabbySlappy.Settings.RpCatch = gone  # nobody catches a ball that's thrown at them any more: there's nothing left to switch
+cc2c698/types/GrabbySlappy.Settings.RpPuffs = System.Single = 0.5  # half as often as it was, as people really smoke; it had been put back to 1 at every start (Migrations.cs)

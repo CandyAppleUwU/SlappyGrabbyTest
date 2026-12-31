@@ -823,7 +823,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         HearProps(propMakers);
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, breath, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down || animationSync.AnimHeld(SelfActor()?.Address ?? 0)),
-                new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), [
+                new(who => games!.Around.Seats.Stays(who) is var stays ? (Seated(who) || stays, standing!.Leant(who), stays) : default, fight.FightSkeletonOf, kissBones.KissDone), [
                     // (pairs are told so. No hand's left on anything, locked or not: it stayed up there, the arm drawn out to it. Not what everything
                     // let go of does besides: a leash stays where it is, pairs' hands stay on you)
                     new("a DPS", _ => dpsCommands!.DpsStopAll()),
@@ -837,7 +837,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                     new("carrying", _ => carrying.CarryStop(string.Empty)),
                     new("the phone", _ => phone.PutAway()),
                     new("a sign", _ => signSelection.LowerPhoneSign()),
-                    new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)
+                    new("props", props.EmptyHands),   // (what's in the hands: gone. With loose props it would fall)
                 ], () => RpClock);
         }
         unsafe {

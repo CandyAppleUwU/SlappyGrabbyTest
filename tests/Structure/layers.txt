@@ -198,6 +198,9 @@
   RouletteRules
   RpOutShown
   ScreenProjection
+  SeatNudge
+  SeatSaid
+  SeatWay
   Services
   Settings
   SettingsStore
@@ -508,6 +511,7 @@
   Drips
   Drool
   DroolPicking
+  DryHands
   DuoGoal
   DuoKind
   DuoPose
@@ -911,6 +915,9 @@
   SceneFront
   SceneMath
   SceneSays
+  SeatMotion
+  SeatPlace
+  SeatSpots
   Sequence
   ShaftAfter
   ShaftGrip
@@ -1250,6 +1257,7 @@
   RideSounds
   RightNow
   SeatBodies
+  SeatPanel
   SeatProps
   Seats
   ServerInfoBar

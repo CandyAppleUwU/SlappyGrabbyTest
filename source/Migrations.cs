@@ -10,7 +10,10 @@ internal static class Migrations {
     /// <summary>What's to be done once from 0.1.1885 on, in order, each under a name of its own - never by a number again: two versions apart gave
     /// the same one to different steps. Settings.Migrated has the names of those done. One can come a second time (an older version saved in between
     /// and didn't know the list): it mustn't matter.</summary>
-    private static readonly (string Name, Action<Settings> Do)[] Named = [];
+    private static readonly (string Name, Action<Settings> Do)[] Named = [
+        // (it was put back to 1 at every start, whatever they had set: nobody has picked that)
+        ("puffs half as often", static c => { if(c.RpPuffs == 1) c.RpPuffs = .5f; }),
+    ];
 
     /// <summary>All of them. True: something was done for good, to be saved.</summary>
     internal static bool Run(Settings config) {
@@ -42,7 +45,7 @@ internal static class Migrations {
             config.RpHolds = 1;
         }
         // (no switches for these any more: a hand's own little motion, smoke and all - always, as they come)
-        (config.RpLife, config.RpSmoke, config.RpPuffs) = (1, true, 1);
+        (config.RpLife, config.RpSmoke) = (1, true);
         // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
         if(config.RpHolds < 2) {
             config.RpPoses = null;

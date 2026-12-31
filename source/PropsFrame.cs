@@ -124,6 +124,7 @@ internal sealed class PropsFrame {
         }
         hands.RpEditsStep();
         scene.Tick(clock.Elapsed.TotalSeconds);
+        hands.Dry.Work(Math.Clamp(lastDt, 0, .1f));
         using var lent2 = Spare.List(out List<nint> posed);
         hands.RpPoseArms(scene, Sight, posed);
         lastDtRp = Math.Clamp(lastDt, 0, .1f);

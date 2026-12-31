@@ -15,7 +15,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     PropHands.Surfaces surfaces, Func<nint, int, PropHands.RpFollowThrough?> follows, PropHands.Others others) {
     private Settings config => settings();
     private StandingBody standing => bodyNow();
-
+    internal DryHands Dry { get; } = new(props);
     // A hand on a surface (6.4n).
     internal sealed record Surfaces(Leans Leans, LeanPoses Poses, LeanView View);
 
@@ -299,7 +299,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var heading = Quaternion.Normalize(chestTurn * Quaternion.Inverse(RestTurn(pose, chest)));
         var drawn = new PropMouths.Drawn(rootAt, rootTurn, rootScale);
         Span<Vector3> grips = stackalloc Vector3[2], shoulders = stackalloc Vector3[2];
-        var reach = 0f; var over = props.Games.Water(who) is { } wet ? wet + .14f * rootScale.Y : -1e9f;   // (in a tub: nothing's held in the water)
+        var reach = 0f; var over = Dry.Lowest(who, rootScale.Y);   // (in a tub: nothing's held in the water)
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
             int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
@@ -331,7 +331,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             reach = MathF.Max(reach, arm.Length * 1.14f * rootScale.Y);
         }
         Span<Vector3> pockets = stackalloc Vector3[2];
-        var hips = RpPockets(body, pose, drawn, pockets);
+        var hips = RpPockets(body, pose, drawn, pockets); Dry.Pockets(pockets, over);
         var mouth = RpMeasureMouth(who, posing, body, pose, head, headAt, headTurn, drawn, out var corner);
         try {
             props.SceneNow().Track(who, new ActorPose(mouth.Lips, grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f), Quaternion.Normalize(rootTurn * heading),
@@ -744,7 +744,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     private void RpCarryOn(nint who, RpArm arm, RpItem item, float scale, float outward) {
         var p = item.P;
         var toTable = HandPlace.Arm / (arm.Length * scale);
-        var theirs = item.From.Length > 0; var edit = RpEditOf(item); if(props.Games.Water(who) is { } wet) edit = edit with { Move = edit.Move + Vector3.UnitY * Math.Clamp((wet + .50f * scale - arm.ShoulderWorld.Y) / (arm.Length * scale), 0, .7f) };
+        var theirs = item.From.Length > 0; var edit = Dry.Held(RpEditOf(item), who, p, HandPlace.Guide.Pose(RpArmRow(p).Held).Wrist, outward, arm.Length, scale, new(arm.ShoulderWorld, arm.FrameWorld), p.AtLips || arm.Carry?.Travel > .02f);
         arm.Carry ??= new RpCarry(grips);
         arm.Carry.Shakes = tipsiness.Shakes(who, p.Side == Hand.Left);
         // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
