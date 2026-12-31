@@ -26,7 +26,6 @@ internal readonly record struct SeatPlace(Vector3 Spot, float Looks, float Floor
 /// <summary>Works out where on a chair or in a tub somebody of that size goes.</summary>
 internal static class SeatSpots {
     private const float Back = .145f, Shoulders = .125f;   // (a back that thick before a tub's side; so far in from its rim's edge are the shoulders of somebody who leans on it. The tub's own: TubShape)
-    private const float Feet = .36f;                     // (how far out they stand in one)
     private const float Least = .03f;                    // (a cushion thinner than that isn't worth it)
     private const float Lap = .17f;                      // (how far before whoever has them on their lap)
 
@@ -46,13 +45,6 @@ internal static class SeatSpots {
             }
         }
         return Moved(at with { Big = k }, by, metres);
-    }
-    /// <summary>There's room for that. (At a table there isn't)</summary>
-    internal static bool Rises(PropRig rig) => rig.Kind != "dining";
-    /// <summary>Where somebody who sits there gets up on their feet: before it, on the ground; in a tub on its bottom, clear of a table in it.</summary>
-    internal static Vector3 UpFrom(PropRig rig, in SeatPlace at) {
-        var tub = rig.Wet > 0; var ahead = tub ? MathF.Max(0, new Vector2(at.Spot.X, at.Spot.Y).Length() - MathF.Min(Feet, TubShape.Of(rig).Wall - .30f)) : .42f;
-        return (at.Spot + at.Ahead * ahead) with { Z = tub ? rig.Deep : at.Floor };
     }
     /// <summary>On the lap of whoever sits there.</summary>
     /// <param name="thigh">How high that one's legs come over what they sit on, in the seat's metres; big: how big they are to it.</param>

@@ -4,9 +4,8 @@ namespace GrabbySlappy;
 internal static class GardenDyes {
     /// <summary>What its colours are called (as many as it has), and sets of them. Null: nothing to colour on that.</summary>
     internal static (string[] Parts, (string Name, string Dyes)[] Sets)? Words(string type) => type switch {
-        "rp_pool_round" or "rp_pool_oval" or "rp_pool_rect" => (["Side", "Rail and posts", "Liner", "Water"], [("Slate", "4a4d52dcd9d0e9f1f22f9fd0"), ("Steel", "cfcdc6e6e4dee9f1f22f9fd0"), ("Stone", "a3988ad8d2c4e9f1f22f9fd0"), ("Lagoon", "8a6a48e8dcc4d8f0e82ac0b0"), ("Pink", "f4d0dcfff6f8fff0f4f07ab8"), ("Night", "1b1c223a3c44c8d4e02a4ad0"), ("Grape", "3a2a4ad8ccecf0e8ff8a4ae0")]),
+        "rp_pool_oval" => (["Side", "Rail and posts", "Liner", "Water"], [("Slate", "4a4d52dcd9d0e9f1f22f9fd0"), ("Steel", "cfcdc6e6e4dee9f1f22f9fd0"), ("Stone", "a3988ad8d2c4e9f1f22f9fd0"), ("Lagoon", "8a6a48e8dcc4d8f0e82ac0b0"), ("Pink", "f4d0dcfff6f8fff0f4f07ab8"), ("Night", "1b1c223a3c44c8d4e02a4ad0"), ("Grape", "3a2a4ad8ccecf0e8ff8a4ae0")]),
         "rp_jacuzzi" => (["Wood", "Shell", "Head rests", "Water"], [("Grey", "5a5f66f3f3ef3a3d424fa9ba"), ("Wood", "7a4c2af3f3ef3a3d424fa9ba"), ("Dark", "2a2b305a5e6623252c4a90b8"), ("Party", "26272bf3f3ef3a3d42c65ad8"), ("Rose", "8a5a4af6e6e6b87a88e88aa8")]),
-        "rp_plunge" => (["Outside", "Inside", "Hoops", "Water"], [("Oak", "a9743fa9743f8a8d947fc6d8"), ("Dark", "5a3a265a3a262a2b306ab0d0"), ("Birch", "d8b88ad8b88a9aa0a68fd0dc"), ("Blue", "2f5a7ac9a67ac4c8cc7fc6d8")]),
         "rp_ring" => (["Stripes", "Between"], [("Red", "e8434afbfaf5fbfaf5fbfaf5"), ("Blue", "3a8ad8fbfaf5fbfaf5fbfaf5"), ("Pink", "f58ab4fbfaf5fbfaf5fbfaf5"), ("Yellow", "f2c838fbfaf5fbfaf5fbfaf5"), ("Black", "26272bfbfaf5fbfaf5fbfaf5")]),
         "rp_float_donut" => (["Dough", "Icing", "Sprinkles", "More sprinkles"], [("Strawberry", "d99a55f58ab8fff3a87fd8e8"), ("Chocolate", "d99a555a3320fbfaf5f58ab4"), ("Mint", "d99a558fd8bcfbfaf5f2c838"), ("Vanilla", "8a5a34fbf0d8f58ab44fb8c9")]),
         "rp_float_duck" => (["Duck", "Beak", "Eyes"], [("Yellow", "ffd21ff5852a1c1c22fbfaf5"), ("Pink", "f7a0c0f2862a1c1c22fbfaf5"), ("White", "fbfaf5f2a02a1c1c22fbfaf5"), ("Black", "2a2b30e84040fbfaf5fbfaf5")]),
@@ -21,7 +20,6 @@ internal static class GardenDyes {
         "rp_string_lights" => (["Poles", "Bulbs"], [("Warm", "2f3136ffd5962f31362f3136"), ("White", "2f3136fff4e42f31362f3136"), ("Pink", "2f3136ff9ac82f31362f3136"), ("Blue", "2f31369ac8ff2f31362f3136"), ("Green", "2f3136a8ffb02f31362f3136"), ("Red", "2f3136ff7a6a2f31362f3136")]),
         "rp_dining_table" => (["Wood", "Cushions", "Napkins"], [("Oak", "8a5a34b9433cf6f2eaf6f2ea"), ("Walnut", "4f321f3f6b4af6f2eaf6f2ea"), ("Pine", "c99a632f5a8af6f2eaf6f2ea"), ("White", "eeebe4f0a0b8f6f2eaf6f2ea"), ("Black", "26272bd9b45af6f2eaf6f2ea")]),
         "rp_dining_cloth" => (["Wood", "Cushions", "Napkins", "Tablecloth"], [("White", "8a5a34b9433cf6f2eaf6f2ea"), ("Red", "5a3824e8dcc4f6f2eaa82a2e"), ("Navy", "c99a63e8dcc4d9b45a26365a"), ("Pink", "eeebe4fff6f8f07aa8f6c8d4"), ("Green", "6a4428f6f2eae8dcc43f6b4a"), ("Black", "26272bb0242ad9b45a2a2b30")]),
-        "rp_blanket_two" => (["Checks", "Lines", "Inside"], [("Red", "b9433c2b3a52efe6d6efe6d6"), ("Green", "3f6b4a1c2a22efe6d6efe6d6"), ("Blue", "3a5a8aefe6d6dfe6eeefe6d6"), ("Pink", "f0a0b8fff6f8fff0f4efe6d6"), ("Grey", "8a8d943a3d42e6e4deefe6d6"), ("Black", "26272b8a2a2ec9c4bcefe6d6")]),
         _ => null,
     };
 }

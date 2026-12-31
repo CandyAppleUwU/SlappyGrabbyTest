@@ -96,6 +96,8 @@ public sealed class Settings : IPluginConfiguration {
     public float RpPoolSize = 1;                // (...a pool)
     public bool RpRooms = true;                 // (under water, in steam: seen on your own screen)
     public bool RpWetSkin = true;               // (wet skin out of the water, sweat in a sauna)
+    public Dictionary<string, float>? RpSizes;  // (what else there is to put up, by its type: 1 to 2)
+    public int RpSaunaWalls;                    // (a sauna's walls, on your own screen: 0 out of the way while you're sat in it, 1 always, 2 never)
     public float RpTubSize = 1;                 // (how big a hot tub of yours comes: 1 to 2)
     public float RpCardSize = 1, RpBoardSize = 1;   // (how big a card table or a wheel, a board of yours comes: 1 to 2, TableSizing.cs)
     public long RpCardMin = 1_000_000, RpCardMost, RpCardBig, RpCardBank;

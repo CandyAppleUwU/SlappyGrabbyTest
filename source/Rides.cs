@@ -58,7 +58,11 @@ internal sealed class Rides(GameParts parts, GameHub games) : Game(parts, games)
     private bool CanRide(nint who) => ObjectAlive(who) && !PassedOut.Is(who) && !its.Scene.InCarryPose(who) && !Mounted(who) && !its.Leashes.LeashedBy(who) && !Seated(who) && !its.Fight.Down && !BodyState.Swims(who);
 
     /// <summary>Off it: it stands where you are.</summary>
-    internal void GetOff() { Mine = wish = string.Empty; Save(); }
+    internal void GetOff() {
+        // (looking the way it went: the game has them turned as they last walked)
+        if(Mine.Length > 0 && SelfActor() is { } me && Riders.TryGetValue(me.Address, out var r) && r.Motion is { } went) HeldLoop.Faces(me.Address, went.Heading);
+        Mine = wish = string.Empty; Save();
+    }
     /// <summary>Whoever's on that. 0: nobody.</summary>
     internal nint RiddenBy(RpItem item) { var key = PoolKey(item); foreach(var (who, r) in Riders) if(r.Key == key && (r.Wants || r.W > 0)) return who; return 0; }
     internal bool Rides_(nint who) => Riders.TryGetValue(who, out var r) && r.W > .02f;
@@ -109,7 +113,8 @@ internal sealed class Rides(GameParts parts, GameHub games) : Game(parts, games)
     /// <summary>It stands there from now on: beside them once they're off.</summary>
     private void Stand(RpItem item, Rider r, nint who, bool off) {
         if(props.Scene is not { } scene || !Root(who, out var at, out var turn, out _)) return;
-        var ahead = Vector3.Transform(Vector3.UnitZ, turn); var yaw = MathF.Atan2(ahead.X, ahead.Z);
+        // (the way it went. What's put down has its front at -y, a ride at x: a quarter round)
+        var ahead = Vector3.Transform(Vector3.UnitZ, turn); var yaw = (r.Motion?.Heading ?? MathF.Atan2(ahead.X, ahead.Z)) - MathF.PI / 2;
         var spot = off ? r.At.At : at;
         if(off) spot.Y = Walker.GroundAt(spot with { Y = at.Y }, at.Y) ?? at.Y;
         scene.Put(item.P.Id, spot, yaw);

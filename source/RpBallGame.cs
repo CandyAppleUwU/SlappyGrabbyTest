@@ -35,7 +35,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(propDoings.Equip(me.Address, -1, type, 1) is not { } item || props.Scene is not { } scene) return;
         if(pose > 0 || type == "rp_cardtable") scene.SetPose(item.P.Owner, item.P.Id, pose);
         game?.PutUp(item);
-        var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : game?.Ahead ?? 2.4f), turn);
+        var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : (game?.Ahead ?? 2.4f) + (config.RpSizes?.ContainsKey(type) == true ? (item.P.Size - 1) * (item.P.Rig.Box[4] - item.P.Rig.Box[1]) / 2 : 0)), turn);
         if(map.Hits(at + Vector3.UnitY * 1.2f, SafeNormal(spot - at, Vector3.UnitZ), Vector3.Distance(at, spot) + .4f) is { } wall) spot = wall.At - SafeNormal(spot - at, Vector3.UnitZ) * .5f;
         if(game != null) spot = game.Beside(spot, turn);
         if(map.Hits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
@@ -131,7 +131,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(OnWalls.Hangs(p)) { if(Root(me, out var feet, out _, out _)) RpHangHigh(item, feet.Y); }
         else if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
         game?.MenuOfYours(item, me);
-        if(p.Rig.Kind is "pool" or "cards" or "board" or "race" or "grill" or "seat" or "swim" or "sauna" or "campfire" or "strings" or "dining" && Root(me, out var foot, out _, out _)) RpStandHigh(item, foot.Y - BodyState.Lift(me));
+        if(p.Rig.Kind is "pool" or "cards" or "board" or "race" or "grill" or "seat" or "swim" or "sauna" or "campfire" or "strings" or "dining" or "backdrop" && Root(me, out var foot, out _, out _)) RpStandHigh(item, foot.Y - BodyState.Lift(me));
         ImGui.EndDisabled();
         game?.Menu(item, me);
         ImGui.Separator();

@@ -178,6 +178,23 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
         return made;
     }
 
+    /// <summary>An effect of the game's own, in the world there from its beginning on. (As the game makes the one round furniture that's being placed: made, moved, begun.) 0: the game made none.</summary>
+    internal unsafe nint MakeEffect(string path, Vector3 at, float yaw, float size) {
+        CrashNote.Now?.Object("making an effect");
+        var made = VfxObject.Create(path, "Client.System.Scheduler.Instance.VfxObject");
+        if(made == null) return 0;
+        retired.Made((nint)made);
+        made->Position = at;
+        made->Rotation = Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, yaw);
+        made->Scale = new Vector3(size, size, size);
+        made->ObjectFlags |= 2;                                  // (it's been moved)
+        made->Update(0, -1);
+        return (nint)made;
+    }
+    internal static bool MakesEffects => VfxObject.Addresses.Create.Value != 0 && VfxObject.Addresses.Update.Value != 0;
+    /// <summary>...let go of: as a light. It goes only if the world still has it: a loading screen clears them.</summary>
+    internal void LetGoOfEffect(nint effect) => retired.Add(effect, double.NegativeInfinity, now(), null);
+
     /// <summary>Whether that light's still there - the world's asked, the light itself only if it's in it: the game clears them too.
     /// (Another one made in its place isn't told apart.)</summary>
     internal static unsafe bool LightThere(nint light) {

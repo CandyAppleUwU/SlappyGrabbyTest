@@ -37,8 +37,9 @@ internal sealed class StringProps(GameParts its, GameHub Games) : TableGame {
     internal override bool Has(string kind) => kind == "strings";
     internal override bool Several => true;
     internal override float Ahead => 2.6f;
-    internal override void PutUp(RpItem item) { if(SelfActor() is { } me) its.Props.Scene?.SetLit(me.Address, item.P.Id, true); }
+    internal override void PutUp(RpItem item) { item.P.Size = TableSizing.Of(its.Config, item.P.Type); if(SelfActor() is { } me) its.Props.Scene?.SetLit(me.Address, item.P.Id, true); }
     internal override Vector3 Beside(Vector3 spot, Quaternion turn) => Games.Around.Beside(spot, turn, "strings", 5);
+    internal override void MenuOfYours(RpItem item, nint me) => TableSizing.Menu(its, item);
     internal override string PutUpSays(string type) => "Click it to switch it off or on. Shift + drag moves it.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => GardenDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override bool Stirs(RpItem item) => item.P.Lit && item.P.Pose > 0;

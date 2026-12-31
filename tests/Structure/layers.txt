@@ -411,7 +411,6 @@
   TripSheets
   TripTexts
   Unseen
-  UpperBody
   WornLooks
   Written
   WrittenOn
@@ -572,6 +571,7 @@
   Flood
   FloorDebug
   FloorWords
+  WadeSteps
   FluidClean
   FluidLooks
   FluidPick
@@ -936,6 +936,7 @@
   SeatMotion
   SeatPlace
   SeatSpots
+  LoungeSpots
   Sequence
   ShaftAfter
   ShaftGrip
@@ -1072,6 +1073,8 @@
   SeatEmotes
   WholeBody
   WholeStance
+  LieLife
+  BoneBlend
   Wrists
   WhoseProp
   WornFace
@@ -1087,8 +1090,6 @@
   CuffHandle
   BallKeys
   BalloonProps
-  BlanketProps
-  Blankets
   BoardBodies
   BoardHud
   BoardMenuWindow
@@ -1325,6 +1326,9 @@
   StringProps
   SupportSettings
   SwimBodies
+  GameEffects
+  PoolSide
+  SwimLoops
   Swimmers
   SwimProps
   SwitchCommands

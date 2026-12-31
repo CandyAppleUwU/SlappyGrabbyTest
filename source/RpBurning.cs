@@ -178,14 +178,15 @@ public sealed partial class PropScene
     }
 
     // ---- a fuse, of something put down: down to it, the flame held to its end till it's caught, and away
-    internal static Vector3 FuseAt(Prop t)=>t.World(CatchAt(t));
+    /// <param name="from">Who does: a fire's lit at the side of it that's theirs.</param>
+    internal static Vector3 FuseAt(Prop t,Vector3 from)=>t.World(CatchAt(t))+(t.Rig.Kind=="campfire"?Unit(Flat(from-t.Grip.At),Z)*(.24f*t.Size):default);
     /// <summary>The hand they're lighting a fuse with just now.</summary>
-    internal Hand? FuseHand(long who){foreach(var j in jobs)if(j.R.Action==Use.Kindle&&j.P.Owner==who&&j.T?.Rig.Kind=="firework"&&clock-j.Start<2.1)return j.P.Side;return null;}
+    internal Hand? FuseHand(long who){foreach(var j in jobs)if(j.R.Action==Use.Kindle&&j.P.Owner==who&&j.T is {} low&&Sparks.OnGround(low)&&clock-j.Start<2.1)return j.P.Side;return null;}
     string RunFuse(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;const float come=.80f,catches=1.60f,leaves=1.95f,go=.80f;float near=ThereAndBack(age,come,leaves,go);
         bool lighter=p.Rig.Kind=="lighter",spark=p.Rig.Kind=="sparkler";var f=FrontOf(a,p.Side);float arm=MathF.Max(ArmOf(a),.05f);
-        var low=spark?Sparks.AtFuse:Sparks.LighterLow;var fuse=FuseAt(t);var there=fuse+Y*(lighter?-.006f:.002f);
+        var low=spark?Sparks.AtFuse:Sparks.LighterLow;var fuse=FuseAt(t,a.Shoulder(p.Side.Value));var there=fuse+Y*(lighter?-.006f:.002f);
         FlameHomes(j,p,f,arm,there,near,age);
         // (the wrist for that. The body goes down till the arm gets there, easily)
         var from=a.Shoulder(p.Side.Value);var off=f.Own(there-from)/arm+p.Blaze.Meets;var (at,wrist)=Sparks.ToFuse(p,TipOf(p),low,off);low=at;

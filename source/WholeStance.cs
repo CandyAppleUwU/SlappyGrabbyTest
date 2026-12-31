@@ -58,6 +58,8 @@ public sealed class WholeStance {
         var from = turn[its.Kosi]; Set(its.Waist, Quaternion.Slerp(from, chest, .30f)); Set(its.Spine, Quaternion.Slerp(from, chest, .68f)); Set(its.Chest, chest); Set(its.Neck, Quaternion.Slerp(chest, head, .45f)); Set(its.Head, head);
         foreach(var c in its.Collar) if(c >= 0) Set(c, chest); Run(); return this;
     }
+    /// <summary>Both shoulders drawn up by so much (degrees).</summary>
+    public WholeStance Shrugs(Quaternion chest, float up) { for(var s = 0; s < 2; s++) if(its.Collar[s] >= 0) Set(its.Collar[s], chest * Z(Way(s) * up)); Run(); return this; }
     public Quaternion Pelvis => turn[its.Kosi];
     public Quaternion Chest => turn[its.Chest];
     public Vector3 Hip(int side) => at[its.Thigh[side]];

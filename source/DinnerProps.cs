@@ -42,6 +42,8 @@ internal sealed class DinnerProps(GameParts its, GameHub Games) : TableGame {
 
     internal override bool Has(string kind) => kind == "dining";
     internal override float Ahead => 2.6f;
+    internal override void PutUp(RpItem item) => item.P.Size = TableSizing.Of(its.Config, item.P.Type);
+    internal override void MenuOfYours(RpItem item, nint me) => TableSizing.Menu(its, item);
     internal override string PutUpSays(string type) => "Click it to sit down. Right-click for how many it seats.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => GardenDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override bool Stirs(RpItem item) { foreach(var s in Seats.Sitting.Values) if(s.Item == item.P.Id && s.W is > 0 and < 1) return true; return false; }

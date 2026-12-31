@@ -31,7 +31,7 @@ internal sealed class Campfires(GameParts parts, GameHub games, WaterFx fx) : Ga
     private static Vector3 Middle(RpItem item, float up) => item.P.Grip.At + Vector3.UnitY * (up * item.P.Size);
 
     // ---- what's done at it
-    internal void Roast(RpItem item) { if(SelfActor() is not { } me) return; if(!item.P.Lit) { rpSaid = "Light it first."; return; } if(Vector3.Distance(me.Position, item.P.Grip.At) > Reach) { rpSaid = "Come closer to the fire."; return; } (mine, mySince, myEats, myFrom) = (PoolKey(item), RpClock, -1, me.Position); }
+    internal void Roast(RpItem item) { if(SelfActor() is not { } me) return; if(!item.P.Lit) { rpSaid = "Light it first."; return; } if(Vector3.Distance(me.Position, item.P.Grip.At) > Reach * (.5f + .5f * item.P.Size)) { rpSaid = "Come closer to the fire."; return; } (mine, mySince, myEats, myFrom) = (PoolKey(item), RpClock, -1, me.Position); }
     /// <summary>Off the fire and into the mouth; done with it.</summary>
     internal void Eat() { if(mine.Length > 0 && myEats < 0) myEats = RpClock; }
     internal void Leave() => mine = string.Empty;
@@ -123,7 +123,8 @@ internal sealed class Campfires(GameParts parts, GameHub games, WaterFx fx) : Ga
         if(!roasts.TryGetValue(who, out var r) || !props.Find(r.Item, out var item) || LeanPoses.LeanArm(who, side, arm) is not { } b) return null;
         var way = side == 0 ? 1f : -1; var reach = arm.Length * arm.WorldScale; var now = RpClock; var t = (float)(now % 600) + r.Stick * 2.7f; Vector3 W(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), b.Frame);
         // over the flames, turned slowly between the fingers
-        var fire = Middle(item, .52f) + new Vector3(.035f * MathF.Sin(t * .7f), .02f * MathF.Sin(t * 1.1f), .035f * MathF.Cos(t * .6f)); var made = item.P.Rig.Garden?.Length ?? .62f; var size = reach / .47f; var from = b.Shoulder - Vector3.UnitY * (.16f * size); var out_ = fire - from; var long_ = Math.Clamp(out_.Length() - reach * .84f, made, made * Longest); var near = MathF.Min(out_.Length() - long_, reach * .86f); var hand = from + SafeNormal(out_, W(0, 0, 1)) * MathF.Max(near, reach * .45f); var tip = hand + SafeNormal(fire - hand, W(0, 0, 1)) * long_;
+        var fire = Middle(item, .52f) + new Vector3(.035f * MathF.Sin(t * .7f), .02f * MathF.Sin(t * 1.1f), .035f * MathF.Cos(t * .6f)); var made = item.P.Rig.Garden?.Length ?? .62f; if(item.P.Size > 1) fire += SafeNormal((b.Shoulder - fire) with { Y = 0 }, Vector3.UnitZ) * (.36f * (item.P.Size - 1)) - Vector3.UnitY * (.26f * (item.P.Size - 1));   // (a big one: over the side of it that's theirs)
+        var size = reach / .47f; var from = b.Shoulder - Vector3.UnitY * (.16f * size); var out_ = fire - from; var long_ = Math.Clamp(out_.Length() - reach * .84f, made, made * Longest); var near = MathF.Min(out_.Length() - long_, reach * .86f); var hand = from + SafeNormal(out_, W(0, 0, 1)) * MathF.Max(near, reach * .45f); var tip = hand + SafeNormal(fire - hand, W(0, 0, 1)) * long_;
         if(r.EatsAt > 0 && its.Effects.MouthOf(who) is { } mouth) {
             // (blown on, then off the end of it in three bites)
             var e = SmoothStep(Math.Clamp((float)(now - r.EatsAt) / .55f, 0, 1)); var beside = b.Shoulder + W(way * .30f * size, -.30f * size, .34f * size); long_ += (made - long_) * e; var along = SafeNormal(mouth - beside, W(0, 1, 0)); var there = mouth - along * long_; if(Vector3.Distance(there, b.Shoulder) > reach * .97f) there = b.Shoulder + Vector3.Normalize(there - b.Shoulder) * (reach * .97f); hand = Vector3.Lerp(hand, there, e); tip = Vector3.Lerp(tip, there + SafeNormal(mouth - there, along) * long_, e); tip = hand + Vector3.Normalize(tip - hand) * long_;
@@ -166,6 +167,10 @@ internal sealed class CampfireProps(GameParts its, GameHub Games) : TableGame {
     private Campfires Fires => Games.Around.Campfires;
     internal override bool Has(string kind) => kind == "campfire";
     internal override float Ahead => 1.6f;
+    internal override void PutUp(RpItem item) => item.P.Size = TableSizing.Of(its.Config, item.P.Type);
+    internal override void MenuOfYours(RpItem item, nint me) => TableSizing.Menu(its, item);
+    /// <summary>(Nothing to colour on it)</summary>
+    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => ([], [], [], []);
     internal override string PutUpSays(string type) => "Click it to light it. Shift + drag moves it.";
     internal override bool Stirs(RpItem item) => true;
     internal override Part[] Parts(RpItem item) => Fires.Parts(item);
@@ -173,7 +178,7 @@ internal sealed class CampfireProps(GameParts its, GameHub Games) : TableGame {
     internal override bool Holds(nint who, int side) => Fires.Holds(who, side);
     internal override bool Aim(nint who, int side, in RpArmView arm, out LaidHand? to) { to = Fires.Aim(who, side, arm); return true; }
     internal override (string Name, Action Does)? First(RpItem item, int free) =>
-        !item.P.Lit ? SelfActor() is { } me && its.Doings.RpHeldAs(me.Address, q => q.Rig.Kind == "lighter", out var flame) ? ("Light it", () => its.Doings.RpDo(flame, Use.Kindle, item.P.Id)) : free >= 0 ? ("Light it", () => its.Doings.RpKindle(item, free)) : null
+        !item.P.Lit ? ("Light it", () => Games.Fire.LightsLow(item, free))
         : Fires.Mine.Length > 0 ? ("Eat it", Fires.Eat) : ("Roast a marshmallow", () => Fires.Roast(item));
     internal override void Menu(RpItem item, nint me) {
         if(ImGui.Selectable(item.P.Lit ? "Put it out" : "Light it by itself") && its.Owners.RpAdopt(item)) its.Props.Scene?.SetLit(me, item.P.Id, !item.P.Lit);

@@ -27,7 +27,6 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal Campfires Campfires => campfires ??= new(its, games, Water); private Campfires? campfires;
     internal TubFoam Foam { get; } = new(its);
     internal StringLights Strings { get; } = new(its);
-    internal Blankets Blankets { get; } = new(its, games);
     internal WetSkin Skin { get; } = new(its, games);
     internal GardenActs Acts { get; } = new(its, games);
     internal RoomView View { get; } = new(its, games);
@@ -35,7 +34,7 @@ internal sealed class Around(GameParts its, GameHub games) {
 
     /// <summary>All of them, to those who ask (GameList).</summary>
     internal TableGame[] Props => [new RideProps(its, games), new SeatProps(its, games), new GrillProps(games), new LaptopProps(games), new BalloonProps(games), new CuffProps(games), new WareProps(its, games),
-        new SwimProps(its, games), new FloatProps(its, games), new SaunaProps(its, games), new CampfireProps(its, games), new DinnerProps(its, games), new StringProps(its, games), new BlanketProps(its, games)];
+        new SwimProps(its, games), new FloatProps(its, games), new SaunaProps(its, games), new CampfireProps(its, games), new DinnerProps(its, games), new StringProps(its, games)];
 
     /// <summary>(The UI, every frame)</summary>
     internal void Step(float dt) {
@@ -45,6 +44,8 @@ internal sealed class Around(GameParts its, GameHub games) {
         if(rides) Rides.Step(dt); if(sits) Seats.Step(dt); Seats.Tops(); DinnerProps.Tops(its.Props); Trays.Step(); Grills.Step(dt); Laptops.Step(dt); Balloons.Step(); if(cuffed) Cuffs.Step();
         Acts.Step(); Saunas.Step(dt); Campfires.Step(dt); foreach(var item in its.Props.All) if(item.P.Rig.Wet > 0 && item.P.Rig.Kind == "seat") Foam.Step(item, dt); Skin.Step(dt); View.Step(dt);
     }
+    /// <summary>(The game's frame)</summary>
+    internal void Tick() => Water.Theirs.Step();
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() { Rides.Bodies.Pose(); Seats.Bodies.Pose(); SwimBodies.Pose(); }
     internal Vector3? Walks() => Rides.Walks() ?? Seats.Walks() ?? Swimmers.Walks();
@@ -52,13 +53,13 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal bool HasYou => Rides.Mine.Length + Seats.Mine.Length > 0;
     /// <summary>Something of it goes on, whatever became of what it's at.</summary>
     internal bool On => Trays.Any || Laptops.Any || Rides.Riders.Count + Seats.Sitting.Count > 0 || Rides.Mine.Length + Seats.Mine.Length > 0 || Pools.Any || Swimmers.Any || Saunas.Any || Campfires.Any || Skin.Any || Strings.Any;
-    internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); SwimBodies.Off(); Swimmers.Off(); Pools.Off(); Saunas.Off(); Campfires.Off(); Foam.Clear(); Blankets.Off(); Skin.Off(); Acts.Off(); View.Off(); }
+    internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); SwimBodies.Off(); Swimmers.Off(); Water.Theirs.Off(); Pools.Off(); Saunas.Off(); Campfires.Off(); Foam.Clear(); Skin.Off(); Acts.Off(); View.Off(); }
     /// <summary>(The bone update, once what's held is where it is) one that goes along with something: put where that has it. False: it stands by itself.</summary>
-    internal bool Carried(RpItem item) => Trays.Carried(item) || Cuffs.Carried(item) || Pools.Floats(item) || Blankets.Carried(item);
+    internal bool Carried(RpItem item) => Trays.Carried(item) || Cuffs.Carried(item) || Pools.Floats(item);
 
     internal string Say() {
         // (in two: seven at once leaves something behind every frame, even of nothing)
-        var most = Rides.Say() + Seats.Say() + Trays.Say() + Grills.Say(); var rest = Laptops.Say() + Cuffs.Say() + Poses.Say(Seats.Mine.Length > 0 || games.Cards.cardMine.Length > 0 || games.Boards.boardMine.Length > 0);
+        var most = Rides.Say() + Seats.Say() + Trays.Say() + Grills.Say(); var rest = Laptops.Say() + Cuffs.Say() + Poses.Say(Seats.Mine.Length > 0 || Swimmers.Mine == SwimWay.Edge || games.Cards.cardMine.Length > 0 || games.Boards.boardMine.Length > 0);
         var garden = Swimmers.Say() + Campfires.Say() + Acts.Say(); return most + rest + garden;
     }
     internal static void Hear(RemotePlayer remote, JsonElement d) =>

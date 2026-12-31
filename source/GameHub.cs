@@ -71,7 +71,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     void IPlayersStand.Players(List<nint> all) { foreach(var who in Pool.Bodies.poolActs.Keys) all.Add(who); foreach(var who in Fire.fireSquats.Keys) all.Add(who); }
 
     /// <summary>(Every game tick, before the game reads its keys)</summary>
-    internal void Tick() { GameSeatKeys(); Races.Keys.RaceKeysTick(); }
+    internal void Tick() { GameSeatKeys(); Races.Keys.RaceKeysTick(); Around.Tick(); }
     /// <summary>(First of all, in the bone update and the UI) whoever's been put somewhere else for the picture: where they stand.</summary>
     internal void Raise() => Pool.Hide.PoolRaises();
     /// <summary>(The bone update, before the hands) whoever's sat at a table.</summary>

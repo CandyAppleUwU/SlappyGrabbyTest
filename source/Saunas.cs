@@ -7,9 +7,9 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 /// <summary>How a sauna's set (Prop.Pose): dry and hot, or full of steam.</summary>
-internal readonly record struct SaunaLook(bool Steams, bool SeeThrough) {
-    internal static SaunaLook Of(int pose) => new((pose & 1) != 0, (pose & 2) != 0);
-    internal int Pose => (Steams ? 1 : 0) | (SeeThrough ? 2 : 0);
+internal readonly record struct SaunaLook(bool Steams) {
+    internal static SaunaLook Of(int pose) => new((pose & 1) != 0);
+    internal int Pose => Steams ? 1 : 0;
 }
 
 /// <summary>A sauna: how hot, how much steam, the ladle and the stones, its door; which of its walls are out of the way for whoever looks in.</summary>
@@ -64,7 +64,7 @@ internal sealed class Saunas(GameParts parts, GameHub games, WaterFx fx) : Game(
             // its door: open for whoever's about to go through
             var hatch = Out(item, new(0, g.Hatch[1], .9f)); var wants = AtDoor(hatch, .95f * item.P.Size + .15f) ? 1f : 0;
             var had = r.Door; r.Door += (wants - r.Door) * (1 - MathF.Exp(-dt * (wants > r.Door ? 6 : 2.6f))); if(had < .06f && r.Door >= .06f) PlaySound("rp_door_open", hatch, .28f, 10); if(had > .05f && r.Door <= .05f) PlaySound("rp_door_shut", hatch, .30f, 10); if(r.Door > .15f && r.Steam + r.Burst > .1f && Random.Shared.NextSingle() < dt * 9) fx.Steam(hatch + new Vector3(Air(-.2f, .2f), Air(.2f, 1), Air(-.2f, .2f)), Vector3.Transform(new(0, -.35f, .15f), item.P.Grip.Turn), .12f, Air(.4f, .8f), Air(1.4f, 2.6f), .10f);
-            Walls(item, r, look, dt);
+            Walls(item, r, dt);
         }
         List<long>? old = null; foreach(var (id, r) in rooms) if(now - r.Seen > 2) (old ??= []).Add(id); if(old != null) foreach(var id in old) rooms.Remove(id);
     }
@@ -74,10 +74,11 @@ internal sealed class Saunas(GameParts parts, GameHub games, WaterFx fx) : Game(
         bool By(nint who) => Root(who, out var at, out _, out _) && Vector3.Distance(at + Vector3.UnitY * .9f, hatch) < near && !Games.Around.Seats.Sitting.ContainsKey(who);
     }
 
-    // Its skin is in six pieces (bones 2 to 7: left low, left high, right low, right high, back, front). While you're in it, those between your camera and you aren't there.
-    private void Walls(RpItem item, Room r, SaunaLook look, float dt) {
+    // Its skin is in six pieces (bones 2 to 7: left low, left high, right low, right high, back, front). While you're sat in it, those between your camera and you aren't there (or always, or never: RpSaunaWalls).
+    private void Walls(RpItem item, Room r, float dt) {
         var g = item.P.Rig.Garden!; Span<float> to = stackalloc float[8]; to.Fill(1);
-        if((look.SeeThrough || SelfActor() is { } me && Root(me.Address, out var at, out _, out _) && Within(item.P.Rig, In(item, at + Vector3.UnitY * .9f))) && CameraPosition(out var eye) && In(item, eye) is var from && !Within(item.P.Rig, from, -.10f)) {
+        var open = config.RpSaunaWalls switch { 1 => true, 2 => false, _ => SelfActor() is { } me && Games.Around.Seats.Sitting.TryGetValue(me.Address, out var sat) && sat.Item == item.P.Id && sat.Wants && sat.W > .6f };
+        if(open && CameraPosition(out var eye) && In(item, eye) is var from && !Within(item.P.Rig, from, -.10f)) {
             // (which of them the way from the camera to the middle of the room goes through, and those next to that if it's near)
             var into = new Vector3(0, Math.Clamp(from.Y, -.5f, .5f), g.Room[2]); var way = Vector3.Normalize(into - from); var (side, high, along) = (-way.X, -way.Z, -way.Y);
             if(MathF.Abs(along) > .62f) to[along > 0 ? 6 : 7] = 0;
@@ -127,9 +128,11 @@ internal sealed class Saunas(GameParts parts, GameHub games, WaterFx fx) : Game(
 /// <summary>What the props ask of a sauna.</summary>
 internal sealed class SaunaProps(GameParts its, GameHub Games) : TableGame {
     private Seats Seats => Games.Around.Seats; private Saunas Saunas => Games.Around.Saunas;
+    private static readonly string[] Walls = ["When I sit inside", "Always", "Never"];   // (RpSaunaWalls)
     internal override bool Has(string kind) => kind == "sauna";
     internal override float Ahead => 3.2f;
-    internal override void PutUp(RpItem item) { if(SelfActor() is { } me) its.Props.Scene?.SetLit(me.Address, item.P.Id, true); }
+    internal override void PutUp(RpItem item) { item.P.Size = TableSizing.Of(its.Config, item.P.Type); if(SelfActor() is { } me) its.Props.Scene?.SetLit(me.Address, item.P.Id, true); }
+    internal override void MenuOfYours(RpItem item, nint me) => TableSizing.Menu(its, item);
     internal override string PutUpSays(string type) => "Click it to sit down in it. Right-click for steam and more.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => GardenDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override bool Stirs(RpItem item) => true;
@@ -144,8 +147,11 @@ internal sealed class SaunaProps(GameParts its, GameHub Games) : TableGame {
         if(!GameList.NotYours(item)) {
             var now = SaunaLook.Of(item.P.Pose); var set = now; var lit = item.P.Lit; if(ImGui.Checkbox("Stove on", ref lit) && its.Owners.RpAdopt(item)) its.Props.Scene?.SetLit(me, item.P.Id, lit);
             if(ImGui.RadioButton("Sauna", !now.Steams)) set = set with { Steams = false }; ImGui.SameLine(); if(ImGui.RadioButton("Steam room", now.Steams)) set = set with { Steams = true };
-            var open = now.SeeThrough; if(ImGui.Checkbox("Always see inside", ref open)) set = set with { SeeThrough = open }; if(set != now) TubLook.Set(its, item, me, set.Pose); ImGui.Separator();
+            if(set != now) TubLook.Set(its, item, me, set.Pose); ImGui.Separator();
         }
+        // (on your own screen, whoever's it is)
+        ImGui.TextDisabled("Walls out of the way"); var walls = its.Config.RpSaunaWalls;
+        for(var i = 0; i < Walls.Length; i++) { if(i > 0) ImGui.SameLine(); if(ImGui.RadioButton(Walls[i], walls == i)) { its.Config.RpSaunaWalls = i; its.Save(); } } ImGui.Separator();
         if(ImGui.Selectable("Water on the stones")) Games.Around.Acts.Do(item, GardenAct.Ladle);
         if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable("Sit down")) Seats.Click(item); return; }
         if(ImGui.Selectable("Get up")) Seats.GetUp(); Games.Around.Poses.Menu();

@@ -5,13 +5,18 @@ namespace GrabbySlappy;
 
 /// <summary>What water does that's stirred: drops thrown up, a spray, what runs off somebody who's wet. All of it the air's (SmokeAir), gone in a second or two.</summary>
 internal sealed class WaterFx(GameParts its) {
+    /// <summary>The game's own: used instead of what's made here wherever it has one.</summary>
+    internal GameEffects Theirs { get; } = new(its.Own);
     private static readonly float Drop = Aftertouch.Render.EffectSprite.Colour(new(.80f, .92f, .98f));
     internal static float Some(float from, float to) => from + (to - from) * Random.Shared.NextSingle();
     private const float Far = 26;
 
     /// <summary>Somebody lands in it. hard: 1 a cannonball, .3 let down into it. wide: how big they are.</summary>
     internal void Splash(Vector3 at, Vector3 way, float hard, float wide) {
-        if(!Seen(at)) return; var n = (int)(26 + 110 * hard);
+        if(!Seen(at)) return;
+        // (a cannonball: the big one, and somebody landing in it as well)
+        if(Theirs.Works) { Theirs.Show(hard > .4f ? "water_in1f" : "foot_splash0f", at, Some(-3, 3), wide * (.75f + .65f * hard)); if(hard > .8f) Theirs.Show("foot_splash0f", at, Some(-3, 3), wide * 1.3f); return; }
+        var n = (int)(26 + 110 * hard);
         // (a crown of drops, most of it up and out, some of it on the way they came; then what hangs in the air)
         for(var i = 0; i < n; i++) {
             var (sin, cos) = MathF.SinCos(Some(0, MathF.Tau)); var out_ = new Vector3(cos, 0, sin); var up = Some(.35f, 1) * (1.3f + 2.6f * hard); var big = i % 5 == 0;
@@ -22,6 +27,10 @@ internal sealed class WaterFx(GameParts its) {
             its.Effects.Puff(new SmokeAir.Puff { At = at + out_ * (wide * Some(.05f, .28f)) + Vector3.UnitY * .03f, Go = out_ * Some(.15f, .75f) + Vector3.UnitY * Some(.5f, 1.7f) * (.4f + .8f * hard), Life = Some(.35f, .85f), From = .06f * wide, To = Some(.16f, .34f) * wide * (.6f + .6f * hard), Thick = Some(.16f, .34f), Grow = .7f, Turn = Some(-3, 3), Spin = Some(-.6f, .6f), Own = Some(0, 60), Stretch = Some(1, 1.4f), Light = 1.25f, Rise = -3.2f, Drag = 1.6f, Tile = 8 + Random.Shared.Next(4) });
         }
     }
+    /// <summary>Somebody comes up out of it.</summary>
+    internal void Leaves(Vector3 at, float size) { if(Seen(at)) Theirs.Show("water_out1f", at, Some(-3, 3), .8f * size); }
+    /// <summary>Rings on it, round somebody who swims that way.</summary>
+    internal void Rings(Vector3 at, float yaw, float size) { if(Seen(at)) Theirs.Show("foot_swim0f", at, yaw, .55f * size, 2.5f); }
     /// <summary>A handful thrown that way.</summary>
     internal void Thrown(Vector3 at, Vector3 way, float size) {
         if(!Seen(at)) return;

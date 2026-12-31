@@ -56,6 +56,8 @@ internal sealed class FloatProps(GameParts its, GameHub Games) : TableGame {
         foreach(var pool in Games.Around.Pools.All) { var own = pool.In(spot); if(pool.Shape.Off(new(own.X, own.Y)) * pool.Size < 2.5f) { var at = pool.Shape.Within(new(own.X, own.Y), .8f); return Games.Around.Beside(pool.Out(new(at, 0)), turn, "float", 1.2f); } }
         return Games.Around.Beside(spot, turn, "float", 1.5f);
     }
+    internal override void PutUp(RpItem item) => item.P.Size = TableSizing.Of(its.Config, item.P.Type);
+    internal override void MenuOfYours(RpItem item, nint me) => TableSizing.Menu(its, item);
     internal override string PutUpSays(string type) => type == "rp_float_tray" ? "Glasses go on it. Shift + drag moves it." : "Click it to get on. Shift + drag moves it.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => GardenDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override bool Stirs(RpItem item) => Games.Around.Pools.At(item.P.PutAt, .3f) != null;

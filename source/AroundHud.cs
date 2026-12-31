@@ -33,7 +33,7 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
             // (under a game's own bar, if there's a game on as well)
             var at = new Vector2(view.Pos.X + (view.Size.X - all) / 2, view.Pos.Y + (Games.Cards.cardMine.Length + Games.Boards.boardMine.Length + Games.Pool.poolMine.Length > 0 ? 130 : 46) * k);
             foreach(var (name, act) in does) { var wide = Wide(name, k); if(name == Pose) poses.Under(at + new Vector2(0, 19 * k)); if(Games.Cards.Buttons.CardPill(draw, name, at + new Vector2(wide / 2, 0), wide, k, shown, true, CardHud.CardWhite, 13, 27)) { act(); break; } at.X += wide + 8 * k; }
-            if(around.Seats.Mine.Length > 0) poses.Draw(around.Seats, around.Poses);
+            if(around.Seats.Mine.Length > 0) poses.Draw(around.Seats, around.Poses); else if(around.Swimmers is { You: not null, Mine: SwimWay.Edge } swims) poses.Draw(around.Seats, around.Poses, swims.Side);
         } } finally { ImGui.End(); ImGui.PopStyleVar(2); }
         if(Games.Cards.Buttons.cardOver) ImGui.SetNextFrameWantCaptureMouse(true);
     }
@@ -45,7 +45,7 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
     }
     private void Swims(List<(string Name, Action Does)> does, Swimmers swims, Swimmers.Swimmer you) {
         does.Add(("Get out", swims.GetOut)); if(swims.Mine != SwimWay.Edge) { does.Add((swims.Mine == SwimWay.Float ? "Swim again" : "Float on your back", Floats)); if(you.Tall) does.Add((swims.Mine == SwimWay.Stand ? "Swim when you move" : "Stay on your feet", Stands)); does.Add(("Splash", swims.Splash)); }
-        does.Add((swims.Mine == SwimWay.Edge ? "Into the water" : "Sit on the side", Edges)); does.Add(("Options", PoolOptions));
+        if(swims.Mine == SwimWay.Edge) does.Add((Pose, poses.Toggle)); does.Add((swims.Mine == SwimWay.Edge ? "Into the water" : "Sit on the side", Edges)); does.Add(("Options", PoolOptions));
     }
     private void Be(SwimWay way) { var swims = Games.Around.Swimmers; swims.Mine = swims.Mine == way ? SwimWay.Swim : way; }
     private void Floats() => Be(SwimWay.Float); private void Stands() => Be(SwimWay.Stand); private void Edges() => Be(SwimWay.Edge);

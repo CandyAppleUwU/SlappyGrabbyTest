@@ -10,37 +10,45 @@ internal sealed class SwimBodies(GameParts parts, GameHub games, Pools pools, Sw
     private readonly WholeBody wholeBody = new(parts.KissBones, parts.Standing);
     private readonly Dictionary<nint, Bones> had = ByAddress.Map<Bones>();
     private sealed class Bones {
-        internal RaceBone[] To { get; set; } = []; internal RaceBone[] From { get; set; } = []; internal Vector3 At { get; set; } internal object? For { get; set; }
+        internal RaceBone[] To { get; set; } = []; internal RaceBone[] From { get; set; } = []; internal RaceBone[] Mid { get; set; } = []; internal Vector3 At { get; set; } internal object? For { get; set; }
+        internal bool Theirs { get; set; }                  // (as the game swims, not as we have it)
+        internal int[]? Joints { get; set; } internal float Level { get; set; } internal bool Levelled { get; set; }
     }
     private const float Turns = .32f;                       // (seconds from one way of being in there to another)
-    private ushort? afloat;
-    private readonly Dictionary<nint, ushort> loops = ByAddress.Map<ushort>();
+    private readonly SwimLoops loops = swimmers.Loops;
 
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() {
-        if(!swimmers.Any) { if(had.Count > 0) had.Clear(); return; }
+        if(!swimmers.Any) { if(had.Count > 0) Off(); return; }
+        foreach(var (who, s) in swimmers.All) if(ObjectAlive(who)) swimmers.Wades(who, s);
         foreach(var (who, s) in swimmers.All) if(s.W > 0 && ObjectAlive(who) && !its.Scene.CarryMoved(who) && !Games.Around.Seats.Sitting.ContainsKey(who) && pools.Of(s.Pool) is { } pool && !FarFromCamera(who, SatWithin)) Swims(who, s, pool);
+        loops.Rest();
     }
 
     private void Swims(nint who, Swimmers.Swimmer s, Pools.Pool pool) {
         if(WholeBody.RestOf(who) is not { } rest || !Root(who, out var rootAt, out var rootTurn, out var scale) || WholeBody.StanceOf(who, rest) is not { Good: true } b) return;
-        if(!had.TryGetValue(who, out var kept) || kept.For != rest) had[who] = kept = new() { To = new RaceBone[rest.Rest.Length], From = new RaceBone[rest.Rest.Length], For = rest };
+        if(!had.TryGetValue(who, out var kept) || kept.For != rest) had[who] = kept = new() { To = new RaceBone[rest.Rest.Length], From = new RaceBone[rest.Rest.Length], Mid = new RaceBone[rest.Rest.Length], For = rest };
         var size = MathF.Max(scale.Y, .05f); var now = RpClock; var hop = s.Hops(now); var t = Pools.Tide + (who.GetHashCode() & 31) * .7f; var n = rest.Rest.Length; var own = b.Own; var asleep = PassedOut.Is(who);
         float Own(float world) => (world - rootAt.Y) / size;
         var in_ = pool.In(rootAt); var spot = new Vector2(in_.X, in_.Y); var water = Own(pool.Water + BasinShape.Swell(spot, Pools.Tide, pools.Stirred(s.Pool)) * pool.Size); var floor = Own(pool.Out(new(0, 0, pool.Shape.Floor)).Y);
         var does = hop < 1 ? Swimmers.SwimPose.Hop : !s.In ? Swimmers.SwimPose.None : s.Way == SwimWay.Edge ? Swimmers.SwimPose.Edge : s.Way == SwimWay.Float || asleep ? Swimmers.SwimPose.Float : s.Speed > .45f * size && !(s.Way == SwimWay.Stand && s.Tall) ? Swimmers.SwimPose.Swim : s.Tall ? Swimmers.SwimPose.None : Swimmers.SwimPose.Tread;
         // (stood in it, one foot after the other, is the game's own; a moment's stop between two strokes isn't)
         if(does == Swimmers.SwimPose.None && s.Shown == Swimmers.SwimPose.Swim && s.Speed > .20f * size) does = Swimmers.SwimPose.Swim;
-        if(does != s.Shown) { (kept.To, kept.From) = (kept.From, kept.To); (s.Shown, s.Since) = (does, 0); }
-        Loops(who, does == Swimmers.SwimPose.Float && !asleep);
+        // (on their way in: asked for already, it may have to be loaded)
+        var next = does != Swimmers.SwimPose.Hop ? does : s.In && hop > .4f ? s.Tall ? Swimmers.SwimPose.Swim : Swimmers.SwimPose.Tread : Swimmers.SwimPose.None;
+        var sat = does == Swimmers.SwimPose.Edge && swimmers.Side.Sits(who); var theirs_ = loops.Holds(who, asleep ? (ushort)0 : loops.For(next, Vector3.Transform(s.Going, Quaternion.Inverse(rootTurn)), size)) && does == next || sat;
+        if(does != s.Shown || theirs_ != kept.Theirs) { (kept.To, kept.From) = (kept.From, kept.To); (s.Shown, s.Since, kept.Theirs) = (does, 0, theirs_); }
+        if(!theirs_) kept.Levelled = false;
         var to = kept.To; var off = Vector3.Zero; var turn = Quaternion.Identity;
         switch(does) {
+            case Swimmers.SwimPose.Swim or Swimmers.SwimPose.Tread or Swimmers.SwimPose.Float when theirs_ && Lent(who, does, rest, kept, water, b) is { } theirs: own = theirs; break;
             case Swimmers.SwimPose.Swim: WaterPoses.Swims(b, water, s.Phase); break;
             case Swimmers.SwimPose.Tread: WaterPoses.Treads(b, water, t); break;
-            case Swimmers.SwimPose.Float when Lent(who, rest, to, water, b) is { } theirs: own = theirs; to = kept.To; break;
             case Swimmers.SwimPose.Float: WaterPoses.Floats(b, water, t); break;
             case Swimmers.SwimPose.Edge: {
-                var side = pool.Shape.Side(spot); var at = pool.Out(new(side.At, pool.Shape.Rim + .004f)); var way = pool.Way(side.In); WaterPoses.Edge(b, 0, Own(pool.Out(new(0, 0, pool.Shape.Floor)).Y) - Own(at.Y), t);
+                var side = pool.Shape.Side(spot); var at = pool.Out(new(side.At, pool.Shape.Rim + .004f)); var way = pool.Way(side.In); var back = Quaternion.Inverse(rootTurn);
+                if(sat && swimmers.Side.Lays(who, wholeBody, rest, to, Vector3.Transform(at - rootAt, back) / size, Vector3.Transform(way, back), floor) is { } seated) { own = seated; break; }
+                WaterPoses.Edge(b, 0, Own(pool.Out(new(0, 0, pool.Shape.Floor)).Y) - Own(at.Y), t);
                 turn = Quaternion.Normalize(Quaternion.Inverse(rootTurn) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(way.X, way.Z))); off = Vector3.Transform(at - rootAt, Quaternion.Inverse(rootTurn)) / size; break;
             }
             case Swimmers.SwimPose.Hop: {
@@ -64,7 +72,7 @@ internal sealed class SwimBodies(GameParts parts, GameHub games, Pools pools, Sw
         // from what they did before into what they do now
         var over = SmoothStep(Math.Clamp(s.Since / Turns, 0, 1)); var w = SmoothStep(s.W);
         if(does == Swimmers.SwimPose.None) { to = kept.From; w *= 1 - over; }
-        else if(over < 1 && s.Since < Turns && kept.From[0].Turn != default) for(var i = 0; i < n; i++) if(own[i]) to[i] = new(Vector3.Lerp(kept.From[i].At, to[i].At, over), RaceSeat.Mid(kept.From[i].Turn, to[i].Turn, over));
+        else if(over < 1 && s.Since < Turns && kept.From[0].Turn != default) { BoneBlend.Between(rest.Parents, own, kept.From, to, kept.Mid, over); to = kept.Mid; }
         if(w > .002f && wholeBody.Put(who, rest, to, own, w) is { } touched) its.Crouching.NotePosed(who, touched);
 
         Vector3 Clear(float ahead, float behind, float beside) {
@@ -76,22 +84,18 @@ internal sealed class SwimBodies(GameParts parts, GameHub games, Pools pools, Sw
         }
     }
 
-    // ---- the game's own way of floating on one's back (its emote): if they have it going, as it is, only put where the water is
-    private void Loops(nint who, bool wants) {
-        loops.TryGetValue(who, out var going); var next = HeldLoop.Sits(who, going, wants ? Afloat() : (ushort)0); if(next != 0) loops[who] = next; else if(going != 0) loops.Remove(who);
-    }
-    private ushort Afloat() {
-        if(afloat is { } known) return known; ushort found = 0;
-        foreach(var (id, key) in its.Timelines.TimelineNames()) if(id <= ushort.MaxValue && string.Equals(key, "emote/swim_on_emot01_loop", StringComparison.OrdinalIgnoreCase)) { found = (ushort)id; break; }
-        if(LoggingOn) Log.Warning($"[pool] the game's way to float: {found}"); afloat = found; return found;
-    }
-    /// <summary>Their bones as the game floats them, moved to where the water is. Null: it doesn't (they're stood up as ever).</summary>
-    private bool[]? Lent(nint who, RestBones rest, RaceBone[] to, float water, WholeStance b) {
-        if(!loops.ContainsKey(who) || WholeBody.SitOf(who, rest) is not { Good: true } sit || !wholeBody.Reads(who, rest, to)) return null;
-        var (hips, chest) = (Array.IndexOf(rest.Names, "j_kosi"), Array.IndexOf(rest.Names, "j_sebo_c")); if(hips < 0 || chest < 0) return null;
-        var along = to[chest].At - to[hips].At; if(along.LengthSquared() < 1e-4f || Vector3.Normalize(along).Y > .55f) return null;   // (upright: that's no floating)
-        var by = new Vector3(0, water - .045f * b.HipsHigh - (to[chest].At.Y + to[hips].At.Y) / 2, 0); for(var i = 0; i < rest.Rest.Length; i++) to[i] = new(to[i].At + by, to[i].Turn);
+    // ---- the game's own swimming, on their bones as it has them: only put where the water is
+    /// <summary>Null: it doesn't play that on them yet, or they're stood up as ever.</summary>
+    private bool[]? Lent(nint who, Swimmers.SwimPose does, RestBones rest, Bones kept, float water, WholeStance b) {
+        var to = kept.To; if(WholeBody.SitOf(who, rest) is not { Good: true } sit || !wholeBody.Reads(who, rest, to)) return null;
+        var joints = kept.Joints ??= [Array.IndexOf(rest.Names, "j_kosi"), Array.IndexOf(rest.Names, "j_sebo_c"), Array.IndexOf(rest.Names, "j_kao"), Array.IndexOf(rest.Names, "j_ude_a_l"), Array.IndexOf(rest.Names, "j_ude_a_r")]; foreach(var joint in joints) if(joint < 0) return null;
+        var (hips, chest, head) = (to[joints[0]].At, to[joints[1]].At, to[joints[2]].At); var along = chest - hips; if(along.LengthSquared() < 1e-4f || does == Swimmers.SwimPose.Float && Vector3.Normalize(along).Y > .55f) return null;   // (upright: that's no floating)
+        // where the water is on them: at their shoulders, as the game has it for who's in its own; under their chin while they swim; on their back half of them's under it
+        var at = does switch { Swimmers.SwimPose.Float => (chest.Y + hips.Y) / 2 + .045f * b.HipsHigh, Swimmers.SwimPose.Tread => (to[joints[3]].At.Y + to[joints[4]].At.Y) / 2 + .02f * b.HipsHigh, _ => head.Y - .045f * b.HipsHigh };
+        // (evened out over a stroke: what goes up and down with that is theirs)
+        kept.Level = kept.Levelled ? kept.Level + (at - kept.Level) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 1.4f)) : at; kept.Levelled = true;
+        var by = new Vector3(0, water - kept.Level, 0); for(var i = 0; i < rest.Rest.Length; i++) to[i] = new(to[i].At + by, to[i].Turn);
         return sit.Own;
     }
-    internal void Off() { foreach(var (who, going) in loops) HeldLoop.Up(who, going); loops.Clear(); had.Clear(); }
+    internal void Off() { loops.Off(); had.Clear(); }
 }

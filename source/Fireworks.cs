@@ -257,6 +257,11 @@ internal sealed class Fireworks(GameParts parts, GameHub games) : Game(parts, ga
         rpSaid = string.Empty;
         if(SelfActor() is not { } me || !FireReady(item) || !FireFits(item)) return;
         if(!FireMine(item) && !LetsIn(item)) { rpSaid = "They light their own."; return; }
+        LightsLow(item, side);
+    }
+    /// <summary>Lit where it stands on the ground, a firework or a campfire: up to it, down, a flame held to it.</summary>
+    internal void LightsLow(RpItem item, int side) {
+        rpSaid = string.Empty; if(SelfActor() is not { } me || !Unlit(item)) return;
         // (from too far off, or where you don't walk up to things by yourself: not with the hand a metre off it)
         if(Root(me.Address, out var from, out _, out var size) && ((item.P.PutAt - from) with { Y = 0 }).Length() > (config.GrabObjects && !its.Standing.StayOff ? 1.7f : .95f) * MathF.Max(size.Y, .05f)) { rpSaid = "Too far away. Step closer."; return; }
         // (a flame that's in your hand already, or a lighter for this)
@@ -269,12 +274,13 @@ internal sealed class Fireworks(GameParts parts, GameHub games) : Game(parts, ga
         // (up to it and down to its fuse, and only then lit. Down there with it all the while)
         var with = RpSide(flame.P.Side ?? Hand.Right);
         fireDown = (item.P.Id, flame.P.Id, with, RpClock + 8);
-        its.Doings.RpUpTo(item.P.World(new Vector3(item.P.Rig.Coals)), with, () => its.Waits.Models(flame.P.Id, Use.Kindle, item.P.Id, clock.Elapsed.TotalSeconds), FireHandAt(item, me.Address, with));
+        its.Doings.RpUpTo(PropScene.FuseAt(item.P, me.Position), with, () => its.Waits.Models(flame.P.Id, Use.Kindle, item.P.Id, clock.Elapsed.TotalSeconds), FireHandAt(item, me.Address, with));
     }
     private (long Id, long With, int Side, double Till) fireDown;
+    private bool Unlit(RpItem item) => item.P.Rig.Kind == "campfire" ? item is { Going: false, P: { Placed: true, Lit: false } } : FireReady(item);
     /// <summary>Where that wrist is to be, for a flame in the hand to be at its fuse.</summary>
     private Vector3 FireHandAt(RpItem item, nint who, int side) {
-        var fuse = item.P.World(new Vector3(item.P.Rig.Coals));
+        var fuse = PropScene.FuseAt(item.P, Root(who, out var stood, out _, out _) ? stood : item.P.Grip.At);
         if(!RpTrack(who) || its.Hands.RpArmOf(who, side) is not { } arm || !Root(who, out _, out _, out var size)) return fuse + Vector3.UnitY * .1f;
         var back = SafeNormal((arm.ShoulderWorld - fuse) with { Y = 0 }, Vector3.UnitZ);
         // (from a little further off than that hand gets by itself: squatted down in front of it, not bent over it)
@@ -327,7 +333,7 @@ internal sealed class Fireworks(GameParts parts, GameHub games) : Game(parts, ga
     internal void FireStoops() {
         if(fireSquats.Count > 0) foreach(var (who, squat) in fireSquats.ToArray()) if(RpClock - squat.At > 2.5) fireSquats.Remove(who);
         if(fireDown.Id == 0) return;
-        if(SelfActor() is not { } me || RpClock > fireDown.Till || !props.Find(fireDown.Id, out var item) || !FireReady(item) || !props.Find(fireDown.With, out var flame) || flame.P.Side == null || !its.Doings.RpOnWay && its.Waits.Together == null) { fireDown = default; return; }
+        if(SelfActor() is not { } me || RpClock > fireDown.Till || !props.Find(fireDown.Id, out var item) || !Unlit(item) || !props.Find(fireDown.With, out var flame) || flame.P.Side == null || !its.Doings.RpOnWay && its.Waits.Together == null) { fireDown = default; return; }
         if(!its.Doings.RpOnWay) { its.Standing.Reaches(me.Address, fireDown.Side, FireHandAt(item, me.Address, fireDown.Side)); its.View.Look(Environment.TickCount64); }
     }
     internal static bool FireFlame(Prop p) => p.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(p) || p is { Rig.Kind: "sparkler", Lit: true, Fill: > .06f };

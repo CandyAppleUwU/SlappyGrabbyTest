@@ -172,9 +172,11 @@ internal sealed class CuffProps(GameHub Games) : TableGame {
 /// <summary>What the props ask of a candle, a plate, a tray: what a click on one that stands there does.</summary>
 internal sealed class WareProps(GameParts its, GameHub Games) : TableGame {
     internal override bool Has(string kind) => kind is "candle" or "tray" or "dish" or "backdrop";
+    internal override void PutUp(RpItem item) { if(item.P.Rig.Kind == "backdrop") item.P.Size = TableSizing.Of(its.Config, item.P.Type); }
+    internal override void MenuOfYours(RpItem item, nint me) { if(item.P.Rig.Kind == "backdrop") TableSizing.Menu(its, item); }
     internal override bool Several => true;
     /// <summary>(What's put up, not held: its colours are in its menu)</summary>
-    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => type == "rp_greenscreen" && PartyDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
+    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => (type == "rp_greenscreen" ? PartyDyes.Words(type) : type == "rp_parasol" ? GardenDyes.Words(type) : null) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override (string Name, Action Does)? First(RpItem item, int free) {
         var p = item.P; var doings = its.Doings;
         if(p.Rig.Kind == "candle") return p.Lit ? ("Blow it out", () => Out(item)) : SelfActor() is { } me && doings.RpHeldAs(me.Address, q => q.Rig.Kind == "lighter", out var flame) ? ("Light it", () => doings.RpDo(flame, Use.Kindle, p.Id)) : free >= 0 ? ("Light it", () => doings.RpKindle(item, free)) : null;

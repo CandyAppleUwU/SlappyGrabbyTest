@@ -83,6 +83,28 @@ public sealed class SitPose {
         }
     }
 
+    /// <summary>What an emote does with their hips, legs and feet (stands: as the game has it, on their feet), on somebody who's sat: each as far from the way it is there as it's from standing straight. So much of it.</summary>
+    public void Loose(RaceBone[] to, RaceBone[] stands, float faces, float much, float floor) {
+        // (the hips: tipped and turned on what they sit on, a little to a side, a little up)
+        var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var tips = Within(Quaternion.Normalize(stands[kosi].Turn * Quaternion.Inverse(rest[kosi].Turn)), 20, much); var hips = (to[thigh[0]].At + to[thigh[1]].At) / 2;
+        var sway = ((stands[thigh[0]].At + stands[thigh[1]].At) - (rest[thigh[0]].At + rest[thigh[1]].At)) / 2; sway = new(Math.Clamp(sway.X, -.07f, .07f), Math.Clamp(sway.Y, 0, .05f), Math.Clamp(sway.Z, -.05f, .05f));
+        Moves(to, root, hips, Quaternion.Normalize(round * tips * Quaternion.Inverse(round)), Vector3.Transform(sway, round) * (much * upperLeg / .42f));
+        for(var s = 0; s < 2; s++) {
+            Joint(thigh[s], 36); Joint(shin[s], 42); Joint(foot[s], 34);
+            // (not through what's under them)
+            if(to[foot[s]].At.Y < floor + ankle) { var knee = to[shin[s]].At - Vector3.Lerp(to[thigh[s]].At, to[foot[s]].At, .5f); if(knee.LengthSquared() < 1e-4f) knee = Vector3.Transform(Vector3.UnitZ, round); Limb(to, thigh[s], shin[s], foot[s], to[foot[s]].At with { Y = floor + ankle }, knee, true); }
+        }
+        void Joint(int i, float most) {
+            var up = parents[i]; if(up < 0) return; var made = Quaternion.Inverse(rest[up].Turn) * rest[i].Turn; var does = Quaternion.Inverse(stands[up].Turn) * stands[i].Turn;
+            var by = Within(Quaternion.Normalize(Quaternion.Inverse(made) * does), most, much); Moves(to, i, to[i].At, Quaternion.Normalize(to[i].Turn * by * Quaternion.Inverse(to[i].Turn)), default);
+        }
+    }
+    /// <summary>So much of a turn, never further than that (degrees): softly up to it.</summary>
+    private static Quaternion Within(Quaternion by, float most, float much) {
+        if(by.W < 0) by = -by; var half = MathF.Acos(Math.Clamp(by.W, -1, 1)); if(half < 1e-4f) return Quaternion.Identity; var angle = 2 * half * 180 / MathF.PI; var to = most * MathF.Tanh(angle / most) * much;
+        return Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(by.X, by.Y, by.Z)), to * MathF.PI / 180);
+    }
+
     private const float LookShare = .72f, LookMost = 1.15f, NeckShare = .45f;   // (the eyes do the rest; as far round as a head goes)
     private static readonly Vector2 Behind = new(1.5f, 2.2f);                   // (right behind them: not looked at)
     /// <summary>The head to a spot: first square on the shoulders, off where the game has it, from there on APE's (HeadSolver).</summary>

@@ -17,7 +17,8 @@ internal sealed class SeatPoseMenu {
     internal void Under(Vector2 spot) => at = spot;
 
     /// <summary>(In the window its button's in)</summary>
-    internal void Draw(Seats seats, SitPoses poses) {
+    /// <param name="side">You're sat on a pool's side, not on a seat.</param>
+    internal void Draw(Seats seats, SitPoses poses, PoolSide? side = null) {
         if(wanted) { ImGui.OpenPopup(Id); wanted = false; }
         ImGui.SetNextWindowPos(at, ImGuiCond.Appearing);
         open = PluginTip.BeginPopup(Id); if(!open) return;
@@ -34,11 +35,16 @@ internal sealed class SeatPoseMenu {
                 PanelHeading("Arms", FontAwesomeIcon.HandPaper, wide);
                 if(Choice("arms", "On the rim", half, seats.Arms)) seats.Arms = true; ImGui.SameLine(); if(Choice("arms", "Free", half, !seats.Arms)) seats.Arms = false;
             }
-            if(seats.Yours is { } on && !SeatSpots.Rises(on.P.Rig)) return;
-            PanelHeading("Legs during emotes", FontAwesomeIcon.Walking, wide);
-            if(Choice("legs", "Stay seated", half, !seats.Legs)) seats.Legs = false; ImGui.SameLine(); if(Choice("legs", "Free", half, seats.Legs)) seats.Legs = true;
-            if(ImGui.IsItemHovered()) PluginTip.Text("You get up for an emote and do it with your whole body, then sit back down.");
+            if(side != null) {
+                PanelHeading("Hands", FontAwesomeIcon.HandPaper, wide);
+                if(Choice("arms", "On the edge", half, side.Arms)) side.Sit(true, side.Legs); ImGui.SameLine(); if(Choice("arms", "Free", half, !side.Arms)) side.Sit(false, side.Legs);
+            }
+            var legs = side?.Legs ?? seats.Legs;
+            PanelHeading("Hips and legs in emotes", FontAwesomeIcon.Walking, wide);
+            if(Choice("legs", "Stay put", half, !legs)) Legs(false); ImGui.SameLine(); if(Choice("legs", "Free", half, legs)) Legs(true);
+            if(ImGui.IsItemHovered()) PluginTip.Text("You stay seated, and your hips, legs and feet move along with the emote.");
         } finally { PluginTip.EndPopup(); }
+        void Legs(bool free) { if(side != null) side.Sit(side.Arms, free); else seats.Legs = free; }
     }
     private static bool Choice(string of, string name, float wide, bool on) { ImGui.PushID(of); var clicked = PanelChoice(name, wide, on); PanelOutline(on); ImGui.PopID(); return clicked; }
 }

@@ -69,7 +69,7 @@ internal sealed class WholeBody(KissBones bones, StandingBody standing) {
         Starts(who, pose, n, now);
         touched.Clear();
         for(var i = 0; i < n; i++) {
-            if(own[i]) next[i] = w >= .999f ? to[i] : new(Vector3.Lerp(now[i].At, to[i].At, w), RaceSeat.Mid(now[i].Turn, to[i].Turn, w));
+            if(own[i]) next[i] = w >= .999f ? to[i] : BoneBlend.Holder(body.Parents, own, i) is >= 0 and var on ? BoneBlend.On(next[on], now[on], to[on], now[i], to[i], w) : new(Vector3.Lerp(now[i].At, to[i].At, w), RaceSeat.Mid(now[i].Turn, to[i].Turn, w));
             else if(body.Parents[i] is >= 0 and var up && touched.Contains(up)) {
                 var by = Quaternion.Normalize(next[up].Turn * Quaternion.Inverse(now[up].Turn));
                 next[i] = new(next[up].At + Vector3.Transform(now[i].At - now[up].At, by), Quaternion.Normalize(by * now[i].Turn));

@@ -17,7 +17,8 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
     internal override bool Has(string kind) => kind == "seat";
     internal override bool Several => true;
     internal override float Ahead => 1.7f + 1.1f * (TableSizing.Fair(its.Config.RpTubSize) - 1);
-    internal override void PutUp(RpItem item) { if(item.P.Rig.Wet > 0) item.P.Size = TableSizing.Fair(its.Config.RpTubSize); }
+    internal override void MenuOfYours(RpItem item, nint me) { if(!(item.P.Rig.Wet > 0)) TableSizing.Menu(its, item); }
+    internal override void PutUp(RpItem item) => item.P.Size = item.P.Rig.Wet > 0 ? TableSizing.Fair(its.Config.RpTubSize) : TableSizing.Of(its.Config, item.P.Type);
     internal override Vector3 Beside(Vector3 spot, Quaternion turn) => Games.Around.Beside(spot, turn, "seat", 2.4f * TableSizing.Fair(its.Config.RpTubSize));
     internal override string PutUpSays(string type) => "Click it to sit down. Shift + drag moves it.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => PartyDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
@@ -32,7 +33,7 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
         // (as big as they like, who's in it goes along)
         if(wet && !GameList.NotYours(item)) {
             TableSizing.Menu(its, item, PropNames.RpName(item.P.Type), ref its.Config.RpTubSize);
-TubLook.Menu(its, item, me);
+            TubLook.Menu(its, item, me);
             ImGui.Separator();
         }
         if(wet) for(var i = 0; i < GrabbySlappy.Seats.Places(item.P).Length; i++) if(Seats.HasLap(item, i, out var whose) && ImGui.Selectable($"Sit on {Seats.NameOf(whose)}'s lap##{i}")) Seats.Click(item, i);

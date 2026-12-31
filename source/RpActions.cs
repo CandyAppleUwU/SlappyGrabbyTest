@@ -198,7 +198,7 @@ public sealed partial class PropScene
         }
         else if(r.Action==Use.Kindle)
         {
-            if(!items.TryGetValue(r.Target,out t)||!Sparks.Fused(t)||t.Lit&&!r.Sure&&!Spent(t)||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals)))&&(t.Rig.Kind!="firework"||Vector3.Distance(t.World(new(t.Rig.Coals)),actors[r.Actor].Shoulder(p.Side.Value))>FuseReach*actors[r.Actor].Reach))return Reject(t?.Rig.Kind=="firework"?"Too far away. Step closer.":"No hookah in reach");
+            if(!items.TryGetValue(r.Target,out t)||!Sparks.Fused(t)||t.Lit&&!r.Sure&&!Spent(t)||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals)))&&(!Sparks.OnGround(t)||Vector3.Distance(t.World(new(t.Rig.Coals)),actors[r.Actor].Shoulder(p.Side.Value))>FuseReach*actors[r.Actor].Reach))return Reject(t!=null&&Sparks.OnGround(t)?"Too far away. Step closer.":"No hookah in reach");
             // (somebody else's: if they let you)
             if(t.Rig.Kind=="firework"&&t.Owner!=r.Actor&&!Allowed(r.Actor,t.Owner,t.Id,Access.Light))return Reject("They light their own");
         }

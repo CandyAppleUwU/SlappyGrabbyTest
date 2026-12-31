@@ -23,6 +23,9 @@ internal static class FloorWords {
         return known.Value;
     }
 
+    /// <summary>The ground, how high the water is over it (a float), whether there's any.</summary>
+    internal static (nint Ground, nint High, nint Wet) At(nint who) => (who + Offsets[0], who + Offsets[1], who + Offsets[2]);
+
     internal static unsafe void Copy(nint from, nint to) {
         foreach(var offset in Offsets) *(uint*)(to + offset) = *(uint*)(from + offset);
     }

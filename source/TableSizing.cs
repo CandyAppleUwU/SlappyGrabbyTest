@@ -10,6 +10,13 @@ namespace GrabbySlappy;
 internal static class TableSizing {
     internal static float Fair(float size) => float.IsFinite(size) ? Math.Clamp(size, CardTable.Least, CardTable.Most) : CardTable.Least;
 
+    /// <summary>What has no size of its own among the settings: as big as you've last had one of that sort.</summary>
+    internal static float Of(Settings config, string type) => config.RpSizes is { } all && all.TryGetValue(type, out var size) ? Fair(size) : 1;
+    internal static void Menu(GameParts its, RpItem item) {
+        var type = item.P.Type; var had = Of(its.Config, type); var kept = had; Menu(its, item, PropNames.RpName(type), ref kept);
+        if(kept != had) (its.Config.RpSizes ??= [])[type] = kept;
+    }
+
     /// <summary>(The menu of yours. Not while somebody's at it: the chairs would go from under them - it's all greyed out then)</summary>
     internal static void Menu(GameParts its, RpItem item, string what, ref float kept) {
         Look.PanelHeading(what, FontAwesomeIcon.ArrowsAlt, 234 * UiScale);

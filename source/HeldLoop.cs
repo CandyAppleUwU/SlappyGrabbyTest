@@ -1,3 +1,5 @@
+using System;
+
 namespace GrabbySlappy;
 
 /// <summary>One of the game's own loops somebody is held in for as long as something of ours has all of them, and let out of. had: the one that's ours already, 0 for none. What they give back is had from then on.</summary>
@@ -8,6 +10,11 @@ internal static unsafe class HeldLoop {
         if(had != 0 && !wants) return Still(who, had);
         if(!wants || had != 0 || c->Timeline.BaseOverride != 0) return had;
         c->Timeline.BaseOverride = LedAnimation.Idle; return LedAnimation.Idle;
+    }
+    /// <summary>Turned that way (radians) at once, as if they'd stopped so: off something that had all of them.</summary>
+    internal static void Faces(nint who, float yaw) {
+        var c = CharacterAt(who); if(c == null || !float.IsFinite(yaw)) return; yaw = MathF.IEEERemainder(yaw, MathF.Tau);
+        if(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject.Addresses.SetRotation.Value != 0) c->SetRotation(yaw); else c->Rotation = yaw;
     }
     internal static ushort Still(nint who, ushort had) {
         if(had == 0 || !ObjectAlive(who)) return had;
@@ -23,6 +30,8 @@ internal static unsafe class HeldLoop {
     }
     /// <summary>Something else in place of the one they're held in, begun already or not. False: they aren't held in that any more.</summary>
     internal static bool Instead(nint who, ushort had, ushort now) { var c = CharacterAt(who); if(c == null || had == 0 || c->Timeline.BaseOverride != had) return false; c->Timeline.BaseOverride = now; return true; }
+    /// <summary>That once, over whatever they're held in: they're back in it by themselves after.</summary>
+    internal static void Once(nint who, ushort one) { if(one == 0 || !ObjectAlive(who)) return; var c = CharacterAt(who); if(c != null) c->Timeline.TimelineSequencer.PlayTimeline(one); }
     /// <summary>They're still in that: played, if something else is. False: something else has them.</summary>
     internal static bool Keeps(nint who, ushort one) {
         var c = CharacterAt(who); if(c == null || c->Timeline.BaseOverride != one) return false;
