@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, games) {
     private float shown;
     private readonly SeatPanel seat = new();
+    private readonly CuffHandle cuffs = new(parts, games);
 
     /// <summary>(The UI, every frame)</summary>
     internal void Draw() {
@@ -16,6 +17,7 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
         if(!config.Enabled || !any && shown < .02f || GameGui.GameUiHidden || phone.IsOut || Client.IsGPosing || SelfActor() is null) { shown = 0; seat.Close(); return; }
         if(around.Seats.Mine.Length > 0) seat.Draw(around.Seats); else seat.Close();
         shown += ((any ? 1 : 0) - shown) * (1 - MathF.Exp(-Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f) * 10)); if(!any) return;
+        cuffs.Draw();
         var does = new List<(string Name, Action Does)>(9);
         if(around.Cuffs.Mine.Length > 0) { does.Add(("Take the cuffs off", around.Cuffs.TakeOff)); does.Add((around.Cuffs.Behind ? "Hands in front" : "Hands behind", around.Cuffs.Turn)); }
         if(around.Rides.Mine.Length > 0) does.Add(("Get off", around.Rides.GetOff));

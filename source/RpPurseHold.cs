@@ -28,6 +28,14 @@ internal static partial class GripWork {
         return new(how, shape, new Vector3(bottom - .10f - half, y, .02f), -Vector3.UnitX, Vector3.UnitZ);
     }
 
+    /// <summary>A phone, as the one with a camera is held: on the fingers, the thumb beside its screen, nothing over that (PhoneGrip.cs).</summary>
+    /// <param name="half">Half as wide as it is, spot: how far up it from its middle it's held, both in palms.</param>
+    private static RpGripped RpPhoneHeld(in RpHow how, RpHandForm hand, float half, float spot) {
+        const float wide = .072f;                           // (the one it's fitted to)
+        float[] three = new float[84], two = new float[84]; var fit = PhoneModel.PhoneFitFor(2 * half * PhoneModel.PhoneFitHand / wide, PhoneModel.PhoneFitHand, three, two);
+        return new(how, (float[])(hand.Three ? fit.Fingers : fit.FingersTwo).Clone(), fit.At / PhoneModel.PhoneFitHand + fit.Top * spot, fit.Top, Vector3.Cross(fit.Screen, fit.Top));
+    }
+
     /// <summary>Hung on the arm rather than held: in the bend of it, or by its loop on the wrist.</summary>
     internal static bool RpCrooked(Prop p) => p is { Rig.Kind: "purse", Pose: 1, Busy: false, Placed: false, Side: not null };
     internal static bool RpOnWrist(Prop p) => p.Rig.Lugs.Length == 1;

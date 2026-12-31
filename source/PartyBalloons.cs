@@ -32,10 +32,10 @@ internal sealed class PartyBalloons {
         var n = Math.Max(1, (int)MathF.Ceiling(dt * 120)); var h = dt / n; var from = s.Hand; if(h <= 0) return;
         for(var j = 1; j <= n; j++) {
             var at = Vector3.Lerp(from, hand, j / (float)n); s.Own += h; var t = s.Own;
-            // (a little wind, never still, the same way for a while)
-            var wind = new Vector3(MathF.Sin(t * .61f) + .5f * MathF.Sin(t * 1.37f + 1), .25f * MathF.Sin(t * .9f + 2), MathF.Cos(t * .47f + .6f) + .5f * MathF.Sin(t * 1.13f + 3)) * .22f;
+            // (a breath of air, never quite still. It pulls straight up at its string: any more wind, or less lift, and it swung about at every step)
+            var wind = new Vector3(MathF.Sin(t * .61f) + .5f * MathF.Sin(t * 1.37f + 1), .25f * MathF.Sin(t * .9f + 2), MathF.Cos(t * .47f + .6f) + .5f * MathF.Sin(t * 1.13f + 3)) * .06f;
             for(var k = 0; k < Links; k++) {
-                var go = (s.At[k] - s.Was[k]) / h; var top = k == 0; var drag = top ? 2.6f : 3.2f; go += ((top ? Vector3.UnitY * 8.5f : Vector3.UnitY * -.45f) + (wind - go) * drag) * h; if(go.LengthSquared() > 400) go = default; s.Was[k] = s.At[k]; s.At[k] += go * h;
+                var go = (s.At[k] - s.Was[k]) / h; var top = k == 0; var drag = top ? 5.5f : 6f; go += ((top ? Vector3.UnitY * 14f : Vector3.UnitY * -.45f) + (wind - go) * drag) * h; if(go.LengthSquared() > 400) go = default; s.Was[k] = s.At[k]; s.At[k] += go * h;
             }
             for(var round = 0; round < 10; round++) {
                 var end = at - s.At[^1]; var off = end.Length(); if(off > last && off > 1e-5f) s.At[^1] += end * ((off - last) / off);
@@ -43,7 +43,7 @@ internal sealed class PartyBalloons {
                     s.At[k - 1] -= by * share; s.At[k] += by * (1 - share); } }
             }
         }
-        s.Hand = hand; var goes = s.At[0] - s.Was[0]; s.Spin += (goes.X * 9 - s.Spin * .8f) * dt; s.Turned += s.Spin * dt + .05f * MathF.Sin(s.Own * .4f) * dt; _ = size;
+        s.Hand = hand; var goes = s.At[0] - s.Was[0]; s.Spin += (goes.X * 3 - s.Spin * 1.6f) * dt; s.Turned += s.Spin * dt + .02f * MathF.Sin(s.Own * .4f) * dt; _ = size;
     }
 }
 /// <summary>What the props ask of a balloon on a string.</summary>

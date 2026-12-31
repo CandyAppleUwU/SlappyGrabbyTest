@@ -48,7 +48,7 @@ internal static unsafe partial class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("seen-riding", RidingSeen), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("anywhere-trays", AnywhereOnTrays), ("souped", Souped), ("garbled", Garbled), ("clicks", Clicks.Run), ("long-legs", LongLegs), ("calm-arms", CalmArms), ("tub", InATub), ("bath-life", TubLife), ("bath-hands", TubHands), ("bath-sleep", TubSleep) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("pool-looked", PoolLooked), ("throws", Throws), ("owed", OwedCases.Run), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("sizes", Sizes), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner), ("in-theirs", InTheirPlace), ("walls", OnWalls), ("riding", Riding), ("seen-riding", RidingSeen), ("sitting", Sitting), ("grilling", Grilling), ("typing", Typing), ("cuffed", Cuffed), ("on-trays", OnTrays), ("anywhere-trays", AnywhereOnTrays), ("souped", Souped), ("noodled", Noodled), ("garbled", Garbled), ("clicks", Clicks.Run), ("long-legs", LongLegs), ("calm-arms", CalmArms), ("tub", InATub), ("bath-life", TubLife), ("bath-hands", TubHands), ("bath-sleep", TubSleep), ("calls", Calls) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { if(Environment.GetEnvironmentVariable("SEE") == "1") Console.WriteLine(ex); Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -125,6 +125,7 @@ internal static unsafe partial class Program {
         }
     }
 
+    private static Action? sways;                 // (what they do by themselves: breathe, nod)
     private static double last = Now;
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
     /// <summary>One as the game has it: the tick, the bone update, the UI. (The games go by the time of the day: it's a sixtieth of a second long.)</summary>
@@ -139,6 +140,7 @@ internal static unsafe partial class Program {
         games.Raise();
         Body.Pose = palPose; Body.Stand();
         Body.Pose = myPose; Body.Stand();
+        sways?.Invoke();
         if(myFace != null) Body.HeadStands(myPose, myFace);
         mySkeleton->Transform.Position = stands + Vector3.UnitY * shoes; if(follows) { var its = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me; its->Position = stands; its->DrawObject->Object.Position = stands + Vector3.UnitY * shoes; }
         ((IDictionary)h.Get("handsPosedNow")!).Clear();

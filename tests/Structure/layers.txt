@@ -1047,6 +1047,7 @@
   WeaponFollow
   Wearables
   HeldLoop
+  SeatEmotes
   WholeBody
   Wrists
   WhoseProp
@@ -1060,6 +1061,7 @@
   ArmSync
   Around
   AroundHud
+  CuffHandle
   BallKeys
   BalloonProps
   BoardBodies

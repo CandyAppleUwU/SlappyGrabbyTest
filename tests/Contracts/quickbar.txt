@@ -113,11 +113,19 @@ Props | prop:rp_bubbles | Soap bubbles
 Props | prop:rp_pistol | Pistol
 Props | prop:rp_tankard | Pewter tankard
 Props | prop:rp_woodmug | Wooden tankard
+Props | prop:rp_noodles | Noodle cup
+Props | prop:rp_cake_choc | Chocolate cake
+Props | prop:rp_cake_berry | Berry cake
+Props | prop:rp_cake_lemon | Lemon cake
 Props | prop:rp_tray_round | Silver tray
 Props | prop:rp_tray_wood | Wooden tray
 Props | prop:rp_tomato | Tomato
 Props | prop:rp_carrot | Carrot
 Props | prop:rp_nuggets | Chicken nuggets
+Props | prop:rp_bike | Bicycle
+Props | prop:rp_skateboard | Skateboard
+Props | prop:rp_scooter | E-scooter
+Props | prop:rp_hottub | Hot tub
 Props | prop:rp_snowball | Snowball
 Props | prop:rp_tennisball | Tennis ball
 Props | prop:rp_candle | Candle

@@ -18,7 +18,10 @@ internal enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield
 /// way round being as good. Flat: it turns with the hand, its front under the thumb.
 /// Not round: how it's turned in a left hand (degrees about its own up, from the hold's side), and how far its middle is off
 /// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
-internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false, bool Front = false, bool Open = false, float Above = 0, float Low = 0, float Lean = 0, float Cant = 0);   // (Lean: across the palm, over from the way of the thumb to the way of the fingers by that much, radians. Front: by its near end, the rest of it out ahead of the palm. Open: between the thumb and the fingers by its two sides, its -Y - what's on it - up out of the hand)
+internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false, bool Front = false, bool Open = false, float Above = 0, float Low = 0, float Lean = 0, bool Phone = false, bool Edge = false) {   // (Edge: something flat, had by its far edge, that at the fingers' ends. Phone: as the camera phone's held, OverY where its middle is. Lean: across the palm, over from the way of the thumb to the way of the fingers by that much, radians. Front: by its near end, the rest of it out ahead of the palm. Open: between the thumb and the fingers by its two sides, its -Y - what's on it - up out of the hand)
+    /// <summary>Which way of the prop runs along the hand's axis: up it, along a bar, in from its far edge.</summary>
+    internal Vector3 Along_ => Barred ? Vector3.UnitX : Edge ? -Vector3.UnitY : Vector3.UnitZ;
+}
   // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
 
 /// <summary>A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are.</summary>
@@ -204,7 +207,7 @@ internal static partial class GripWork {
             }
             case RpHoldKind.Tips: return RpTips(how, hand, radius, size / palm);
             case RpHoldKind.Strike: return RpStrike(how, hand, size / palm);
-            case RpHoldKind.Box: return RpBox(how, hand, radius);
+            case RpHoldKind.Box: return how.Phone ? RpPhoneHeld(how, hand, radius, (spot - how.OverY) * size / palm) : RpBox(how, hand, radius);
             // (something flat, across its thin way: the thumb on the front of it, two fingers behind)
             case RpHoldKind.Slab: { var held = RpAhead(how, RpPinch(how, hand, radius)); if(how.Open) { RpSetFinger(held.Shape, hand, 3, 58, 52, 34, -1); RpSetFinger(held.Shape, hand, 4, 68, 66, 44, -3); } var press = Vector3.Normalize(RpPress - held.Axis * Vector3.Dot(RpPress, held.Axis)); return RpOver(how, held with { Side = how.Open ? press : Vector3.Cross(held.Axis, press) }, size / palm); }
             case RpHoldKind.Rings: return RpInRings(how, hand, size / palm);
@@ -526,11 +529,7 @@ internal static partial class GripWork {
     /// the palm.</summary>
     internal static RpGripped RpBox(in RpHow how, RpHandForm hand, float half) {
         var up = Vector3.Normalize(new Vector3(.10f, .06f, 1));
-        // (a phone: slanting across the hand, its top out over the forefinger, its screen turned to the thumb's side. Straight across, no wrist
-        // got its screen to their eyes)
-        if(how.Lean != 0) up = Vector3.Normalize(up * MathF.Cos(how.Lean) + Vector3.UnitX * MathF.Sin(how.Lean));
         var press = Vector3.Normalize(RpPress - up * Vector3.Dot(RpPress, up));
-        if(how.Cant != 0) { var side = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitY)); if(Vector3.Dot(side, RpPress) < 0) side = -side; var out_ = Vector3.Normalize(Vector3.UnitY - up * up.Y); press = Vector3.Normalize(side * MathF.Cos(how.Cant) + out_ * MathF.Sin(how.Cant)); }
         var deep = half * .42f;                             // (half as thick as it is)
         Span<Vector3> spots = stackalloc Vector3[56];
         for(var kx = 0; kx < 8; kx++) for(var ky = 0; ky < 7; ky++) spots[kx * 7 + ky] = new Vector3(hand.Root[1].X + .06f * (kx - 2), deep + .10f + .07f * ky, -.06f);

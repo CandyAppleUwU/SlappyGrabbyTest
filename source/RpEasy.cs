@@ -65,7 +65,7 @@ namespace GrabbySlappy {
             var back = Quaternion.Inverse(arm.FrameWorld);
             Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
             var grip = Own(there.At - arm.ShoulderWorld);
-            var axis = SafeNormal(Own(there.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
+            var axis = SafeNormal(Own(there.Axis(hold.How.Along_)), Vector3.UnitY);
             var across = Own(there.Axis(Vector3.UnitX));
             var ahead = Own(-there.Axis(Vector3.UnitY));
             var knuckles = arm.HandLength * scale;

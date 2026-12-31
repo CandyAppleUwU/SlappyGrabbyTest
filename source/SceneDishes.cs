@@ -15,7 +15,8 @@ internal sealed class SceneDishes(ISceneHands scene,Dictionary<long,Prop> items,
     /// <summary>Something to eat off with a fork: a piece of cake, a bowl of soup, a cup of noodles.</summary>
     internal static bool Eaten(Prop p)=>p.Rig.Eats.Length>0&&p.Fill>.001f;
     /// <summary>In how many mouthfuls it's gone.</summary>
-    internal static int Mouthfuls(PropRig r)=>r.Bites.Length>0?r.Bites.Length:14;
+    internal static int Mouthfuls(PropRig r)=>r.Lifts.Length>2?Noodles:r.Bites.Length>0?r.Bites.Length:14;
+    const int Noodles=26;                                  // (a cup of them: a minute and a half)
     /// <summary>What one's eaten with, of what there is: the one that's meant for it, or a spoon for a fork's.</summary>
     internal static bool EatsWith(Prop tool,Prop dish)=>tool.Rig.Kind=="cutlery"&&tool.Rig.Dip.Length>3&&(tool.Type==dish.Rig.Eats||tool.Type is "rp_fork" or "rp_soupspoon"&&dish.Rig.Kind=="dish");
 
@@ -57,7 +58,7 @@ internal sealed class SceneDishes(ISceneHands scene,Dictionary<long,Prop> items,
         // the plate: before them, flat, a hand's breadth under the chin
         if(g.Side!=null){var gf=FrontOf(a,g.Side);scene.Bring(g,new(gf.At(new(.045f,strands?-.215f:-.235f,.300f)),Level(gf)),null,near);}
         // where the fork goes in: the next piece of it; the surface, somewhere else each time
-        int gone=Math.Clamp(all-(int)MathF.Round(g.Fill*all),0,all-1);var into=r.Bites.Length>0?new Vector3(r.Bites[gone][0],r.Bites[gone][1],r.Bites[gone][2]):new Vector3(.020f*MathF.Cos(j.Bit*2.4f),.020f*MathF.Sin(j.Bit*2.4f),r.Surface(g.Fill).z-.004f);
+        int gone=Math.Clamp(all-(int)MathF.Round(g.Fill*all),0,all-1);var into=r.Bites.Length>0&&Math.Min(gone,r.Bites.Length-1) is var next?new Vector3(r.Bites[next][0],r.Bites[next][1],r.Bites[next][2]):new Vector3(.020f*MathF.Cos(j.Bit*2.4f),.020f*MathF.Sin(j.Bit*2.4f),r.Surface(g.Fill).z-.004f);
         if(strands)into.Z=r.Heap[2]+(r.Heap[1]-r.Heap[2])*g.Fill+.002f;
         var dish=g.World(into);var up=Y;float dt=Smooth(t/.36f)*(1-Smooth((t-.62f)/.30f)),mouth=j.Ends&&t<.4f?0:Smooth((t-.84f)/.66f)*(1-Smooth((t-leaves)/.62f));
         // its handle to the hand: up, out to its side, a little ahead - off a table, more to the side and back: the forearm comes down to that. At the mouth it comes in from that side, nearly level
@@ -184,7 +185,9 @@ internal sealed class SceneDishes(ISceneHands scene,Dictionary<long,Prop> items,
         {
             // strands: down from the chopsticks, swinging a little; drawn in at the lips from their upper end
             int first=(int)r.Lifts[0],n=(int)r.Lifts[1];float step=r.Lifts[2];var down=Vector3.Transform(-Y,back);var swing=Vector3.Transform(X,turn);float t=p.Works.BitePulled*40+p.Fill*9;
-            for(int i=0;i<n;i++){var rest=new Vector3(0,0,-i*step);if(p.Works.BiteShown<.02f){b[first+i]=Gone(rest);continue;}float d=MathF.Max(0,i*step-p.Works.BitePulled);var on=at+down*(d*p.Works.BiteShown)+swing*(.004f*MathF.Sin(t+i*.9f)*d/.1f);b[first+i]=Part.Map(rest,on,Quaternion.Normalize(Between(-Z,down)),i*step<p.Works.BitePulled-step*.5f?new(.02f):new(p.Works.BiteShown,p.Works.BiteShown,1));}
+            // (still over the cup: no longer than it's deep there. They hung out through its bottom)
+            float all=MathF.Max((n-1)*step-p.Works.BitePulled,.001f),room=1;if(r.Heap.Length==5){float aside=Math.Clamp((new Vector2(at.X,at.Y).Length()-.045f)/.04f,0,1),deep=Math.Clamp((at.Z-r.Heap[2])/all,.05f,1);room=deep+(1-deep)*aside;}
+            for(int i=0;i<n;i++){var rest=new Vector3(0,0,-i*step);if(p.Works.BiteShown<.02f){b[first+i]=Gone(rest);continue;}float d=MathF.Max(0,i*step-p.Works.BitePulled);var on=at+down*(d*room*p.Works.BiteShown)+swing*(.004f*MathF.Sin(t+i*.9f)*d/.1f);b[first+i]=Part.Map(rest,on,Quaternion.Normalize(Between(-Z,down)),i*step<p.Works.BitePulled-step*.5f?new(.02f):new(p.Works.BiteShown,p.Works.BiteShown,MathF.Max(room,.1f)));}
         }
     }
     static Quaternion Between(Vector3 a,Vector3 b)=>Ape.Posing.TwoBone.Between(a,b);

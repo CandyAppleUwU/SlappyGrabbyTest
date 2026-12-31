@@ -18,12 +18,12 @@ internal static class PartyKinds {
         "rp_tankard" => Eared(.0052f, .0790f), "rp_woodmug" => Eared(.0085f, .0850f),
         "rp_bowl" => new(RpHoldKind.Palm, .0350f), "rp_pot" => new(RpHoldKind.Wrap, .0075f, Barred: true), "rp_ladle" => new(RpHoldKind.Wrap, .0046f, Lean: -.60f),
         "rp_noodles" => new(RpHoldKind.Wrap, .0415f), "rp_cake_choc" or "rp_cake_berry" or "rp_cake_lemon" or "rp_plate" => new(RpHoldKind.Palm, .0860f),
-        "rp_tray_round" => new(RpHoldKind.Palm, .1550f), "rp_tray_wood" => new(RpHoldKind.Palm, .1300f), "rp_laptop" => new(RpHoldKind.Clutch, .0210f, true, OverX: .1620f, Barred: true),
+        "rp_tray_round" => new(RpHoldKind.Palm, .1550f), "rp_tray_wood" => new(RpHoldKind.Palm, .1300f), "rp_laptop" => new(RpHoldKind.Clutch, .0210f, true, OverX: .1120f, Edge: true),
         "rp_fork" or "rp_soupspoon" => new(RpHoldKind.Tips, .0032f, Lean: Pen), "rp_chopsticks" => new(RpHoldKind.Tips, .0046f, Lean: Pen), "rp_spatula" => new(RpHoldKind.Wrap, .0125f, Lean: .90f),
         "rp_tomato" => new(RpHoldKind.Wrap, .0340f), "rp_carrot" => new(RpHoldKind.Wrap, .0125f), "rp_nugget" => new(RpHoldKind.Slab, .0092f, true, Points: true, Front: true), "rp_nuggets" => new(RpHoldKind.Palm, .0520f),
         "rp_snowball" => new(RpHoldKind.Wrap, .0385f), "rp_tennisball" => new(RpHoldKind.Wrap, .0325f),
         "rp_candle" => new(RpHoldKind.Palm, .0520f), "rp_candles" => new(RpHoldKind.Palm, .0700f), "rp_partyballoon" or "rp_heartballoon" => new(RpHoldKind.Wrap, .0030f),
-        "rp_flipphone" => new(RpHoldKind.Box, .0240f, true, Lean: .75f, Cant: .70f), "rp_phone" => new(RpHoldKind.Box, .0381f, true, Lean: .75f, Cant: .70f), "rp_handcuffs" => new(RpHoldKind.Tips, .0050f, Barred: true),
+        "rp_flipphone" => new(RpHoldKind.Box, .0240f, true, OverY: -.0480f, Phone: true), "rp_phone" => new(RpHoldKind.Box, .0381f, true, Phone: true), "rp_handcuffs" => new(RpHoldKind.Tips, .0050f, Barred: true),
         _ => null,
     };
 
@@ -39,13 +39,13 @@ internal static class PartyKinds {
     // (a candlestick: its ring by the thumb)
     private static readonly Quaternion RingIn = Onto(Vector3.UnitZ, -Vector3.UnitY, Vector3.UnitY, new(-.80f, 0, .60f));
 
-    // (a shut laptop: down at the side, on its end in the fingers, its lid outward)
-    private static readonly Quaternion Carried = Onto(Vector3.UnitZ, -Vector3.UnitY, Vector3.UnitX, -Vector3.UnitZ);
+    // (a shut laptop: down at the side, its back in the fingers' ends, its lid outward. On its short side it hung there like a clipboard)
+    private static readonly Quaternion Carried = Onto(Vector3.UnitZ, -Vector3.UnitY, Vector3.UnitX, Vector3.UnitY);
 
     /// <summary>Where what's only held is held (off the shoulder, arm lengths, x to its own side), how it's turned there: TwoHands.Idle has the older ones.</summary>
     internal static readonly Dictionary<string, (Vector3 At, Quaternion Turn)> Idle = new() {
         ["rp_bowl"] = (new(.030f, -.400f, .590f), ToThem), ["rp_cake_choc"] = (new(.030f, -.400f, .600f), ToThem), ["rp_cake_berry"] = (new(.030f, -.400f, .600f), ToThem), ["rp_cake_lemon"] = (new(.030f, -.400f, .600f), ToThem),
-        ["rp_plate"] = (new(.030f, -.400f, .600f), ToThem), ["rp_tray_round"] = (new(.060f, -.330f, .660f), ToThem), ["rp_tray_wood"] = (new(-.020f, -.360f, .640f), ToThem), ["rp_laptop"] = (new(.240f, -.740f, .060f), Carried),
+        ["rp_plate"] = (new(.030f, -.400f, .600f), ToThem), ["rp_tray_round"] = (new(.060f, -.330f, .660f), ToThem), ["rp_tray_wood"] = (new(-.020f, -.360f, .640f), ToThem), ["rp_laptop"] = (new(.240f, -.835f, .060f), Carried),
         ["rp_noodles"] = (new(.030f, -.400f, .600f), ToThem), ["rp_nuggets"] = (new(.030f, -.400f, .600f), Upright), ["rp_candles"] = (new(.030f, -.400f, .620f), ToThem), ["rp_candle"] = (new(.030f, -.400f, .600f), RingIn),
         ["rp_fork"] = (new(.060f, -.420f, .560f), Ready), ["rp_soupspoon"] = (new(.060f, -.420f, .560f), Ready), ["rp_chopsticks"] = (new(.060f, -.420f, .560f), Ready), ["rp_spatula"] = (new(.060f, -.440f, .600f), Onto(Vector3.UnitZ, Vector3.UnitY, Vector3.Normalize(new(-.15f, .64f, .75f)), Vector3.UnitY)), ["rp_ladle"] = (new(.060f, -.420f, .620f), Onto(Vector3.UnitZ, Vector3.UnitY, Vector3.Normalize(new(.05f, .84f, -.54f)), -Vector3.UnitZ)),
         ["rp_pot"] = (new(.400f, -1.080f, .100f), new(-.5042f, .4957f, .4957f, .5042f)),

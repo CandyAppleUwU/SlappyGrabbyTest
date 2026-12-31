@@ -45,7 +45,8 @@ public sealed class RidePose {
         Fit();
     }
     /// <summary>How thick their shoes are under where their feet are made to end (a heels plugin lifts them by it): what they ride is that much lower than they are.</summary>
-    public void Wears(float thick) { sole = thick; Fit(); }
+    /// <param name="thick">All it lifts them by. With legs made longer (Customize+) some of that only makes up for those, and is no shoe: they stood that much over the deck.</param>
+    public void Wears(float thick) { sole = MathF.Max(0, thick - MathF.Max(0, upperLeg + lowerLeg - its.UpperLeg - its.LowerLeg - longer.Hips.Y)); Fit(); }
     // (a bigger one for longer legs, for high shoes: not all of it, their arms are no longer)
     private void Fit() => Fits = made * MathF.Pow((upperLeg + lowerLeg) / (its.UpperLeg + its.LowerLeg), .6f) * (1 + .45f * sole / Legs);
     /// <summary>Where it is, as last worked out, and how it's turned; how far its post and its bars are out for them (as it's made: metres); its wheels off the ground, tucked up.</summary>

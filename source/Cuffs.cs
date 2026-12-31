@@ -22,6 +22,17 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
 
     private RpItem? Find(string key) { foreach(var item in props.All) if(!item.Going && item.P.Rig.Kind == "cuffs" && PoolKey(item) == key) return item; return null; }
     internal bool Has(nint who) => on.ContainsKey(who);
+    /// <summary>Whose arms are to be looked at as they're drawn.</summary>
+    internal void Measured(List<nint> all) { foreach(var who in on.Keys) if(!all.Contains(who) && Presence.Has(who)) all.Add(who); }
+    private readonly Dictionary<nint, (Vector3 Left, Vector3 Right)> offs = ByAddress.Map<(Vector3, Vector3)>();
+    /// <summary>How far that hand's drawn from where it's put, found out bit by bit: put so much to the other side it's where it should be.</summary>
+    private Vector3 Off(nint who, int side) {
+        var had = offs.GetValueOrDefault(who); var now = Wrists.Off(who, side); var t = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
+        if(side == 0) had.Left = Vector3.Lerp(had.Left, now, t); else had.Right = Vector3.Lerp(had.Right, now, t); offs[who] = had; return side == 0 ? had.Left : had.Right;
+    }
+
+    /// <summary>The ones you've on, as they are: for their handle.</summary>
+    internal RpItem? Yours => Mine.Length > 0 ? Find(Mine) : null;
 
     internal void PutOn(RpItem item, bool behind) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return; var key = PoolKey(item);
@@ -33,7 +44,9 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
         scene.Put(item.P.Id, me.Position, 0); (Mine, back) = (key, behind); PlaySound("rp_cuffs_on", me.Position + Vector3.UnitY, .30f, 9, me.Address);
     }
     internal void TakeOff() {
-        if(Find(Mine) is { } item && SelfActor() is { } me) { PlaySound("rp_cuffs_off", me.Position + Vector3.UnitY, .26f, 9, me.Address); props.Scene?.Put(item.P.Id, me.Position, 0); its.Doings.RpTakeUp(item, 1); }
+        if(Find(Mine) is { } item && SelfActor() is { } me) { PlaySound("rp_cuffs_off", me.Position + Vector3.UnitY, .26f, 9, me.Address); props.Remove(item.P.Id); }
+        // (at once: with nothing of these about any more nobody steps them, and the arms stayed where they were)
+        if(SelfActor() is { } own) { on.Remove(own.Address); offs.Remove(own.Address); }
         Mine = string.Empty;
     }
 
@@ -55,14 +68,15 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
     internal LaidHand? Aim(nint who, int side, in RpArmView arm) {
         if(!on.TryGetValue(who, out var o) || LeanArm(who, side, arm) is not { } b) return null; var h = o.How; var way = side == 0 ? 1f : -1; var reach = arm.Length * arm.WorldScale; var k = reach / .47f;
         Vector3 W(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), b.Frame); var middle = b.Shoulder - W(way * .125f * k, 0, 0);
-        // (the wrists: a hand's breadth apart, at the hips' height; behind, against the small of the back)
-        var apart = (.052f + .050f * h.Apart) * k; var wrist = h.Back ? middle + W(way * apart, -.385f * k + .16f * h.Up * k, (-.135f - .10f * h.Out) * k) : middle + W(way * apart, -.360f * k + .22f * h.Up * k, (.185f + .14f * h.Out) * k);
-        var fingers = Vector3.Normalize(h.Back ? W(-way * .22f, -.93f, -.22f) : W(-way * .30f, -.45f, .84f)); var palm = Vector3.Normalize(h.Back ? W(way * .10f, -.20f, -.97f) : W(-way * .93f, -.30f, -.16f)); palm = Vector3.Normalize(palm - fingers * Vector3.Dot(palm, fingers));
+        // (the wrists: a hand's breadth apart, at the hips' height; behind, against the small of the back. The hands side by side, not through each other)
+        var apart = (.064f + .050f * h.Apart) * k; var wrist = h.Back ? middle + W(way * apart, -.385f * k + .16f * h.Up * k, (-.135f - .10f * h.Out) * k) : middle + W(way * apart, -.360f * k + .22f * h.Up * k, (.185f + .14f * h.Out) * k);
+        var fingers = Vector3.Normalize(h.Back ? W(-way * .22f, -.93f, -.22f) : W(-way * .06f, -.45f, .88f)); var palm = Vector3.Normalize(h.Back ? W(way * .10f, -.20f, -.97f) : W(-way * .93f, -.30f, -.16f)); palm = Vector3.Normalize(palm - fingers * Vector3.Dot(palm, fingers));
         // (behind them: round their hips, one side each. Straight there went through them)
         if(h.Back) {
             var goes = SmoothStep(Math.Clamp(((float)(RpClock - o.Since) - .30f) / .50f, 0, 1));
             if(goes < 1) { wrist = Vector3.Lerp(middle + W(way * .36f * k, -.33f * k, -.03f * k), wrist, goes); fingers = Vector3.Normalize(Vector3.Lerp(W(way * .10f, -.98f, .15f), fingers, goes)); palm = Vector3.Lerp(W(-way, 0, -.10f), palm, goes); palm = Vector3.Normalize(palm - fingers * Vector3.Dot(palm, fingers)); }
         }
+        wrist -= Off(who, side);
         return Games.Cards.Bodies.CardAim(who, side, arm, new(wrist + fingers * (.075f * k), fingers, palm, Vector3.Normalize(h.Back ? W(way * .80f, -.30f, -.52f) : W(way * .74f, -.60f, -.30f)), CardBodies.CardShape.Rest, CardBodies.CardTouch.Palm, .35f, false));
     }
 
@@ -95,7 +109,8 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
         int first = (int)r.Links[2], links = (int)r.Links[1]; var long_ = r.Links[0] * p.Size; var span = Vector3.Distance(locks[0], locks[1]); var sag = MathF.Sqrt(MathF.Max(0, long_ * long_ - span * span)) * .42f;
         for(var i = 0; i < links; i++) {
             var u = (i + .5f) / links; var at = Vector3.Lerp(locks[0], locks[1], u) - Vector3.UnitY * (sag * 4 * u * (1 - u)); var d = locks[1] - locks[0] - Vector3.UnitY * (sag * 4 * (1 - 2 * u)); var rest = new Vector3(-r.Links[0] / 2 + r.Links[0] * u, 0, 0);
-            parts[first + i] = Part.Map(rest, In(at), FromTo(Vector3.UnitX, SafeNormal(d, Vector3.UnitX)), Vector3.One);
+            // (arms that are held further apart than it's long: its links drawn out a little, not each by itself in the air)
+            parts[first + i] = Part.Map(rest, In(at), FromTo(Vector3.UnitX, SafeNormal(d, Vector3.UnitX)), new(Math.Clamp(span / MathF.Max(long_, .001f), 1, 1.8f), 1, 1));
         }
         return true;
     }
@@ -122,6 +137,7 @@ internal sealed class CuffProps(GameHub Games) : TableGame {
     internal override bool Has(string kind) => kind == "cuffs";
     internal override bool Stirs(RpItem item) => Cuffs.Mine.Length > 0 || Games.Around.AnyCuffs;
     internal override bool Played(RpItem item) => false;
+    internal override bool MineIs(RpItem item) => Cuffs.Mine.Length > 0 && Cuffs.Mine == Game.PoolKey(item);
     internal override SlappyProps.Part[]? Parts(RpItem item) => Cuffs.Worn(item) ? item.DrinkParts : null;
     internal override (string Name, Action Does)? First(RpItem item, int free) => Cuffs.Mine == Game.PoolKey(item) ? ("Take them off", Cuffs.TakeOff) : null;
     internal override void Menu(RpItem item, nint me) => Cuffs.Menu(item);
@@ -131,9 +147,10 @@ internal sealed class CuffProps(GameHub Games) : TableGame {
 
 /// <summary>What the props ask of a candle, a plate, a tray: what a click on one that stands there does.</summary>
 internal sealed class WareProps(GameParts its, GameHub Games) : TableGame {
-    internal override bool Has(string kind) => kind is "candle" or "tray" or "dish";
+    internal override bool Has(string kind) => kind is "candle" or "tray" or "dish" or "backdrop";
     internal override bool Several => true;
-    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => null;
+    /// <summary>(What's put up, not held: its colours are in its menu)</summary>
+    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => type == "rp_greenscreen" && PartyDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override (string Name, Action Does)? First(RpItem item, int free) {
         var p = item.P; var doings = its.Doings;
         if(p.Rig.Kind == "candle") return p.Lit ? ("Blow it out", () => Out(item)) : SelfActor() is { } me && doings.RpHeldAs(me.Address, q => q.Rig.Kind == "lighter", out var flame) ? ("Light it", () => doings.RpDo(flame, Use.Kindle, p.Id)) : free >= 0 ? ("Light it", () => doings.RpKindle(item, free)) : null;

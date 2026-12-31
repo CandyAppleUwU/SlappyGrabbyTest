@@ -50,8 +50,7 @@ internal static partial class PropNames {
     internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
     // (what only the dev sees till it's ready)
-    private static readonly HashSet<string> RpNotReady = ["rp_bike", "rp_skateboard", "rp_scooter", "rp_flipphone", "rp_phone", "rp_laptop", "rp_handcuffs", "rp_partyballoon", "rp_heartballoon", "rp_grill", "rp_spatula", "rp_hottub",
-        "rp_pot", "rp_ladle", "rp_bowl", "rp_noodles", "rp_cake_choc", "rp_cake_berry", "rp_cake_lemon", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate"];
+    private static readonly HashSet<string> RpNotReady = ["rp_flipphone", "rp_phone", "rp_laptop", "rp_handcuffs", "rp_partyballoon", "rp_heartballoon", "rp_grill", "rp_spatula", "rp_pot", "rp_ladle", "rp_bowl", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate"];
     internal static bool RpDevOnly(string type) => RpNotReady.Contains(type);
     internal const bool RpPutsDown = true;                  // (putting things down)
 

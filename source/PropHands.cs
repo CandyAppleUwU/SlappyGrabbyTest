@@ -543,7 +543,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var hold = arm.Hold!;
         arm.Type = type;
         arm.Second = second;
-        var axis = SafeNormal(Own(on?.Axis ?? to.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
+        var axis = SafeNormal(Own(on?.Axis ?? to.Axis(hold.How.Along_)), Vector3.UnitY);
         var knuckles = arm.HandLength * scale;
         var toTable = HandPlace.Arm / (arm.Length * scale);
         if(!second && hold.How.Barred) TurnBar();
@@ -592,7 +592,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         }
 
         Vector3 Facing() {
-            var across = Own(to.Axis(hold.How.Barred && PartyKinds.Bends(p.Type) ? Vector3.UnitY : Vector3.UnitX));   // (a laptop, carried by its end: that's its X already)
+            var across = Own(to.Axis(hold.How.Barred && PartyKinds.Bends(p.Type) ? Vector3.UnitY : Vector3.UnitX));
             if(again) arm.FaceSide = RpBringing.Hard(hold, grip, axis, -across, knuckles, toTable) < RpBringing.Hard(hold, grip, axis, across, knuckles, toTable) ? -1 : 1;
             if(brought) arm.FaceSide = p.HandWay is { } facing ? Vector3.Dot(across, Own(facing)) < 0 ? -1 : 1 : arm.Brought ? arm.FaceSide : RpBringing.Hard(hold, grip, axis, -across, knuckles, toTable) - RpBringing.Hard(hold, grip, axis, across, knuckles, toTable) < (arm.HeldFace > 0 ? -45 : arm.HeldFace < 0 ? 45 : 0) ? -1 : 1;   // (the side it's on already, unless that's a good deal harder)
             else if(arm.Brought) arm.FaceSide = arm.HeldFace;

@@ -20,12 +20,14 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal SeatWay Way { get; set; } internal SeatNudge By { get; set; }
         internal Vector3? Looks { get; set; }                             // (whom they've picked: where that one's head is, the world's)
         internal bool Emotes { get; set; }                                // (the game has them do something else than sit)
+        internal double EmoteAt { get; set; } = -9; internal bool Let { get; set; }   // (since when; let out of their loop for it)
         internal SeatMotion Moves { get; } = new();
         /// <summary>Where they are on it now, on the way to where they go; how much of their arms lies on it.</summary>
         internal SeatPlace? Place { get; set; } internal float ArmsOn { get; set; }
     }
     internal Dictionary<nint, Sitter> Sitting { get; } = ByAddress.Map<Sitter>();
     internal SeatBodies Bodies { get; } = new(parts, games);
+    internal SeatEmotes Emotes { get; } = new(static () => RpClock);
 
     /// <summary>What you sit on, by what it's called everywhere. Empty: nothing.</summary>
     internal string Mine { get; private set; } = string.Empty;
@@ -120,9 +122,10 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             s.Wants = s.Known && item != null && CanSit(who); var had = s.W; s.W = Math.Clamp(s.W + (s.Wants ? 1 : -1.3f) * dt / .75f, 0, 1);
             if(had < .55f && s.W >= .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_in", SpotOf(item.P, s.Seat), .45f, 14, who);
             if(had >= .55f && s.W < .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_out", SpotOf(item.P, s.Seat), .40f, 14, who);
-            Moves(who, s); if(s.W > 0 && ObjectAlive(who)) (s.Looks, s.Emotes) = (Picked(who, me.Address), HeldLoop.Emotes(who, s.Anim)); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
+            Moves(who, s); if(s.W > 0 && ObjectAlive(who)) s.Looks = Picked(who, me.Address); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
         }
-        if(gone != null) foreach(var who in gone) Sitting.Remove(who);
+        if(gone != null) foreach(var who in gone) { Sitting.Remove(who); Emotes.Forget(who); }
+        Emotes.Step();
 
         void Sat(nint who, in SeatSaid said) {
             var (key, seat, arms, way, by) = said;
@@ -148,7 +151,14 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     }
     private static nint TargetedBy(nint who) { foreach(var one in Objects) if(one.Address == who) return one.TargetObject?.Address ?? 0; return 0; }
     /// <summary>They sit by the game's own animation, as at a card table.</summary>
-    private void Moves(nint who, Sitter s) => s.Anim = HeldLoop.Sits(who, s.Anim, s.Wants && s.W > 0 ? Games.Around.Poses.For(who, false) : (ushort)0);
+    private void Moves(nint who, Sitter s) {
+        var now = RpClock; if(Emotes.Began(who)) (s.Let, s.EmoteAt) = (true, now); var (all, upper) = HeldLoop.Plays(who);
+        // (an emote, as long as it goes on: their loop stays off them, then they're back in it. That's over a moment later, the game goes from one to the other softly)
+        if(s.Let && s.Wants && (now - s.EmoteAt < .3 || IsEmote(all))) { if(now - s.EmoteAt > .3) s.EmoteAt = now - .3; s.Emotes = true; return; }
+        if(s.Let) (s.Let, s.Anim) = (false, 0);
+        s.Anim = HeldLoop.Sits(who, s.Anim, s.Wants && s.W > 0 ? Games.Around.Poses.For(who, false) : (ushort)0); Emotes.Holds(who, s.Anim); s.Emotes = now - s.EmoteAt < .75 || s.Anim != 0 && upper != 0;
+    }
+    private bool IsEmote(ushort plays) { if(plays == 0) return false; var key = its.Timelines.TimelineKey(plays); return key.Length > 0 && !key.StartsWith("normal/", StringComparison.Ordinal) && !key.StartsWith("battle/", StringComparison.Ordinal) && !key.Contains("pose", StringComparison.Ordinal); }
     private static void Still(nint who, Sitter s) => s.Anim = HeldLoop.Up(who, s.Anim);
 
     internal string Say() => Mine.Length > 0 && Mine[0] != '#' && SelfActor() is { } me ? new SeatSaid(Mine, mySeat, myArms, myWay, Moved(me.Address)).Say() : string.Empty;
@@ -160,5 +170,5 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         float At(int i, float per) => many > i && one[i].NumSingle(out var v) ? v / per : 0;
         return new(key, seat, arms, way, new SeatNudge(At(4, 100), At(5, 100), At(6, 100), At(7, 180 / MathF.PI)).Fair());
     }
-    internal void Off() { foreach(var (who, s) in Sitting) Still(who, s); Sitting.Clear(); Mine = wish = string.Empty; }
+    internal void Off() { foreach(var (who, s) in Sitting) { Still(who, s); Emotes.Forget(who); } Emotes.Step(); Sitting.Clear(); Mine = wish = string.Empty; }
 }

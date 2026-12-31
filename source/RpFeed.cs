@@ -148,7 +148,7 @@ internal sealed partial class PropHands {
         var knuckles = arm.HandLength * scale;
         var toTable = HandPlace.Arm / (arm.Length * scale);
         if(grips.WhenReady(RpOutHow(p), arm.Form, knuckles, p.Size, p.Rig.Anchor.Z) is not { } hold) return null;
-        var axis = SafeNormal(Own(there.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
+        var axis = SafeNormal(Own(there.Axis(hold.How.Along_)), Vector3.UnitY);
         var side = RpAcross(axis, Own(way), Vector3.UnitY);
         if(hold.How.Faces) { var across = Own(there.Axis(Vector3.UnitX)); side = Vector3.Dot(across, Own(way)) < 0 ? -across : across; }
         var grip = Own(there.At - shoulder);
