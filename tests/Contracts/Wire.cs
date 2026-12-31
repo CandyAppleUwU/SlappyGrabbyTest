@@ -32,6 +32,7 @@ internal static class Wire {
         yield return ("hand.stroke", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Penis")), ("HasChain", true), ("GripT", .41f), ("GripFrom", 2), ("Stroking", true), ("StrokeSpeed", 72.4f),
             ("StrokeAmount", .8f), ("StrokePhase", 9.0), ("ThumbToBase", true), ("StrokeThick", .011f), ("StrokeNudge", new Vector2(.01f, -.02f)), ("PatMode", 1), ("PatTurn", new Vector3(4.4f, -8, 12))));
         yield return ("hand.finger", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Penis")), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", .5f), ("Finger", true), ("FingerWhich", 1), ("FingerHigh", .015f)));
+        yield return ("hand.curl", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Penis")), ("Stroking", true), ("Finger", true), ("StrokePose", "FingerCurl")));
         yield return ("hand.skin", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Skin"))));
         // (a throat squeezed: how hard goes with the hand; whose is taken and whose isn't, and the breath that's left, on their own)
         yield return ("hand.choke", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Skin")), ("Squeeze", .42f)));

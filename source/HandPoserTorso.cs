@@ -157,14 +157,16 @@ internal sealed unsafe partial class HandPoser {
         foreach(ref readonly var move in moves) PutMove(body, pose, move, twistTouched);
         // (the face's, hair's, ears' skeletons hung on the head moved with it - else the head stayed facing ahead)
         MoveHungSkeletons(actor, pose.Live, bases);
-        // noted: our turn (to undo if the pose freezes), and the legs' record of these bones kept true to what's drawn
+        // A squat can start on a paused pose after a frame with just this turn. The legs
+        // need the unturned back before HandsTwist itself gets a chance to put it back.
         written.Clear();
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             written[index] = (bases[index], *bone);
-            if(body.Last.TryGetValue(index, out var last) && last.Valid && SameBone(last.Result, bases[index]))
-                body.Last[index] = new Written { Valid = true, Base = last.Base, Result = *bone };
+            if(!twistTouched.Contains(index)) continue;
+            var start = body.Last.TryGetValue(index, out var last) && last.Valid && SameBone(last.Result, bases[index]) ? last.Base : bases[index];
+            body.Last[index] = new Written { Valid = true, Base = start, Result = *bone };
         }
         if(local && LoggingOn && held > 0 && renderFrame % 30 == 0) Log.Trace("hands", $"turning toward the grab: at {yaw * 180 / MathF.PI:0}°");
         return true;

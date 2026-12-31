@@ -16,12 +16,12 @@ SndStrokeVolume SndFingerOn SndFingerVolume SndTitsOn SndTitsVolume SndSquelchOn
 SndThrobVolume SndHeartOn SndHeartVolume ClimaxUi HeartScale HeartOpacity SquirtOnClimax LactateOnClimax
 MilkDrips PussyDrips MilkDripsDps MilkThickness SquirtThickness SquirtAim MilkAim SquirtAimSide
 MilkAimSide SquirtPower MilkPower PenisPermaSoft PermaDangle GrabTitsMode GrabTitsSpeed DpsToySpeed
-DpsToySize CageSquirt CageSquirtStyle
+DpsToySize CageSquirt CageSquirtStyle HandAutoGrip HandFingerCurl
 [GPose additions]
 CumShowTip DripTipAlong DripTipUp DripTipSide CumTipAlong CumTipUp CumTipSide CumTipPitch
 CumTipYaw CumTipAlongF CumTipUpF CumTipSideF CumTipPitchF CumTipYawF
 [Section 0]
-HandStrokes HandTiming
+HandStrokes HandTiming HandAutoGrip HandFingerCurl
 [Section 3]
 JiggleOn[0] JiggleOn[1] JiggleOn[2] JiggleStrength[0] JiggleStrength[1] JiggleStrength[2] JigglePartStyle[0] JigglePartStyle[1]
 JigglePartStyle[2] ReactOn ReactStrength
@@ -75,17 +75,18 @@ CumTipYaw CumTipYawF DangleStrength[0] DangleStrength[10] DangleStrength[1] Dang
 DangleStrength[6] DangleStrength[7] DangleStrength[8] DangleStrength[9] DangleStyle DripTipAlong DripTipSide DripTipUp
 DynamicFilling FaceDrool FaceGiverStyle FaceGiverTongue FaceLipRest FaceStrength FaceStyle FaceTongue
 FaceTongueLift FaceTongueRest FaceTongueSide FacesOn FadeFloorFluids FloorDropMinutes FloorPoolMinutes FloorRopeMinutes
-FrontBellyFills FrontFillStrength HandTiming HeartHideWithUi HeartOpacity HeartScale HolesFit IHavePenis
-IHavePussy JiggleOn[0] JiggleOn[1] JiggleOn[2] JiggleOn[3] JigglePartStyle[0] JigglePartStyle[0] JigglePartStyle[1]
-JigglePartStyle[1] JigglePartStyle[2] JigglePartStyle[2] JiggleStrength[0] JiggleStrength[1] JiggleStrength[2] JiggleStrength[3] KnotAtCm
-KnotGiveCm KnotOn LactateOnClimax MilkDrips MilkDripsDps MilkThickness MoanFar MoanGender
-MoanOn MoanRate MoanVoice MoanVoiceMale MoanVolume MouthFar MouthJaw MouthOpens
-OralBob OralBobFrom OralBobSpeed OralBobTo OralLick OralLickGap OralLickLength OralLickSpeed
-OralLickVolume OralRimGap OralTongue PenisPermaSoft PenisPhysicsOn PenisRests PenisSoftAfterCums PenisSoftBend
-PenisSoftOut PenisSoftTransfer PenisSoftUp PenisSoftens PenisStaysHard PenisSwingDown PenisSwingSides PenisSwingUp
-PermaDangle PlapBoost PlapFar PlapOn PlapSound PussyDrips PussyGapes PussyOpens
-PussyStrength ReactOn ReactStrength RearFillStrength RoomEcho SquirtOnClimax SquirtThickness ThroatDepthFrom
-ThroatDepthTo ThroatOn ThroatStrength TitsBob TitsCrouch TitsDepth TitsMirror TitsMove
+FrontBellyFills FrontFillStrength HandAutoGrip[0] HandAutoGrip[1] HandFingerCurl[0] HandFingerCurl[1] HandTiming HeartHideWithUi
+HeartOpacity HeartScale HolesFit IHavePenis IHavePussy JiggleOn[0] JiggleOn[1] JiggleOn[2]
+JiggleOn[3] JigglePartStyle[0] JigglePartStyle[0] JigglePartStyle[1] JigglePartStyle[1] JigglePartStyle[2] JigglePartStyle[2] JiggleStrength[0]
+JiggleStrength[1] JiggleStrength[2] JiggleStrength[3] KnotAtCm KnotGiveCm KnotOn LactateOnClimax MilkDrips
+MilkDripsDps MilkThickness MoanFar MoanGender MoanOn MoanRate MoanVoice MoanVoiceMale
+MoanVolume MouthFar MouthJaw MouthOpens OralBob OralBobFrom OralBobSpeed OralBobTo
+OralLick OralLickGap OralLickLength OralLickSpeed OralLickVolume OralRimGap OralTongue PenisPermaSoft
+PenisPhysicsOn PenisRests PenisSoftAfterCums PenisSoftBend PenisSoftOut PenisSoftTransfer PenisSoftUp PenisSoftens
+PenisStaysHard PenisSwingDown PenisSwingSides PenisSwingUp PermaDangle PlapBoost PlapFar PlapOn
+PlapSound PussyDrips PussyGapes PussyOpens PussyStrength ReactOn ReactStrength RearFillStrength
+RoomEcho SquirtOnClimax SquirtThickness ThroatDepthFrom ThroatDepthTo ThroatOn ThroatStrength TitsBob
+TitsCrouch TitsDepth TitsMirror TitsMove
 [Hand]
 Amount FingerForward FingerHigh FingerLeft From Left PatForward PatLeft
 PatRoll PatSpeed PatStrength PatTilt PatTurn PatUp Speed Thick
@@ -178,7 +179,7 @@ SoundDps SoundChainMoving SoundLeashVolume SoundDpsOthers SoundVolume SoundDista
 PairCopies MatchFacing FollowWhenLed SyncEnabled AutoPair ToysOn ToysMax ToysPlapsTaken
 ToysPlapsGiven ToysPlapsStrength ToysDepthTaken ToysDepthGiven ToysDepthStrength ToysDepthMouth ToysDepthTits ToysDepthHands
 ToysSlapsTaken ToysSlapsGiven ToysSlapsStrength ToysStopKey ToysRemoteTaken ToysRemoteStrength ToysWandTaken ToysWandGiven
-ToysWandStrength RemoteToyPhone RemoteToyHands RemoteToyShake RemoteToyShakeStrength
+ToysWandStrength RemoteToyPhone RemoteToyHands RemoteToyShake RemoteToyShakeStrength ContactArms
 [Profile]
 iHavePenis penisRests penisPermaSoft penisPhysicsOn penisSoftens penisSoftAfterCums penisStaysHard penisSwingUp
 penisSwingDown penisSwingSides penisSoftOut penisSoftUp ballPhysics ballDroop ballDroopMost ballLower

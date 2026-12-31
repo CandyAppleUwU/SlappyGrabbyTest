@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using OralSet = (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume);
 
 namespace GrabbySlappy;
@@ -22,7 +23,7 @@ internal readonly record struct OralTrace(nint From, nint On, int Frame, float W
 // frame. On every screen, for everyone's mouth: the speeds and depths are synced - where each one is in its bob or lick isn't (each screen runs its own).
 internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kissing, Crouching crouching, Leaning leaning,
     HoleSpots holeSpots, OpenMouths openMouths, OpenHoles openHoles, Perf perf, Vector3 rubbingTip, float fingerShapeUnit,
-    Pairs pairs, Func<Settings, OralSet> oralMine, Func<nint, bool> shaftComingInside) {
+    Pairs pairs, Func<Settings, OralSet> oralMine, Func<nint, bool> shaftComingInside, Func<nint, bool> animationHeld) {
     // These ask the mouth about its legs, its partner or its settings in turn.
     internal readonly record struct Posing(OralPace? Sequence, Stances Stances, DpsBender Bender, MouthSounds Sounds);
 
@@ -130,16 +131,20 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
         public float Phase;           // (where in its bob / lick it is, radians - this screen's own)
         public float Weight;          // (how far into it: eased in, and out once it's over)
         public bool Lick, Rim;
+        public bool Placed;           // (a paired animation has both bodies: neither is leant or knelt)
         public float Gap;             // (a lick: the mouth this much further off the skin, cm - the one licking's own setting)
         public DpsHole MouthHole = null!;
         public OralSet Set;
         public int Frame;             // (the last frame it was going)
-        public bool Kneel;            // (a bob that got the one bobbing down on their knees to it - OralBobGoal: the whole bob long)
-        // (a bob: where the mouth's meant to be now on the line, and which way the line goes (world); how far the lean's
-        // middle is moved along the line to put right what the lean leaves it off by, m; how long it's been all the way
-        // in, s; and how crouched and whether sat that was learnt for)
+        public bool Kneel;            // (automatic kneel until the wheel takes over or the reach ends)
+        public bool Rising;           // (an animation places them after all: let go of the legs, no kneel till they're up)
+        public float Stood;           // (how high over their feet the animation had the mouth as the kneel began, m)
+        public bool LowAim;           // (allow for the height on the knees even up close, chosen on approach)
+        // The requested point on the stroke and its direction in the world. The depth correction (m)
+        // belongs to the current posture, once settled for long enough (s).
         public Vector3 Wanted, Along;
         public float DepthFix, Settled, FixLevel;
+        public float Reserve;         // (share of the stroke ahead of its middle to allow for in the face turn)
         public bool FixSat;
         // (debug logging on - HeadWatch.cs: this frame's goal found, in reach, leant to; the goal, the shaft's base and the
         // mouth spot it was worked out from (world); or why it was let be)
@@ -207,6 +212,11 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
     // of their size): knelt down to it - stood no further off it than this (m, along the floor, of their size))
     private const float OralBobKneelFar = 1.5f, OralBobKneelAbove = 0.3f;
     internal const float KneelReach = 0.8f;
+    // (nearer than this along the floor, m, two are on one spot; and an animation has got a mouth down itself once it's this much lower, m of their size)
+    private const float OralOneSpot = 0.15f, OralBroughtDown = 0.25f;
+
+    private static bool OneSpot(nint one, nint other) => Root(one, out var a, out _, out _) && Root(other, out var b, out _, out _) &&
+        new Vector2(a.X - b.X, a.Z - b.Z).Length() < OralOneSpot;
     // (a bob's depth put right: from this long after it's all the way in, s; at this pace (s to make up most of it); at most
     // this far either way, m)
     private const float OralBobFixAfter = 0.5f, OralBobFixTime = 2f, OralBobFixMost = 0.03f;
@@ -265,6 +275,14 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
             var (from, on) = key;
             var going = run.Frame == renderFrame;
             if(!ObjectAlive(from) || !ObjectAlive(on)) { oralRuns.Remove(key); continue; }
+            // Playback can take both bodies on the frame the oral link ends. Hand back the old stance before the later legs pass.
+            var held = animationHeld(from) && animationHeld(on);
+            if(held) posing.Stances.Take(on);
+            var placed = held || (going ? run.Lick && OneSpot(from, on) : run.Placed);
+            if(run.Placed != placed) {
+                run.Placed = placed; run.Weight = 0f;
+                if(placed && !held) posing.Stances.LetGo(on);
+            }
             // (both far off or off the screen: not posed - picked up from nothing when they're seen again)
             if(BothUnseen(from, on)) { run.Weight = 0f; if(!going) oralRuns.Remove(key); continue; }
             // (kissing: the kiss has the head; a Lalafell: none of it; one mouth, one at a time - the first)
@@ -309,6 +327,7 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
     private void PoseOral((nint From, nint On) key, OralRun run, bool going, float dt, Posing posing) {
         var (from, on) = key;
         var topped = AdvanceOral(from, on, run, dt, posing.Sequence);
+        if(run.Placed) { PosePlaced(from, on, run, going, dt, topped, posing.Sounds); return; }
         // where the mouth goes
         Vector3 goal, facing = Vector3.Zero;
         bool found, inReach = true;
@@ -330,13 +349,18 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
         } else {
             if(fresh) { run.DepthFix = 0f; run.Settled = 0f; }
             OralCrouchFirst(on);
+            var rising = run.Rising;
             found = OralBobGoal(from, on, run, fresh, posing.Bender, out goal, out inReach, out legsAt, out stroke, out facing);
+            if(run.Rising && !rising) posing.Stances.LetGo(on);
         }
         // (eased in while it's going and in reach - out once it's over, or out of reach)
         var want = going && found && inReach;
         run.Found = found; run.InReach = inReach; run.Goal = goal; run.Leant = false;
         if(!run.Lick && going && !(found && inReach)) OralBobLog(oralBobMiss);
-        run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / (run.Lick || run.Kneel ? OralLickEase : OralEase), 0f, 1f);
+        // A kneel can be the wheel's too. Let the whole back unwind together as the
+        // mouth comes out of range, especially when folded over the knees.
+        var kneeling = run.Kneel || crouching.Level(on) > .001f && scene.Stances.Of(on)?.To.Kneel == true;
+        run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / (run.Lick || kneeling ? OralLickEase : OralEase), 0f, 1f);
         if(run.Weight <= 0f && !going) { oralRuns.Remove(key); return; }
         if(!found || run.Weight <= 0.001f) return;
         var w = SmoothStep(run.Weight);
@@ -345,12 +369,11 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
         // kneeling; still down on the knees from a kiss: kept there and leant from, not knelt again on top of the
         // lean after)
         // (a bob knelt down to it: likewise - the legs set for the middle of the bob, not bobbing along with it)
-        var legs = run.Lick || run.Kneel || scene.Stances.Has(on);
+        var legs = run.Lick || !run.Rising && (run.Kneel || scene.Stances.Has(on));
         // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
-        // (a lick: the knees slid in, the body leant in the lick's shape; a bob: leant to its middle, the face down the shaft -
-        // the body rocked for the stroke, the head not nodded)
+        // A lick includes a nod. For a bob the back carries the entry along the stroke with a steady face.
         var leant = leaning.To(on, new(goal, facing, w, Legs: legs, Lick: run.Lick, LegsAt: run.Lick ? goal : run.Kneel ? legsAt : null, Paced: run.Lick || run.Kneel,
-            Stroke: stroke, Nod: nod, Sway: sway, Fresh: run.Lick && fresh));
+            Stroke: stroke, Nod: nod, Sway: sway, Fresh: run.Lick && fresh, Contact: true, Entry: run.Lick ? null : run.Entry));
         run.Leant = leant;
         if(!leant) {
             if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {leaning.Miss}");
@@ -365,11 +388,21 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
         else FinishOralLick(from, on, run, w, along, facing, topped, posing.Sounds);
     }
 
+    /// <summary>The animation has the bodies: the shaft just bends to the mouth (Dps.cs). A lick keeps its tongue and sounds.</summary>
+    private void PosePlaced(nint from, nint on, OralRun run, bool going, float dt, bool topped, MouthSounds mouthSounds) {
+        run.Found = run.InReach = run.Leant = run.Kneel = false;
+        run.Note = "(let be: a paired animation has them)";
+        run.Weight = Math.Clamp(run.Weight + (going ? 1f : -1f) * dt / OralEase, 0f, 1f);
+        if(run.Weight <= 0f && !going) { oralRuns.Remove((from, on)); return; }
+        oralPosedOn.Add(on);
+        if(!run.Lick || run.Weight <= 0.001f) return;
+        if(run.Rim ? OralRimGoal(from, run, out _, out var facing, out var along) : OralLickGoal(from, run, out _, out facing, out along))
+            FinishOralLick(from, on, run, SmoothStep(run.Weight), along, facing, topped, mouthSounds);
+    }
+
     private void OralBobDepth(nint on, OralRun run, float dt) {
-        // (a bob: as deep as it's meant to be - the lean to its middle, the face turned down the shaft, leaves
-        // the mouth a centimetre or so off it along the line: measured once it's been all the way in a moment,
-        // and the middle moved along the line a little each frame to put it right - slowly: the stroke's own
-        // wobble about the line evens out)
+        // The opening can move relative to the head during the lean. Correct the residual depth
+        // slowly so we don't follow the small errors at each reversal.
         // (measured where the shaft's bend will find it - not while the knees are still on the way down, and
         // from nothing again once crouched or sat otherwise: what was put right was for the body as it was)
         var level = crouching.Level(on);
@@ -396,10 +429,8 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
         if(topped && w > 0.5f) mouthSounds.Lick(from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f));
     }
 
-    /// <summary>Bobbing: where the lips go for the mouth to be halfway down the shaft between the bob's two depths - along
-    /// the line from the shaft's base to the mouth; <paramref name="stroke"/>: how far off that the bob has them now (the
-    /// body rocks for it, the head isn't nodded - Leaning.BobRock); <paramref name="facing"/>: back up that line, for the face to
-    /// look down it. <paramref name="inReach"/>: the mouth near enough the shaft (as the bend has it).</summary>
+    /// <summary>Choose where to aim the face, the stroke from there to the required depth and the
+    /// steady midpoint for the legs, all on the same line from the base.</summary>
     private unsafe bool OralBobGoal(nint from, nint on, OralRun run, bool fresh, DpsBender dpsBender, out Vector3 goal, out bool inReach, out Vector3 legsAt, out Vector3 stroke, out Vector3 facing) {
         goal = legsAt = stroke = facing = default;
         inReach = false;
@@ -414,46 +445,98 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         // the mouth now: where the shaft goes in, and where a lean puts the lips
         if(!holeSpots.World(on, 2, run.MouthHole, out var entry, out var way)) { oralBobMiss = "no mouth spot"; return false; }
-        if(!leaning.Mouth(on, out var lips)) { oralBobMiss = "no lips"; return false; }
+        // A low grip can already have brought the body down. On the next frame the hands wait
+        // for the mouth, so choosing the posture from that first lowered head loses it every other frame.
+        var stance = scene.Stances.Of(on);
+        var manual = crouching.Level(on) > .001f || stance?.Wheel != null;
+        var beforeHands = fresh && stance != null && !manual;
+        if(!leaning.MouthAt(on, out var lips, beforeHands)) { oralBobMiss = "no lips"; return false; }
         run.Base = baseAt; run.Entry = entry;
         var toEntry = entry - baseAt;
         var far = toEntry.Length();
         if(!float.IsFinite(far)) { oralBobMiss = "the mouth spot not finite"; return false; }
-        if(!Root(on, out var themAt, out _, out var themScale)) { oralBobMiss = "the mouth's owner not posed"; return false; }
-        // (a bob starting with the mouth stood up a long way off it - on their feet, the mouth well above it: not down low
-        // already (an animation, the crouch key), not sat: down on the knees to it, kept the whole bob. Only to someone
-        // stood up - lying down, it'd be beside them. Any of that changes meanwhile: eased out, and started again as it is)
-        var free = crouching.Level(on) <= 0.001f && !Seated(on) && leaning.Mouth(from, out var theirMouth) && theirMouth.Y - baseAt.Y > 0.35f * rootScale.Y;
-        if(fresh) run.Kneel = free && far > OralBobKneelFar * length && lips.Y - baseAt.Y > OralBobKneelAbove * themScale.Y;
+        if(!Root(on, out var themAt, out var themTurn, out var themScale)) { oralBobMiss = "the mouth's owner not posed"; return false; }
+        // On one spot they can't stand facing each other: an animation places them in the bones. One started after the
+        // kneel can also bring the mouth down by itself. Look under our own kneel for that.
+        var height = leaning.MouthAt(on, out var animated, true) ? animated.Y - themAt.Y : run.Stood;
+        if(manual || stance == null && !run.Kneel) run.Rising = false;
+        if(!manual && (OneSpot(from, on) || run.Kneel && !fresh && height < run.Stood - OralBroughtDown * themScale.Y)) run.Rising = true;
+        // Only get down automatically for a standing partner. Lying down, they'd be beside us.
+        var free = !manual && !run.Rising && !Seated(on) && leaning.Mouth(from, out var theirMouth) && theirMouth.Y - baseAt.Y > 0.35f * rootScale.Y;
+        // The wheel is already moving the hips. Hand it the current lean without losing a frame
+        // of contact or aiming ahead at the wheel's destination for the rest of the kneel.
+        if(manual) run.Kneel = false;
+        else if(fresh) {
+            var standing = beforeHands ? Vector3.Distance(lips, baseAt) : far;
+            // A shorter actor may be level with the goal but only within range thanks to
+            // the legs. Have the mouth ask for those legs too, or it loses them on its next frame.
+            var needsLegs = beforeHands && far <= 2.2f * length && standing > 2.2f * length;
+            // A low hold already has the legs. Allow for that height from the start,
+            // even for a close pivot a standing character might just bend towards.
+            run.LowAim = beforeHands && stance is { To.Kneel: true } or { To.Drop: > 0f };
+            run.Kneel = free && (standing > OralBobKneelFar * length || run.LowAim)
+                && (needsLegs || lips.Y - baseAt.Y > OralBobKneelAbove * themScale.Y);
+            run.Stood = height;
+        }
+        var middle = length * 0.5f * (run.Set.BobFrom + run.Set.BobTo);
         Vector3 along;
         if(run.Kneel) {
-            // knelt down to it: the mouth level with its base, toward the one knelt - by where they stand, not where their
-            // mouth is on the way down. How far it goes: as far as the knees and the lean take it (Leaning) - stood
-            // further off than that, not at all
+            // Choose the direction from the feet so it stays steady through the descent.
             var toThem = themAt - baseAt;
             toThem.Y = 0f;
             var off = toThem.Length();
             inReach = free && off <= KneelReach * themScale.Y;
-            if(!inReach) oralBobMiss = !free ? "knelt to it no longer (crouched, sat, or they're lying down)" : LoggingOn ? $"too far off to kneel to: {off * 100f:0} cm, {KneelReach * themScale.Y * 100f:0} at most" : "too far off to kneel to";
+            if(!inReach) oralBobMiss = !free ? "knelt to it no longer (crouched, sat, placed by an animation, or they're lying down)" : LoggingOn ? $"too far off to kneel to: {off * 100f:0} cm, {KneelReach * themScale.Y * 100f:0} at most" : "too far off to kneel to";
             var ahead = Vector3.Transform(Vector3.UnitZ, rootTurn);
             ahead.Y = 0f;
             along = off > 0.05f ? toThem / off : SafeNormal(ahead, Vector3.UnitZ);
+            // A shorter body cannot reach a level line even upright on the knees. Ask for the
+            // line before choosing a stance, from the bones at rest, never the head mid-stroke.
+            var mine = Pose(on, out _);
+            if(mine != null && mine->Skeleton != null) {
+                var body = HandBody(on);
+                var knee = BoneIndex(body, mine, "j_asi_b_l");
+                var head = BoneIndex(body, mine, "j_kao");
+                var spine = BoneIndex(body, mine, "j_sebo_a");
+                if(knee >= 0 && spine >= 0 && head >= 0 && Read(mine, head, out var at, out var turn)) {
+                    var rest = RestTransform(mine, head);
+                    var back = rest.At.Y - RestTransform(mine, spine).At.Y;
+                    var up = rest.At.Y - RestTransform(mine, knee).At.Y + KissKneeUp * KissUnit(body, mine, mine->Skeleton->Bones.Length);
+                    var point = LipRest.Off(at, turn, Vector3.Transform(entry - themAt, Quaternion.Inverse(themTurn)) / themScale, rest.Turn);
+                    var above = baseAt.Y - themAt.Y - up * themScale.Y;
+                    var offset = new Vector2(point.Z * themScale.Z, point.Y * themScale.Y);
+                    if(fresh && run.LowAim) run.LowAim = BodyReach.FitsKneeling(above, length - middle, offset);
+                    along = BodyReach.KneelingLine(along, off, above, back * themScale.Y, length - middle, offset, run.LowAim);
+                }
+            }
         } else {
             inReach = far <= 2.2f * length;   // (as far as the bend reaches)
             if(!inReach) oralBobMiss = LoggingOn ? $"out of reach: the mouth {far * 100f:0} cm from the shaft's base, {2.2f * length * 100f:0} at most" : "out of reach";
             along = far > 0.02f ? toEntry / far : SafeNormal(way, Vector3.UnitZ);
+            // A manual crouch fixes the feet and the height. The shaft can still pivot at its
+            // base to put the same depth within a comfortable reach.
+            if(far > .02f && scene.Stances.Of(on)?.Wheel != null && ModelPoint(on, HandBody(on), "j_sebo_a", out var waist) && ModelPoint(on, HandBody(on), "j_kao", out var head))
+                along = BodyReach.ContactLine(themAt + Vector3.Transform(waist * themScale, themTurn),
+                    themAt + Vector3.Transform(head * themScale, themTurn), entry, baseAt, length - middle);
         }
-        // (the middle of it: halfway between the two depths - the lean's, and the knees' when knelt for it. As deep as it
-        // is now: between the two, eased at each end - the stroke, off that middle)
-        var middle = length * 0.5f * (run.Set.BobFrom + run.Set.BobTo);
+        // The line from the base changes as the wheel takes over from an automatic kneel.
+        // Ease the direction alone: the base and the requested depth still follow every frame.
+        if(!fresh && !run.Kneel && run.Along != default)
+            along = SafeNormal(Vector3.Lerp(run.Along, along, 1f - MathF.Exp(-Math.Clamp(lastDt, 0f, .1f) * 12f)), along);
         var down = 0.5f - 0.5f * MathF.Cos(run.Phase);
         down += (1f - down) * SmoothStep(run.Come);   // (the shaft's owner coming: all the way down the bob, held)
         var depth = length * (run.Set.BobFrom + (run.Set.BobTo - run.Set.BobFrom) * down);
-        goal = lips + (baseAt + along * (length - middle) - entry);
-        stroke = -along * (depth - middle);
+        // On the knees, a face set for mid-stroke can leave the deep end out of reach.
+        // Ease the aim over as the knees land. The legs still stay at mid-stroke.
+        var reserve = run.Kneel ? stance?.KneelShown ?? 0f : 0f;
+        var step = Math.Clamp(lastDt, 0f, .1f) / OralEase;
+        run.Reserve = fresh ? 0f : run.Reserve + Math.Clamp(reserve - run.Reserve, -step, step);
+        var aim = float.Lerp(middle, length * run.Set.BobTo, run.Reserve * SmoothStep(run.Weight));
+        goal = baseAt + along * (length - aim);
+        stroke = -along * (depth - aim);
         facing = along;
-        if(run.Kneel) legsAt = goal;   // (the knees: for the middle as worked out - not moved with what the lean's put right by)
-        // (...where it's meant to be now, to measure the lean against after - and the middle moved by what that's found)
+        if(run.Kneel) legsAt = baseAt + along * (length - middle);
+        // Keep the requested point independent of the correction measured after the lean.
         run.Wanted = baseAt + along * (length - depth);
         run.Along = along;
         goal += along * run.DepthFix;

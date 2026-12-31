@@ -34,6 +34,17 @@ internal abstract unsafe class FingerReplay : Replay {
     /// <summary>What's asked of the plugin at this moment (seconds), and the same of the old sums.</summary>
     protected abstract void Ask(float t, HashSet<int> touched);
     protected virtual void Begin() { }
+    protected virtual void After(float t, HashSet<int> touched) { }
+    protected virtual int Seconds => 2;
+
+    protected object WrapSolve(object hold) {
+        var solve = ((Array)Headless.Kind("HandSolve")!.GetMethod("Both")!.Invoke(null, null)!).GetValue(side)!;
+        var set = Of(solve, "Set");
+        Headless.Set(set, "Body", body);
+        Headless.Set(set, "Pose", view);
+        foreach(var (field, value) in new (string, object?)[] { ("Hold", hold), ("Side", side), ("HandDelta", Matrix4x4.Identity), ("FingerThick", .08f * palm) }) Headless.Set(solve, field, value);
+        return solve;
+    }
     protected virtual string Said() => string.Empty;
 
     protected override string Play(int fps) {
@@ -59,7 +70,7 @@ internal abstract unsafe class FingerReplay : Replay {
             was = new(rest, side);
             Begin();
             (Vector3[] Now, Vector3[] Was)? last = null;
-            for(var i = 0; i <= 2 * fps; i++) {
+            for(var i = 0; i <= Seconds * fps; i++) {
                 var t = (float)i / fps;
                 h.Call("BoneUpdate");
                 h["lastDt"] = h["lastDtReal"] = dt;
@@ -68,7 +79,6 @@ internal abstract unsafe class FingerReplay : Replay {
                 for(var b = 0; b < rest.Length; b++) pose->ModelPose.Data[b] = Figure.Bone(was.At[b], was.Turn[b]);
                 var touched = new HashSet<int>();
                 Ask(t, touched);
-                h["inBoneUpdate"] = false;
                 var now = new Vector3[rest.Length];
                 for(var b = 0; b < rest.Length; b++) {
                     var (p, q) = (pose->ModelPose.Data[b].Translation, pose->ModelPose.Data[b].Rotation);
@@ -81,6 +91,8 @@ internal abstract unsafe class FingerReplay : Replay {
                     step = MathF.Max(step, Vector3.Distance(now[b], had.Now[b]) * 1000);
                     stepWas = MathF.Max(stepWas, Vector3.Distance(was.At[b], had.Was[b]) * 1000);
                 }
+                After(t, touched);
+                h["inBoneUpdate"] = false;
                 last = (now, (Vector3[])was.At.Clone());
                 frames++;
             }
@@ -153,7 +165,7 @@ internal sealed class SignFingers : FingerReplay {
 
 /// <summary>Round a bar and then a cup, thin to thick and back, over the jump the thumb and the flat hand take.</summary>
 internal sealed class RoundBySize : FingerReplay {
-    private static FingersWas.Row[] Rows(string name) => ((IEnumerable)Headless.Field(Headless.Kind("GripTables")!, name)!.GetValue(null)!).Cast<object>().Select(r => {
+    internal static FingersWas.Row[] Rows(string name) => ((IEnumerable)Headless.Field(Headless.Kind("GripTables")!, name)!.GetValue(null)!).Cast<object>().Select(r => {
         T Get<T>(string what) => (T)r.GetType().GetProperty(what)!.GetValue(r)!;
         return new FingersWas.Row(Get<float>("Size"), Get<float[]>("Bones"), Get<float[]>("ThumbAlong"), Get<float[]>("Place"));
     }).ToArray();
@@ -165,7 +177,7 @@ internal sealed class RoundBySize : FingerReplay {
         var three = was.Index("iv_naka_c") >= 0;
         var wide = MathF.Exp(Wave(t % 1, MathF.Log(.02f), MathF.Log(cup ? 3f : 1.5f), 2 * MathF.PI));
         var along = side == 0;
-        h.Call("handPoser.TableGrip", actor, body, view, side, touched, wide * 2.11f * palm, cup, dt, along);
+        h.Call("handPoser.TableGrip", actor, body, view, side, touched, wide * 2.11f * palm, cup, dt, along, false);
         was.TableGrip(rows[$"{(cup ? "Cup" : "Bar")}Rows{(three ? 3 : 2)}"], Its<string[]>("GripTables", three ? "GripBones3" : "GripBones2"), wide * 2.11f * palm, cup, dt, along);
         var now = (float[])Headless.Kind("GripTables")!.GetMethod("GripPlaceAt", Headless.Any, [typeof(bool), typeof(float)])!.Invoke(null, [cup, wide])!;
         var (a, b, k) = FingersWas.Mix(rows[cup ? "CupRows3" : "BarRows3"], MathF.Log(wide));
@@ -173,6 +185,58 @@ internal sealed class RoundBySize : FingerReplay {
         if(place > 1e-4f) throw new InvalidDataException($"its place is {place} off");
     }
     protected override string Said() => $"its place in the hand {place:G2} off";
+}
+
+/// <summary>A sliding grip on noisy measurements follows the same two diameters as the quiet hand.</summary>
+internal sealed class SlidingGrip : FingerReplay {
+    private readonly FingersWas.Row[] two = RoundBySize.Rows("BarRows2"), three = RoundBySize.Rows("BarRows3");
+    private object hold = null!, solve = null!;
+    private float diameter, measured;
+    private readonly float[] last = new float[5];
+    private float middle;
+    protected override int Seconds => 3;
+
+    protected override string Play(int fps) {
+        // The hands take turns measuring contact. Exercise both phases regardless of how
+        // many frames a preceding replay spent waiting for its arm worker.
+        var first = base.Play(fps);
+        h.Call("BoneUpdate");
+        return $"{first}, opposite phase {base.Play(fps)}";
+    }
+
+    protected override void Begin() {
+        hold = Headless.New("HandHold", ("Side", side), ("Actor", actor), ("Stroking", true));
+        solve = WrapSolve(hold);
+        Headless.Set(solve, "Grip", true);
+    }
+
+    protected override void Ask(float t, HashSet<int> touched) {
+        var tips = was.Index("iv_naka_c") >= 0;
+        diameter = palm * (t < 1 ? .41f : .79f);
+        measured = diameter + .0008f * MathF.Sin(11 * MathF.Tau * t);
+        h.Call("handPoser.TableGrip", actor, body, view, side, touched, measured, false, dt, false, true);
+        was.TableGrip(tips ? three : two, Its<string[]>("GripTables", tips ? "GripBones3" : "GripBones2"), diameter, false, dt, false);
+    }
+
+    // Once the table pose has been compared, wrap it on the moving bar. Only the
+    // radius measurement wobbles. Leave a second for the change of size to settle.
+    protected override void After(float t, HashSet<int> touched) {
+        object?[] place = [body, Raw, side, diameter, false, null, null, null];
+        if(!(bool)h.Call("handPoser.GripPlace", place)!) throw new InvalidDataException("Couldn't place the bar");
+        Headless.Set(Of(solve, "Set"), "Touched", touched);
+        Headless.Set(solve, "Tube", Activator.CreateInstance(Headless.Kind("Tube")!, place[5], place[6], measured / 2));
+        h.Call("handPoser.WrapFingers", solve);
+        var goals = (float[])Headless.HandValue(hold, "CurlGoal")!;
+        var count = was.Index("j_oya_a") < 0 ? 4 : 5;
+        for(var i = 0; i < count; i++) {
+            if(!float.IsFinite(goals[i])) throw new InvalidDataException($"No curl for finger {i}");
+            if((t is > 0 and < 1 or >= 2) && goals[i] != last[i])
+                throw new InvalidDataException($"Finger {i} moved from {last[i]} to {goals[i]} at {t}s, size {palm}, side {side}");
+            last[i] = goals[i];
+        }
+        if(t < 1) middle = goals[1];
+        if(t == Seconds && MathF.Abs(goals[1] - middle) < .01f) throw new InvalidDataException("Missed the change in diameter");
+    }
 }
 
 /// <summary>As an example has them, opening and closing, the thumb left as aimed.</summary>
@@ -222,7 +286,7 @@ internal sealed class AimedFingers : FingerReplay {
         Vector3 Spot(float along, float down) => was.At[was.Index("j_naka_a")] + (f * along + n * (down + .2f * MathF.Sin(6 * t))) * palm;
         var (middle, last, tip, beside) = (Spot(.45f, .3f), Spot(.7f, .55f), Spot(.75f, .85f), Vector3.Cross(f, n) * (.1f * palm));
         var (knuckle, bend, end) = (.6f + .3f * MathF.Sin(5 * t), .4f, .1f);
-        h.Call("handPoser.FingeringHand", body, view, side, middle, last, tip, beside, knuckle, bend, end, touched);
+        h.Call("handPoser.FingeringHand", body, view, side, middle, last, tip, beside, new Vector3(knuckle, bend, end), touched);
         was.FingeringHand(Its<(string, Quaternion)[][]>("HandPoser", "FingerHandLocals")[side], middle, last, tip, beside, knuckle, bend, end);
     }
 }
@@ -269,12 +333,8 @@ internal abstract class Closing : FingerReplay {
         var zones = ((IEnumerable)Its<object>("ZoneDef", "All")).Cast<object>().ToArray();
         var zone = Array.FindIndex(zones, z => (Headless.Field(z.GetType(), "Kind") is { } k ? k.GetValue(z) : z.GetType().GetProperty("Kind")!.GetValue(z))!.ToString() == (Shaft ? "Penis" : "Skin"));
         hold = Headless.New("HandHold", ("Side", side), ("Actor", actor), ("Zone", zone));
-        solve = ((Array)Headless.Kind("HandSolve")!.GetMethod("Both")!.Invoke(null, null)!).GetValue(side)!;
+        solve = WrapSolve(hold);
         contact = Of(solve, "Contact");
-        var set = Of(solve, "Set");
-        Headless.Set(set, "Body", body);
-        Headless.Set(set, "Pose", view);
-        foreach(var (field, value) in new (string, object?)[] { ("Hold", hold), ("Side", side), ("HandDelta", Matrix4x4.Identity), ("FingerThick", .08f * palm) }) Headless.Set(solve, field, value);
         own.Clear();
         if(!bySkin) return;
         var cloud = Headless.New("SkinCloud", ("Done", true));

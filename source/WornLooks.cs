@@ -81,7 +81,7 @@ internal sealed class WornLooks {
             return !Changed;
         }
         internal void Check() => revisions?.Check();
-        internal bool Settled(long now) => now - since >= 100;   // (as in Crowd: a redraw loads one piece at a time)
+        internal bool Settled(long now, long still = 100) => now - since >= still;   // (as in Crowd: a redraw loads one piece at a time)
 
         internal void DropMeasures() { Copy = null; failure = null; }
         internal void Failed(string reason, long now) => (failure, failedAt) = (reason, now);

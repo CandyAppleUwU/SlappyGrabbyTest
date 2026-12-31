@@ -352,12 +352,15 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<I
     /// <summary>SkinBoneNow - with a bone of another of their skeletons along with the body, and your hidden head's at its own
     /// size, as the hit had them.</summary>
     private unsafe bool OwnBoneNow(Body body, hkaPose* pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
-        if(!skinNow.SkinBoneNow(body, pose, cloud, slot, out m)) return false;
-        var from = pose;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
-        var hung = index < 0 && CachedAnyBone(body.Actor, cloud.BoneNames[slot], out from, out index);
-        if(PovHidden(from, index) && BoneNow(from, index, out var t)) m = cloud.RestUndo[slot] * ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
-        if(hung) m *= HungShift(body, pose, from);
+        if(index < 0) {
+            // The measured hit already follows the head. Applying that shift to a drawn skin would lower it twice.
+            if(!HungBoneNow(body, pose, cloud.BoneNames[slot], out m)) return false;
+            m = cloud.RestUndo[slot] * m;
+            return true;
+        }
+        if(!skinNow.SkinBoneNow(body, pose, cloud, slot, out m)) return false;
+        if(PovHidden(pose, index) && BoneNow(pose, index, out var t)) m = cloud.RestUndo[slot] * ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
         return true;
     }
 }

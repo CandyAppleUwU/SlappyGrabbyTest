@@ -45,6 +45,11 @@ internal static class SettingsNames {
         foreach(var name in pose) Field(name);
         // (a non-default value and a spot, so ignoring the saved text can't pass)
         Headless.Set(defaults, "DpsSpeed", 1.25f);
+        var stroke = ((Array)settings.GetField("HandStrokes")!.GetValue(defaults)!).GetValue(0)!;
+        Headless.Set(stroke, "From", 2);
+        Headless.Set(stroke, "Thumb", 1);
+        Headless.Set(defaults, "HandAutoGrip", new[] { false, true });
+        Headless.Set(defaults, "HandFingerCurl", new[] { true, false });
         h.Call("HoleIn", defaults, 0);
         var savedText = (string)h.Call("dpsPresets.DpsPresetSave|DpsPresetSave", defaults)!;
         using var doc = JsonDocument.Parse(savedText);
@@ -62,6 +67,19 @@ internal static class SettingsNames {
 
         var (arrows, hand) = Arrows(source);
         Keep("Arrows", arrows.Order(StringComparer.Ordinal));
+        var savedHand = doc.RootElement.GetProperty("HandStrokes")[0];
+        if(savedHand.GetProperty("From").GetInt32() != 2 || savedHand.GetProperty("Thumb").GetInt32() != 1 ||
+            doc.RootElement.GetProperty("HandAutoGrip")[0].GetBoolean() || !doc.RootElement.GetProperty("HandFingerCurl")[0].GetBoolean())
+            wrong.Add("the hand choices were lost");
+        const string older = """{"HandStrokes":[{"From":2,"Thumb":1},{}]}""";
+        h.Call("dpsPresets.DpsPresetLoad", Headless.New("DpsPreset", ("Settings", older)), loaded);
+        var old = ((Array)settings.GetField("HandStrokes")!.GetValue(loaded)!).GetValue(0)!;
+        if((bool[]?)Headless.HandValue(loaded, "HandAutoGrip") is not [true, true] || (bool[]?)Headless.HandValue(loaded, "HandFingerCurl") is not [false, false] ||
+           Headless.HandValue(old, "From") is not 2 || Headless.HandValue(old, "Thumb") is not 1)
+            wrong.Add("older presets must keep their manual choices with automatic grip and captured fingers");
+        if((bool)h.Call("DpsSectionIsDefault", 0, loaded, loaded)!) wrong.Add("Hands missed saved grip choices");
+        h.Call("DpsSectionReset", 0, loaded, loaded);
+        if(!(bool)h.Call("DpsSectionIsDefault", 0, loaded, loaded)!) wrong.Add("Hands didn't reset");
         Keep("Hand", hand.Order(StringComparer.Ordinal));
         foreach(var spec in arrows) Field(spec);
         foreach(var name in hand)

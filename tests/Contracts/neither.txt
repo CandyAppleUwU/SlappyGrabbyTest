@@ -100,7 +100,7 @@ HandSlaps HandDistance FingerCurl ThumbCurl PalmTurn ElbowDrop ElbowOut ElbowDow
 ElbowBack ElbowTurn AvoidBody ElbowFlip FlipHeightButt FlipHeightBreasts FlipBlend LetGoPast
 FaceAwayAngle ThumbSpread ThumbLift ThumbTwist ThumbHinge ThumbBaseBend ThumbTipBend ArmClearance
 ElbowEase GrabSqueeze MoveCarriedBones ShoulderHelp PenisRadius TailRadius EarRadius PenisFit
-MoreArmExamples SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance SnapToSkin WrapFingers ThumbOpen
+MoreArmExamples ContactArms SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance SnapToSkin WrapFingers ThumbOpen
 BreastTune ButtTune FlipPalm HandDebug ClickTime CancelArmChanges NpcsThroughTeleports KeepNpcsInView
 GposeAutoOpen GrabCrouchOn
 

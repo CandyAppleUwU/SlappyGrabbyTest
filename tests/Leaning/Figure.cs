@@ -124,7 +124,9 @@ internal sealed unsafe class Figure {
     /// <param name="whole">Shins and eyes too, and seen: the ones who turn to a camera need them.</param>
     /// <param name="without">Bones a creature hasn't got: what hung on them hangs on the one below.</param>
     /// <param name="rig">The game's own bones and their axes (tests/ArmReach/rig.txt), whole fingers and the legs added: whose arms are placed by them.</param>
-    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false, string[]? without = null, string? rig = null) {
+    /// <param name="shaft">Include the chain for an oral DPS replay.</param>
+    /// <param name="cheeks">Include the part bones needed for a named cheek grip to land on skin.</param>
+    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false, string[]? without = null, string? rig = null, bool shaft = false, bool cheeks = false) {
         Address = who.Address;
         var all = new List<(string Name, int On, Vector3 At, Quaternion Turn)>();
         void Add(string name, string on, Vector3 spot) {
@@ -138,6 +140,15 @@ internal sealed unsafe class Figure {
             Add(name, on, spot);
             if(!name.EndsWith("_l", StringComparison.Ordinal)) continue;
             Add(name[..^1] + "r", on.EndsWith("_l", StringComparison.Ordinal) ? on[..^1] + "r" : on, spot with { X = -spot.X });
+        }
+        if(cheeks) {
+            Add("iv_shiri_l", "j_kosi", new(.08f, .90f, -.06f));
+            Add("iv_shiri_r", "j_kosi", new(-.08f, .90f, -.06f));
+        }
+        if(shaft) {
+            Add("iv_ochinko_a", "j_kosi", new(0, .94f, .08f));
+            Add("iv_ochinko_b", "iv_ochinko_a", new(0, .94f, .15f));
+            Add("iv_ochinko_c", "iv_ochinko_b", new(0, .94f, .22f));
         }
         names = all.Select(b => b.Name).ToArray();
         (var made, stands) = Make(all);
@@ -233,6 +244,8 @@ internal sealed unsafe class Figure {
     internal Vector3 World(Vector3 model) => (Vector3)skeleton->Transform.Position + Vector3.Transform(model, skeleton->Transform.Rotation);
     /// <summary>Where a bone of theirs is, in the world.</summary>
     internal Vector3 At(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Translation; return World(new(t.X, t.Y, t.Z)); }
+    /// <summary>The root of the separate face skeleton, which must follow the head.</summary>
+    internal Vector3 FaceHead() { var t = face->ModelPose.Data[0].Translation; return World(new(t.X, t.Y, t.Z)); }
     /// <summary>How a bone of theirs is turned, in the model's own axes.</summary>
     internal Quaternion TurnOf(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Rotation; return new(t.X, t.Y, t.Z, t.W); }
     /// <summary>Which way a bone of theirs faces: ahead, as they stand to start with.</summary>

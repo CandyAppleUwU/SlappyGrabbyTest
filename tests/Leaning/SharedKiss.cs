@@ -30,7 +30,69 @@ internal static unsafe partial class Program {
         return (T)Headless.Field(meeting.GetType(), field)!.GetValue(meeting)!;
     }
 
+    private static void AnimatedKiss(bool seated) {
+        var two = new Two(apart: .22f);
+        var me = (Character*)Me.Address;
+        var mode = me->Mode;
+        try {
+            if(seated) me->Mode = CharacterModes.InPositionLoop;
+            (h["animationSync.animHeld"], h["animationSync.animHeldAt"]) = (new[] { Me.Address, Pal.Address }, Environment.TickCount64 + 60000);
+            var kiss = StartKiss(true);
+            var body = from who in new[] { two.Mine, two.Theirs }
+                       from bone in new[] { "n_hara", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_asi_d_l", "j_asi_d_r" }
+                       select (who.At(bone), who.TurnOf(bone));
+            var moved = false;
+            two.Go(60, t => {
+                t.Theirs.Go(At(0, .04f * MathF.Sin(t.Frame * .1f), .22f), 180);
+                var before = body.ToArray();
+                kiss();
+                moved |= !before.SequenceEqual(body);
+            });
+            var after = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
+            two.Mine.Stand();
+            two.Theirs.Stand();
+            var unposed = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
+            Check($"a paired animation keeps both bodies as the mouths draw closer, seated {seated}", !moved && after < unposed * .5f,
+                $"body moved {moved}, gap {unposed * 1000:F1} to {after * 1000:F1} mm");
+
+            // Carry the lips through exact contact. Facing along the closing gap used to drop the kiss, then reverse it.
+            two.Theirs.Go(At(0, 0, .22f), 180);
+            var first = two.Frame;
+            var contact = .22f;
+            var landed = true;
+            float jump = 0, gap = 0;
+            Vector3 lastMine = default, lastTheirs = default;
+            two.Go(21, t => {
+                var frame = t.Frame - first;
+                if(frame == 0) contact -= Mouth(Pal.Address)!.Value.Z - Mouth(Me.Address)!.Value.Z;
+                t.Theirs.Go(At(0, 0, contact + (10 - frame) * .001f), 180);
+                landed &= KissAt(t, 1, Vector2.Zero, true) != null;
+                var mine = t.Mine.At("j_kao");
+                var theirs = t.Theirs.At("j_kao");
+                if(frame > 0) jump = MathF.Max(jump, MathF.Max(Vector3.Distance(mine, lastMine), Vector3.Distance(theirs, lastTheirs)));
+                (lastMine, lastTheirs) = (mine, theirs);
+                gap = MathF.Max(gap, Vector3.Distance(t.Mine.Lip(), t.Theirs.Lip()));
+            });
+            Check($"a held kiss as the animated lips cross, seated {seated}", landed && jump < .005f && gap < .02f,
+                $"landed {landed}, worst head step {jump * 1000:F1} mm, lips {gap * 1000:F1} mm apart");
+
+            two.Go(1, t => {
+                var before = body.ToArray();
+                var met = KissAt(t, 1, new Vector2(8, 3), true);
+                Check($"manual tilt keeps the animated bodies still, seated {seated}", met != null && before.SequenceEqual(body), "missed or moved");
+            });
+            if(!seated) {
+                h["animationSync.animHeld"] = new[] { Me.Address };
+                two.Theirs.Go(At(0, 0, .42f), 180);
+                two.Go(90, _ => kiss());
+                Check("sharing resumes when the pair is released", Meeting<bool>("Ok"), "still held");
+            }
+        } finally { me->Mode = mode; }
+    }
+
     private static void SharedKisses() {
+        AnimatedKiss(true);
+        AnimatedKiss(false);
         foreach(var (mine, theirs, seated) in new[] {
             (false, false, false), (true, false, false), (false, true, false), (true, true, false), (true, true, true)
         }) {

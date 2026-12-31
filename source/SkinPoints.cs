@@ -497,6 +497,10 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
         pickCalls = pickBodiesSeen = pickPointsSeen = pickPatchesAll = pickPatchesNear = 0;
     }
 
+    // A button can't reach its own arm, even if it's hanging idle over the intended spot. In a hover either hand can take it.
+    private int HiddenArms(nint who, int hand) => grabbing.RestingArms(who) | grabbing.ArmsNotThere(hand) |
+        (hand is 0 or 1 && grabbing.Hand() == hand ? 1 << hand : 0);
+
     /// <param name="hit">Where on a surface it was picked (SkinSurfaceGame.cs): default when not on one - the points' pick,
     /// a hand, or a spot beside what's under the cursor.</param>
     internal bool MeshPick(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind, out int side, out int vertex, out SurfaceHit hit,
@@ -583,19 +587,16 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = perf.Time("pick: on screen");
-            // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
-            var resting = ownBody ? grabbing.RestingArms(who) : 0;
+            var gone = ownBody ? HiddenArms(who, pickHand) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
             if(handDemo.Now.Pick >= 2) wallOn = HandDemo.HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
-            var gone = ownBody ? grabbing.ArmsNotThere(pickHand) : 0;
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;
-                // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - LeanView.cs)
-                if(ownBody && resting != 0 && ArmOrHandSide(point.PartBone) is var rests and >= 0 && (resting >> rests & 1) != 0) continue;
+                if(!ownBody && point.OnHand) continue;   // PickHands takes these at the wrist
                 if(gone != 0 && ArmOrHandSide(point.PartBone) is var limb and >= 0 && (gone >> limb & 1) != 0) continue;
                 // (put on the screen once: near the mouse or not at all)
                 var world = at + Vector3.Transform(model * scale, turn);
@@ -708,14 +709,15 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
         }
     }
 
-    /// <summary>The skin point at someone's wrist (the hand's own skin isn't one a hand rests on): nearest the hand's
-    /// joint in the rest pose - found once a body. -1: none.</summary>
+    /// <summary>Somebody else's hand is taken at the nearest point of the forearm to the wrist joint, as before hands
+    /// became targets on one's own skin. Found once a body. -1 if missing.</summary>
     internal static int WristSkin(SkinCloud cloud, int side) {
         if(cloud.WristPoint[side] is var known and > -2) return known;
         var best = -1;
         if(cloud.Rest.TryGetValue(side == 0 ? "j_te_l" : "j_te_r", out var wrist)) {
             var nearest = float.MaxValue;
             for(var i = 0; i < cloud.Vertices.Count; i++) {
+                if(cloud.Vertices[i].OnHand) continue;
                 var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, wrist.At);
                 if(d < nearest) { nearest = d; best = i; }
             }

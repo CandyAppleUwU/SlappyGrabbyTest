@@ -196,7 +196,7 @@ internal struct HandSpot {
     internal int SlideTo = -1;           // resting on the skin: the skin point it's asked to slide to
     internal SkinCloud? SlideCloud;
     internal SurfaceHit SlideHit;         // (...and SlideTo)
-    internal DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
+    internal DateTime SlidAt;              // (dragged over the skin: when it was last sent to a new spot)
 
     internal Vector3 SpotLag, FacingFrom;  // moving to a new spot: what's left of the way from the old one (fading)
     internal Vector3 SpotLagSpeed;          // (the glide's own speed - it carries on from one landing to the next)
@@ -254,7 +254,9 @@ internal struct ShaftGrip {
 
     internal GripTurnHistory Turning;     // the penis grip: where round the shaft the hand is and which end its thumb's at - eased (APE)
     internal int TurningFrame;            // (...and the frame it last went on in)
-    internal int GripFrom;                 // the penis grip, a hand DPS's (as its owner set it): 0 where the arm comes from, 1 over the top (palm down onto it), 2 from underneath (palm up)
+    internal StrokePose StrokePose;
+    internal readonly bool AutoGrip => StrokePose == StrokePose.AutomaticGrip;
+    internal int GripFrom;                 // 0 where the arm comes from, 1 over the top, 2 from underneath
     internal (GripSearch Kept, int Room)? Search;   // (...the last turn looked for, and for how many links of the bodies it has room)
     internal float GripTilt = float.NaN;   // (a pair's stroking hand: their own grip slant - the same on every screen; NaN: yours)
 
@@ -270,6 +272,7 @@ internal struct ShaftGrip {
     internal Vector3 PatTurn;             // (...the hand turned round them, tilted, rolled - degrees, as its owner set it)
     internal int PatMode;                 // (...its owner's choice: 0 by itself, 1 always stroked, 2 always tapped - sent to pairs)
     internal float StrokeSpeed, StrokeAmount;   // (a stroking hand: strokes a minute, how much of the shaft - its owner's)
+    internal (float From, float To) StrokeRange { get; set; }
     internal double StrokePhase;                // (...how far into its stroke: a pair's is run here, frame by frame)
     internal double StrokePhaseFix;             // (...and what's left to make up to theirs - taken in gently)
     internal bool StrokeAgainst;                // (...its owner's two hands stroke against each other)
@@ -354,6 +357,7 @@ internal struct ArmRun {
     internal int TargetFrame = -1;        // ...worked out in this frame (a kiss after it: the arm reaches for it again from the lean)
     internal Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
     internal bool HasWantedHand;
+    internal Matrix4x4 HandChange = Matrix4x4.Identity;   // measured from a drawn hand and the pose that produced it
 
     internal bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
     internal bool? Grasp;                 // a hand DPS round the measured shaft / into the measured opening (HandGrasp.cs): null not settled yet
@@ -437,7 +441,7 @@ internal sealed class HandHold {
 
     internal static HandHold ForDps(int side, nint actor, int zone, HeldPart part, bool finger, DpsHole? hole, bool anal) => new() {
         Side = side, Actor = actor, Zone = zone, Part = part,
-        Finger = finger, Grip = { FingerHole = hole, FingerWhich = anal ? 1 : 0 },
+        Finger = finger, Grip = new() { StrokePose = finger ? StrokePose.Standard : StrokePose.AutomaticGrip, FingerHole = hole, FingerWhich = anal ? 1 : 0 },
     };
 
     internal static HandHold ForTitjob(int side, nint actor, int zone, HeldPart part, float weight) => new() {
@@ -533,6 +537,10 @@ internal sealed class HandHold {
     internal void AwaitsYes(bool on) => Waits = on;
     internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
     internal bool GoesBack => Releasing || Away || OwnerOut;
+    /// <summary>Its palm lies on the skin itself, a breast's and the butt's too: its arm can be worked out on the measured body (ArmHold.cs).</summary>
+    internal bool LiesOnSkin => ZoneDef.All[Zone].Kind is ZoneKind.Skin or ZoneKind.Butt or ZoneKind.Breasts &&
+        !(Slap || Pat || Leash || Finger || Stroking || Loose || TailDrag || Titjob || Fondle || Partner || Test);
+    internal bool PalmOnly => DpsRest || ZoneDef.All[Zone].Kind != ZoneKind.Skin;
     public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
     public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
     public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
@@ -872,8 +880,8 @@ internal sealed class HandPlans(Settings config, Holds holds, HandPreviewPlan pr
             var shoulderWorld = selfAt + Vector3.Transform(looseChains.CrouchShown(self.Address, shoulderModel, Crouching.ShiftChest) * selfScale, selfTurn);
             // (the circle you took, else the bit nearest the shoulder)
             var nearT = pick[i].Along;
-            if(float.IsNaN(nearT)) nearT = looseChains.Nearest(pick[i].Actor, zoneDef, shoulderWorld, out var nt, out _) ? nt : 0.5f;
-            if(looseChains.PointWorld(pick[i].Actor, zoneDef, nearT, out var nearAt, out var lineLength)) {
+            if(float.IsNaN(nearT)) nearT = looseChains.Nearest(pick[i].Actor, zoneDef, shoulderWorld, out var nt, out _, pick[i].Lock) ? nt : 0.5f;
+            if(looseChains.PointWorld(pick[i].Actor, zoneDef, nearT, out var nearAt, out var lineLength, pick[i].Lock)) {
                 looseAt[i] = nearT;
                 // it comes to meet the hand (it bends toward it) - so a bit out of reach is fine: as far as that bit of it can swing
                 // (and never further than a hand let go of it takes it again from - taken past that, it let go straight away and
@@ -1380,6 +1388,14 @@ internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissi
         hold.Part.KeptTurn = spring.TurnTarget;
         hold.Part.KeptBulge = spring.BulgeTarget;
         spring.LetGo();
+    }
+
+    /// <summary>A breast or a cheek springs back while the rebuilt arm has none for its hand (PoseNewArm), and is pulled again with it.</summary>
+    /// <param name="was">Whether it was away before.</param>
+    internal void PartGoesWith(HandHold hold, bool was) {
+        if(hold.Away == was || hold.Releasing || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) return;
+        if(hold.Away) LetPartGoForNow(hold);
+        else TakePartAgain(hold);
     }
 
     /// <summary>Back in reach: the part is held and pulled again as it was.</summary>

@@ -54,6 +54,26 @@ internal sealed class SkinSlide : Replay {
         var side = (int)h.Call("SurfaceSide", pick, 1, Vector3.UnitZ)!;
         if(side != -1) throw new InvalidDataException("Lost the sheet's winding");
 
+        // A slow drag stays nearest to one corner for several picks. Reusing an identical hit must leave
+        // the next landing available for the first real movement.
+        object Hit(float x) => Activator.CreateInstance(Headless.Kind("SurfaceHit")!, mesh, 1, Pick(x, 1), side)!;
+        var first = Hit(10);
+        var moved = Hit(20);
+        var hand = Headless.New("HandHold", ("NewArm", true), ("ClickedCloud", cloud), ("ClickedVertex", 0), ("ClickedHit", first));
+        h.Call("grabMesh.SlideTouch", hand, cloud, 0, first);
+        if(Headless.HandValue(hand, "SlideTo") is not -1) throw new InvalidDataException("A still hand landed twice");
+        h.Call("grabMesh.SlideTouch", hand, cloud, 0, moved);
+        if(Headless.HandValue(hand, "SlideTo") is not 0 || !Equals(Headless.HandValue(hand, "SlideHit"), moved))
+            throw new InvalidDataException("Lost a drag within one corner of a triangle");
+
+        // The facing of a tiny fold comes from the triangle when the corner normals cancel.
+        var fold = new SurfaceSource();
+        foreach(var corner in new[] { Vector3.Zero, .002f * Vector3.UnitX, .003f * Vector3.UnitY })
+            fold.AddVertex(corner, [0], [255], 0, 0, 255, true, 0, 0);
+        fold.AddTri(0, 1, 2);
+        var tiny = SurfaceMesh.Build(fold, _ => null);
+        Array.Clear(tiny.Normal);
+
         var contact = Headless.New("Contact");
         var reset = contact.GetType().GetMethod("Clear")!.CreateDelegate<Action>(contact);
         var add = contact.GetType().GetMethod("Add")!.CreateDelegate<Action<Vector3, Vector3>>(contact);
@@ -78,6 +98,9 @@ internal sealed class SkinSlide : Replay {
                 var facing = (Vector3)anchor[8]!;
                 var expected = shift + Vector3.Transform(new Vector3(x / 1000, .02f, 0), turn) + stretch * (x / 100 * 2 / 3);
                 var normal = Vector3.Transform(Vector3.UnitZ, turn);
+                object?[] back = [body, anchor[1], cloud, tiny, 0, Vector3.UnitX, -1, null, null];
+                if(h.Call("SurfaceSpotNow", back) is not true || Vector3.Dot((Vector3)back[8]!, -normal) < .9999f)
+                    throw new InvalidDataException($"Lost the back of a small moving triangle at frame {i}");
                 var offset = .006f * MathF.Cos(3 * t);
                 // Five samples straddle the anchor. A sixth, further away, mustn't pull the contact inwards.
                 reset();

@@ -37,8 +37,7 @@ internal sealed partial class Holds {
 // arm reaching it, the fingers round it as any grip on a penis (Hands.cs) - and strokes it up and down on its own, as
 // fast and as much of the shaft as the owner has set. Pairs see the hand as they see any hand of theirs; a stroke
 // coming back down: the giver maybe moans, their face reacts.
-// On a woman with no shaft showing, the hand fingers her instead: down over her mound, rubbing her and curling a finger
-// into her pussy (her DPS spot) by turns, as the user posed it - each in-out hers: her moan, her face.
+// With no shaft showing, use the captured finger pose or the two-finger curl.
 internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds holds, HandPoser handPoser, DpsSession dps, DpsRates dpsRates,
     DpsFingers dpsFingers, HoleSpots holeSpots, TestToy testToy, PatHands patHands, Shafts shafts, Springs springs, Climaxes climaxes, Oral oral, OpenMouths openMouths,
     Voices voices, Tally tally, OwnToys ownToys, Names names, Pairs pairs, HandPlans handPlans, HandGrips handGrips) {
@@ -192,9 +191,9 @@ internal sealed unsafe partial class HandPoser {
     /// middle joint 1.1 of the first bone - the way that last joint's turned (<see cref="TipWay"/>: bent there too).</summary>
     private static bool FingerTip(Body body, PoseView pose, int side, out Vector3 tip) {
         tip = default;
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckle, out var knuckleTurn) || !Read(pose, BoneIndex(body, pose, $"j_naka_b_{s}"), out var middle, out var middleTurn)) return false;
-        if(Read(pose, BoneIndex(body, pose, $"iv_naka_c_{s}"), out var last, out var lastTurn)) tip = last + TipWay(middle, middleTurn, last, lastTurn) * 0.8f;
+        var names = Sided.Finger("naka", SideName[side]);
+        if(!Read(pose, BoneIndex(body, pose, names[0]), out var knuckle, out var knuckleTurn) || !Read(pose, BoneIndex(body, pose, names[1]), out var middle, out var middleTurn)) return false;
+        if(Read(pose, BoneIndex(body, pose, names[2]), out var last, out var lastTurn)) tip = last + TipWay(middle, middleTurn, last, lastTurn) * 0.8f;
         else tip = middle + TipWay(knuckle, knuckleTurn, middle, middleTurn) * 1.1f;
         return true;
     }
@@ -209,6 +208,8 @@ internal sealed unsafe partial class HandPoser {
 internal static partial class StrokeSettings {
     // (whose hand: yours - or a GPose actor's own settings)
     internal static HandStroke HandStrokeOf(int side, Settings c) {
+        if(c.HandAutoGrip is not { Length: 2 }) c.HandAutoGrip = [true, true];
+        if(c.HandFingerCurl is not { Length: 2 }) c.HandFingerCurl = [false, false];
         if(c.HandStrokes is not { Length: 2 } || c.HandStrokes[0] == null || c.HandStrokes[1] == null)
             c.HandStrokes = new[] { c.HandStrokes is { Length: > 0 } a && a[0] != null ? a[0] : new HandStroke(), c.HandStrokes is { Length: > 1 } b && b[1] != null ? b[1] : new HandStroke() };
         return c.HandStrokes[side];
@@ -348,8 +349,9 @@ internal sealed partial class HandDps {
         var (on, side) = key;
         var from = both[side];
         var hold = holds.Dps[key].Hold;
-        var stroke = HandStrokeOf(side, settings.Of(on));
-        var timing = settings.Of(on).HandTiming;
+        var owner = settings.Of(on);
+        var stroke = HandStrokeOf(side, owner);
+        var timing = owner.HandTiming;
         var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
         // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
         // (your hand: as fast as its row in the DPS window has it now - set there by you or the one it's on; DpsRates.cs)
@@ -362,14 +364,11 @@ internal sealed partial class HandDps {
         var patting = !hold.Finger && patHands.PatsFor(from, hold.Grip.PatMode);
         hold.Pat = patting;
         if(patting) speedNow = Math.Clamp(stroke.PatSpeed, 20f, 200f);
+        // Advance at the shared speed first. Otherwise a saved right-hand speed pulls it out of sync every frame.
+        var linked = holds.Dps.TryGetValue((on, 0), out var lead) && side == 1 && StrokeSums.Linked(timing, lead.Hold, hold);
+        if(linked) speedNow = lead.Hold!.Grip.StrokeSpeed;
         phase += dt * speedNow / 60.0 * Math.PI * 2;
-        // (timed together: the right hand keeps the left one's time)
-        var linked = false;
-        if(side == 1 && timing is 1 or 2 && !patting && !hold.Finger && holds.Dps.TryGetValue((on, 0), out var lead) && lead.Hold is { Finger: false, Pat: false, Releasing: false }) {
-            linked = true;
-            speedNow = lead.Hold.Grip.StrokeSpeed;
-            phase = StrokeSums.Follow(phase, handDpsPhase.GetValueOrDefault((on, 0)), timing == 2, dt);
-        }
+        if(linked) phase = StrokeSums.Follow(phase, handDpsPhase.GetValueOrDefault((on, 0)), timing == 2, dt);
         phase -= Math.Floor(phase / (Math.PI * 2)) * Math.PI * 2;
         handDpsPhase[key] = phase;
         // (both hands on the one shaft - not one of them fingering the butthole meanwhile)
@@ -382,22 +381,27 @@ internal sealed partial class HandDps {
         var soloHold = on == me && from == me && hold.Finger && climaxes.SoloHoldPhase(me, out heldAt);
         if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
         // (on one shaft, timed together: the right hand takes the left one's amount, so they don't run into each other)
-        var amountNow = linked && two ? HandStrokeOf(0, settings.Of(on)).Amount : stroke.Amount;
+        var amountNow = linked && two ? HandStrokeOf(0, owner).Amount : stroke.Amount;
         hold.Grip.StrokeAgainst = timing == 2;
         // (fingering: how deep - 0 just in .. 1 as deep as it goes)
         var gripWanted = hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, hold, StrokeSums.GripAt(hold, phase, amountNow, two, side));
         if(patting) gripWanted = PatHands.PatGrip;
         hold.Grip.GripT = climaxHold || soloHold ? hold.Grip.GripT + (gripWanted - hold.Grip.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
+        // Give APE this hand's whole travel, including the other hand's share and any limit at the lips.
+        if(!hold.Finger && !patting)
+            hold.Grip.StrokeRange = climaxHold ? (hold.Grip.GripT, hold.Grip.GripT) :
+                (StrokeUnderLips(from, hold, StrokeSums.GripAt(hold, 0, amountNow, two, side)),
+                 StrokeUnderLips(from, hold, StrokeSums.GripAt(hold, Math.PI, amountNow, two, side)));
         hold.Grip.StrokeSpeed = speedNow;
         // (patting: how hard - sent as the stroke's amount, so a pair's screen pats as hard)
         hold.Grip.StrokeAmount = Math.Clamp(patting ? stroke.PatStrength : amountNow, 0.1f, 1f);
         hold.Grip.StrokePhase = phase;
         hold.Grip.StartT = hold.Grip.GripT;
         hold.Grip.GripGoal = float.NaN;
-        StrokeOffsets(hold, stroke, patting);
+        StrokeOffsets(hold, stroke, patting, owner);
     }
 
-    private static void StrokeOffsets(HandHold hold, HandStroke stroke, bool patting) {
+    private static void StrokeOffsets(HandHold hold, HandStroke stroke, bool patting, Settings owner) {
         // (moved off the shaft - or, fingering, off her pussy: its own, so a shaft's don't carry over)
         // (as far as the edit handles take them - HandDpsEdit.cs)
         const float reach = HandEditReach, turn = HandEditTurn;
@@ -412,11 +416,7 @@ internal sealed partial class HandDps {
         }
         // (the elbow's handle: swung round the arm's line, its own for each - as the wheel turns a hold's, sent as it)
         hold.Arm.ElbowTwist = Math.Clamp(patting ? stroke.ElbowPat : hold.Finger ? stroke.ElbowFinger : stroke.ElbowStroke, -HandEditElbow, HandEditElbow);
-        // (stroking only: where it's gripped from, the thumb's end, how thick it's taken - none of it fingering)
-        if(hold.Finger) return;
-        hold.Grip.GripFrom = Math.Clamp(stroke.From, 0, 2);
-        hold.Grip.StrokeThick = Math.Clamp(stroke.Thick, -0.02f, HandEditThick);
-        hold.Grip.ThumbToBase = stroke.Thumb == 1;
+        ApplyGrip(hold, stroke, owner);
     }
 
     private void PairStrokes(float dt) {
@@ -699,19 +699,19 @@ internal sealed partial class HandDpsEdit {
 
     private readonly int[] handsModeWas = new int[2];   // (what each hand was doing last time its settings were drawn: 0 nothing, 1 fingering, 2 stroking)
 
-    internal bool HandDpsSettings(Settings config, float scale) {
+    internal bool HandDpsSettings(Settings config, float scale, nint actor) {
         var changed = false;
-        // (one dropdown for both hands: Left | Right picked at its top - the ones stroking lit green)
-        var used = new bool[2];
-        var fingering = new bool[2];
-        var patting = new bool[2];
-        foreach(var (key, going) in holds.Dps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; if(going.Hold.Pat) patting[key.Side] = true; }
+        // Only this actor's two hands can share a setting.
+        if(actor == 0) actor = SelfActor()?.Address ?? 0;
+        holds.Dps.TryGetValue((actor, 0), out var first);
+        holds.Dps.TryGetValue((actor, 1), out var second);
+        var (leftHand, rightHand) = (first.Hold, second.Hold);
         var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
-        if(!DpsSection(config, 0, "Hands##handdpshead", used[0] || used[1], green)) return false;
+        if(!DpsSection(config, 0, "Hands##handdpshead", leftHand != null || rightHand != null, green)) return false;
         for(var pick = 0; pick < 2; pick++) {
             if(pick == 1) ImGui.SameLine(0, 0);
             var on = handsPicked == pick;
-            var colour = used[pick] ? green : on ? new Vector4(0.75f, 0.25f, 0.55f, 0.85f) : new Vector4(0.25f, 0.25f, 0.28f, 1f);
+            var colour = (pick == 0 ? leftHand : rightHand) != null ? green : on ? new Vector4(0.75f, 0.25f, 0.55f, 0.85f) : new Vector4(0.25f, 0.25f, 0.28f, 1f);
             ImGui.PushStyleColor(ImGuiCol.Button, on ? colour : colour * new Vector4(0.7f, 0.7f, 0.7f, 1f));
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, colour * new Vector4(1.15f, 1.15f, 1.15f, 1f));
             if(ImGui.Button(pick == 0 ? "Left##handspick" : "Right##handspick", new Vector2(70 * scale, 0))) handsPicked = pick;
@@ -721,24 +721,30 @@ internal sealed partial class HandDpsEdit {
             var timing = Math.Clamp(config.HandTiming, 0, 2);
             ImGui.SetNextItemWidth(MathF.Min(200 * scale, ImGui.CalcItemWidth()));
             if(ImGui.Combo("Two hands##handtiming", ref timing, HandTimingNames, HandTimingNames.Length)) { config.HandTiming = timing; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("When both hands stroke. In sync or against each other,\nthe right hand keeps the left hand's speed.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("In sync and Against each other use the left hand's speed.\nOn the same target they also share the left hand's amount.");
             changed |= DpsReset.ResetIcon(config, nameof(Settings.HandTiming));
         }
         {
             var side = handsPicked;
             var set = HandStrokeOf(side, config);
+            var linked = StrokeSums.Linked(config.HandTiming, leftHand, rightHand);
+            var shared = linked && first.From == second.From;
+            var speedSet = linked ? HandStrokeOf(0, config) : set;
+            var amountSet = shared ? speedSet : set;
+            if(linked) ImGui.TextWrapped(shared ? "Both hands use the left hand's speed and amount." : "Both hands use the left hand's speed.");
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);
-            changed |= ImGui.SliderFloat("Speed", ref set.Speed, 10f, 240f, "%.0f / min");
-            changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.Speed));
-            var amount = set.Amount * 100f;
+            changed |= ImGui.SliderFloat("Speed", ref speedSet.Speed, 10f, 240f, "%.0f / min");
+            changed |= ResetIconOf(speedSet, HandStrokeDefault, nameof(HandStroke.Speed));
+            var amount = amountSet.Amount * 100f;
             ImGui.SetNextItemWidth(width);
-            if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%%")) { set.Amount = amount / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("For stroking: how much of the shaft each stroke covers.\nFor fingering: blends from rubbing (low) to penetration (high).");
-            changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.Amount));
+            if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%%")) { amountSet.Amount = amount / 100f; changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text("How much of the shaft each stroke covers, up to the space available.\nFor fingering, sets the depth and strength of the curl.");
+            changed |= ResetIconOf(amountSet, HandStrokeDefault, nameof(HandStroke.Amount));
             // (fingering / stroking: each its own dropdown - the one the hand's doing now opened as it starts, and lit)
-            var mode = !used[side] ? 0 : fingering[side] ? 1 : patting[side] ? 3 : 2;
+            var active = side == 0 ? leftHand : rightHand;
+            var mode = active == null ? 0 : active.Finger ? 1 : active.Pat ? 3 : 2;
             var turned = mode != 0 && mode != handsModeWas[side];
             handsModeWas[side] = mode;
             // fingering: the hand moved off her pussy - its own, apart from a shaft's
@@ -747,6 +753,9 @@ internal sealed partial class HandDpsEdit {
             var fingerOpen = ImGui.TreeNode("Fingering##handfinger");
             if(mode == 1) ImGui.PopStyleColor();
             if(fingerOpen) {
+            changed |= ImGui.Checkbox("Curl two fingers from the front", ref config.HandFingerCurl[side]);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Leave off to use the captured pose. From behind, the captured pose is always used.");
+            changed |= ResetIcon(config, side == 0 ? "HandFingerCurl[0]" : "HandFingerCurl[1]");
             var fingerLeft = set.FingerLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##finger", ref fingerLeft, -5f, 5f, "%.1f cm")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
@@ -769,14 +778,7 @@ internal sealed partial class HandDpsEdit {
             var strokeOpen = ImGui.TreeNode("Stroking##handstroke");
             if(mode == 2) ImGui.PopStyleColor();
             if(strokeOpen) {
-            ImGui.SetNextItemWidth(width);
-            changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
-            changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.From));
-            ImGui.SetNextItemWidth(width);
-            changed |= ImGui.Combo("Thumb toward", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
-            changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.Thumb));
+            changed |= GripSettings(config, side, set, width);
             var left = set.Left * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right", ref left, -10f, 10f, "%.1f cm")) { set.Left = left / 100f; changed = true; }

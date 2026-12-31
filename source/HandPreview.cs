@@ -222,6 +222,8 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
     /// easy reach from it (on their floor).</summary>
     private Stance? StanceBefore(HandPreviewRequest request, int? keptSide) {
         var target = request.Target;
+        // (your own body comes along: as you stand)
+        if(target.Actor == request.Actor) return Root(request.Actor, out var here, out var facing, out _) ? new(request.Actor, here, facing) : null;
         var spot = target.Centre;
         var outward = Vector3.Transform(target.Outward, target.RootRotation);
         if(request.Partner is { } partner) {
@@ -249,6 +251,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
 
     internal void Stop() {
         Volatile.Write(ref handPreviewRequest, null);
+        ghostMissingSince = 0;   // (else the next hover's first frame counts all the time since as one without a ghost)
         ghostPicture.HideNativeGhost();
         if(previewMeshes.Displayed != null) nativeGhostGeneration++;
         previewMeshes.Display(null);
@@ -278,7 +281,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
         var displayed = previewMeshes.Displayed;
         var show = request == null && displayed != null && now - handPreviewLastSeen < 65;
         if(request is { } aim && previewMeshes.Latest is { } result && aim.SameSubject(result.Request) && now - result.Request.At <= GhostKeptFor) {
-            var newHand = displayed == null || !result.Request.SameSubject(displayed.Request) || displayed.Sides != result.Sides;
+            var newHand = displayed == null || displayed.Sides != result.Sides || !result.Request.SameSubject(displayed.Request);
             // let the old ghost fade first if the cursor crosses to another actor or hand
             if((!newHand || handPreviewOpacity <= 0.12f) && previewMeshes.Display(result)) {
                 var goal = result.Anchor;
@@ -383,9 +386,9 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
         if(previewMeshes.ForSolve() is not { } mesh) return;
         var previous = previewMeshes.Latest;
         // expensive grips leave more time between solves; the display keeps gliding between them
-        var interval = Math.Clamp(handPreviewSolveMs * 30.0, 90.0, 230.0);
-        if(!arms.ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && (now - handPreviewSolvedAt < interval ||
-           previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
+        var still = previous != null && request.Near(previous.Request);
+        var interval = Math.Clamp(handPreviewSolveMs * 30.0, still ? 200.0 : 90.0, 230.0);
+        if(!arms.ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && now - handPreviewSolvedAt < interval ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor) || request.Partner is { } other && !ObjectAlive(other.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
         handPreviewSolvedAt = now;
@@ -474,9 +477,8 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
                 if(request.PreferredSide >= 0) keptSide = request.PreferredSide;
                 else if(previous is { Sides: 1 or 2 } && request.SameSubject(previous.Request)) keptSide = previous.Sides - 1;
             }
-            // nothing within reach: once more for someone else, stood in front of it, shown in the out of reach colour
+            // nothing within reach: once more, stood in front of it if it's someone else, shown in the out of reach colour
             for(var pass = 0; pass < 2 && sideMask == 0; pass++) {
-                if(pass == 1 && request.Target.Actor == request.Actor) break;
                 far = pass == 1;
                 previewPlan.BeginPass(); // the virtual stance changes reach for both arms
                 // use private model transforms; native bone access can dirty the live pose's other arrays

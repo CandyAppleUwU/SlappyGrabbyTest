@@ -34,7 +34,7 @@ internal sealed class StateIn(StateIn.Part[] parts) {
 internal static class ArmSync {
     internal static void Write(StringBuilder text, HandHold hold) {
         // (a click the measured arm may take: said before it's settled, or theirs would start with a plain one)
-        if((hold.Arm.NewArm == null && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Arm.Told) is { } arm) {
+        if((hold.Arm.Told ?? (hold.Arm.NewArm == null && hold.LiesOnSkin ? ToldArm.None : null)) is { } arm) {
             text.Append(",\"na\":"); arm.Write(text);
             if(hold.Arm.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Arm.Meet.X)).Append(',').Append(F(hold.Arm.Meet.Y)).Append(',').Append(F(hold.Arm.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
         }
@@ -55,6 +55,7 @@ internal sealed class WantedHold {
     public int Side, Zone;
     public string To = string.Empty;
     public bool FingerAnal, Against;   // (fingering the butthole; their two hands stroking against each other)
+    internal bool FingerCurl { get; set; }
     public float Grip = float.NaN, Wheel, Elbow;
     public int GripFrom;
     internal float Squeeze { get; set; }   // (a throat: how hard they'd squeeze it, 0 to 1 - "sq")
@@ -626,6 +627,7 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                 if(float.IsNaN(hold.Arm.ElbowGoal)) hold.Arm.ElbowTwist = w.Elbow;   // (a new hold: there at once; after, on its way - told 10 times a second)
                 hold.Arm.ElbowGoal = w.Elbow;
                 hold.Grip.GripFrom = w.GripFrom;
+                hold.Grip.StrokePose = w.FingerCurl ? StrokePose.FingerCurl : StrokePose.Standard;
                 hold.Grip.StrokeNudge = w.Nudge;
                 hold.Grip.FingerHigh = w.FingerHigh;
                 hold.Grip.PatTurn = w.PatTurn;

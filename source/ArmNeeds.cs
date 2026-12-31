@@ -16,4 +16,6 @@ internal sealed class ArmNeeds {
     internal required Func<bool> Riding { get; init; }
     /// <summary>How far past an arm's length a hand still holds on, as a share of it.</summary>
     internal required Func<float> HoldsPast { get; init; }
+    /// <summary>A hand goes to the very spot that was clicked.</summary>
+    internal required Func<bool> SnapsToSkin { get; init; }
 }

@@ -171,6 +171,7 @@ public sealed class Settings : IPluginConfiguration {
     public float EarRadius = 0.01f;
     public float PenisFit = 1f;
     public bool MoreArmExamples = true;         // the elbow: the worked-out example arms used too, where no posed one is near (hips, thighs, shoulders from the side...)
+    public bool ContactArms = false;           // (read by nothing any more: there is one arm solver)
     public bool SteadyElbows = false;           // a held arm's elbow kept where it was (turned with your upper body), not wherever the animation swings it
     public bool PenisAdaptiveGrip = true;      // the penis grip made for where the arm comes from (else the one grip from the animation)
     public float PenisGripTilt = 15f;           // (degrees) the hand slanted along the shaft, the thumb's way
@@ -321,6 +322,8 @@ public sealed class Settings : IPluginConfiguration {
     public float MoanVolume = 1f;               // ...this loud (up to 2)
     public bool IntroSeen;                      // the introduction (IntroWindow.cs) skipped or done: never shown again
     public HandStroke[] HandStrokes = { new(), new() };
+    public bool[] HandAutoGrip = [true, true];   // left, right: choose the side and thumb without changing saved choices
+    public bool[] HandFingerCurl = [false, false];   // left, right: curl two fingers from the front
     public int HandTiming;                      // ...two hands stroking: 0 each on its own, 1 in sync, 2 against each other
     public List<CageSetup> Cages = new();       // gear pieces set up as chastity cages (Cages.cs)
     public bool CageSquirt;                     // ...coming in one: it squirts out of the hole instead of cum

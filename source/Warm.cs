@@ -25,10 +25,10 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
     internal void Stop() => warmStop = true;
 
     /// <summary>The code's compiled - or that's taking too long (a very busy start).</summary>
-    internal bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20;
+    internal bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 40;
 
     /// <summary>...and the bodies' measuring: its libraries are, or couldn't be - or that's taking too long.</summary>
-    internal bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 30;
+    internal bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 60;
 
     internal void Start() {
         static Thread Quiet(ThreadStart work) {
@@ -45,7 +45,7 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
                     for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;)
                         try { RuntimeHelpers.PrepareMethod(methods[i].Method.MethodHandle, methods[i].With); } catch(Exception) { Interlocked.Increment(ref failed); }
                 }
-                var others = new Thread[Math.Clamp(Environment.ProcessorCount / 2, 1, 4) - 1];
+                var others = new Thread[Math.Clamp(Environment.ProcessorCount / 2, 1, 2) - 1];   // (two in all: with four it was there sooner, and half of a small machine busy for it)
                 for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
                 _ = HandPlace.Guide;
                 WarmTables();

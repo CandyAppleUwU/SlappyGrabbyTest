@@ -69,6 +69,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
     public Vector3 FacePosed;        // (PalmFace before it's eased)
     public float HandDistance, Unit, Wheel, MeasuredDepth, PalmDepth;
     public bool Touch, OnSkin, Met, Carried;   // (resting on the skin - on it as it's measured - two hands holding each other - its fingers carried on by a slide)
+    public bool Brace;   // (a resting palm against the other thigh)
     public bool Settled, Rests;      // (lying still on its skin - and that skin not read this frame: its seat and fingers go on to where they were last found to)
     public Vector3? LandedAt;        // (the spot on the skin without the glide to it)
 
@@ -78,6 +79,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
     public int StrokeChain;
     public float StrokeT;
     public Vector3 StrokePoint, StrokeDir;
+    public Vector3 StrokeShift; // hand edit, in metres in the holder's frame
     public Tube? Tube;               // (what the fingers close round, null: nothing like that)
 
     // the fingers
@@ -86,6 +88,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
     // fingering
     public bool Fingering;
     public hkaPose* HerPose;
+    public Ape.GraspOpening? Canal { get; set; }   // metres in the arm's frame, before undoing the drawn hand
     public Vector3 FingerTipWanted, FingerMiddleAt, FingerLastAt, FingerTipAt, FingerIndexBeside;
     public float FingerDepth, FingerGraspDepth, FingerGraspDeepest;
 
@@ -121,15 +124,16 @@ internal sealed unsafe class HandSolve(HandSet set) {
         Hold = null!;
         Def = null!;
         HerPose = null;
+        Canal = null;
         PartGrip = null;
         Tune = null;
         LandedAt = ElbowWay = null;
         Tube = null;
         WrapTurn = null;
         Side = Nth = Upper = Fore = Hand = StrokeChain = 0;
-        Cancelling = Touch = Settled = Rests = OnSkin = Met = Carried = Grip = LooseGrip = ShaftArmGrip = DirectedGrip = Fingering = CrossingPart = Asked = OwnSteady = false;
+        Cancelling = Touch = Brace = Settled = Rests = OnSkin = Met = Carried = Grip = LooseGrip = ShaftArmGrip = DirectedGrip = Fingering = CrossingPart = Asked = OwnSteady = false;
         HandGrow = HandDistance = Unit = Wheel = MeasuredDepth = PalmDepth = StrokeT = FingerThick = FingerDepth = FingerGraspDepth = FingerGraspDeepest = MirrorSide = Distance = Reach = 0;
-        Shoulder = Surface = Outward = PalmTarget = PalmFace = FingerWay = PartUp = FacePosed = StrokePoint = StrokeDir = default;
+        Shoulder = Surface = Outward = PalmTarget = PalmFace = FingerWay = PartUp = FacePosed = StrokePoint = StrokeDir = StrokeShift = default;
         FingerTipWanted = FingerMiddleAt = FingerLastAt = FingerTipAt = FingerIndexBeside = FallbackShift = PartForward = default;
         HeldAt = HeldScale = LastPole = NewElbow = Reached = PalmFacing = PalmAt = default;
         HeldTurn = ToMineTurn = ChestTurn = default;

@@ -53,6 +53,11 @@ internal static unsafe class Program {
                     Check($"{scene.Name}, {fps} fps: the arms posed once, after the mouth", saw.Early == 0, saw);
                     Check($"{scene.Name}, {fps} fps: the lips stay on their spot", saw.Lips <= scene.Gap, saw);
                 }
+                if(scene.Auto) Check($"{scene.Name}, {fps} fps: stay down through the handoff", saw.Rise < .1f, saw);
+                if(scene.Mouth == Mouth.Oral)
+                    Check($"{scene.Name}, {fps} fps: the spine, neck, head and face stay together", saw.Stretch < .0005f, saw);
+                if(scene.Mouth == Mouth.Oral || scene.Spot != null)
+                    Check($"{scene.Name}, {fps} fps: the head and back turn smoothly", saw.Turn < 10, saw);
                 Check($"{scene.Name}, {fps} fps: nothing jumps", saw.Step <= scene.Step, saw);
             }
         Check("no errors", h.Errors.IsEmpty, h.Errors.FirstOrDefault());
@@ -60,17 +65,24 @@ internal static unsafe class Program {
         return failed;
     }
 
-    private enum Mouth { None, Lips, Skin, Lick, Bob }
+    private enum Mouth { None, Lips, Skin, Lick, Bob, Oral }
 
     /// <param name="Holds">Whose hand (side) is on whose bone, and where on it (m, that one's model, them standing).</param>
-    /// <param name="Mouth">What yours does, from half a second on till two and a half.</param>
+    /// <param name="Mouth">What yours does, from half a second on till 3.2 s or 4 s at the default speed.</param>
     /// <param name="Sizes">You, them.</param>
     /// <param name="Changed">Bones moved after us, as Customize+ does.</param>
     /// <param name="Off">How far the palm may be from the skin's point (m), its own thickness in it.</param>
     /// <param name="Gap">...and the lips from theirs.</param>
     /// <param name="Step">How far anything may move in a sixtieth of a second (mm).</param>
+    /// <param name="Spot">Height of a high or low skin contact.</param>
+    /// <param name="Pause">The animation doesn't refresh every frame, and some draw samples are missing.</param>
+    /// <param name="Auto">Let the mouth choose the stance for the whole stroke.</param>
+    /// <param name="Yaw">How far to one side the one crouching faces, degrees.</param>
+    /// <param name="Wheel">Wheel down and back from the automatic stance.</param>
+    /// <param name="StockLength">Try the default oral speed and depths on this measured length in metres.</param>
     private sealed record Scene(string Name, (IPlayerCharacter Who, int Side, IPlayerCharacter On, string Bone, Vector3 At, Vector3 Faces)[] Holds, Mouth Mouth, (float, float) Sizes = default, bool Changed = false,
-        float LetGo = 99, bool Legs = true, float Off = .017f, float Gap = .012f, float Step = 95, float Apart = .5f);
+        float LetGo = 99, bool Legs = true, float Off = .017f, float Gap = .012f, float Step = 95, float Apart = .5f, float? Spot = null,
+        bool Pause = false, bool Auto = false, float Yaw = 0, bool Wheel = false, float? StockLength = null);
 
     private static IEnumerable<Scene> Scenes() {
         (IPlayerCharacter, int, IPlayerCharacter, string, Vector3, Vector3) Chest(IPlayerCharacter who, int side, IPlayerCharacter on) => (who, side, on, "j_sebo_c", new(side == 0 ? -.07f : .07f, 1.24f, .1f), Vector3.UnitZ);
@@ -98,15 +110,32 @@ internal static unsafe class Program {
             yield return Make("both hands, tall on small", [Chest(Me, 0, Pal), Hip(Me, 1, Pal)], tall.Item2, tall.Item1) with { Sizes = (1.14f, .86f) };
             yield return Make("both hands, drawn otherwise", [Hip(Me, 0, Pal), Chest(Me, 1, Pal)], changed) with { Changed = true };
         }
-        yield return new("a kiss on the lips, no legs, a hand on their thigh", [Low(Me, 0, Pal)], Mouth.Lips, Legs: false, Apart: .42f, Gap: .3f);
+        yield return new("a kiss on the lips, no legs, a hand on their thigh", [Low(Me, 0, Pal)], Mouth.Lips, Legs: false, Apart: .42f);
+        yield return new("a kiss down low, close in", [], Mouth.Skin, Apart: .35f, Spot: .35f);
+        yield return new("a kiss with the knees coming forward", [], Mouth.Skin, Apart: .8f, Spot: .8f, Gap: .005f);
+        yield return new("a kiss on tiptoe", [], Mouth.Skin, Apart: .35f, Spot: 1.48f, Gap: .005f);
+        yield return new("a lick up to a taller partner", [], Mouth.Lick, Sizes: (.85f, 1f), Apart: .55f, Gap: .006f);
+        var thighs = new[] { Low(Me, 0, Pal), Low(Me, 1, Pal) };
+        yield return new("both thighs, oral while crouching", thighs, Mouth.Oral, Apart: .46f, Gap: .005f);
+        yield return new("both thighs, crouch key during oral on paused frames", thighs, Mouth.Oral, Apart: .46f, Pause: true);
+        yield return new("both thighs, releasing the crouch key facing sideways", thighs, Mouth.Oral, Apart: .46f, Pause: true, Yaw: 50);
+        yield return new("both thighs, rolling the wheel during oral", thighs, Mouth.Oral, Apart: .46f, Pause: true, Yaw: 50, Wheel: true);
+        yield return new("both thighs, close kneel through the deepest stroke", thighs, Mouth.Oral, Apart: .55f, Auto: true, Gap: .005f);
+        yield return new("both thighs, kneeling for oral", thighs, Mouth.Oral, Apart: .8f, Auto: true, Gap: .005f);
+        yield return new("both thighs, reaching forward before touchdown", thighs, Mouth.Oral, Sizes: (1f, .9f), Apart: .78f, Auto: true, Gap: .005f, StockLength: .2f);
+        yield return new("both thighs, a low hold on a taller partner", thighs, Mouth.Oral, Sizes: (1f, 1.1f), Apart: .48f, Auto: true, Gap: .005f, StockLength: .2f);
+        yield return new("both thighs, already kneeling close in", thighs, Mouth.Oral, Sizes: (1f, 1.1f), Apart: .35f, Auto: true, Gap: .005f, StockLength: .29f);
     }
 
     /// <param name="Palm">How far a palm was from its spot at most (m), the mouth all the way there; <paramref name="PalmAny"/>: with the hand on at all.</param>
     /// <param name="Lips">...the lips, from theirs.</param>
     /// <param name="Early">Frames an arm was posed in before the mouth.</param>
     /// <param name="Step">The furthest anything watched moved from a frame to the next, mm, made up to 60 a second.</param>
-    private readonly record struct Saw(float Palm, float PalmAny, float PalmMean, float Lips, int Early, float Step, string Where) {
-        public override string ToString() => FormattableString.Invariant($"palm {Palm * 1000:0.0} mm (mean {PalmMean * 1000:0.0}, coming and going {PalmAny * 1000:0.0}), lips {Lips * 1000:0.0} mm, early {Early}, step {Step:0.0} mm ({Where})");
+    /// <param name="Stretch">Worst change in a back or neck segment or separation of the face from the head, in metres.</param>
+    /// <param name="Turn">Largest step of any of those bones in degrees per sixtieth.</param>
+    /// <param name="Rise">How far the hips came back up while going from the hand's hold to the mouth's, metres.</param>
+    private readonly record struct Saw(float Palm, float PalmAny, float PalmMean, float Lips, int Early, float Step, string Where, float Stretch, float Turn, float Rise) {
+        public override string ToString() => FormattableString.Invariant($"palm {Palm * 1000:0.0} mm (mean {PalmMean * 1000:0.0}, coming and going {PalmAny * 1000:0.0}), lips {Lips * 1000:0.0} mm, early {Early}, step {Step:0.0} mm ({Where}), stretch {Stretch * 1000:F3} mm, turn {Turn:F2} degrees, rise {Rise * 1000:F1} mm");
     }
 
     private static readonly string[] Watch = ["n_hara", "j_sebo_c", "j_kao", "j_ude_a_l", "j_ude_b_l", "j_te_l", "j_ude_a_r", "j_ude_b_r", "j_te_r", "j_asi_b_l", "j_asi_b_r"];
@@ -118,8 +147,11 @@ internal static unsafe class Program {
         h = Headless.Start();
         Headless.Around(Me, Pal, Third);
         var (mine, theirs) = scene.Sizes == default ? (1f, 1f) : scene.Sizes;
+        var oral = scene.Mouth == Mouth.Oral;
         var people = new Dictionary<nint, Figure> {
-            [Me.Address] = new(Me, Here, mine, rig: Rig), [Pal.Address] = new(Pal, Here + new Vector3(0, 0, scene.Apart), theirs, 180, rig: Rig), [Third.Address] = new(Third, Here + new Vector3(-.45f, 0, 0), 1, 90, rig: Rig) };
+            [Me.Address] = new(Me, scene.Pause ? Here + .06f * Vector3.UnitX : Here, mine, scene.Yaw, rig: Rig),
+            [Pal.Address] = new(Pal, Here + new Vector3(0, 0, scene.Apart), theirs, 180, rig: Rig, shaft: oral),
+            [Third.Address] = new(Third, Here + new Vector3(-.45f, 0, 0), 1, 90, rig: Rig) };
         h.Setting("Enabled", true);
         foreach(var on in new[] { "KissCrouch", "GrabCrouchOn", "GrabTwist", "SnapToSkin" }) h.Setting(on, true);
         h.Errors.Clear();
@@ -127,7 +159,7 @@ internal static unsafe class Program {
         var spots = new List<(object Hold, Figure Who, int Side, Figure On, int Bone, Vector3 Local)>();
         var others = (IDictionary)h.Get("remotes")!;
         var skins = (IDictionary)h.Get("skins.there")!;
-        var mouthSpot = scene.Mouth == Mouth.Skin ? new Vector3(.02f, 1.3f, .09f) : default;
+        var mouthSpot = scene.Mouth == Mouth.Skin ? new Vector3(.02f, scene.Spot ?? 1.3f, .09f) : default;
         var clouds = new Dictionary<nint, object>();
         object Cloud(nint who) {
             if(clouds.TryGetValue(who, out var had)) return had;
@@ -193,13 +225,32 @@ internal static unsafe class Program {
         var last = new Dictionary<(nint, string), Vector3>();
         var weightAt = new Dictionary<object, float>();
         var from = .5f + (scene.Mouth == Mouth.None ? 99 : 0);
-        var until = 3.2f;
-        for(var frame = 0; frame < 4.5f * fps; frame++) {
+        var until = scene.StockLength.HasValue ? 4f : 3.2f;
+        var me = people[Me.Address];
+        var chain = new[] { "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao" };
+        var turns = chain.Select(me.TurnOf).ToArray();
+        float Length(int i) => Vector3.Distance(me.At(chain[i]), me.At(chain[i + 1]));
+        var lengths = Enumerable.Range(0, chain.Length - 1).Select(Length).ToArray();
+        float stretch = 0, turn = 0, lowest = float.PositiveInfinity, rise = 0;
+        var hole = oral ? h.Call("DpsDefault", 2) : null;
+        int samples = 0, notch = 0;
+        var palms = new int[spots.Count];
+        if(oral) {
+            h.Put("dpsBender.metresNow", Pal.Address, scene.StockLength ?? .2f);
+            h.Setting("MouthOpens", true);
+            h.Setting("MouthJaw", 25f);
+            h.Setting("ThroatOn", true);
+            h.Setting("ThroatStrength", 1f);
+            h.Setting("ThroatDepthFrom", .05f);
+            h.Setting("ThroatDepthTo", .15f);
+        }
+        for(var frame = 0; frame < (until + 1.3f) * fps; frame++) {
             var time = frame * dt;
             Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = dt;
-            foreach(var one in people.Values) one.Stand();
+            var fresh = !scene.Pause || frame % 3 == 0;
+            if(fresh) foreach(var one in people.Values) one.Stand();
             foreach(var (hold, _, _, on, bone, local) in spots) {
                 // (as the UI had it: drawn last frame)
                 if(time >= scene.LetGo && hold == spots[0].Hold && Headless.HandValue(hold, "Releasing") is false) Headless.Set(hold, "Releasing", true);
@@ -220,40 +271,86 @@ internal static unsafe class Program {
                 else h.Going("Mouths", "");
             }
             h["inBoneUpdate"] = true;
-            h.Call("stances.BeginStances");
+            if(oral) {
+                var level = time < 1.5f ? .8f : time < 2.45f ? 1f : time < 3.5f ? .7f : 0f;
+                if(scene.Pause) level = time < 1.55f ? 0f : time < 2.4f ? .8f : time < 2.9f ? 1.2f : 0f;
+                if(scene.Wheel) {
+                    while(notch < 12 && time >= 2.2f + .085f * notch)
+                        h.Call("crouching.Turn", notch++ < 6 ? -1f : 1f);
+                } else h.Call("crouching.Set", Me.Address, scene.Auto ? 0f : level);
+                var (speed, start, end) = scene.StockLength.HasValue ? (40f, .15f, .6f) : (60f, .3f, .7f);
+                if(going) h.Going("Mouths", "", [new object?[] { Pal.Address, Me.Address, false, hole, (true, speed, start, end, false, 0f, 0f, false, 0f) }]);
+                else h.Going("Mouths", "");
+                h.Call("crouchFrame.BeforeHands");
+            } else h.Call("stances.BeginStances");
             h.Call("liveHands.ForgetWaiting");
             h.Call("handFrame.ClearPosed");
             var standing = spots.Select(s => HandOnArm(s.Who, s.Side)).ToArray();
             h.Call("liveHands.ApplyHands");
-            if(going && w is 0 or 1 && time > from + .1f)
+            // A paused frame can start in last frame's hand pose. Restoring it isn't an early reach.
+            if(fresh && going && w is 0 or 1 && time > from + .1f)
                 for(var i = 0; i < spots.Count; i++) if(MathF.Abs(Quaternion.Dot(standing[i], HandOnArm(spots[i].Who, spots[i].Side))) < .9999f) { early++; break; }
             Vector3? aim = null;
-            if(scene.Mouth is Mouth.Lick or Mouth.Bob) {
-                if(w > 0) {
-                    var smooth = w * w * (3 - 2 * w);
-                    var at = Here + new Vector3(0, .85f * theirs, scene.Apart - .1f * theirs);
-                    var phase = MathF.Sin(time * 5);
-                    aim = scene.Mouth == Mouth.Lick ? at + Vector3.UnitY * (.01f * phase) : at + new Vector3(0, 0, -.05f) + new Vector3(0, 0, .03f * phase);
-                    var ask = scene.Mouth == Mouth.Lick
-                        ? Headless.New("Lean", ("At", at), ("Facing", -Vector3.UnitZ), ("W", smooth), ("Legs", true), ("Lick", true), ("LegsAt", at), ("Paced", true), ("Nod", Vector3.UnitY * (.01f * phase)), ("Sway", phase), ("Fresh", w <= dt / .8f + 1e-4f && time < until), ("Amount", 1f))
-                        : Headless.New("Lean", ("At", at - Vector3.UnitZ * .05f), ("Facing", -Vector3.UnitZ), ("W", smooth), ("Legs", true), ("LegsAt", at), ("Paced", true), ("Stroke", new Vector3(0, 0, .03f * phase)), ("Amount", 1f));
-                    h.Call("leaning.To", Me.Address, ask);
-                    h.Put("oral.oralLegs", Me.Address, new object?[] { h.Get("renderFrame"), smooth });
+            if(oral) {
+                h.Call("kissFrame.Apply");
+                if(going) h.Call("openMouths.Note", Me.Address, .14f, 1f, 1f);
+                h.Call("openMouths.Apply");
+                Headless.Dll.GetType("GrabbySlappy.PosedBones")!.GetMethod("Drawn", Headless.Any)!.Invoke(null, null);
+                for(var i = 0; i < lengths.Length; i++) stretch = MathF.Max(stretch, MathF.Abs(Length(i) - lengths[i]));
+                stretch = MathF.Max(stretch, Vector3.Distance(me.At("j_kao"), me.FaceHead()));
+                if(time > .45f && time < 1.6f) {
+                    var y = me.At("n_hara").Y;
+                    lowest = MathF.Min(lowest, y);
+                    rise = MathF.Max(rise, y - lowest);
                 }
-            } else h.Call("kissing.PoseKisses", sounds);
-            if(Headless.Kind("MouthHands") != null) {
-                h.Call("stances.MouthsDone");
-                var readied = new List<nint>();
-                h.Call("liveHands.mouthHands.ReadyLeft", readied);
-                foreach(var who in readied) h.Call("kissBones.MarkDone", who);
+
+                // Check the actual opening at a reachable depth. During the deepest squat
+                // the neck must stay attached even when the requested depth is impossible.
+                var check = scene.Auto ? time > 2.2f && time < until : scene.Pause ? time > 1.5f && time < 1.9f : time > 1.25f && time < 1.5f;
+                if(check && ((IDictionary)h.Get("oral.oralRuns")!)[(Pal.Address, Me.Address)] is { } run) {
+                    object Get(string key) => Headless.Field(run.GetType(), key)!.GetValue(run)!;
+                    object?[] at = [Me.Address, 2, hole, null, null];
+                    if((bool)Get("Leant") && (float)Get("Weight") >= .999f && (bool)h.Call("holeSpots.World", at)!) {
+                        lips = MathF.Max(lips, Vector3.Distance((Vector3)at[3]!, (Vector3)Get("Wanted")));
+                        samples++;
+                    }
+                }
+            } else {
+                if(scene.Mouth is Mouth.Lick or Mouth.Bob) {
+                    if(w > 0) {
+                        var smooth = w * w * (3 - 2 * w);
+                        var at = Here + new Vector3(0, .85f * theirs, scene.Apart - .1f * theirs);
+                        var phase = MathF.Sin(time * 5);
+                        aim = scene.Mouth == Mouth.Lick ? at + Vector3.UnitY * (.01f * phase) : at + new Vector3(0, 0, -.05f) + new Vector3(0, 0, .03f * phase);
+                        var ask = scene.Mouth == Mouth.Lick
+                            ? Headless.New("Lean", ("At", at), ("Facing", -Vector3.UnitZ), ("W", smooth), ("Legs", true), ("Lick", true), ("LegsAt", at), ("Paced", true), ("Nod", Vector3.UnitY * (.01f * phase)), ("Sway", phase), ("Fresh", w <= dt / .8f + 1e-4f && time < until), ("Amount", 1f))
+                            : Headless.New("Lean", ("At", at - Vector3.UnitZ * .05f), ("Facing", -Vector3.UnitZ), ("W", smooth), ("Legs", true), ("LegsAt", at), ("Paced", true), ("Stroke", new Vector3(0, 0, .03f * phase)), ("Amount", 1f));
+                        h.Call("leaning.To", Me.Address, ask);
+                        h.Put("oral.oralLegs", Me.Address, new object?[] { h.Get("renderFrame"), smooth });
+                    }
+                } else h.Call("kissing.PoseKisses", sounds);
+                if(Headless.Kind("MouthHands") != null) {
+                    h.Call("stances.MouthsDone");
+                    var readied = new List<nint>();
+                    h.Call("liveHands.mouthHands.ReadyLeft", readied);
+                    foreach(var who in readied) h.Call("kissBones.MarkDone", who);
+                }
+                h.Call("stances.HandsBowsLeft");
+                h.Call("stances.KissStancesHold");
+                h.Call("liveHands.mouthHands.Apply|liveHands.HandsAfterKiss");
+                h.Call("kissBones.KissRecord");
             }
-            h.Call("stances.HandsBowsLeft");
-            h.Call("stances.KissStancesHold");
-            h.Call("liveHands.mouthHands.Apply|liveHands.HandsAfterKiss");
-            h.Call("kissBones.KissRecord");
+            if(oral || scene.Spot != null)
+                for(var i = 0; i < chain.Length; i++) {
+                    var q = me.TurnOf(chain[i]);
+                    var delta = Quaternion.Inverse(turns[i]) * q;
+                    var angle = 360f / MathF.PI * MathF.Atan2(new Vector3(delta.X, delta.Y, delta.Z).Length(), MathF.Abs(delta.W));
+                    turn = MathF.Max(turn, angle * fps / 60);
+                    turns[i] = q;
+                }
             h["inBoneUpdate"] = false;
             if(scene.Changed) foreach(var one in people.Values) Change(one);
-            foreach(var who in people.Keys) h.Call("SkinNow.UpdateDelta|UpdateDelta", who);
+            if(!scene.Pause || frame % 2 == 0) foreach(var who in people.Keys) h.Call("SkinNow.UpdateDelta|UpdateDelta", who);
             if(frame < 5) h.Call("armsAhead.PreparePlacedArms|PreparePlacedArms");
 
             // ---- as drawn
@@ -269,9 +366,12 @@ internal static unsafe class Program {
                 var off = Vector3.Distance(PalmOf(who, side), spot);
                 if(off > palmAny) palmAny = off;
                 (sum, count) = (sum + off, count + 1);
-                if(time > from + 1.4f && time < until && off > palm || scene.Mouth == Mouth.None && time > 2 && off > palm) palm = off;
+                if(time > from + 1.4f && time < until || scene.Mouth == Mouth.None && time > 2) {
+                    palms[i]++;
+                    palm = MathF.Max(palm, off);
+                }
             }
-            if(going && time > from + 1.6f) {
+            if(!oral && going && time > from + 1.6f) {
                 var lip = people[Me.Address].Lip();
                 var to = scene.Mouth switch { Mouth.Lips => people[Pal.Address].Lip(), Mouth.Skin => On(people[Pal.Address], chest, kissLocal), _ => aim ?? lip };
                 if(!scene.Changed) lips = MathF.Max(lips, Vector3.Distance(lip, to));
@@ -293,7 +393,9 @@ internal static unsafe class Program {
             foreach(var (hold, who, side, _, _, _) in spots) Console.WriteLine($"   {side}: away {Headless.HandValue(hold, "away|Away")} {Headless.HandValue(hold, "AwayWhy")}, weight {Headless.HandValue(hold, "Weight")}, landed {Headless.HandValue(hold, "LandedHow")}, wrist {who.At(side == 0 ? "j_te_l" : "j_te_r") - Here}, wanted {(Vector3)Headless.HandValue(hold, "TargetWorld")! - Here}, spot {(Vector3)Headless.HandValue(hold, "SurfaceWorld")! - Here}");
             foreach(var e in h.Errors.Take(3)) Console.WriteLine("   " + e);
         }
-        return new(palm, palmAny, count > 0 ? sum / count : 0, lips, early, step, where);
+        if(oral && samples < (scene.StockLength.HasValue ? 1.5f : .2f) * fps) lips = float.PositiveInfinity;
+        if(oral && palms.Any(n => n < fps)) palm = float.PositiveInfinity;
+        return new(palm, palmAny, count > 0 ? sum / count : 0, lips, early, step, where, stretch, turn, rise);
     }
 
     private static Vector3 V(FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);

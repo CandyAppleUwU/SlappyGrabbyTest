@@ -10,6 +10,20 @@ internal static partial class StrokeSettings {
     // it was (10 cm, 5 for fingering, a quarter turn) - an older version still holds a pair's to its own. The elbow: as far
     // as the wheel turns a hold's, and a pair takes it)
     internal const float HandEditReach = 0.3f, HandEditTurn = 180f, HandEditThick = 0.1f, HandEditElbow = 150f;
+
+    internal static void ApplyGrip(HandHold hold, HandStroke stroke, Settings owner) {
+        ref var grip = ref hold.Grip;
+        if(hold.Finger) {
+            grip.StrokePose = owner.HandFingerCurl[hold.Side] && grip.FingerWhich == 0 ? StrokePose.FingerCurl : StrokePose.Standard;
+            return;
+        }
+        var automatic = owner.HandAutoGrip[hold.Side];
+        if(automatic && !grip.AutoGrip) grip.Turning = default;   // APE keeps the previous thumb for a sliding grip.
+        grip.StrokePose = automatic ? StrokePose.AutomaticGrip : StrokePose.Standard;
+        grip.GripFrom = automatic ? 0 : Math.Clamp(stroke.From, 0, 2);
+        if(!automatic) grip.ThumbToBase = stroke.Thumb == 1;
+        grip.StrokeThick = Math.Clamp(stroke.Thick, -0.02f, HandEditThick);
+    }
 }
 
 // Hand DPS edit mode (the DPS window's Hands: Edit): a handle on each of your hands that's stroking, tapping or fingering.
@@ -203,6 +217,20 @@ internal sealed unsafe partial class HandPoser {
 }
 
 internal sealed partial class HandDpsEdit {
+    private static bool GripSettings(Settings config, int side, HandStroke set, float width) {
+        var changed = ImGui.Checkbox("Automatic grip", ref config.HandAutoGrip[side]);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Turn off to choose the grip and thumb direction manually. Your choices stay saved.");
+        changed |= ResetIcon(config, side == 0 ? "HandAutoGrip[0]" : "HandAutoGrip[1]");
+        if(config.HandAutoGrip[side]) return changed;
+        ImGui.SetNextItemWidth(width);
+        changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
+        changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.From));
+        ImGui.SetNextItemWidth(width);
+        changed |= ImGui.Combo("Thumb toward", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
+        changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.Thumb));
+        return changed;
+    }
+
     /// <summary>A move in the world onto the hand's offsets - each by how far the move goes its way.</summary>
     private static void MoveHandEdit(HandStroke set, int mode, Vector3 move, Vector3 a, Vector3 b, Vector3 c) {
         float Along(Vector3 way) => way.LengthSquared() < 1e-8f ? 0f : Vector3.Dot(move, way) / way.LengthSquared();

@@ -11,11 +11,13 @@ namespace GrabbySlappy;
 // hand solvers (HandShapes) turn the joints (FingerBones: FingerShape.cs).
 internal sealed class GripState {
     public float LogWidth = float.NaN;
+    public float StrokeDiameter = float.NaN;
     public bool Far;           // (a bar: the thumb past round it; a cup: flat)
     public float FarMix;       // (0 to 1 toward that, eased)
 }
 
 internal sealed unsafe partial class HandPoser {
+    private const float StrokeDiameterNoise = .001f;
     private readonly Dictionary<(nint Actor, int Side), GripState> gripStates = ByAddress.Map<(nint Actor, int Side), GripState>(k => k.Actor);
 
     /// <summary>The hand's frame for the tables (model space): the wrist, x to the middle knuckle, y out of the palm, z to
@@ -52,11 +54,15 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>The fingers and thumb round a thing of this diameter (model space), from the tables: a bar (round it) or a
     /// cup (from its flat end). <paramref name="thumbAlong"/>: a bar's thumb along it, as on a sword. Eased.</summary>
-    internal unsafe bool TableGrip(nint actor, Body body, PoseView pose, int side, HashSet<int> touched, float diameter, bool cup, float dt, bool thumbAlong = false) {
+    internal unsafe bool TableGrip(nint actor, Body body, PoseView pose, int side, HashSet<int> touched, float diameter, bool cup, float dt, bool thumbAlong = false, bool sliding = false) {
         if(!GripFrame(body, pose, side, false, out _, out var x, out var y, out var z, out var palm)) return false;
-        var width = Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f);
         ByAddress.MakeRoom(gripStates, 64, (actor, side));
         if(!gripStates.TryGetValue((actor, side), out var st)) gripStates[(actor, side)] = st = new GripState();
+        // Keep the size in model metres so the table and the curl use the same reading.
+        // Compare with the retained diameter so even a slow change eventually moves the fingers.
+        if(sliding && MathF.Abs(diameter - st.StrokeDiameter) <= StrokeDiameterNoise) diameter = st.StrokeDiameter;
+        else st.StrokeDiameter = sliding ? diameter : float.NaN;
+        var width = Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f);
         var want = MathF.Log(width);
         st.LogWidth = !float.IsFinite(st.LogWidth) || dt <= 0f ? want : st.LogWidth + (want - st.LogWidth) * Math.Clamp(dt * 8f, 0f, 1f);
         var w = MathF.Exp(st.LogWidth);
@@ -100,13 +106,49 @@ internal sealed unsafe partial class HandPoser {
         return true;
     }
 
-    /// <summary>Fingering: every finger as the user's own were (<see cref="FingerHandLocals"/>), then index and middle
-    /// together, their joints aimed at the hand's shape's spots for them (your model space: the middle finger's middle joint,
-    /// last joint and tip - <see cref="FingerPose"/>, blended between rubbing and in her - the index's moved by
-    /// <paramref name="indexBeside"/>); a hand without the last joints' bones bent at its knuckles, middle and last joints
-    /// instead (radians, toward the palm).</summary>
+    /// <summary>Ask for a short advance followed by a curl toward the front of the canal, on both fits of the hand.</summary>
+    private bool AimInCanal(HandSolve solve, Vector3 lengths, float size, Vector3 moved, Vector3 front, Vector3 beside) {
+        var (set, hold) = (solve.Set, solve.Hold);
+        ref var grip = ref hold.Grip;
+        if(!(lengths.X > 0 && lengths.Y > 0) || !holeSpots.World(hold.Actor, 0, grip.FingerHole!, out var entry, out var way, out var mid, out _)) return false;
+        var undo = Quaternion.Inverse(set.RootTurn);
+        var inward = Vector3.Transform(SafeNormal(mid - entry, way), undo);
+        if(!(Vector3.Cross(inward, front).LengthSquared() > 1e-6f)) return false;
+
+        // The first half of the stroke seats the fingers. They bend most at depth and open before the hand draws back.
+        const float relaxed = -10, approach = 75;
+        var t = Math.Clamp(grip.GripT, 0f, 1f);
+        var amount = Math.Clamp(grip.StrokeAmount, .1f, 1f);
+        // On a larger partner the knuckles must stay outside. Only the links beyond the middle joint go in.
+        const float seated = .026f, travel = .008f;
+        var scale = MathF.Min(size, (lengths.Y + lengths.Z) / (seated + travel));
+        var start = seated * scale;
+        var end = start + travel * scale * amount;
+        var depth = float.Lerp(start, end, t * (2 - t));
+        var opening = new Ape.GraspOpening(Vector3.Transform(entry - set.RootAt, undo) + moved * set.RootScale, inward, FingerShapeHalf * size) {
+            Curl = relaxed + 32 * amount * t * t, CurlToward = front,
+        };
+        solve.Canal = opening;
+        solve.FingerGraspDepth = depth;
+        solve.FingerGraspDeepest = end;
+        // Centre the pair of fingers on the spot. APE supplies the joint positions for the bones this hand has.
+        var targets = opening.FingerTargets(lengths, approach, depth);
+        Vector3 Mine(Vector3 point) => point / set.RootScale - beside * .5f;
+        solve.PalmTarget = Mine(targets.Knuckle);
+        solve.FingerMiddleAt = Mine(targets.Middle);
+        solve.FingerLastAt = Mine(targets.Last);
+        solve.Surface = solve.FingerTipWanted = solve.FingerTipAt = Mine(targets.Tip);
+        solve.FingerIndexBeside = beside;
+        // The back reaches for one fixed point throughout the stroke.
+        grip.FingerReachWorld = set.ToWorld(Mine((opening with { Curl = relaxed }).FingerTargets(lengths, approach, start).Knuckle));
+        grip.FingerReachFrame = renderFrame;
+        return true;
+    }
+
+    /// <summary>Keep the captured spare fingers and aim the index and middle at the joint targets.
+    /// The captured stroke supplies fixed bends in radians on hands without separate last joints.</summary>
     private unsafe void FingeringHand(Body body, PoseView pose, int side, Vector3 middleAt, Vector3 lastAt, Vector3 tipAt, Vector3 indexBeside,
-                                      float knuckleBend, float middleBend, float lastBend, HashSet<int> touched) {
+                                      Vector3? fixedBends, HashSet<int> touched) {
         if(FingersOf(body, pose, side) is not { } hand) return;
         hand.Clear();
         foreach(var (joint, local) in FingerHandLocals[side]) if(hand.Bone(FingerBones.Of(joint)) is >= 0 and var bone) hand.Turns[bone] = local;
@@ -125,7 +167,11 @@ internal sealed unsafe partial class HandPoser {
                 FingerBones.Put(body, pose, moves[..HandShapes.AimAt(hand.Hand, hand.Now, finger, [middleAt + beside, lastAt + beside, tipAt + beside], moves)], touched);
                 continue;
             }
-            // (no last joint's bone: bent by the shape's angles - the knuckle aimed, the middle joint turned (it holds the rest))
+            if(fixedBends is not { } bends) {
+                FingerBones.Put(body, pose, moves[..HandShapes.AimAt(hand.Hand, hand.Now, finger, [middleAt + beside, tipAt + beside], moves)], touched);
+                continue;
+            }
+            var (knuckleBend, middleBend, lastBend) = (bends.X, bends.Y, bends.Z);
             var first = f * MathF.Cos(knuckleBend) + n * MathF.Sin(knuckleBend);   // (the hand's line, bent that far toward the palm)
             hand.Clear();
             hand.Ways[knuckle] = SafeNormal(first + sAxis * (lean * mirror), first);
@@ -248,6 +294,11 @@ internal sealed unsafe partial class HandPoser {
         if(!HandFrame(body, pose, side, out var f, out var n, out _) || FingersOf(body, pose, side) is not { } hand) return;
         var handSide = hand.Hand.Side;
         var hinge = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // turning round it takes the fingers toward the palm side
+        // Rechecking a steady table pose against the raw radius can restart a settled curl.
+        // Keep the current position, axis and taper even when the diameter is unchanged.
+        if(round && solve.Grip && hold.Stroking && gripStates.TryGetValue((body.Actor, side), out var grip) &&
+           MathF.Abs(2 * tube.Radius - grip.StrokeDiameter) <= StrokeDiameterNoise)
+            tube = tube with { Radius = grip.StrokeDiameter / 2 };
         var useSkin = HasHandSkin(body.Actor, side);
         var dt = Math.Clamp(hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewStep : lastDt, 0, 0.1f);
         // the camera far from the hand (or the hand off screen): nobody can see the fingers touch - no working out
@@ -324,8 +375,10 @@ internal sealed unsafe partial class HandPoser {
                 using var search = perf.Time("wrap: touch search");
                 if(needPatch) { patch = contact.Patch(); needPatch = false; }
                 // (HandDelta: the drawn hand vs ours, Customize+ & co)
-                var target = onSkin ? HandShapes.CurlTarget(samples[..count], hand.Now, hinges, solve.HandDelta, new FingerSkin(contact, patch), CurlMin, CurlMax, 12, 6)
-                    : HandShapes.CurlTarget(samples[..count], hand.Now, hinges, solve.HandDelta, tube.Surface, CurlMin, CurlMax, 12, 6);
+                var target = onSkin ? HandShapes.CurlTarget(samples[..count], hand.Now, hinges, solve.HandDelta, new FingerSkin(contact, patch), CurlMin, CurlMax, 12, 6,
+                        resting: solve.Settled ? goal : float.NaN)
+                    : HandShapes.CurlTarget(samples[..count], hand.Now, hinges, solve.HandDelta, tube.Surface, CurlMin, CurlMax, 12, 6,
+                        resting: solve.Grip && hold.Stroking ? goal : float.NaN);
                 if(!float.IsNaN(target)) goal = target;
             }
             ref var curl = ref hold.Arm.Curl[i];

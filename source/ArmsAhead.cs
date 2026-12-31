@@ -15,7 +15,7 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0);
+        arms.UpdateArmBodies(me, armBodiesWanted, config.UseHands ? grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0 : 0, holds.AnyHand || armBodiesWanted.Count > 0);
         for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 ? hands[side] : null, config.MeasuredSpots);
     }
 
@@ -86,7 +86,7 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
     private void WantArmBodies(nint me) {
         // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
         foreach(var hold in hands)
-            if(hold is { Releasing: false } && (hold.Arm.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
+            if(hold is { Releasing: false } && (hold.Arm.NewArm != false || hold.LiesOnSkin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
         // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
         if(config.MeasuredSpots)
             foreach(var hold in hands)

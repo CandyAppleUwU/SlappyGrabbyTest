@@ -296,6 +296,23 @@ internal static class Hover {
             (string[])Of(hand[0], "Bones")! is not ["j_te_l", "j_hito_a_l"]) wrong.Add("glove order, repeated bone or nails");
         check("labels survive thinning and thigh reassignment, only candidates number bones", wrong, $"{labels.Length} labels, {points.Length} points");
 
+        // A whole glove has a wrist and all four fingers. It can span materials, and the nail stays cover.
+        wrong = new();
+        string[] joints = ["j_te_l", "j_hito_b_l", "j_naka_b_l", "j_kusu_b_l", "j_ko_b_l", "j_oya_a_l"];
+        // Give each material enough distinct cells to survive ordinary coverage thinning.
+        var cells = Enumerable.Range(0, 84).Select(i => i * .02f).ToArray();
+        var whole = MadeFiles.Model([], Mesh("palm", cells[..42], joints[..3]),
+            Mesh("fingers", cells[42..], joints[3..]), Mesh("nail", [.18f, .21f, .24f], "j_te_l"));
+        var rig = new Ape.SkeletonInput(joints, [.. joints.Select(_ => -1)], [.. joints.Select(_ => new Ape.BoneTransform(default, Quaternion.Identity, Vector3.One))]);
+        var gloveCloud = Load(h, new Ape.BodyReader(_ => whole).Open(new(201, [new(0, rig)], [new(2, new("glove", glove))])));
+        var targets = Items(gloveCloud, "Vertices");
+        var expectedBones = Enumerable.Range(0, cells.Length).Select(i => joints[(i < 42 ? 0 : 3) + i % 3]);
+        if(!targets.Select(v => (string)Of(v, "PartBone")!).SequenceEqual(expectedBones) || targets.Any(v => Of(v, "OnHand") is not true))
+            wrong.Add("missing wrist or finger anchor");
+        if(!Items(gloveCloud, "Meshes").SelectMany(m => Items(m, "Labels")).Select(Label)
+            .SequenceEqual([.. Enumerable.Repeat("Skin/None", cells.Length), "cover", "cover", "cover"])) wrong.Add("glove labels or nails");
+        check("both materials of a whole hand supply anchors, nails only cover", wrong, $"{targets.Length} anchors");
+
         // The two steps don't commute. Only the earlier one lists the hips.
         wrong = new();
         var pbd = MadeFiles.Races((101, -1, []), (201, 0, [("j_sebo_a", Matrix4x4.CreateTranslation(.01f, 0, 0)),

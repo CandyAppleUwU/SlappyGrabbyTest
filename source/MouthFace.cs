@@ -209,6 +209,12 @@ internal sealed class OpenMouths(ActorSettings whose) {
         var r = s;
         r.Scale.X *= grow[0]; r.Scale.Y *= grow[1]; r.Scale.Z *= grow[2];
         PosedBones.Write(pose, neck, s, r);
+        // A paused crouch must recognise the whole spine, even before a drawn sample arrives.
+        // A different scale alone makes StartOf take the posed neck for a fresh animation.
+        if(body.Last.TryGetValue(neck, out var last) && last.Valid && last.Frame == renderFrame && SameBone(last.Result, s)) {
+            last.Result = r;
+            body.Last[neck] = last;
+        }
     }
 
     private double ringLogAt;

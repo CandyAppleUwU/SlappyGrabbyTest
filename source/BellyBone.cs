@@ -51,7 +51,7 @@ internal sealed partial class Jiggles {
     }
 
     /// <summary>Choose one set of weighted bones while reading the outfit, before the skin points are thinned.</summary>
-    internal static string[]? BulgeBonesWorn(SkinCloud cloud, Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, out string why) {
+    internal static string[]? BulgeBonesWorn(SkinCloud cloud, SkinCandidates found, out string why) {
         why = "nothing worn follows it";
         var nf = new HashSet<int>();
         var yas = new HashSet<int>();
@@ -70,15 +70,15 @@ internal sealed partial class Jiggles {
     /// <summary>(As the skin's read) whether the belly can bulge by its bone: the body or legs worn follow it - their skin,
     /// or a suit in its place - and so does what's right on them: clothes that don't, it would come out through; skin next
     /// to it that doesn't (the other half of the body), it would tear off at the waist.</summary>
-    private static bool FollowsBelly(Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, HashSet<int> slots, float follows, out string why) {
+    private static bool FollowsBelly(SkinCandidates found, HashSet<int> slots, float follows, out string why) {
         const float cube = 0.025f, bare = 0.02f;
         // (by cube: the most each piece there follows it, and whether it's skin)
         var pieces = new Dictionary<long, Dictionary<int, (float Most, bool Skin)>>();
-        foreach(var byFile in found.Values)
+        foreach(var byFile in found.Groups.Values)
             foreach(var list in byFile.Values)
-                foreach(var v in list) {
+                foreach(ref readonly var v in list.Span) {
                     var on = 0f;
-                    for(var k = 0; k < v.Bones.Length; k++) if(slots.Contains(v.Bones[k])) on += v.Weights[k];
+                    for(var k = v.First; k < v.First + v.Count; k++) if(slots.Contains(found.Bones[k])) on += found.Weights[k];
                     var key = CubeKey(v.Rest, cube);
                     if(!pieces.TryGetValue(key, out var there)) pieces[key] = there = new();
                     there[v.Model] = (there.TryGetValue(v.Model, out var had) ? MathF.Max(had.Most, on) : on, v.OwnSkin);

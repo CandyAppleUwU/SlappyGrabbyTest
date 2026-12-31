@@ -32,40 +32,124 @@ internal sealed partial class Arms {
         private readonly ArmSlide?[] slides = new ArmSlide?[2];
         private readonly ArmFound?[] held = new ArmFound?[2];   // (what each of them found last, while it still holds just that)
 
-        /// <summary>In the background. Null: stopped, or these poses are of no use.</summary>
+        /// <summary>In the background, in the hold's own order (LeanFor): the palm close by as you stand, leant for it, your fingertips, then the nearest
+        /// skin further round. Stopped short of that, the ghost was a hand the click never brought. Null: stopped, or these poses are of no use.</summary>
         public ArmFound? Find(ArmSearch what) {
             if(what.Stop.IsCancellationRequested) return null;
             scene ??= new(Mine, Of.On, Theirs);
             if(!scene.Frame.Bind(what.Poses)) return null;
             scene.Surface.Rebind(what.Own);
-            var rig = Mine.Rigs[what.Side];
-            var frame = rig.Read(what.Poses[0].Model, Matrix4x4.CreateScale(what.Poses[0].RootScale));
+            var (rig, view) = (Mine.Rigs[what.Side], scene);
             var slide = slides[what.Side] ??= new(rig);
-            slide.Reach = what.Reach;
-            // (the one shown: gone on with, as a held hand is, so it can give way a little where the body's come into it. Else taken
-            // up where it was, and only then looked for anew: another arm is a jump to see)
-            var again = what.From is { } from && (held[what.Side] == from && slide.Update(frame, what.Ask, scene.Surface, what.Own, ArmLookGoesOn) == ArmState.Held ||
-                from.Start is { } start && slide.Begin(start, frame, what.Ask, scene.Surface, what.Own, ArmLookTick));
-            held[what.Side] = null;
-            if(!again) slide.Release();
-            var state = again ? ArmState.Held : ArmState.Searching;
-            while(state == ArmState.Searching) {
-                if(what.Stop.IsCancellationRequested) return null;
-                state = slide.Update(frame, what.Ask, scene.Surface, what.Own, ArmLookTick);
+            var stop = what.Stop.Token;
+            var mine = what.Poses[0];
+            var leant = what.Now;   // (as the pose is now)
+            var refused = new ArmFound(false, default, null);
+            if(what.From is { } from) {
+                if(!Lean(from.Lean ?? what.Now)) return null;
+                if((from.Tips is { } kept ? Tips(kept) : Palm(from.Wide ? ArmFar : what.Reach, from)) is { } same) return same;
+                if(stop.IsCancellationRequested || !Lean(what.Now)) return null;
             }
-            if(state == ArmState.Refused) return new(false, default, null);
-            // (just taken, its fingers are still straight and its palm up: as it'll lie a moment later. One shown before is that already)
-            for(var n = again ? 0 : ArmLookSettles; n > 0 && state == ArmState.Held; n--) {
-                if(what.Stop.IsCancellationRequested) return null;
-                state = slide.Update(frame, what.Ask, scene.Surface, what.Own, ArmLookTick);
+            var palm = Palm(what.Reach);
+            if(stop.IsCancellationRequested) return null;
+            var beside = Beside();
+            if(what.CanLean && (palm == null || slide.AtEdge && beside > ArmTrunkEdge)) {
+                if(view.Lean == null) view.MakeLean();
+                var upright = (PoseInput[])what.Poses.Clone();
+                upright[0] = mine with { Model = (Matrix4x4[])mine.Model.Clone() };
+                Mine.Spine.Undo(what.Now, upright[0].Model, Mine.Hung);
+                TrunkLean? lean = null;
+                if(!what.Leaning.TipsOnly) try {
+                    using var most = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                    most.CancelAfter(ArmTrunkFor);
+                    lean = view.Lean!.Find(upright, what.Leaning.Hands, what.Now, Mine.Hung, most.Token);
+                } catch(OperationCanceledException) when(!stop.IsCancellationRequested) { }
+                if(lean is { } to) {
+                    if(!Lean(to)) return null;
+                    if(Palm(ArmNear) is { } there) return there;
+                    if(stop.IsCancellationRequested) return null;
+                } else if(palm == null && !what.Leaning.PalmOnly && view.Lean!.Toward(upright, what.Leaning.Hands[0], what.Now, what.Leaning.Stays, Mine.Hung, stop) is { Short: < ArmTipsMost } tips) {
+                    if(!Lean(tips.Lean)) return null;
+                    if(Tips(tips.How) is { } reaching) return reaching;
+                }
+                if(palm != null) return palm;
+                if(!Lean(what.Leaning.Stays ? what.Now : default)) return null;
             }
-            return state == ArmState.Held ? held[what.Side] = new(true, slide.Solver.Pose.Tell(frame), slide.Start) : null;
+            if(palm == null && what.Reach < ArmFar) {
+                palm = Palm(ArmFar);
+                if(stop.IsCancellationRequested) return null;
+                beside = Beside();
+            }
+            var frame = Frame();
+            return !what.Leaning.PalmOnly && beside > ArmTipsFrom && rig.Toward(frame, what.Ask, view.Surface, what.Own, palm != null ? ArmTipsFrom : TipsMost(frame.Length, what.Leaning.Past, false), out _) is { } how
+                ? Tips(how) : palm ?? refused;
+
+            ArmFrame Frame() => rig.Read(mine.Model, Matrix4x4.CreateScale(mine.RootScale));
+
+            // (as ArmWork has it)
+            float Beside() => palm == null ? float.PositiveInfinity
+                : Vector3.Distance(slide.Spot, what.Ask.Spot) - MathF.Max(view.Surface.Query(Sweep.Ball(what.Ask.Spot, 0.001f), what.Own).Gap, 0);
+
+            bool Lean(TrunkLean to) {
+                if(to == leant) return true;
+                Mine.Spine.Undo(leant, mine.Model, Mine.Hung);
+                Mine.Spine.Apply(leant = to, mine.Model, Mine.Hung);
+                if(!view.Frame.Bind(what.Poses)) return false;
+                view.Surface.Rebind(what.Own);
+                return true;
+            }
+
+            ArmFound? Tips(ArmReach way) {
+                var from = Frame();
+                var arm = rig.Toward(from, what.Ask, way, out _);
+                return rig.Free(from, arm, view.Surface, what.Own, ArmTipsGive)
+                    ? new(true, arm.Tell(from), null) { Tips = way, Lean = leant == what.Now ? null : leant } : null;
+            }
+
+            // Null: none, or stopped. With one shown before: that one or none.
+            ArmFound? Palm(float reach, ArmFound? shown = null) {
+                var from = Frame();
+                slide.Reach = reach;
+                // (the one shown: gone on with, as a held hand is, so it can give way a little where the body's come into it. Else taken
+                // up where it was, and only then looked for anew: another arm is a jump to see)
+                var again = shown != null && (held[what.Side] == shown && slide.Update(from, what.Ask, view.Surface, what.Own, ArmLookGoesOn) == ArmState.Held ||
+                    shown.Start is { } start && slide.Begin(start, from, what.Ask, view.Surface, what.Own, ArmLookTick));
+                held[what.Side] = null;
+                if(!again) slide.Release();
+                if(shown != null && !again) return null;
+                var state = again ? ArmState.Held : ArmState.Searching;
+                while(state == ArmState.Searching) {
+                    if(stop.IsCancellationRequested) return null;
+                    state = slide.Update(from, what.Ask, view.Surface, what.Own, ArmLookTick);
+                }
+                // (just taken, its fingers are still straight and its palm up: as it'll lie a moment later. And a held hand that isn't at its spot
+                // goes on looking for an arm that's nearer, as far round as ArmFar: the ghost where that ends. One shown before is that already)
+                if(!again && state == ArmState.Held) {
+                    slide.Reach = ArmFar;
+                    state = slide.Settle(from, what.Ask, view.Surface, what.Own, ArmSettles, ArmSettleMost);
+                }
+                for(var n = again ? 0 : ArmLookSettles; n > 0 && state == ArmState.Held; n--) {
+                    state = slide.Update(from, what.Ask, view.Surface, what.Own, ArmLookTick);
+                    do if(stop.IsCancellationRequested) return null;
+                    while(slide.Further(from, what.Ask, view.Surface, what.Own));
+                }
+                return state == ArmState.Held ? held[what.Side] = new(true, slide.Solver.Pose.Tell(from), slide.Start) { Wide = reach > ArmNear, Lean = leant == what.Now ? null : leant } : null;
+            }
         }
     }
+
+    /// <summary>What a lean has to do for, as the hold asks it (LeanFor): this hand first, and your other one if it's on skin that stays.</summary>
+    /// <param name="Stays">That one's there: no upright, nor a lean for the fingertips alone.</param>
+    /// <param name="TipsOnly">...and reaches out: none for the palm.</param>
+    /// <param name="PalmOnly">As ArmQuestion has it, as Past is.</param>
+    private readonly record struct ArmLeaning(ArmLean.Hand[] Hands, bool Stays, bool TipsOnly, bool PalmOnly, float Past);
 
     /// <summary>An arm looked for: for whose skin and which hand, where on it (at rest: it's the same spot however they move)
     /// and where that was, what's asked. All in metres round your root, turned as you are.</summary>
     private sealed class ArmSearch(ArmLook look, int side, Vector3 rest, Vector3 contact, PoseInput[] poses, Ape.ArmAsk ask, Part[] own, float reach, ArmFound? from) {
+        public bool CanLean { get; init; }
+        public ArmLeaning Leaning { get; init; }
+        public TrunkLean Now { get; init; }
         public readonly ArmLook Look = look;
         public readonly int Side = side;
         public readonly Vector3 Rest = rest, Contact = contact;
@@ -84,20 +168,23 @@ internal sealed partial class Arms {
     }
 
     /// <summary>Held: the arm, and where to begin with it. Else no arm holds it there.</summary>
-    private sealed class ArmFound(bool held, ArmTold arm, ArmStart? start) {
-        public readonly bool Held = held;
-        public readonly ArmTold Arm = arm;
-        public readonly ArmStart? Start = start;
-        public readonly long At = Environment.TickCount64;   // (when the search was through, not when it was asked for)
+    internal sealed class ArmFound(bool held, ArmTold arm, ArmStart? start) {
+        public bool Held { get; } = held;
+        public ArmTold Arm { get; } = arm;
+        public ArmStart? Start { get; } = start;
+        public TrunkLean? Lean { get; init; }
+        public ArmReach? Tips { get; init; }                 // (it reaches out so, as ArmHand.Tips...
+        public bool Wide { get; init; }                      // ...or lies on the nearest skin further round)
+        public long At { get; } = Environment.TickCount64;   // (when the search was through, not when it was asked for)
     }
 
     internal const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
     private readonly ArmLook?[] armLooks = new ArmLook?[2];   // your own skin, and the one of the others the mouse was on last
-    private ArmSearch? armAsked, armSeen;      // the newest search; the last one that found something out: what the ghost goes by
+    private readonly ArmSearch?[] armAsked = new ArmSearch?[2], armSeen = new ArmSearch?[2];   // each hand's newest search; its last one that found something out: what the ghost goes by
     private Task armSearching = Task.CompletedTask;
-    private long armLookingSince;              // with nothing to show for it (0: there is)
+    private readonly long[] armLookingSince = new long[2];   // each hand, with nothing to show for it (0: there is)
     private long armWantedAt;                  // when a ghost last asked for the newest search
-    private bool armRefusedOnce;               // the arm shown wasn't held any more, nor was there another: shown till that's so twice in a row
+    private readonly bool[] armRefusedOnce = new bool[2];   // the arm shown wasn't held any more, nor was there another: shown till that's so twice in a row
     /// <summary>The ghost just made: none yet, it's still looked for (Waits); the plain one, but nothing holds it there (Far); it's of where the mouse
     /// was a moment ago: there, world (At).</summary>
     internal readonly record struct ArmGhost(bool Waits, bool Far, Vector3? At);
@@ -115,33 +202,43 @@ internal sealed partial class Arms {
         for(var i = 0; i < 2; i++) {
             if(armLooks[i] is not { } look || armScenes.TryGetValue(look.Of.On, out var scene) && scene == look.Of) continue;
             armLooks[i] = null;
-            if(armSeen?.Look == look || armAsked?.Look == look) ForgetArmFound();
+            if(OfLook(look)) ForgetArmFound();
         }
-        if(armAsked is { Found.IsCompleted: false } going && Environment.TickCount64 - armWantedAt > MathF.Max(ArmUnwanted, clickTime * 1000 + 100)) going.Stop.Cancel();
+        if(Environment.TickCount64 - armWantedAt <= MathF.Max(ArmUnwanted, clickTime * 1000 + 100)) return;
+        foreach(var asked in armAsked) if(asked is { Found.IsCompleted: false }) asked.Stop.Cancel();
     }
+
+    private bool OfLook(ArmLook look) => armSeen[0]?.Look == look || armSeen[1]?.Look == look || armAsked[0]?.Look == look || armAsked[1]?.Look == look;
 
     /// <summary>The hover begins anew: what was found before is of a body that's moved on since.</summary>
     internal void ForgetArmFound() {
-        armAsked?.Stop.Cancel();
-        (armAsked, armSeen, armLookingSince, armRefusedOnce) = (null, null, 0, false);
+        foreach(var asked in armAsked) asked?.Stop.Cancel();
+        Array.Clear(armAsked);
+        Array.Clear(armSeen);
+        Array.Clear(armRefusedOnce);
+        Array.Clear(armLookingSince);
     }
 
     /// <summary>What's been found is what the ghost goes by from now on. But not at once that there's no arm any more where one's
     /// shown: a body that sways may be back out of its way a moment later.</summary>
-    private void TakeArmFound() {
-        if(armAsked is not { Taken: false, Answer: { } found } done) return;
+    private void TakeArmFound(int side) {
+        if(armAsked[side] is not { Taken: false, Answer: { } found } done) return;
         done.Taken = true;
-        if(armRefusedOnce = !found.Held && done.From != null && !armRefusedOnce) return;
-        armSeen = done;
+        if(armRefusedOnce[side] = !found.Held && done.From != null && !armRefusedOnce[side]) return;
+        armSeen[side] = done;
     }
 
     /// <summary>The arm for where the mouse is has just been found, or the first one: the ghost's made now, once for each,
     /// not when its turn comes.</summary>
     /// <param name="shown">There's a ghost already.</param>
     internal bool ArmGhostDue(Vector3 contact, bool shown) {
-        if(armAsked is not { Seen: false, Found.IsCompleted: true } asked) return false;
-        asked.Seen = true;
-        return asked.From == null && (!shown || Vector3.Distance(asked.Contact, contact) < PreviewSameSpot);
+        var due = false;
+        foreach(var search in armAsked) {
+            if(search is not { Seen: false, Found.IsCompleted: true } asked) continue;
+            asked.Seen = true;
+            due |= asked.From == null && (!shown || Vector3.Distance(asked.Contact, contact) < PreviewSameSpot);
+        }
+        return due;
     }
 
     /// <summary>Where on the skin at rest a hold is.</summary>
@@ -150,16 +247,19 @@ internal sealed partial class Arms {
             : hold.Spot.ClickedCloud is { } cloud && (uint)hold.Spot.ClickedVertex < (uint)cloud.Vertices.Count ? cloud.Vertices[hold.Spot.ClickedVertex].Rest : null;
 
     /// <summary>The arm the ghost showed for this very click: what was shown is what comes.</summary>
-    private ArmStart? ArmShownFor(HandHold hold, int side, ArmScene scene) {
-        TakeArmFound();
-        return armSeen is { Answer: { Held: true } found } shown && shown.Look.Of == scene && Environment.TickCount64 - shown.At < ArmShownWithin &&
-            RestSpot(hold) is { } rest && shown.For(shown.Look, side, rest, ArmShownNear) ? found.Start : null;
+    private ArmFound? ArmShownFor(HandHold hold, int side, ArmScene scene) {
+        TakeArmFound(side);
+        if(RestSpot(hold) is not { } rest) return null;
+        return armSeen[side] is { Answer: { Held: true } found } shown && shown.Look.Of == scene && Environment.TickCount64 - found.At < ArmShownWithin &&
+            // (one found by a lean, or beside the spot, does as well for a spot close by - and a body that sways takes that from under a still mouse)
+            shown.For(shown.Look, side, rest, found.Lean != null || found.Tips != null || found.Wide ? ArmLeantFor : ArmShownNear) ? found : null;
     }
 
     /// <summary>
     /// The ghost of a hand that goes the rebuilt way: asked for as <see cref="PoseNewArm"/> will (spot, outward and fingers as
     /// there), and the last arm found put on the preview's own pose. True: that's done, or it's still being looked
-    /// for (GhostNow.Waits). False: the plain ghost - none holds it there (Far: nor would leaning), or it takes too long.
+    /// for (GhostNow.Waits). False: the plain ghost - none holds it there (Far), or it takes too long:
+    /// a spot under the mouse with no ghost at all looks broken.
     /// </summary>
     /// <param name="other">Your other hand.</param>
     /// <param name="posed">It's the first: the hand's there to be captured.</param>
@@ -171,7 +271,7 @@ internal sealed partial class Arms {
         var leans = needs.MayLean(actor) && ArmStays(hold, actor, scene.Mine);
         ref var kept = ref armLooks[mineToo ? 0 : 1];
         if(kept?.Of != scene) {
-            if(kept != null && (armSeen?.Look == kept || armAsked?.Look == kept)) ForgetArmFound();
+            if(kept != null && OfLook(kept)) ForgetArmFound();
             kept = new(scene);
         }
         var look = kept;
@@ -188,45 +288,62 @@ internal sealed partial class Arms {
         // (your other hand: where it's held, and not minded if it's posed after this one - as it'll be with the click)
         if(other != null && armHands[1 - side] is { Pose: not null, Weight: > 0 } held && held.Frame >= renderFrame - 2 && held.Scene.Mine == scene.Mine && held.Shown.Reaches)
             held.Shown.Write(made.Rigs[1 - side], made.Rigs[1 - side].Read(made.Model, metres), made.Model, metres);
-        var leftLast = other != null && OnRightArm(side == 0 ? hold : other);
+        var leftLast = HandSlots.RightFirst(actor, side == 0 ? hold : other, side == 1 ? hold : other);
         var frame = rig.Read(made.Model, metres);
         if(!frame.IsValid) return false;
 
-        TakeArmFound();
+        TakeArmFound(side);
         var now = Environment.TickCount64;
-        var ask = new Ape.ArmAsk(spot * rootScale, outward, fingers);
+        var ask = ArmAskFor(hold, false, spot * rootScale, outward, fingers);
         // (the mouse gone on: it stays till there's another - not a hand's width behind for long, though)
-        var shown = armSeen != null && armSeen.For(look, side, rest, armSeen.Answer!.Held && now - armSeen.At < ArmLookWait ? float.PositiveInfinity : ArmLookStays) ? armSeen : null;
+        var shown = armSeen[side] is { } seen && seen.For(look, side, rest, seen.Answer!.Held && now - seen.At < ArmLookWait ? float.PositiveInfinity : ArmLookStays) ? seen : null;
         var here = shown != null && shown.For(look, side, rest, PreviewSameSpot);
         var found = shown?.Answer;
-        if(armAsked is { Found.IsCompleted: false } going && !going.For(look, side, rest, ArmLookGone)) going.Stop.Cancel();
-        if(armAsked is not { Found.IsCompleted: false, Stop.IsCancellationRequested: false } && !(here && (found!.Held ? now - shown!.At < ArmLookAgain : now - found.At < ArmRefusedFor))) {
+        if(armAsked[side] is { Found.IsCompleted: false } going && !going.For(look, side, rest, ArmLookGone)) going.Stop.Cancel();
+        if(armAsked[side] is not { Found.IsCompleted: false, Stop.IsCancellationRequested: false } && !(here && (found!.Held ? now - shown!.At < ArmLookAgain : now - found.At < ArmRefusedFor))) {
             var me = new PoseInput(0, (Matrix4x4[])made.Model.Clone(), rootScale, Matrix4x4.Identity);
+            var with = LeansWith(side, actor, scene.Mine);
             var search = new ArmSearch(look, side, rest, hold.Ghost.PreviewFrom, mineToo ? [me] : [me, look.Them with { Model = (Matrix4x4[])look.Them.Model.Clone() }], ask,
                 other != null && side == 1 == leftLast ? [new(0, 0, side + 1), new(0, 0, 2 - side)] : [new(0, 0, side + 1)],
-                leans ? ArmNear : ArmFar, here && found!.Held ? found : null);
+                leans ? ArmNear : ArmFar, here && found!.Held ? found : null) {
+                CanLean = leans && scene.Lean != null, Now = armTrunk.Now,
+                Leaning = new(LeanHands(new(side, ask), with, scene.Mine), with != null, with?.Tips != null, hold.PalmOnly, needs.HoldsPast())
+            };
             armSearching = search.Found = Background.Run("arm preview", stopping => {
                 using var on = stopping.Register(search.Stop.Cancel);
-                try { return look.Find(search); } catch(Exception ex) {
+                try { return look.Find(search); }
+                catch(OperationCanceledException) when(search.Stop.IsCancellationRequested) { return null; }
+                catch(Exception ex) {
                     look.Broken = true;
                     Log.Warning(ex, "[arm] couldn't look for the preview's arm");
                     return null;
                 }
             }, armSearching);
-            armAsked = search;
+            armAsked[side] = search;
         }
         armWantedAt = now;
 
-        if(found == null) {
-            if(armLookingSince == 0) armLookingSince = now;
-            GhostNow = GhostNow with { Waits = now - armLookingSince < ArmLookWait };
-            return GhostNow.Waits;
+        if(found == null) return LooksOn();
+        if(!found.Held) {
+            armLookingSince[side] = 0;
+            GhostNow = GhostNow with { Far = true };
+            return false;
         }
-        armLookingSince = 0;
-        if(!found.Held) { GhostNow = GhostNow with { Far = !leans }; return false; }
+        if(found.Lean is { } lean) {
+            made.Spine.Undo(armTrunk.Now, made.Model, made.Hung);
+            made.Spine.Apply(lean, made.Model, made.Hung);
+            frame = rig.Read(made.Model, metres);
+        }
         // (made again on the body as it is now, along with the skin it's on)
-        var arm = rig.Build(frame, here ? found.Arm with { Wrist = found.Arm.Wrist + ask.Spot - shown!.Ask.Spot } : found.Arm, out _);
-        if(!arm.Reaches) return false;
+        Ape.ArmPose arm;
+        if(found.Tips is { } how) {
+            arm = rig.Toward(frame, here ? ask : shown!.Ask, how, out _);
+            if(!arm.Reaches) return false;
+        } else {
+            arm = rig.Build(frame, here ? found.Arm with { Wrist = found.Arm.Wrist + ask.Spot - shown!.Ask.Spot } : found.Arm, out _);
+            if(!arm.Reaches) return false;
+        }
+        armLookingSince[side] = 0;
         arm.Write(rig, frame, made.Model, metres);
         // (as drawn, Customize+'s changes in it: the preview's pose is only looked at)
         foreach(var index in tree) {
@@ -241,8 +358,12 @@ internal sealed partial class Arms {
         if(!here) GhostNow = GhostNow with { At = hold.Ghost.PreviewFrom + Vector3.Transform(shown!.Ask.Spot - ask.Spot, rootTurn) };   // (on from where the mouse is: the spot itself may be on your other arm, come forward)
         return posed = true;
 
-        // (then the right one's posed first: ApplyHandSet)
-        bool OnRightArm(HandHold left) => left is { Releasing: false } && left.Actor == actor && left.Spot.ClickedCloud is { } cloud &&
-            (uint)left.Spot.ClickedVertex < (uint)cloud.Vertices.Count && ArmOrHandSide(cloud.Vertices[left.Spot.ClickedVertex].PartBone) == 1;
+        // The last ghost for a moment, or none. Then the plain one till there's an arm.
+        bool LooksOn() {
+            if(armLookingSince[side] == 0) armLookingSince[side] = now;
+            var waits = now - armLookingSince[side] < ArmLookWait;
+            if(waits) GhostNow = GhostNow with { Waits = true };
+            return waits;
+        }
     }
 }

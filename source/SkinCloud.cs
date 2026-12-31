@@ -21,6 +21,7 @@ internal sealed partial class SkinVertex {
     public float T = float.NaN;   // penis: how far along the shaft (0 = base, 1 = last joint; past it: the tip)
     public int Chain = -1;        // penis: which chain (erect / flaccid)
     public string PartBone = string.Empty;   // the part bone it follows most (its side: _l / _r)
+    internal bool OnHand { get; set; }       // one's own hand is skin to the other hand, somebody else's is taken at the wrist
     public int Index = -1;                   // its place in its cloud's list (-1: not kept - thinned out)
     public TouchArea Area;                   // skin a hand rests on: which of the touch zones it's in (None: not one)
     public int MainBone = -1;                // the patch of skin it's in (into SkinCloud.Patches) - set with them
@@ -134,4 +135,42 @@ internal sealed partial class SkinCloud : KeptSkin {
     public long SurfaceUsedAt;                         // (ms: last asked for)
     public long SurfaceFailedAt = long.MinValue / 2;   // (ms: its last build failed then - not tried again for a while)
     public volatile bool SurfaceBuilding;
+}
+
+/// <summary>One vertex that may become a point of the skin: nine in ten are thinned out, so it's no object of its own yet.</summary>
+internal struct SkinCandidate {
+    public Vector3 Rest, RestNormal, OldRest;
+    public int First, Count;   // (its bones and their shares, in the lists)
+    public int PartBone;       // (into Names)
+    public int Model;
+    public ZoneKind Kind;
+    public TouchArea Area;
+    public bool OwnSkin;
+}
+
+/// <summary>All vertices of an outfit that may become points, by kind and mesh.</summary>
+internal sealed class SkinCandidates : IDisposable {
+    internal readonly Dictionary<ZoneKind, Dictionary<string, Ape.PooledList<SkinCandidate>>> Groups = new();
+    internal readonly Ape.PooledList<int> Bones = new();
+    internal readonly Ape.PooledList<float> Weights = new();
+    internal readonly List<string> Names = new();
+    private readonly Dictionary<string, int> numbers = new();
+
+    internal int Name(string bone) {
+        if(numbers.TryGetValue(bone, out var number)) return number;
+        Names.Add(bone);
+        return numbers[bone] = Names.Count - 1;
+    }
+
+    internal void Add(string group, SkinCandidate point) {
+        if(!Groups.TryGetValue(point.Kind, out var byFile)) Groups[point.Kind] = byFile = new();
+        if(!byFile.TryGetValue(group, out var points)) byFile[group] = points = new();
+        points.Add(point);
+    }
+
+    public void Dispose() {
+        foreach(var byFile in Groups.Values) foreach(var points in byFile.Values) points.Dispose();
+        Bones.Dispose();
+        Weights.Dispose();
+    }
 }

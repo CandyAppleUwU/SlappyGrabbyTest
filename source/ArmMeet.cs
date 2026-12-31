@@ -106,7 +106,9 @@ internal sealed partial class Arms {
     private static Vector3 MeetAt(SkinCloud cloud, SkinVertex v, int side) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return default;
-        return ArmPlacer.Presentation(shoulder.At, elbow.At, wrist.At, v.Rest, v.RestNormal, side == 0 ? MotionSide.Left : MotionSide.Right, MeetPose);
+        // Present a free hand across the body far enough for the other palm to meet it.
+        var request = v.OnHand ? MeetPose with { ForeDegrees = new(35, 80, 60) } : MeetPose;
+        return ArmPlacer.Presentation(shoulder.At, elbow.At, wrist.At, v.Rest, v.RestNormal, side == 0 ? MotionSide.Left : MotionSide.Right, request);
     }
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.

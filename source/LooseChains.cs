@@ -85,22 +85,19 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     internal IReadOnlyList<Vector3>? CircleLine(nint actor, ZoneDef zone) => LooseLine(actor, zone, circlePoints) ? circlePoints : null;
 
     /// <summary>An ear / tail / the lock of hair being pulled as a line (model space), base to tip (see ChainLine).</summary>
-    private unsafe bool LooseLine(nint actor, ZoneDef zone, List<Vector3> points) {
+    private unsafe bool LooseLine(nint actor, ZoneDef zone, List<Vector3> points, string? hairLock = null) {
         points.Clear();
-        return Chain(actor, zone, out var pose, out var links, out _) && ChainLineShown(actor, pose, links, zone.Kind, points);
+        return Chain(actor, zone, out var pose, out var links, out _, hairLock) && ChainLineShown(actor, pose, links, zone.Kind, points);
     }
 
     /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
     /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
     internal Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : crouching.Moved(actor, model, part, out _);
 
-    /// <summary>ChainLine where it's drawn: off the bone update, a crouched one's hair / ears moved with their head and a
-    /// tail with their hips (the game's pose has them standing - CrouchShown).</summary>
+    /// <summary>The pick, reach check and grip all use the same line on the drawn body.</summary>
     private unsafe bool ChainLineShown(nint actor, hkaPose* pose, List<int> links, ZoneKind kind, List<Vector3> points) {
         if(!ChainLine(actor, pose, links, kind, points)) return false;
-        var part = kind == ZoneKind.Tail ? Crouching.ShiftHips : Crouching.ShiftHead;
-        for(var i = 0; i < points.Count; i++) points[i] = CrouchShown(actor, points[i], part);
-        var shift = moves.PhoneHung(actor, pose);
+        var shift = moves.Shown(actor, pose, kind == ZoneKind.Tail ? ZoneDef.All[TailZone].Bone : "j_kao");
         if(shift != Matrix4x4.Identity) for(var i = 0; i < points.Count; i++) points[i] = Vector3.Transform(points[i], shift);
         return true;
     }
@@ -178,10 +175,10 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
 
     /// <summary>The spot on an ear / the tail nearest a point (world) - where a hand reaching from there takes it -
     /// as how far along it (kept off the very base and tip) and where that is (world).</summary>
-    internal bool Nearest(nint actor, ZoneDef zone, Vector3 fromWorld, out float t, out Vector3 atWorld) {
+    internal bool Nearest(nint actor, ZoneDef zone, Vector3 fromWorld, out float t, out Vector3 atWorld, string? hairLock) {
         t = 0.5f; atWorld = default;
         using var lent = Spare.List(out List<Vector3> line);
-        if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        if(!LooseLine(actor, zone, line, hairLock) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var points = CollectionsMarshal.AsSpan(line);
         var length = PinSolver.PathLength(points);
         if(length < 1e-5f) return false;
@@ -197,10 +194,10 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     }
 
     /// <summary>The spot that far along an ear / the tail (world), and its whole length (world).</summary>
-    internal bool PointWorld(nint actor, ZoneDef zone, float t, out Vector3 atWorld, out float length) {
+    internal bool PointWorld(nint actor, ZoneDef zone, float t, out Vector3 atWorld, out float length, string? hairLock = null) {
         atWorld = default; length = 0;
         using var lent = Spare.List(out List<Vector3> line);
-        if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        if(!LooseLine(actor, zone, line, hairLock) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var points = CollectionsMarshal.AsSpan(line);
         var total = PinSolver.PathLength(points);
         if(total < 1e-5f) return false;
@@ -216,7 +213,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     internal unsafe void GripFromPose(HandHold hold) {
         var zone = ZoneDef.All[hold.Zone];
         using var lent = Spare.List(out List<Vector3> line);
-        if(!Chain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
+        if(!Chain(hold.Actor, zone, out var pose, out var links, out var names, hold.Wrap.HairLock) || !ChainLine(hold.Actor, pose, links, zone.Kind, line) ||
             !AlongLine(line, hold.Grip.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
             if((DateTime.UtcNow - hold.Wrap.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
             return;
@@ -228,6 +225,9 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
             at += fitOffset;
             if(zone.Kind == ZoneKind.Tail) hold.Wrap.TailFitRadius = fitRadius * rootScale.Y;
         }
+        var shift = moves.Shown(hold.Actor, pose, zone.Bone);
+        at = Vector3.Transform(at, shift);
+        dir = Vector3.TransformNormal(dir, shift);
         hold.Grip.GripPointWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
         hold.Grip.ShaftDirWorld = SafeNormal(Vector3.Transform(dir, rootTurn), Vector3.UnitY);
         hold.Grip.ShaftLength = total * rootScale.Y;
@@ -237,12 +237,14 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
 
     /// <summary>The first of a zone's chains this character has (its links, in whichever skeleton holds them) - hair: the
     /// lock being pulled (see PickHair; none taken: the one a hand has, out of reach for now - else the first).</summary>
-    internal unsafe bool Chain(nint actor, ZoneDef zone, out hkaPose* pose, out List<int> links, out string[]? names) {
+    internal unsafe bool Chain(nint actor, ZoneDef zone, out hkaPose* pose, out List<int> links, out string[]? names, string? hairLock = null) {
         pose = null; links = Rig.NoLinks; names = null;
         if(zone.Kind == ZoneKind.Hair) {
             var locks = HairChains(actor);
             if(locks.Count == 0) return false;
-            var chosen = hairPicked.TryGetValue(actor, out var picked) ? LockByTip(locks, picked) : null;
+            // Hovering has no live pick yet. Read that lock without committing the choice for a click.
+            var chosen = hairLock != null ? LockByTip(locks, hairLock) : null;
+            if(chosen == null && hairPicked.TryGetValue(actor, out var picked)) chosen = LockByTip(locks, picked);
             if(chosen == null && HeldHairLock(actor) is { } held && LockByTip(locks, held) is { } heldChain) {
                 chosen = heldChain;
                 RememberHair(actor, held);
@@ -403,6 +405,12 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         var restOffset = Vector3.Zero;
         var fitted = (!dragged || drag.Pair) && driver.Zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitBent(actor, links, names, starts, along, null, out restOffset);
         var wanted = dragged ? drag.To : PinSolver.PathPoint(points, 0, PinSolver.PathLength(points) * Math.Clamp(along, 0, 1)) + restOffset;
+        // The spring runs before the kneel. Bring the drawn targets back to the unposed chain for the bend.
+        var shift = moves.Shown(actor, pose, driver.Zone.Bone);
+        if(shift != Matrix4x4.Identity && Matrix4x4.Invert(shift, out var undo)) {
+            if(dragged) wanted = Vector3.Transform(wanted, undo);
+            if(comfortable > 0) shoulderHere = Vector3.Transform(shoulderHere, undo);
+        }
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
         var offset = fitted && TailFitBent(actor, links, names, starts, along, bend, out var bentOffset) ? bentOffset : Vector3.Zero;
         // (as the hand eases in - a pair's too)
@@ -753,8 +761,9 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         if(links[0] >= parents.Length) return false;
         int parent = parents[links[0]];
         if(!PeekModel(pose, parent, out var head)) return false;
-        at = new Vector3(head.Translation.X, head.Translation.Y, head.Translation.Z);
-        turn = Quaternion.Normalize(new Quaternion(head.Rotation.X, head.Rotation.Y, head.Rotation.Z, head.Rotation.W));
+        var shift = moves.Shown(actor, pose, ZoneDef.All[zone].Bone);
+        at = Vector3.Transform(ToVector(head.Translation), shift);
+        turn = Quaternion.Normalize(RigidTurn(shift) * TurnOf(head));
         return float.IsFinite(turn.W);
     }
 

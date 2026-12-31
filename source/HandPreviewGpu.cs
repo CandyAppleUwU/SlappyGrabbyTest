@@ -107,11 +107,13 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
             if(frame.AtOnce || shown is not { AtOnce: false } last || last.Geometry.Generation != geometry.Generation) return false;
             geometry = last.Geometry;
             if((mesh = OnCard(geometry.Skin.Mesh)) == null) return false;
-        } else shown = frame;
-        return overlay.Draw(immediate, backbuffer, sceneDepth, sceneSize, new OverlayFrame {
+        }
+        if(!overlay.Draw(immediate, backbuffer, sceneDepth, sceneSize, new OverlayFrame {
             Mesh = mesh, Bones = geometry.Skin.Bones, Generation = geometry.Generation, AtOnce = frame.AtOnce, Anchor = frame.Anchor, Tint = frame.Tint,
             ViewProjection = through, Camera = frame.Eye, Time = Stopwatch.GetTimestamp(),
-        });
+        })) return false;
+        if(ReferenceEquals(geometry, frame.Geometry)) shown = frame;
+        return true;
     }
 
     /// <summary>The mesh on the card. Null: on its way (sent on another thread - in the middle of a frame it held that up), or a bad one.</summary>

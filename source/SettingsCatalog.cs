@@ -229,7 +229,7 @@ internal sealed partial class OptionsWindow {
             Tip:"Each hand rests on its nearest side. Manually removing a hand keeps it off until DPS ends.",Warning:"Experimental.",
             Requires:c=>c.MeasuredSpots ? null : "Enable Fit to each body under Grab.",Choices:RestingHands.DpsRestNames,Nsfw:true),
         new(Page.DPS,"Setup","Setup","DPS configurations","Adjust positions and test alignment.","presets gpose give receive poses group spots",Kind:Control.Editor,Nsfw:true),
-        Detail(0,"Hands","stroke finger tapping motion speed offset thumb grip thickness left right"),
+        Detail(0,"Hands","stroke finger tapping motion speed offset thickness left right"),
         Detail(3,"Jiggle","physics reactions strength"),
         Detail(4,"Bulge","belly depth"),
         Detail(5,"Blowjob","oral jaw mouth throat"),

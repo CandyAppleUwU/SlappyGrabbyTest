@@ -324,9 +324,6 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
         if(!Shifts(actor)) return Matrix4x4.Identity;
         var (_, befores, afters) = shifts[actor];
         var part = bone.Contains("sippo", StringComparison.Ordinal) ? ShiftHips : ShiftHead;
-        var before = befores[part];
-        var after = afters[part];
-        var turn = Quaternion.Normalize(TurnOf(after) * Quaternion.Conjugate(TurnOf(before)));
-        return Matrix4x4.CreateTranslation(-ToVector(before.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(after.Translation));
+        return SkinMoves.Between(befores[part], afters[part]);
     }
 }

@@ -131,9 +131,7 @@ internal sealed partial class PhoneBodies {
             if(name == null) continue;
             var on = BoneIndex(body, pose, name);
             if(on < 0 || on >= drawn.Length || !PeekModel(hung, i, out var now)) break;
-            var turn = Quaternion.Normalize(TurnOf(drawn[on]) * Quaternion.Conjugate(TurnOf(now)));
-            var shift = Matrix4x4.CreateTranslation(-ToVector(now.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(drawn[on].Translation));
-            return float.IsFinite(shift.M41 + shift.M42 + shift.M43 + shift.M11) ? shift : Matrix4x4.Identity;
+            return SkinMoves.Between(now, drawn[on]);
         }
         return Matrix4x4.Identity;
     }

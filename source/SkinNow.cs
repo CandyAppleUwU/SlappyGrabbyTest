@@ -6,7 +6,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-/// <summary>What moves a body only as it's drawn, for whoever asks off the bone update.</summary>
+/// <summary>Where the skin and loose parts sit on a body that moves after the hands.</summary>
 internal sealed class SkinMoves {
     /// <summary>What takes a bone of another of their skeletons (the hair's, the face's, a tail's) to where the body as drawn has the one it hangs on.</summary>
     internal unsafe delegate Matrix4x4 HungShift(nint actor, hkaPose* hung);
@@ -16,9 +16,38 @@ internal sealed class SkinMoves {
     /// <summary>A phone has turned them, and how they're drawn is measured.</summary>
     internal required Func<nint, bool> PhoneDrawn { get; init; }
     internal required HungShift PhoneHung { get; init; }
+
+    /// <summary>The preview runs before a mouth lowers the body. Follow the same head or hips as the skin,
+    /// even for a lock on the main skeleton. Once the mouth has finished, the live bones are already there.</summary>
+    internal unsafe Matrix4x4 Shown(nint actor, hkaPose* part, string bone) {
+        if(bodies.TryGetValue(actor, out var body) && !body.AsPosed && body.KissPosedFrame >= renderFrame - 2 && body.Drawn is { } drawn) {
+            var pose = Pose(actor, out _);
+            if(pose != null && drawn.Length == pose->ModelPose.Length && (body.PreRig == null || body.PreRig == Skeletons.Of(pose)) &&
+                DrawnShift(pose, part, drawn, bone) is { } shift) return shift;
+        }
+        if(OnBoneThread) return Matrix4x4.Identity;
+        return Crouched(actor) ? CrouchedHung(actor, bone) : PhoneHung(actor, part);
+    }
+
+    /// <summary>Measure from the attachment's own copy of the joint so an already lowered head stays put.</summary>
+    internal static unsafe Matrix4x4? DrawnShift(PoseView pose, hkaPose* part, hkQsTransformf[] drawn, string bone) {
+        var joint = bone.Contains("sippo", StringComparison.Ordinal) ? "j_kosi" : "j_kao";
+        if(!Skeletons.Of(pose).Names.TryGetValue(joint, out var on) || (uint)on >= drawn.Length) return null;
+        hkQsTransformf from;
+        if(part->Skeleton != null && Skeletons.Of(part).Names.TryGetValue(joint, out var shared)) {
+            if(!PeekModel(part, shared, out from)) return null;
+        } else if(!PeekModel(pose, on, out from)) return null;
+        return Between(from, drawn[on]);
+    }
+
+    internal static Matrix4x4 Between(in hkQsTransformf from, in hkQsTransformf to) {
+        var turn = Quaternion.Normalize(TurnOf(to) * Quaternion.Conjugate(TurnOf(from)));
+        var shift = Matrix4x4.CreateTranslation(-ToVector(from.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(to.Translation));
+        return float.IsFinite(shift.M11 + shift.M41 + shift.M42 + shift.M43) ? shift : Matrix4x4.Identity;
+    }
 }
 
-/// <summary>Where a skin is right now. Each of its bones is read once a frame, by whoever asks first, and kept for the rest of it: whoever poses a
+/// <summary>Where a skin is right now. Each bone is read once in the bone update and once in the UI per frame: whoever poses a
 /// body after that says so (Forget), or what's asked next is still where it was. A point goes with its bones as posed this frame (springs, the hand's
 /// bend...), times what Customize+ &amp; co did to each of them after us (measured last frame: the bone as we left it against as it's drawn). That's on
 /// the body's own record (Body), there once whoever asks: the static half of this.</summary>
@@ -74,12 +103,16 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
 
     // ---------------------------------------------------------------- skin points right now (bone update)
 
+    // The UI can see the game's standing pose again after the bone update posed the hands.
+    private static int ReadFrame => OnBoneThread ? renderFrame : renderFrame ^ int.MinValue;
+
     /// <summary>A skin bone's rest-to-drawn-now transform (cached per frame).</summary>
     internal bool SkinBoneNow(Body body, PoseView pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
         m = Matrix4x4.Identity;
         var kept = Of(body.Actor, cloud);
-        if(kept.Frame[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, kept.Now[slot]); return kept.Found[slot]; }
-        kept.Frame[slot] = renderFrame;
+        var frame = ReadFrame;
+        if(kept.Frame[slot] == frame) { m = kept.Now[slot]; return kept.Found[slot]; }
+        kept.Frame[slot] = frame;
         kept.Found[slot] = false;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
         var inBody = index >= 0;
@@ -109,22 +142,10 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         var now = ToMatrix(ToVector(boneNow.Translation), new Quaternion(boneNow.Rotation.X, boneNow.Rotation.Y, boneNow.Rotation.Z, boneNow.Rotation.W), ToVector(boneNow.Scale));
         // (your head hidden in first person: as posed - what's measured of it as drawn is down in the neck)
         m = cloud.RestUndo[slot] * DrawnBone.Now(now, PovHidden(bonePose, index), null, inBody ? DeltaOf(body, index) : null);
+        if(!inBody) m *= moves.Shown(body.Actor, hung, cloud.BoneNames[slot]);
         kept.Now[slot] = m;
-        if(!inBody) m = kept.Now[slot] = m * moves.PhoneHung(body.Actor, hung);
         kept.Found[slot] = true;
-        m = CrouchShownBone(body, pose, cloud, slot, m);
         return true;
-    }
-
-    /// <summary>(Off the bone update) a bone of another of their skeletons - the hair's, the face's - moved as the crouch
-    /// moved their head (a tail's: their hips): the body's are taken as drawn already (body.Drawn), these were standing.
-    /// Not kept in the frame's record - the bone update reads them as they are.</summary>
-    private Matrix4x4 CrouchShownBone(Body body, PoseView pose, SkinCloud cloud, int slot, Matrix4x4 m) {
-        if(OnBoneThread || !moves.Crouched(body.Actor)) return m;
-        var name = cloud.BoneNames[slot];
-        if(BoneIndex(body, pose, name) >= 0) return m;   // (the body's own: as drawn already)
-        var moved = m * moves.CrouchedHung(body.Actor, name);
-        return float.IsFinite(moved.M41 + moved.M42 + moved.M43) ? moved : m;
     }
 
     /// <summary>Where a skin point is drawn right now, and its facing (its character's model space).</summary>
@@ -134,11 +155,11 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         var facing = Vector3.Zero;
         var total = 0f;
         var kept = Of(body.Actor, cloud);
+        var frame = ReadFrame;
         for(var k = 0; k < v.Bones.Length; k++) {
             var slot = v.Bones[k];
             Matrix4x4 m;
-            // Only the bone hook uses the cached matrix unchanged. UI reads still need CrouchShownBone.
-            if(OnBoneThread && kept.Frame[slot] == renderFrame) {
+            if(kept.Frame[slot] == frame) {
                 if(!kept.Found[slot]) continue;
                 m = kept.Now[slot];
             } else if(!SkinBoneNow(body, pose, cloud, slot, out m)) continue;

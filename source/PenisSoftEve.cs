@@ -119,11 +119,13 @@ internal static partial class SkinLibrary {
 
     /// <summary>(As the skin's read) whether the erect shaft worn is Eve's own: the mesh with her material is the shaft - not
     /// just its root, with another mod's shaft put on it. (Something worn over it covers as much as it does: still hers.)</summary>
-    private static bool EveShaftWorn(Dictionary<string, List<SkinVertex>>? shafts, HashSet<string> eves) {
+    private static bool EveShaftWorn(SkinCandidates found, HashSet<string> eves) {
         int hers = 0, others = 0;
-        if(shafts != null)
+        if(found.Groups.TryGetValue(ZoneKind.Penis, out var shafts))
             foreach(var (mesh, list) in shafts) {
-                var covers = Coverage(list.FindAll(v => Array.IndexOf(ErectBones, v.PartBone) >= 0));
+                using var erect = new Ape.PooledList<SkinCandidate>();
+                foreach(ref readonly var v in list.Span) if(Array.IndexOf(ErectBones, found.Names[v.PartBone]) >= 0) erect.Add(v);
+                var covers = Coverage(erect.Span);
                 if(eves.Contains(mesh)) hers = Math.Max(hers, covers); else others = Math.Max(others, covers);
             }
         return hers > 0 && hers * 2 >= others;

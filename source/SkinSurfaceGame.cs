@@ -260,11 +260,7 @@ internal sealed partial class SkinPicker {
             pickBodiesSeen++;
             var pick = cloud.Built?.Pick;
             if(pick == null || pick.Mesh != surface) continue;
-            // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
-            var ownBody = who == pickSelf;
-            // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - LeanView.cs)
-            var resting = ownBody ? grabbing.RestingArms(who) : 0;
-            var gone = resting | (ownBody ? grabbing.ArmsNotThere(pickHand) : 0);
+            var gone = who == pickSelf ? HiddenArms(who, pickHand) : 0;
             pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),
                 (gone & 1) != 0, (gone & 2) != 0);
             pickSurfaces.Add(pick);
@@ -308,13 +304,14 @@ internal sealed partial class SkinPicker {
            PickTakes((ZoneKind)best.Mesh.Kind[corner], (TouchArea)best.Mesh.Area[corner])) {
             var point = best.Cloud.Vertices[best.Mesh.Point[corner]];
             actor = best.Who;
+            side = SideOfPart(point.PartBone);
+            if(actor != pickSelf && point.OnHand) { kind = ZoneKind.Hand; return true; }
             kind = point.Kind;
             vertex = point.Index;
-            side = SideOfPart(point.PartBone);
             hit = new SurfaceHit(best.Mesh, bestTri, bestBary, hitSide);
             return true;
         }
-        return SurfacePickBeside(mouse, camera, wide, out actor, out kind, out side, out vertex);
+        return SurfacePickBeside(mouse, camera, wide, pickSelf, out actor, out kind, out side, out vertex);
     }
 
     /// <summary>
@@ -323,7 +320,7 @@ internal sealed partial class SkinPicker {
     /// there by more than PickHiddenBehind - checked on only the patches covering its spot. At most PickTries are checked.
     /// No exact hit (the spot isn't under the cursor).
     /// </summary>
-    private bool SurfacePickBeside(Vector2 mouse, Vector3 camera, float wide, out nint actor, out ZoneKind kind, out int side, out int vertex) {
+    private bool SurfacePickBeside(Vector2 mouse, Vector3 camera, float wide, nint pickSelf, out nint actor, out ZoneKind kind, out int side, out int vertex) {
         actor = 0; kind = default; side = -1; vertex = -1;
         foreach(var pick in pickSurfaces) {
             bool any;
@@ -333,6 +330,7 @@ internal sealed partial class SkinPicker {
             using var onScreen = perf.Time("pick: on screen");
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, v) = pickScratch[i];
+                if(pick.Who != pickSelf && v.OnHand) continue;
                 if((pick.BusyLeft || pick.BusyRight) && ArmOrHandSide(v.PartBone) is var limb and >= 0 && (limb == 0 ? pick.BusyLeft : pick.BusyRight)) continue;
                 if(!PickTakes(v.Kind, v.Area)) continue;
                 var world = pick.At + Vector3.Transform(model * pick.Scale, pick.Turn);
@@ -540,7 +538,7 @@ internal sealed partial class SkinLanding {
     }
 
     /// <summary>The spot at <paramref name="bary"/> on a surface triangle as drawn now, and its facing: its corners' outward
-    /// blended, times <paramref name="sign"/> (the triangle's own facing where they cancel out - a two-sided card).</summary>
+    /// blended, times <paramref name="sign"/> (on a sheet, keeping to its side).</summary>
     private unsafe bool SurfaceSpotNow(Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int tri, Vector3 bary, int sign, out Vector3 at, out Vector3 facing) {
         at = facing = default;
         if((uint)tri >= (uint)mesh.TriCount) return false;
@@ -550,10 +548,8 @@ internal sealed partial class SkinLanding {
            !SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3 + 2], out var c, out var nc)) return false;
         at = a * bary.X + b * bary.Y + c * bary.Z;
         var n = na * bary.X + nb * bary.Y + nc * bary.Z;
-        var face = Vector3.Cross(b - a, c - a);
-        if(n.LengthSquared() < 1e-8f || Vector3.Dot(n, face) < 0) n = face;   // (a thin strap's corners can lean over to its other side)
-        facing = SafeNormal(n * sign, Vector3.UnitZ);
-        return float.IsFinite(at.X + at.Y + at.Z);
+        facing = mesh.PosedNormal(tri, n, Vector3.Cross(b - a, c - a)) * sign;
+        return facing != Vector3.Zero && float.IsFinite(at.X + at.Y + at.Z);
     }
 
     /// <summary>Whether a pick's hit is on <paramref name="mesh"/> and stands for <paramref name="vertex"/> (one of its

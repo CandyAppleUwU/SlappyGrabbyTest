@@ -77,16 +77,18 @@ internal static unsafe partial class Program {
             var skin = Headless.New("SkinCloud", ("Done", true), ("BoneNames", names));
             var rest = (IDictionary)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!;
             foreach(var bone in bones) rest[bone.Name] = (bone.At, bone.Turn, Vector3.One);
-            var found = (IDictionary)Activator.CreateInstance(Of("Jiggles").GetMethod("BulgeBonesWorn", Headless.Any)!.GetParameters()[1].ParameterType)!;
-            var files = (IDictionary)Activator.CreateInstance(found.GetType().GetGenericArguments()[1])!;
-            found.Add(Enum.Parse(Of("ZoneKind"), "Body"), files);
+            var found = Activator.CreateInstance(Of("Jiggles").GetMethod("BulgeBonesWorn", Headless.Any)!.GetParameters()[1].ParameterType)!;
+            object Of1(string list) => Headless.Field(found.GetType(), list)!.GetValue(found)!;
+            void Add(object to, params object[] what) => to.GetType().GetMethod("Add", Headless.Any)!.Invoke(to, what);
             foreach(var own in new[] { true, false }) {
-                var points = (IList)Activator.CreateInstance(files.GetType().GetGenericArguments()[1])!;
-                files.Add(own ? "skin" : "shirt", points);
                 var shares = weights.Select(w => own ? w.Skin : w.Clothes).ToArray();
-                for(var i = 0; i < 8; i++)
-                    points.Add(Headless.New("SkinVertex", ("Rest", new Vector3(.04f * i, 0, 0)), ("Model", own ? 1 : 2), ("OwnSkin", own),
-                        ("Bones", Enumerable.Range(0, names.Count).ToArray()), ("Weights", shares.Append(1 - shares.Sum()).ToArray())));
+                for(var i = 0; i < 8; i++) {
+                    var first = i * names.Count + (own ? 0 : 8 * names.Count);
+                    Add(found, own ? "skin" : "shirt", Headless.New("SkinCandidate", ("Rest", new Vector3(.04f * i, 0, 0)), ("Model", own ? 1 : 2), ("OwnSkin", own),
+                        ("Kind", Enum.Parse(Of("ZoneKind"), "Body")), ("First", first), ("Count", names.Count)));
+                    for(var b = 0; b < names.Count; b++) Add(Of1("Bones"), b);
+                    foreach(var share in shares.Append(1 - shares.Sum())) Add(Of1("Weights"), share);
+                }
             }
             Headless.Set(skin, "BulgeBones", Call("jiggles.BulgeBonesWorn", skin, found, null));
             var skins = (IDictionary)h.Get("skins.there")!;

@@ -391,6 +391,10 @@ internal static unsafe partial class Program {
             var skin = Headless.New("SkinCloud");
             var points = (IList)Headless.Field(skin.GetType(), "Vertices")!.GetValue(skin)!;
             foreach(var x in new[] { 3f, 1f, 2f }) points.Add(Headless.New("SkinVertex", ("Rest", new Vector3(x, 0, 0))));
+            // A partner's hand is still taken at the forearm even when a finger lies closer.
+            var finger = Headless.New("SkinVertex", ("Rest", new Vector3(.1f, 0, 0)), ("PartBone", "j_hito_a_l"));
+            finger.GetType().GetProperty("OnHand", Headless.Any)!.SetValue(finger, true);
+            points.Add(finger);
             ((Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!)["j_te_l"] = (Vector3.Zero, Quaternion.Identity, Vector3.One);
             int Wrist(int side) => (int)Call("WristSkin", skin, side)!;
             var found = $"{Wrist(0)} {Wrist(1)}";
@@ -629,6 +633,67 @@ internal static unsafe partial class Program {
             OfSkin("Forget", who);
             var after = PointOn(who, p, skin, 0);
             return ((kissed, after) == (7, 1), $"{kissed} {after}");
+        });
+        foreach(var separate in new[] { true, false }) Case($"a kneeling partner's chosen lock follows the head through pick, preview and grip (separate skeleton: {separate})", () => {
+            var up = new Vector3(0, 1.65f, 0);
+            var down = new Vector3(.15f, .9f, .1f);
+            var turn = Round(90);
+            var prefix = separate ? "j_ex_hair_" : "j_kami_";
+            Bone[] locks = [new("j_kao", -1, up, Round(0)), new(prefix + "a", 0, up - .2f * Vector3.UnitX, Round(0)),
+                new(prefix + "b", 0, up + .1f * Vector3.UnitX, Round(0)), new(prefix + "c", 2, up + .2f * Vector3.UnitX, Round(0))];
+            var p = new Place(8).Make(separate ? locks[..1] : locks);
+            var hung = new Place(8).Make(separate ? locks : locks[..1]);
+            var who = Drawn(p, hung, 0);
+            var root = ((CharacterBase*)((GameObject*)who)->DrawObject)->Skeleton;
+            root->Transform.Rotation = Quaternion.Identity;
+            root->Transform.Scale = Vector3.One;
+            Phase();
+            Call("BoneUpdate");
+            var frame = (int)h.Get("renderFrame")!;
+            var body = Call("BodyFor", who)!;
+            var drawn = Bones(p);
+            for(var i = 0; i < drawn.Length; i++) drawn[i] = At(down + Vector3.Transform(locks[i].At - up, turn), turn);
+            DrawnAs(body, drawn);
+            Headless.Set(body, "KissPosedFrame", frame - 1);
+            var zone = (int)Of("LooseChains").GetProperty("HairZone", Headless.Any)!.GetValue(null)!;
+            var def = ((Array)Headless.Field(Of("ZoneDef"), "All")!.GetValue(null)!).GetValue(zone)!;
+            var hold = Headless.New("HandHold", ("Actor", who), ("Zone", zone), ("GripT", .5f), ("HairLock", prefix + "c"));
+            Vector3 Grip() {
+                Call("looseChains.GripFromPose", hold);
+                return (Vector3)Headless.HandValue(hold, "GripPointWorld")!;
+            }
+            h["inBoneUpdate"] = false;
+            var pick = Grip();
+            h["inBoneUpdate"] = true;
+            object?[] ask = [who, def, .5f, null, null, prefix + "c"];
+            var reached = (bool)Call("looseChains.PointWorld", ask)!;
+            var preview = Grip();
+            var dir = (Vector3)Headless.HandValue(hold, "ShaftDirWorld")!;
+            var untouched = Call("looseChains.PickedHair", who) == null;
+            // This frame the head ended up a little further down. The late hand must take the live position.
+            var chain = separate ? hung : p;
+            var lower = down - .04f * Vector3.UnitY;
+            for(var i = 0; i < locks.Length; i++) chain.Pose->ModelPose.Data[i] = At(lower + Vector3.Transform(locks[i].At - up, turn), turn);
+            p.Pose->ModelPose.Data[0] = At(lower, turn);
+            Headless.Set(body, "FinalFrame", frame);
+            var late = Grip();
+            var expected = down + .18f * Vector3.UnitY;
+            bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 1e-5f;
+            return (untouched && reached && Near(pick, expected) && Near((Vector3)ask[3]!, expected) && Near(preview, expected) &&
+                Near(dir, Vector3.UnitY) && Near(late, lower + .18f * Vector3.UnitY), (pick, ask[3], preview, dir, late));
+        });
+        Case("the ghost's face skin follows a kneeling head once, even when the face has already moved", () => {
+            var (who, p, hung, skin) = Skinned();
+            p.Make(new("j_kosi", -1, default, Round(0)), new("j_kao", 0, default, Round(0)));
+            Phase();
+            var body = Call("BodyFor", who)!;
+            DrawnAs(body, At(default, Round(0)), At(new(.3f, -.7f, 0), Round(0)));
+            Headless.Set(body, "KissPosedFrame", (int)h.Get("renderFrame")! - 1);
+            var before = PointOn(who, p, skin, 2, "ghostSkin");
+            MoveTo(hung, .3f);
+            In("ghostSkin", "Forget", who);
+            var moved = PointOn(who, p, skin, 2, "ghostSkin");
+            return (MathF.Abs(before - .3f) < 1e-5f && MathF.Abs(moved - .3f) < 1e-5f, (before, moved));
         });
         Case("...crouched: the hair's and the ears' bones go with the head for whoever asks off the bone update, and only for them", () => {
             var (who, p, hung, skin) = Skinned();

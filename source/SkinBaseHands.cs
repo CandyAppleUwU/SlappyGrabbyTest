@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 
 namespace GrabbySlappy;
@@ -20,6 +21,57 @@ internal static unsafe partial class SkinLibrary {
                 sides[$"j_{finger}_a_{s}"] = sides[$"j_{finger}_b_{s}"] = sides[$"iv_{finger}_c_{s}"] = side;
         }
         return sides;
+    }
+
+    // Its bones by their place in the outfit, each once, with their shares; and where it is at rest.
+    private static int HandShares(SkinCloud cloud, Vector3 rest, ReadOnlySpan<Ape.BoundInfluence> influences, ReadOnlySpan<byte> raw, bool reshaped,
+        Span<int> bones, Span<float> weights, out Vector3 pos) {
+        var all = cloud.Outfit!.Bones.Span;
+        var count = 0;
+        foreach(var influence in influences) {
+            var w = raw[influence.Slot] / 255f;
+            var at = 0;
+            while(at < count && all[bones[at]].Name != all[influence.Bone].Name) at++;
+            if(at < count) weights[at] += w;
+            else (bones[count], weights[count++]) = (influence.Bone, w);
+        }
+        var total = 0f;
+        foreach(var weight in weights[..count]) total += weight;
+        // Keep the glove's order of additions, including two slots on the same knuckle.
+        pos = reshaped ? rest : Vector3.Zero;
+        for(var k = 0; k < count; k++) {
+            weights[k] /= total;
+            if(!reshaped) pos += rest * weights[k];
+        }
+        return count;
+    }
+
+    internal static HandPoint? HandPointOf(SkinCloud cloud, SkinMesh mesh, int index, string top, bool reshaped) {
+        var vertex = mesh.Bound.Vertices.Span[index];
+        if(vertex.Count == 0) return null;
+        var influences = mesh.Bound.Influences.Span.Slice(vertex.FirstInfluence, vertex.Count);
+        Span<int> bones = stackalloc int[influences.Length];
+        Span<float> weights = stackalloc float[influences.Length];
+        var count = HandShares(cloud, vertex.Rest, influences, mesh.Vertices[index].Shares, reshaped, bones, weights, out var pos);
+        var names = new string[count];
+        var locals = new Vector3[count];
+        for(var k = 0; k < count; k++) {
+            names[k] = cloud.Outfit!.Bones.Span[bones[k]].Name;
+            var bone = cloud.Rest[names[k]];
+            locals[k] = Vector3.Transform(pos - bone.At, Quaternion.Inverse(bone.Turn));
+        }
+        return new HandPoint { Top = top, Bones = names, Locals = locals, Weights = weights[..count].ToArray(), Rest = pos };
+    }
+
+    private static (Vector3 At, Vector3 Way, float Far)? Fingertip(SkinCloud cloud, string top) {
+        if(!top.StartsWith("iv_", StringComparison.Ordinal)) return null;    // (only the tip bones: iv_hito_c_l...)
+        var parts = top.Split('_');
+        if(parts.Length < 4) return null;
+        if(!cloud.Rest.TryGetValue(top, out var tip) || !cloud.Rest.TryGetValue($"j_{parts[1]}_b_{parts[3]}", out var mid)) return null;
+        var bone = tip.At - mid.At;
+        var length = bone.Length();
+        // the last bit of the finger is about as long as the middle one: anything well past that is nail
+        return length < 1e-4f ? null : (tip.At, bone / length, length * 0.95f);
     }
 
     private static SkinRaces? GameRaces() {
@@ -79,17 +131,19 @@ internal static unsafe partial class SkinLibrary {
         return files.ToArray();
     }
 
-    internal static bool CompleteHand(IEnumerable<HandPoint> points, int side) {
+    internal static bool CompleteHand(IEnumerable<HandPoint> points, int side) => HandJoints(points.Select(p => p.Top), side);
+
+    private static bool HandJoints(IEnumerable<string> bones, int side) {
         var s = SideName[side];
         var palmBone = $"j_te_{s}";
         var middleJoints = Array.ConvertAll(Fingers, finger => $"j_{finger}_b_{s}");
         var fingerTips = Array.ConvertAll(Fingers, finger => $"iv_{finger}_c_{s}");
         var palm = false;
         var digits = 0;
-        foreach(var point in points) {
-            if(point.Top == palmBone) { palm = true; continue; }
+        foreach(var bone in bones) {
+            if(bone == palmBone) { palm = true; continue; }
             for(var i = 0; i < Fingers.Length; i++) {
-                if(point.Top == middleJoints[i] || point.Top == fingerTips[i]) {
+                if(bone == middleJoints[i] || bone == fingerTips[i]) {
                     digits |= 1 << i;
                     break;
                 }

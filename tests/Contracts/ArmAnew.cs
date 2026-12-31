@@ -29,6 +29,7 @@ internal static class ArmAnew {
             var first = Hold(body, on, default, 0);
             if(first is not { } wanted) { wrong.Add($"no arm at {on.Bone}"); continue; }
             held++;
+            if(held == 1) Pat(body, wanted, check);
             foreach(var before in spots) for(var questions = 5; questions <= 12; questions++) {
                 if(Hold(body, on, before, questions) is not { } again) { wrong.Add($"no arm at {on.Bone} after one at {before.Bone}"); continue; }
                 float turned = 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(wanted.Hand, again.Hand)))) * 180 / MathF.PI, bent = 0;
@@ -38,6 +39,31 @@ internal static class ArmAnew {
         }
         check("a hand taken anew ends as the first one does", wrong, $"{held} spots, each after {spots.Length * 8} other holds");
         Grasp(body, check);
+    }
+
+    // Same way in each case. Only the time of the approach should change.
+    private static void Pat(BodyData body, ArmTold there, Action<string, IReadOnlyList<string>, string> check) {
+        var rest = body.Bones.ToArray().Select(b => b.Reference).ToArray();
+        var rig = new ArmRig(body, false);
+        var frame = rig.Read(rest, Matrix4x4.Identity);
+        var pose = rig.Build(frame, there, out _);
+        var go = Headless.Kind("Arms")!.GetMethod("WayGoes", Headless.Any)!;
+        int Frames(string area, bool back) {
+            var cloud = Headless.New("SkinCloud");
+            ((System.Collections.IList)Of(cloud, "Vertices")!).Add(Headless.New("SkinVertex", ("Area", area)));
+            var hold = Headless.New("HandHold", ("ClickedCloud", cloud), ("ClickedVertex", 0), ("Weight", back ? 1f : 0f));
+            if(back) Do(hold, "LetGo", Enum.Parse(Headless.Kind("HandRelease")!, "Mouse"));
+            var way = new ArmWay(rig);
+            for(var i = 0; i < 50 && !way.Found; i++) way.Find(frame, rest, Matrix4x4.Identity, pose);
+            for(var n = 1; n <= 120; n++) {
+                go.Invoke(null, [hold, way, Of(hold, "Weight"), false, 1 / 60f, frame, rest, Matrix4x4.Identity, pose]);
+                if((float)Of(hold, "Weight")! == (back ? 0 : 1)) return n;
+            }
+            return -1;
+        }
+        int crown = Frames("Hair", false), normal = Frames("None", false), off = Frames("Hair", true);
+        check("a pat hurries only the way onto the hair", crown > 0 && crown < normal && off > crown && off == Frames("None", true)
+            ? [] : ["wrong approach or release time"], $"in frames, pat {crown}, ordinary {normal}, back {off}");
     }
 
     private delegate ArmProgress ShowGrasp(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, Vector3 facing, in GraspOpening opening, float depth, float deepest, float dt);
@@ -54,7 +80,7 @@ internal static class ArmAnew {
         ((System.Collections.IDictionary)h.Get("arms.armScenes")!)[(nint)1] = scene;
         var hands = (Array)h.Get("arms.graspHands")!;
         (object, object, GraspTube, ShowGrasp) Take(bool finger = false, object? again = null) {
-            var next = again ?? Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true), ("Finger", finger));
+            var next = again ?? Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true), ("Finger", finger), ("StrokeRange", (.12f, .88f)), ("GripT", .45f), ("ShaftLength", .1844f));
             h.Call("arms.PrepareGrasp", Side, next, true);
             var prepared = hands.GetValue(Side)!;
             return (next, prepared, (GraspTube)Of(prepared, "Tube")!, prepared.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(prepared));
@@ -82,9 +108,11 @@ internal static class ArmAnew {
 
         var frame = rigs[Side].Read(rest, Matrix4x4.Identity);
         var wrist = Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_te_r");
+        var gripAt = .45f;
         ArmProgress Draw(float at = .45f, float away = 0, bool missing = false, float dt = 1 / 60f, Vector3 facing = default) {
             rest.CopyTo(model, 0);
             tube.Clear();
+            if(at != gripAt) Headless.Set(hold, "GripT", gripAt = at);   // (as the stroke has it)
             if(missing) return show(default, Matrix4x4.Identity, false, 0, facing, default, 0, 0, dt);
             tube.Add(new(0, .86f, .1f + away), .018f);
             tube.Add(new(0, .9f, .28f + away), .018f);
@@ -177,7 +205,7 @@ internal static class ArmAnew {
             for(var i = 0; i < 240 && Pair() != ArmProgress.There; i++) { }
             float low = float.MaxValue, high = float.MinValue, near = float.MaxValue, far = float.MinValue;
             for(var i = 0; i < 120; i++) {
-                var at = .45f + .06f / tube.Length * MathF.Sin(MathF.Tau * 4 * i / 60);
+                var at = .5f + .06f / tube.Length * MathF.Sin(MathF.Tau * 4 * i / 60);
                 Draw(at);
                 Pair(at);
                 if(i < 60) continue;
@@ -207,30 +235,50 @@ internal static class ArmAnew {
         h.Call("arms.PrepareGrasp", 1 - Side, hold, true);
         if(hands.GetValue(Side) != null || hands.GetValue(1 - Side) is not { } other || Of(other, "Shown") is not false) wrong.Add("the other hand took the arm too");
 
+        // A refused stroke goes plain on both screens, even if a measured grip would fit later.
         (hold, hand, tube, show) = Take();
-        for(var i = 0; i < 10 && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1);
-        if(Of(hand, "State") is not ArmState.Refused || Headless.HandValue(hold, "Grasp") is not false || Of(hand, "GoingPlain") is not false || !model.AsSpan().SequenceEqual(rest))
-            wrong.Add("a first refusal moved the arm");
-        if(Sent(hold, -1) != null) wrong.Add("a refusal left the pair waiting");
+        for(var i = 0; i < 180 && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1);
+        if(Of(hand, "State") is not ArmState.Refused || Headless.HandValue(hold, "Grasp") is not false || Of(hand, "GoingPlain") is not false || Sent(hold, -1) != null)
+            wrong.Add("a first refusal didn't give the stroke to the plain hand");
+        h.Call("arms.PrepareGrasp", Side, hold, true);
+        if(hands.GetValue(Side) != null || Headless.HandValue(hold, "GraspTold") != null) wrong.Add("a refused stroke restarted its search");
+        // Brief loss holds the last pose. Lasting loss blends from it into the plain hand.
+        foreach(var dt in new[] { 1 / 60f, 1 / 12f }) {
+            (hold, hand, tube, show) = Take();
+            for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
+            model.CopyTo(last, 0);
+            Draw(away: 1, dt: dt);
+            if(Headless.HandValue(hold, "Grasp") is not true || !model.AsSpan().SequenceEqual(last)) wrong.Add("let go too soon");
+            Draw(dt: dt);
+            if(Of(hand, "State") is not ArmState.Held) wrong.Add("a brief loss dropped a valid stroke");
+            for(var i = 0; i < 120 && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1, dt: dt);
+            if(Headless.HandValue(hold, "Grasp") is not false || Of(hand, "GoingPlain") is not true || Sent(hold, -1) != null)
+                wrong.Add($"a lost stroke didn't blend to plain at {1 / dt:0} frames a second");
+            h.Call("arms.PrepareGrasp", Side, null, true);
+        }
+        var hips = new Vector3(.16f, .17f, .11f);
+        var outwards = Vector3.Normalize(new Vector3(0, -.3f, 1));
+        var opening = new GraspOpening(new Vector3(0, .9f, 0) + hips * outwards, -Vector3.Normalize(outwards / hips), .006f);
+        ArmProgress In(float away = 0) {
+            rest.CopyTo(model, 0);
+            return show(frame, Matrix4x4.Identity, false, 0, default, opening with { Entry = opening.Entry + new Vector3(0, 0, away) }, .02f, .027f, 1 / 60f);
+        }
 
         // The plain arm differs from both the animation and the measured hold.
         var plain = (Matrix4x4[])rest.Clone();
         var lift = Matrix4x4.CreateRotationZ(-.3f, rest[Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_ude_a_r")].Translation);
         for(var i = 0; i < plain.Length; i++) if(body.BoneRegions[i] == BodyData.RightArm) plain[i] *= lift;
         var placed = rigs[Side].Read(plain, Matrix4x4.Identity);
-        foreach(var why in new[] { "refused", "timeout", "turned off", "pat", "after a kiss" }) {
-            (hold, hand, tube, show) = Take();
-            for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
+        foreach(var why in new[] { "fingers refused", "turned off", "pat", "after a kiss" }) {
+            var fingers = why == "fingers refused";
+            (hold, hand, tube, show) = Take(finger: fingers);
+            for(var i = 0; i < 600 && (fingers ? In() : Draw()) != ArmProgress.There; i++) { }
             model.CopyTo(last, 0);
-            if(why is "refused" or "timeout") {
-                // At 12 frames a second the six lost frames take half a second. Only the search takes it past that.
-                var timeout = why == "timeout";
-                var dt = timeout ? 1 / 12f : 1 / 60f;
-                for(var i = 0; i < 6; i++) Draw(away: 1, dt: dt);
-                if(Headless.HandValue(hold, "Grasp") is not true || !model.AsSpan().SequenceEqual(last)) wrong.Add("let go too soon");
-                for(var i = 0; i < (timeout ? 1 : 6) && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1, dt: dt);
-                if((ArmState)Of(hand, "State")! != (timeout ? ArmState.Searching : ArmState.Refused) || Headless.HandValue(hold, "GraspTold") != null)
-                    wrong.Add("wrong end of a lost grasp");
+            if(fingers) {
+                for(var i = 0; i < 6; i++) In(away: 1);
+                if(Headless.HandValue(hold, "Grasp") is not true || !model.AsSpan().SequenceEqual(last)) wrong.Add("fingers let go too soon");
+                for(var i = 0; i < 30 && Headless.HandValue(hold, "Grasp") is not false; i++) In(away: 1);
+                if(Headless.HandValue(hold, "Grasp") is not false || Headless.HandValue(hold, "GraspTold") != null) wrong.Add("wrong end of lost fingers");
             } else {
                 // The UI can know it's over before the pose does, or the pose alone can know.
                 Headless.Set(hold, "Pat", why == "pat");
@@ -283,9 +331,6 @@ internal static class ArmAnew {
         if(!(Height(-Vector3.UnitY) > Height(Vector3.UnitY))) wrong.Add("top and underneath on the measured shaft");
 
         // The ordinary blend can be all the way up while the measured arm is still reaching.
-        var hips = new Vector3(.16f, .17f, .11f);
-        var outwards = Vector3.Normalize(new Vector3(0, -.3f, 1));
-        var opening = new GraspOpening(new Vector3(0, .9f, 0) + hips * outwards, -Vector3.Normalize(outwards / hips), .006f);
         void Finger(object one, Func<float, ArmProgress> draw, string who) {
             var sawReach = false;
             ArmProgress Step(float dt = 1 / 60f) {
@@ -332,7 +377,7 @@ internal static class ArmAnew {
             Finger(pair, dt => draw(frame, model, Matrix4x4.Identity, 0, opening, .02f, .027f, dt, 250), "told finger");
         } else wrong.Add("no finger grip to tell");
 
-        // Put a 4 cm ball of skin round the elbow. A new grip moves the solved elbow at once, ahead of the arm drawn.
+        // Put a 4 cm ball of skin round the elbow. A planned stroke keeps its approach through an obstruction.
         (hold, hand, tube, show) = Take();
         if(Draw() != ArmProgress.Moving || !model.AsSpan().SequenceEqual(last)) wrong.Add("a new hold cut the return short at the animation");
         for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
@@ -341,23 +386,42 @@ internal static class ArmAnew {
         blocked[Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_kao")] *=
             Matrix4x4.CreateTranslation(0, -1.58f, 0) * Matrix4x4.CreateScale(.5f) * Matrix4x4.CreateTranslation(grasp.Pose.Joints(frame).Elbow);
         ((ClearanceFrame)Of(scene, "Frame")!).Bind([new PoseInput(0, blocked, Vector3.One, Matrix4x4.Identity)]);
-        var replaced = false;
-        before = GC.GetAllocatedBytesForCurrentThread();
+        var approach = grasp.Setting;
+        var kept = true;
+        var miss = 0f;
+        bytes = 0;
         for(var i = 0; i < 240; i++) {
-            var elbow = grasp.Pose.Joints(frame).Elbow;
-            Draw();
-            if(grasp.State != ArmState.Held) break;
-            if(Vector3.Distance(elbow, grasp.Pose.Joints(frame).Elbow) > .03f) { replaced = true; break; }
+            var at = .45f + .3f * MathF.Sin(MathF.Tau * (i + 1) / 60);
+            // The test sets GripT by reflection. Count only the frame itself.
+            Headless.Set(hold, "GripT", gripAt = at);
+            before = GC.GetAllocatedBytesForCurrentThread();
+            Draw(at);
+            bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+            kept &= grasp.State == ArmState.Held && grasp.Setting == approach && grasp.Queries == 0;
+            miss = MathF.Max(miss, MathF.Abs(grasp.Along - at) * tube.Length);
         }
-        bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        if(bytes != 0) wrong.Add($"{bytes} bytes changing grip");
-        if(!replaced) wrong.Add("the buried grip wasn't replaced while held");
-        else if(Sent(hold, 24) is not { } grip) wrong.Add("missing grip or share");
+        if(bytes != 0) wrong.Add($"{bytes} bytes following an obstructed stroke");
+        if(!kept || !(miss < .001f)) wrong.Add($"obstructed stroke: held without another search {kept}, missed by {miss * 1000:0.00} mm");
+        if(Sent(hold, 24) is not { } grip) wrong.Add("missing grip or share");
         else {
             var told = (GraspTold)Of(grip, "Value")!;
             var arm = ArmGrasp.Build(rigs[Side], frame, tube, grasp.Along, told);
             if(!arm.Reaches || MathF.Abs(told.Along - grasp.Along) > .0001f || Vector3.Distance(arm.Joints(frame).Elbow, grasp.Pose.Joints(frame).Elbow) > .001f)
-                wrong.Add("the pair didn't get the replacement grip");
+                wrong.Add("the pair didn't get the moving grip through an obstruction");
+        }
+        // The last small turn of the approach sets the plane of the curl on both screens.
+        (hold, hand, tube, show) = Take(finger: true);
+        var curling = opening with { Curl = -10, CurlToward = Vector3.UnitY };
+        for(var i = 0; i < 240; i++) {
+            rest.CopyTo(model, 0);
+            show(frame, Matrix4x4.Identity, false, 0, default, curling, .026f, .034f, 1 / 60f);
+        }
+        if(Of(hand, "grasp") is not ArmGrasp { State: ArmState.Held } seated || Sent(hold, 23) is not { } curlWords)
+            wrong.Add("no two-finger grasp to tell");
+        else {
+            var told = (GraspTold)Of(curlWords, "Value")!;
+            if(told.Inserted != 0b11 || MathF.Abs(told.Setting.Around - seated.Tell().Setting.Around) > .051f)
+                wrong.Add("the pair missed the settled angle of the two-finger grasp");
         }
         var people = (System.Collections.IDictionary)h.Get("arms.toldPeople")!;
         people[(nint)1] = Headless.New("ToldPerson");
@@ -365,13 +429,14 @@ internal static class ArmAnew {
         var leaving = stops.Cast<object>().Single(s => Of(s, "Name") is "who was there");
         ((Action)Of(leaving, "Do")!)();
         if(hands.GetValue(1 - Side) != null || people.Count != 0) wrong.Add("kept a grasp at unload");
-        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, a regrip told to a pair, short and long losses, refusal, release on the way, unload");
+        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, obstructed stroke told to a pair, short and long losses, refusal, release on the way, unload");
     }
 
     /// <summary>The arm there in the end - after another hold of so many questions, let go of.</summary>
     private static ArmTold? Hold(BodyData body, (string Bone, Vector3 At, Vector3 Off, Vector3 Fingers) on, (string Bone, Vector3 At, Vector3 Off, Vector3 Fingers) before, int questions) {
         var rest = body.Bones.ToArray().Select(b => b.Reference).ToArray();
         var rigs = new ArmRig[] { new(body, true), new(body, false) };
+        var flow = new ArmFlow(rigs[Side]);
         var made = Headless.New("ArmBody", ("Data", body), ("Main", rest.Length), ("Rigs", rigs), ("Rest", rest), ("Model", rest.Clone()), ("Spine", new Spine(body)), ("Hung", rest.Select(_ => -1).ToArray()));
         var scene = Activator.CreateInstance(Headless.Kind("ArmScene")!, Headless.Any, null, [made, (nint)0, null], null)!;
         var work = Do(scene, "Work", Side)!;
@@ -415,7 +480,7 @@ internal static class ArmAnew {
             var waited = Stopwatch.StartNew();
             while(Of(work, "Rests") is not true && waited.Elapsed.TotalSeconds < 60) Thread.Sleep(0);
             if(Of(work, "Fault") is Exception fault) throw fault;
-            var answer = Do(work, "Take")!;
+            var answer = Do(work, "Take", flow)!;
             if(!(shown = (ArmState)Of(answer, "State")! == ArmState.Held)) return null;
             var rig = rigs[Side];
             var frame = rig.Read(model, Matrix4x4.Identity);

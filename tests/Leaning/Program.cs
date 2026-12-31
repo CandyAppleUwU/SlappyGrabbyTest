@@ -78,6 +78,7 @@ internal static partial class Program {
         LegLengths();
         KissHeight();
         SharedKisses();
+        MouthContact();
         WheelHeight();
         WheelFromReach();
         WheelUpFromKnees();
@@ -132,7 +133,7 @@ internal static partial class Program {
 
     /// <summary>What's asked of a lean in a frame.</summary>
     private sealed record Ask(Vector3 At, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
-        Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false);
+        Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false, bool Contact = false);
 
     private static bool Lean(nint who, Ask a) =>
         (bool)Leaning("To", who, Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))]))!;

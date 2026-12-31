@@ -10,15 +10,19 @@ namespace GrabbySlappy.Tests;
 internal abstract class Replay {
     protected abstract string Play(int fps);
 
-    private static int Main() {
+    private static int Main(string[] args) {
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
-        return Run();
+        return Run(args);
     }
 
     // Dalamud's libraries are found only after Load.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int Run() {
+    private static int Run(string[] args) {
         Figure.Answers();
+        if(args is ["drag"]) {
+            PreviewContact.Drag();
+            return 0;
+        }
         var cases = typeof(Replay).Assembly.GetTypes().Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(Replay))).OrderBy(t => t.Name).ToArray();
         if(cases.Length == 0) throw new InvalidOperationException("No replays found");
         var failed = 0;

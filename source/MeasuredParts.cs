@@ -205,14 +205,15 @@ internal static unsafe partial class MeasuredBodies {
     /// <summary>Its shaft as measured and posed now, for a hand round it (HandGrasp.cs): its rings into <paramref name="tube"/>, root
     /// to tip, with the round end at the tip as GraspTube.Set has it - in the arm's space (metres round <paramref name="commonAt"/>,
     /// turned as <paramref name="commonTurn"/>), the radii times <paramref name="fit"/> and <paramref name="more"/> (m) on.
+    /// Translate the rings and the reference point together so a lateral edit preserves the stroke along a bend.
     /// Share: how far along it the point (world) is, at its nearest place on the middles. False: not measured, or no tube.</summary>
-    internal static bool MeasuredShaftTube(nint actor, GraspTube tube, Vector3 commonAt, Quaternion commonTurn, float fit, float more, Vector3 world, out float share) {
+    internal static bool MeasuredShaftTube(nint actor, GraspTube tube, Vector3 commonAt, Quaternion commonTurn, float fit, float more, Vector3 world, Vector3 shift, out float share) {
         share = 0f;
         tube.Clear();
         if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft) is not { } bones ||
            !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var undo = Quaternion.Inverse(commonTurn);
-        Vector3 Common(Vector3 model) => Vector3.Transform(rootAt + Vector3.Transform(model * rootScale, rootTurn) - commonAt, undo);
+        Vector3 Common(Vector3 model) => Vector3.Transform(rootAt + Vector3.Transform(model * rootScale, rootTurn) - commonAt, undo) + shift;
         Span<Vector3> line = stackalloc Vector3[MeasuredRingsMost + 1];
         var count = 0;
         foreach(var ring in shaft.Rings) {
@@ -230,7 +231,7 @@ internal static unsafe partial class MeasuredBodies {
             tube.Add(line[count - 1], end);
         }
         // (how far along: on the middles, the round end counted in as the tube does)
-        var p = Vector3.Transform(world - commonAt, undo);
+        var p = Vector3.Transform(world - commonAt, undo) + shift;
         var (best, along, run) = (float.MaxValue, 0f, 0f);
         for(var i = 1; i < count; i++) {
             var piece = line[i] - line[i - 1];

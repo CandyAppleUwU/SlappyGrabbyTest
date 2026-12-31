@@ -11,34 +11,28 @@ internal static class StrokeSums {
         return phase + off * Math.Min(1.0, dt * 6);
     }
 
-    /// <summary>Against each other on one shaft: the left one above, the right one below, meeting and drawing apart - each in half of
-    /// what's left, so they never cross. The right one's phase is half a stroke off: turned back here.</summary>
-    internal static float AgainstGrip(double phase, float lowest, float handWidth, float amount, int side) {
-        const float top = 1.08f;
-        var travel = MathF.Max(0f, MathF.Min(Math.Clamp(amount, 0.1f, 1f) * 0.98f, top - lowest - handWidth)) * 0.5f;
-        var at = 0.5f - 0.5f * MathF.Cos((float)phase);
-        if(side == 0) return top - travel * (1f - at);
-        return MathF.Max(lowest, top - travel - handWidth - travel * (1f - at));
+    internal static bool Linked(int timing, HandHold? left, HandHold? right) =>
+        timing is 1 or 2 && left is { Finger: false, Pat: false, Releasing: false } && right is { Finger: false, Pat: false, Releasing: false };
+
+    private const float Top = 1.08f; // past the last joint, over the tip
+    private const float Full = .98f; // the full-length unit used by pairs
+
+    private static float Range(float length, bool two, out float gap) {
+        // Clearance limits how far a hand can go, without shortening smaller strokes.
+        length = MathF.Max(length, .05f);
+        var lowest = Math.Clamp(.065f / length, HandPoser.GripMin + .03f, .6f);
+        gap = two ? Math.Clamp(.09f / length, .12f, .45f) : 0f;
+        return Math.Clamp(Top - lowest - gap, 0f, Full);
     }
 
-    /// <summary>Where along the shaft a stroke is (0 base .. 1 last joint): the top just under the tip, the bottom as
-    /// far down as the amount set takes it.</summary>
-    private static float HandStrokeGrip(double phase, float lowest, float amountSet) {
-        const float top = 1.08f;   // (past the last joint: over the tip)
-        var amount = Math.Clamp(amountSet, 0.1f, 1f);
-        var bottom = MathF.Max(lowest, top - amount * 0.98f);
-        return bottom + (top - bottom) * (0.5f - 0.5f * MathF.Cos((float)phase));
-    }
-
-    /// <summary>Where along the shaft a stroking hand is, that far into its stroke - the same sum on every screen.</summary>
+    /// <summary>Where along the shaft a stroking hand is, that far into its stroke.</summary>
     internal static float GripAt(HandHold hold, double phase, float amount, bool two, int side) {
-        // (never down against the body: the hand's middle half a hand and a bit from the base)
-        var lowest = Math.Clamp(0.065f / MathF.Max(hold.Grip.ShaftLength, 0.05f), HandPoser.GripMin + 0.03f, 0.6f);
-        // (both hands on the one shaft: the left one's strokes stop a hand's width short of the bottom, the right's a
-        // hand's width short of the top - each its own speed and length, never on top of each other)
-        var handWidth = Math.Clamp(0.09f / MathF.Max(hold.Grip.ShaftLength, 0.05f), 0.12f, 0.45f);
-        if(two && hold.Grip.StrokeAgainst) return AgainstGrip(phase, lowest, handWidth, amount, side);
-        if(two && side == 1) return MathF.Max(lowest, HandStrokeGrip(phase, lowest + handWidth, amount) - handWidth);
-        return HandStrokeGrip(phase, two ? MathF.Min(lowest + handWidth, 0.9f) : lowest, amount);
+        var range = Range(hold.Grip.ShaftLength, two, out var gap);
+        var travel = MathF.Min(range, Math.Clamp(amount, .1f, 1f) * Full);
+        // Against each other, split the available travel. The right phase is already half a cycle off.
+        var against = two && hold.Grip.StrokeAgainst;
+        if(against) travel *= .5f;
+        var top = side == 0 ? Top : Top - gap - (against ? travel : 0f);
+        return top - travel * (.5f + .5f * MathF.Cos((float)phase));
     }
 }

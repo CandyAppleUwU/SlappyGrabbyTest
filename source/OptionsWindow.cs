@@ -12,12 +12,12 @@ namespace GrabbySlappy;
 /// <summary>One hand's strokes in a hand DPS (HandDps.cs).</summary>
 public sealed class HandStroke {
     public float Speed = 80f;     // strokes a minute
-    public float Amount = 0.6f;   // how much of the shaft each goes along (0.1 - 1)
-    public int From;              // where round it: 0 the side (where the arm comes from), 1 the top, 2 underneath
+    public float Amount = 0.6f;   // share of full length before clearance (0.1 - 1)
+    public int From;              // 0 side, 1 top, 2 underneath
     public float Left, Up;        // moved off the shaft: left / right, up / down of it (metres)
     public float FingerLeft, FingerHigh, FingerForward;   // fingering, moved off her pussy: toward her left / right, up / down her, her front / her back (metres, 5 cm at most)
     public float Thick;           // the shaft taken as this much thicker for the grip (metres, on its radius)
-    public int Thumb;             // the thumb toward: 0 the tip, 1 the base
+    public int Thumb;             // 0 tip, 1 base
     public int Motion;                // on a penis: 0 by itself (tapped if it's the flaccid one), 1 always stroked, 2 always tapped
     public float PatSpeed = 60f;      // a flaccid penis: pats a minute
     public float PatStrength = 0.5f;  // ...how hard (0.1 - 1)
@@ -572,7 +572,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
     ];
 
     internal bool DpsSections(Settings config) {
-        var changed = handDpsEdit.HandDpsSettings(config, Scale);
+        var changed = handDpsEdit.HandDpsSettings(config, Scale, actorSettings.SceneMode ? actorSettings.EditedActor : 0);
         changed |= dropdowns.TakeReset();
         var now = new Activity(spots, dps, oral);
         sections ??= MakeSections();

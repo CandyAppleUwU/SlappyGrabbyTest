@@ -74,6 +74,7 @@ public sealed class DpsPreset : IOwnedPreset {
         nameof(PresetSettings.GrabTitsSpeed), nameof(PresetSettings.DpsToySpeed), nameof(PresetSettings.DpsToySize),
         // (cages: squirting in them - which cages are on is kept apart, "CagesOn")
         nameof(PresetSettings.CageSquirt), nameof(PresetSettings.CageSquirtStyle),
+        nameof(PresetSettings.HandAutoGrip), nameof(PresetSettings.HandFingerCurl),
     };
     internal static JsonSerializerOptions DpsPresetJson { get; } = new() { IncludeFields = true };
 }

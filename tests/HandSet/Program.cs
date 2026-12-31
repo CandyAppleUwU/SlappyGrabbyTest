@@ -82,6 +82,7 @@ internal static unsafe class Program {
         PalmContact();
         Taps();
         ShoulderRelease();
+        PartWithItsArm();
         LooseGrips();
         DirectedGrips();
         PhoneArm();
@@ -95,6 +96,7 @@ internal static unsafe class Program {
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
         foreach(var (name, hands) in SeenCases()) WithGhost(Seen + name, hands);
+        FingerCurl();
         void WithGhost(string name, Func<object?[]> hands) {
             var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, startFrames, beside: true));
             var wrong = beside.Count != alone.Count ? $"{beside.Count} lines, {alone.Count} without" : beside.Zip(alone).Where(l => l.First != l.Second).Select(l => $"{l.First}   without: {l.Second}").FirstOrDefault();
@@ -136,7 +138,7 @@ internal static unsafe class Program {
         return some;
     }
 
-    /// <summary>Which hand is posed first: the left - unless the body turns with the right one's slap.</summary>
+    /// <summary>Slaps, the arm being held and the first palm on a surface have priority.</summary>
     private static void Order() {
         var set = Headless.Kind("HandSet")!;
         var last = Headless.Kind("HandPoser")!.GetMethod("LeftLast", Headless.Any)!;
@@ -154,6 +156,19 @@ internal static unsafe class Program {
         Check("nobody slaps: the left hand first", !LeftLast(-1, left, right));
         Check("the body turns with the right hand's slap: that one first, the other from its shoulder as turned", LeftLast(1, left, right));
         Check("...with the left one's: that one first", !LeftLast(0, left, right));
+
+        var cloud = Headless.New("SkinCloud");
+        var points = (System.Collections.IList)Headless.Field(cloud.GetType(), "Vertices")!.GetValue(cloud)!;
+        foreach(var bone in new[] { "j_sebo_c", "j_te_r", "iv_naka_c_l" })
+            points.Add(Headless.New("SkinVertex", ("PartBone", bone)));
+        object Touch(int side, int point, int when) => Hold(side, "Skin", ("Actor", people[0].Address),
+            ("ClickedCloud", cloud), ("ClickedVertex", point), ("PlacedAt", DateTime.UnixEpoch.AddSeconds(when)));
+        Check("two skin touches see the hand already there in either order",
+            LeftLast(-1, Touch(0, 0, 2), Touch(1, 0, 1)) && !LeftLast(-1, Touch(0, 0, 1), Touch(1, 0, 2)));
+        Check("touching the other wrist or finger poses that arm first even if the other hold is newer",
+            LeftLast(-1, Touch(0, 1, 1), Touch(1, 0, 2)) && !LeftLast(-1, Touch(0, 0, 2), Touch(1, 2, 1)));
+        Check("a released skin or a missing point cannot reverse the order by its old arm",
+            !LeftLast(-1, Touch(0, 15, 1), Touch(1, 0, 2)) && !LeftLast(-1, Touch(0, 1, 1), null));
     }
 
     // ---- the holds
@@ -339,6 +354,80 @@ internal static unsafe class Program {
         }
     }
 
+    /// <summary>Measure the fingers the plugin leaves on the skeleton against the configured opening over a whole stroke.</summary>
+    private static void FingerCurl() {
+        foreach(var tips in new[] { true, false }) {
+            Around(fingers: true, tips: tips);
+            // A taller partner facing the holder, with the hips level.
+            Draw(1, World(new(0, -.32f, .25f)), MyTurn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI), 1.4f);
+            foreach(var (amount, partner) in new[] { (.1f, false), (.6f, false), (1f, false), (1f, true) })
+            foreach(var side in new[] { 0, 1 }) {
+                Begin(false);
+                h.Setting("MeasuredSpots", false);
+                var actor = people[0].Address;
+                var target = partner ? people[1].Address : actor;
+                var hole = h.Call("DpsDefault", 0)!;
+                if(amount == 1 && !partner) Headless.Set(hole, "Mid", new Vector3(.012f, -.004f, .007f));
+                var hold = Hold(side, "Penis", ("Actor", target), ("Finger", true), ("Stroking", true), ("FingerHole", hole),
+                    ("StrokeAmount", amount), ("Weight", 1f), ("Test", true), ("StrokePose", "FingerCurl"));
+                var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+                set.SetValue(hold, side);
+                var suffix = side == 0 ? "_l" : "_r";
+                hkQsTransformf BoneOf(string name) => model[0][Array.FindIndex(rig, b => b.Name == name + suffix)];
+                Vector3 Point(string name) { var p = BoneOf(name).Translation; return new(p.X, p.Y, p.Z); }
+                float Bend(string digit) {
+                    var q = BoneOf("j_" + digit + "_b").Rotation;
+                    var first = Vector3.Normalize(Point("j_" + digit + "_b") - Point("j_" + digit + "_a"));
+                    var second = Vector3.Transform(Vector3.UnitX, new Quaternion(q.X, q.Y, q.Z, q.W));
+                    return MathF.Acos(Math.Clamp(Vector3.Dot(first, second), -1f, 1f)) * 180 / MathF.PI;
+                }
+                var view = Headless.View(Pointer.Box(ghost, typeof(hkaPose*)));
+                var bends = new Vector2[61];
+                var depth = new float[61];
+                var forward = new float[61];
+                var front = Vector3.Transform(partner ? -Vector3.UnitZ : Vector3.UnitZ, MyTurn);
+                var knuckle = float.NegativeInfinity;
+                var seated = true;
+                var wrist = new Vector3[61];
+                var reach = new Vector3[61];
+                for(int i = -90; i <= 60; i++) {
+                    Rest();
+                    Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                    h.Call("BoneUpdate");
+                    h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+                    h["inBoneUpdate"] = true;
+                    Headless.Set(hold, "GripT", h.Call("dpsHands.FingerStroke", Math.Max(i, 0) * Math.Tau / 60));
+                    h.Call("handPoser.ApplyHandSet", actor, set, true, new List<nint>(), false, false, false);
+                    h["inBoneUpdate"] = false;
+                    if(i < 0) continue;
+                    object?[] spot = [target, 0, hole, null, null, null, null];
+                    object?[] finger = [h.Call("HandBody", actor), view, side, null];
+                    if(h.Call("holeSpots.World", spot) is not true || h.Call("handPoser.FingerTip", finger) is not true) throw new InvalidDataException("missing finger or opening");
+                    var entry = (Vector3)spot[3]!;
+                    var along = Vector3.Normalize((Vector3)spot[5]! - entry);
+                    var tip = 1000 * (World((Vector3)finger[3]!) - entry);
+                    depth[i] = Vector3.Dot(tip, along);
+                    forward[i] = Vector3.Dot(tip - along * depth[i], front);
+                    knuckle = MathF.Max(knuckle, 1000 * Vector3.Dot(World(Point("j_naka_a")) - entry, along));
+                    seated &= Headless.HandValue(hold, "FingerIn") is true;
+                    bends[i] = new(Bend("hito"), Bend("naka"));
+                    wrist[i] = World(Point("j_te")) - entry;
+                    reach[i] = (Vector3)Headless.HandValue(hold, "FingerReachWorld")! - entry;
+                }
+                var curl = bends[30] - bends[0];
+                var distance = wrist.Max(at => Vector3.Distance(wrist[0], at));
+                var sweep = forward[30] - forward[0];
+                var name = $"finger curl {suffix}, {(tips ? 3 : 2)} joints at {amount:P0} on {(partner ? "a larger partner" : "self")}";
+                var saw = $"bend {bends[0]} to {bends[30]}, depth {depth.Min():F1}..{depth.Max():F1} mm, knuckle {knuckle:F1} mm, sweep {sweep:F1} mm, wrist {distance * 1000:F1} mm";
+                Check($"{name} keeps the base knuckle outside", knuckle < 0, saw);
+                Check($"{name} stays inside with both middle joints curling", seated && depth.Min() > 20 && curl.X > 20 * amount && curl.Y > 20 * amount && sweep > 15 * amount, saw);
+                Check($"{name} advances before curling", depth[15] - depth[0] > 4 * amount && bends[15].Y - bends[0].Y < curl.Y * .5f, saw);
+                Check($"{name} opens again with a steady torso target", distance < .015f && Vector2.Distance(bends[0], bends[60]) < 1 &&
+                    reach[0].Length() is > .01f and < .1f && reach.All(at => Vector3.Distance(reach[0], at) < .001f), saw);
+            }
+        }
+    }
+
     /// <summary>Across the body at shoulder height, one way round bends the wrist back on itself.</summary>
     private static void LooseGrips() {
         Begin(false);
@@ -413,6 +502,52 @@ internal static unsafe class Program {
         object Grip(int side, Vector3 dir, int from, Vector3 point, bool flip = false) =>
             Shaft(side, "Penis", dir, ("Test", true), ("Stroking", true), ("Weight", 1f), ("GripFrom", from),
                 ("ThumbToBase", flip), ("GripPointWorld", World(point)));
+
+        // Automatic strokes keep the saved manual choices. With no measurement, let APE choose from the reach
+        // and tell a pair the result. A new hand on the same axis reversed needs the opposite thumb.
+        var take = Headless.Kind("HandHold")!.GetMethod("ForDps", Headless.Any)!;
+        var offsets = Headless.Kind("HandDps")!.GetMethod("StrokeOffsets", Headless.Any)!;
+        foreach(var side in new[] { 0, 1 }) foreach(var sign in new[] { -1, 1 }) {
+            var sample = Shaft(side, "Penis", sign * Vector3.UnitZ);
+            var held = take.Invoke(null, [side, people[1].Address, Zone("Penis"), Headless.HandValue(sample, "Part"), false, null, false])!;
+            foreach(var field in new[] { "HasChain", "ChainBase", "ChainTip", "ShaftDirWorld", "RestDirWorld", "GripPointWorld" })
+                Headless.Set(held, field, Headless.HandValue(sample, field));
+            Headless.Set(held, "Stroking", true);
+            Headless.Set(held, "Test", true);
+            var old = Headless.New("HandStroke", ("From", 2), ("Thumb", sign > 0 ? 1 : 0), ("Thick", .005f));
+            var automatic = (bool[])Headless.HandValue(h.Settings, "HandAutoGrip")!;
+            offsets.Invoke(null, [held, old, false, h.Settings]);
+            Pose(held, side);
+            Check($"hand {side}, axis {sign}: automatic stroke ignores old choices and shares the fitted thumb",
+                Headless.HandValue(held, "GripFrom") is 0 && Turning(held).Thumb == sign &&
+                Equals(Headless.HandValue(held, "ThumbToBase"), sign < 0) && Headless.HandValue(held, "StrokeThick") is .005f,
+                Turning(held).Thumb);
+            var solve = ((Array)h.Get("handPoser.handSolves")!).GetValue(side)!;
+            Vector3 Centre() {
+                var tube = Headless.Field(solve.GetType(), "Tube")!.GetValue(solve)!;
+                return (Vector3)tube.GetType().GetProperty("At")!.GetValue(tube)!;
+            }
+            var centre = Centre();
+            Headless.Set(old, "Left", .02f);
+            Headless.Set(old, "Up", -.015f);
+            offsets.Invoke(null, [held, old, false, h.Settings]);
+            Pose(held, side);
+            var shift = (Vector3)Headless.Field(solve.GetType(), "StrokeShift")!.GetValue(solve)!;
+            Check($"hand {side}, axis {sign}: the fitted grip carries both offsets in metres",
+                MathF.Abs(shift.Length() - .025f) < 1e-5f && Vector3.Dot(Centre() - centre, shift) > .0004f, shift);
+            automatic[side] = false;
+            offsets.Invoke(null, [held, old, false, h.Settings]);
+            Pose(held, side);
+            Check($"hand {side}, axis {sign}: manual restores both saved choices",
+                Headless.HandValue(held, "GripFrom") is 2 && Turning(held).Thumb == -sign &&
+                Equals(Headless.HandValue(held, "ThumbToBase"), sign > 0), Turning(held).Thumb);
+            automatic[side] = true;
+            offsets.Invoke(null, [held, old, false, h.Settings]);
+            Pose(held, side);
+            Check($"hand {side}: switching back frees the grip without editing the preset",
+                Headless.HandValue(held, "GripFrom") is 0 && Turning(held).Thumb == sign &&
+                Headless.HandValue(old, "From") is 2 && Equals(Headless.HandValue(old, "Thumb"), sign > 0 ? 1 : 0));
+        }
 
         // Actor Hands poses both as local, but only your hand gets a measured arm.
         h.Setting("MeasuredSpots", true);
@@ -572,6 +707,22 @@ internal static unsafe class Program {
             if(kind == "fingering") Headless.Set(hold, "Actor", people[0].Address);
             Check($"{kind}: a plain hold, a swung elbow or your own body stays in reach", !Away(16, 4));
         }
+    }
+
+    // The rebuilt arm says by itself when there's none for the hand (Away). What it pulled has to know.
+    private static void PartWithItsArm() {
+        var hold = Hold(0, "Breasts");
+        var spring = h.Call("springs.Of", h.Call("BodyFor", people[1].Address), Zone("Breasts"))!;
+        T Of<T>(string name) => (T)spring.GetType().GetProperty(name, Headless.Any)!.GetValue(spring)!;
+        var pull = new Vector3(.01f, .02f, .03f);
+        spring.GetType().GetMethod("Hold", Headless.Any)!.Invoke(spring, [pull, Vector3.Zero, -.05f]);
+        void Goes(bool away) { Headless.Set(hold, "away|Away", away); h.Call("handReach.PartGoesWith", hold, !away); }
+        Goes(true);
+        var sprang = !Of<bool>("Held") && Of<Vector3>("OffsetTarget") == Vector3.Zero && Of<float>("BulgeTarget") == 0;
+        h.Call("handReach.PartGoesWith", hold, true);   // (still away: nothing new)
+        sprang &= !Of<bool>("Held");
+        Goes(false);
+        Check("a breast springs back while its hand has no arm, and is pulled as before with it", sprang && Of<bool>("Held") && Of<Vector3>("OffsetTarget") == pull && Of<float>("BulgeTarget") == -.05f);
     }
 
     private static void PreviewBesideWaitingArm(int theirHand, int expectedLinks) {
@@ -1206,7 +1357,7 @@ internal static unsafe class Program {
     [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
     /// <param name="fingers">The rig ends at the knuckles: with the rest of the fingers and a thumb, made up.</param>
-    private static void Around(bool fingers = false) {
+    private static void Around(bool fingers = false, bool tips = true) {
         var lines = File.ReadLines(Path.Combine(Headless.Meta("Here"), "..", "ArmReach", "rig.txt")).Where(l => l.StartsWith("bone|")).Select(l => l.Split('|')).ToList();
         var order = lines.Select(l => int.Parse(l[1])).ToList();
         rig = lines.Select(l => new Bone(l[2], order.IndexOf(int.Parse(l[3])), At(l[4], l[5]), At(l[6], l[7]))).ToArray();
@@ -1227,7 +1378,7 @@ internal static unsafe class Program {
                 On($"j_oya_a_{s}", $"j_te_{s}", 0.022f, -0.022f, 0.008f * (s == "l" ? 1 : -1));
                 foreach(var finger in new[] { "hito", "naka", "kusu", "ko", "oya" }) {
                     On($"j_{finger}_b_{s}", $"j_{finger}_a_{s}", 0.032f, 0, 0);
-                    On($"iv_{finger}_c_{s}", $"j_{finger}_b_{s}", 0.022f, 0, 0);
+                    if(tips) On($"iv_{finger}_c_{s}", $"j_{finger}_b_{s}", 0.022f, 0, 0);
                 }
             }
             rig = all.ToArray();
@@ -1259,7 +1410,7 @@ internal static unsafe class Program {
         return at;
     }
 
-    private static void Draw(int who, Vector3 at, Quaternion turn) {
+    private static void Draw(int who, Vector3 at, Quaternion turn, float scale = 1) {
         var (skeleton, pose, bones, parents) = (Boxed<hkaSkeleton>(), Boxed<hkaPose>(), Boxed<hkaBone>(rig.Length), Boxed<short>(rig.Length));
         var (locals, rests) = (Boxed<hkQsTransformf>(rig.Length), Boxed<hkQsTransformf>(rig.Length));
         var models = Room<hkQsTransformf>(rig.Length);
@@ -1298,7 +1449,7 @@ internal static unsafe class Program {
         drawn->PartialSkeletonCount = 1;
         drawn->Transform.Position = at;
         drawn->Transform.Rotation = turn;
-        drawn->Transform.Scale = Vector3.One;
+        drawn->Transform.Scale = Vector3.One * scale;
         ((GameObject*)people[who].Address)->DrawObject = (SceneDraw*)draw;
     }
     /// <summary>(A tuple holds no pointers)</summary>

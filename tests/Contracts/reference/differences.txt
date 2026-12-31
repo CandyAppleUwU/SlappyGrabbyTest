@@ -1,6 +1,8 @@
 # What today's build has other than the two it came from: "<which>/<file>/<name> = <what it is now, or gone>  # why".
 # 1163ef5 is upstream's 0.1.1885, 03bfa75 the local one, cc2c698 upstream's 0.1.1933. Written by hand from what the test prints: each line needs its why.
 
+1163ef5/wire-out/hand.self/h = [{"s":0,"to":"self","z":2,"na":[],"w":0.001,"e":25},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a breast or the butt says "na", empty, until the measured arm has settled, as skin does; 1163ef5 leaves the word
+1163ef5/wire-out/hand.slap/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":0,"sl":7,"sg":1,"na":[],"w":0.001},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a breast or the butt says "na", empty, until the measured arm has settled, as skin does; 1163ef5 leaves the word
 1163ef5/wire-out/hand.skin/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":10,"na":[],"w":0.001},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a click on skin says "na", empty, until the measured arm has settled (4213bd5, 3c701b7); 1163ef5 leaves the word
 1163ef5/wire-out/hand.told/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":2,"na":[0,0.031,0.063,0.094,0.125,0.156,0,0,0,1,0.313,0.344,0.375,0.406,0.43... 4CC54AEF1B9CA554  # the measured arm and the hand's grasp as told ("na", "nm", "ng"; 4213bd5): local only, 1163ef5 leaves the words
 1163ef5/wire-in/broken.h.gh: -7 = Wanted[0].FingerHigh=-0.3  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditReach): 1163ef5 stops at 0.05
@@ -26,6 +28,8 @@
 1163ef5/wire-in/broken.rps: as it is = RpMissesFrom=now  # a prop said to be there that nobody has told of is asked for ("rpa"), as in cc2c698
 1163ef5/wire-in/broken.rps: one less = RpMissesFrom=now  # a prop said to be there that nobody has told of is asked for ("rpa"), as in cc2c698
 1163ef5/wire-in/broken.rps: one more = RpMissesFrom=now  # a prop said to be there that nobody has told of is asked for ("rpa"), as in cc2c698
+03bfa75/wire-out/hand.self/h = [{"s":0,"to":"self","z":2,"na":[],"w":0.001,"e":25},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a breast or the butt says "na", empty, until the measured arm has settled, as skin does; 03bfa75 leaves the word
+03bfa75/wire-out/hand.slap/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":0,"sl":7,"sg":1,"na":[],"w":0.001},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a breast or the butt says "na", empty, until the measured arm has settled, as skin does; 03bfa75 leaves the word
 03bfa75/wire-out/props.many/rpd = [[9,"rp_martini",-1,0.75,0,0,-1,0,0,0.405,0.442,0.145,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0.28,0,0,0,0,0,4711,"invented9","|64|0... 53C5E7BAB262CF84  # every other one is a glass of wine: the rose it was went with 0.1.1933 (props.many in Wire.cs); "~n1" at the end: as with props
 03bfa75/wire-out/props.many/rpp = [[1,"rp_martini",-1,0.75,0,0,-1,0,0,0.405,0.442,0.145,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0.28,0,0,0,0,0,4711,"invented1","|64|0... 92966E6C800F4A0B  # every other one is a glass of wine: the rose it was went with 0.1.1933 (props.many in Wire.cs); "~n1" at the end: as with props
 03bfa75/wire-out/props.toomuch/rpp = [[1,"rp_wine",0,0.75,0,0,-1,0,0,0.066,0.001,0.006,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0.13,1,0,0,0,0,4711,"invented1","|0|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0~n1"]]  # "~n1" at the end of how it looks: pairs may light it and pour into it (RpLetIn, RpMore.cs), as in cc2c698
@@ -41,6 +45,8 @@
 03bfa75/wire-in/broken.rps: as it is = RpMissesFrom=now  # a prop said to be there that nobody has told of is asked for ("rpa"), as in cc2c698
 03bfa75/wire-in/broken.rps: one less = RpMissesFrom=now  # a prop said to be there that nobody has told of is asked for ("rpa"), as in cc2c698
 03bfa75/wire-in/broken.rps: one more = RpMissesFrom=now  # a prop said to be there that nobody has told of is asked for ("rpa"), as in cc2c698
+cc2c698/wire-out/hand.self/h = [{"s":0,"to":"self","z":2,"na":[],"w":0.001,"e":25},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a breast or the butt says "na", empty, until the measured arm has settled, as skin does; cc2c698 leaves the word
+cc2c698/wire-out/hand.slap/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":0,"sl":7,"sg":1,"na":[],"w":0.001},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a breast or the butt says "na", empty, until the measured arm has settled, as skin does; cc2c698 leaves the word
 cc2c698/wire-out/hand.skin/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":10,"na":[],"w":0.001},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a click on skin says "na", empty, until the measured arm has settled (4213bd5, 3c701b7); cc2c698 leaves the word
 cc2c698/wire-out/hand.told/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":2,"na":[0,0.031,0.063,0.094,0.125,0.156,0,0,0,1,0.313,0.344,0.375,0.406,0.43... 4CC54AEF1B9CA554  # the measured arm and the hand's grasp as told ("na", "nm", "ng"; 4213bd5): local only, cc2c698 leaves the words
 cc2c698/wire-in/broken.h.gh: -7 = Wanted[0].FingerHigh=-0.3  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditReach): cc2c698 stops at 0.05
@@ -69,6 +75,8 @@ cc2c698/wire-in/broken.h.ng: one more = Wanted[0].Grasp.n=[0, 45, 0, 0, 0, 0, 10
 03bfa75/wire-in/broken.hk: far too much = HandAccepts=["TESTAPAL22", "TESTATWO33"]  # whose hand they've agreed to is kept for everybody, not only you: two others' hands aren't shown joined before that (HandWaits)
 03bfa75/wire-in/broken.hk: one less = HandAccepts=["TESTAPAL22"]  # whose hand they've agreed to is kept for everybody, not only you: two others' hands aren't shown joined before that (HandWaits)
 03bfa75/wire-in/broken.hk: one more = HandAccepts=["TESTAPAL22", "TESTATWO33"]  # whose hand they've agreed to is kept for everybody, not only you: two others' hands aren't shown joined before that (HandWaits)
+03bfa75/wire-in/broken.h.ng: as it is = Wanted[0].Grasp.n=[0, 0.005, 0.01, 0.015, 0.02, 1, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0, 0... 7D0D7D6AAD6302BD  # the grip's slant, APE's own (GraspSetting.Slant): never sent, so 0 in what's read
+03bfa75/wire-in/broken.h.ng: one more = Wanted[0].Grasp.n=[0, 0.005, 0.01, 0.015, 0.02, 1, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0, 0... ED92F19062352451  # the grip's slant, APE's own (GraspSetting.Slant): never sent, so 0 in what's read
 cc2c698/wire-in/broken.hk: ["x","y"] = HandAccepts=["x", "y"]  # whose hand they've agreed to is kept for everybody, not only you: two others' hands aren't shown joined before that (HandWaits)
 cc2c698/wire-in/broken.hk: [null,{},"x",[],true] = HandAccepts=["x"]  # whose hand they've agreed to is kept for everybody, not only you: two others' hands aren't shown joined before that (HandWaits)
 cc2c698/wire-in/broken.hk: a text last = HandAccepts=["TESTAPAL22", "x"]  # whose hand they've agreed to is kept for everybody, not only you: two others' hands aren't shown joined before that (HandWaits)

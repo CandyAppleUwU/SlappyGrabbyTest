@@ -101,7 +101,7 @@ internal static class DpsReset {
 
     // (what's in each dropdown - by its number; "M:" yours alone: not put back while editing an actor)
     internal static readonly Dictionary<int, string[]> DpsSectionResets = new() {
-        [0] = new[] { nameof(Settings.HandStrokes), nameof(Settings.HandTiming) },
+        [0] = new[] { nameof(Settings.HandStrokes), nameof(Settings.HandTiming), nameof(Settings.HandAutoGrip), nameof(Settings.HandFingerCurl) },
         [17] = new[] {
             nameof(Settings.SndStrokeOn), nameof(Settings.SndStrokeVolume), nameof(Settings.SndFingerOn), nameof(Settings.SndFingerVolume),
             nameof(Settings.SndTitsOn), nameof(Settings.SndTitsVolume), nameof(Settings.SndSquelchOn), nameof(Settings.SndSquelchVolume),
@@ -195,7 +195,9 @@ internal static class DpsReset {
             if(spec.StartsWith("M:")) { if(mine != null && !ResetIsDefault(mine, SettingsDefaults, spec[2..])) return false; continue; }
             if(spec == nameof(Settings.HandStrokes)) {
                 foreach(var stroke in of.HandStrokes ?? Array.Empty<HandStroke>())
-                    if(stroke != null) foreach(var f in typeof(HandStroke).GetFields()) if(!Equals(f.GetValue(stroke), f.GetValue(new HandStroke()))) return false;
+                    if(stroke != null) foreach(var f in typeof(HandStroke).GetFields()) {
+                        if(!Equals(f.GetValue(stroke), f.GetValue(HandStrokeDefault))) return false;
+                    }
                 continue;
             }
             if(!ResetIsDefault(of, SettingsDefaults, spec)) return false;

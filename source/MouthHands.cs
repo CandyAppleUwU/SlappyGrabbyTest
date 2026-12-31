@@ -62,14 +62,16 @@ internal sealed class MouthHands(HandPoser handPoser, Holds holds, Actors ownAct
     private Acting ActingFor(in Waiting one) =>
         one.Local && one.Who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == one.Who ? new(one.Set, asActor) : holds.ActingNow;
 
-    /// <summary>(In a mouth's lean, their legs where it has them) the back bowed to what their hands hold.</summary>
+    /// <summary>Bow to what the hands hold. True if the hands still have a turn to make under the lean.</summary>
     internal unsafe bool BowUnderLips(nint who, Body body, hkaPose* pose, Quaternion headWas, HashSet<int> touched) {
         foreach(var one in handsAfterKiss)
-            if(one.Who == who && one.Legs && !one.Ready) {
+            if(one.Who == who && !one.Ready) {
                 using var scope = ActingFor(one).Begin();
-                return stances.BowUnderLips(who, body, pose, one.Set, headWas, touched);
+                stances.BowUnderLips(who, body, pose, one.Legs ? one.Set : null, headWas, touched);
+                return true;
             }
-        return stances.BowUnderLips(who, body, pose, null, headWas, touched);
+        stances.BowUnderLips(who, body, pose, null, headWas, touched);
+        return false;
     }
 
     /// <summary>...and turned to it.</summary>

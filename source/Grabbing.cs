@@ -275,7 +275,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
                         hovered = targets.Count - 1;
                     }
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor && !LeanHeldStill(press, mouse) &&
-                        touching.Spot.ClickedVertex != pickedVertex && Skin(pickedActor) is { } touchCloud)
+                        Skin(pickedActor) is { } touchCloud)
                         grabMesh.SlideTouch(touching, touchCloud, pickedVertex, pickedHit);
                 } else if(pickedKind is ZoneKind.Ears or ZoneKind.Tail) {
                     // an ear / the tail: the circle (of its bones) nearest the mouse

@@ -68,7 +68,7 @@ internal static class SupportSettings {
         MatchFacing FollowWhenLed SyncEnabled AutoPair ToysOn ToysMax ToysPlapsTaken ToysPlapsGiven ToysPlapsStrength
         ToysDepthTaken ToysDepthGiven ToysDepthStrength ToysDepthMouth ToysDepthTits ToysDepthHands ToysSlapsTaken ToysSlapsGiven ToysSlapsStrength
         ToysStopKey ToysRemoteTaken ToysRemoteStrength ToysWandTaken ToysWandGiven ToysWandStrength RemoteToyPhone RemoteToyHands RemoteToyShake
-        RemoteToyShakeStrength
+        RemoteToyShakeStrength ContactArms
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>All of them as they are now, in May's order.</summary>

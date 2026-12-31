@@ -115,6 +115,7 @@ internal static class Looks {
         var back = looks.Look(1, 123);
         check("changed back while reading: only the last copy fits", !looks.Current(1, old) && looks.Current(1, back), null);
         check("a changed draw settles before its files are asked for", !back.Settled(now + 99) && back.Settled(now + 100), null);
+        check("...and what costs more waits till it's been the same for longer", !back.Settled(now + 2999, 3000) && back.Settled(now + 3000, 3000), null);
         var loading = looks.Look(2, 123);
         check("a redraw while the worker runs can't come back as the old draw", !loading.Matches(0) &&
             !loading.Matches(123) && !looks.Current(2, loading) && looks.Look(2, 123) != loading, null);

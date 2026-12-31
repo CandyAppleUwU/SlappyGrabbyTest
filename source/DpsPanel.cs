@@ -252,11 +252,14 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 var (f, o, w) = (from, on, which);
                 if(DpsLink.Hand(which)) {
                     var hand = which - DpsLeftHand;
+                    var linked = on == me && holds.Dps.TryGetValue((on, 0), out var left) && holds.Dps.TryGetValue((on, 1), out var right) &&
+                        StrokeSums.Linked(config.HandTiming, left.Hold, right.Hold);
+                    if(linked) hand = DpsRates.RateLeftHand;
                     var speed = on == me ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
                         : pairs.For(on)?.Hands[hand] is { Stroking: true } held ? held.Grip.StrokeSpeed : 0f;
                     // (fingering her, not stroking: said so)
                     rows.Add(new(who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => dpsCommands.DpsEnd(f, o, w),
-                        dpsRates.RateSlides(on, hand) ? (on, hand) : null, fingers ? "fingering " : string.Empty));
+                        dpsRates.RateSlides(on, hand) ? (on, hand) : null, linked ? "shared " : fingers ? "fingering " : string.Empty));
                 } else if(which == 2) {
                     // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
                     var moved = false; var licks = false;
@@ -503,7 +506,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) dpsRates.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) dpsRates.RateReset(sliding.Owner, sliding.Kind);
                 if(ImGui.IsItemHovered()) {
-                    const string note = "Both partners can adjust the speed.";
+                    var note = word == "shared " ? "Both hands use the left hand's speed." : "Both partners can adjust the speed.";
                     if(dpsRates.RateMine(sliding.Owner, sliding.Kind))
                         PluginTip.Show(null, note, ("Adjust speed", "Wheel"), ("Restore default", "RMB"));
                     else PluginTip.Show(null, note, ("Adjust speed", "Wheel"));

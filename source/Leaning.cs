@@ -13,21 +13,24 @@ namespace GrabbySlappy;
 /// <param name="Facing">Which way the skin there faces. Zero: not known.</param>
 /// <param name="W">How far into it, 0..1.</param>
 /// <param name="Tilt">The head turned about on the spot, degrees: rolled to a side, nodded.</param>
-/// <param name="Amount">How much of what each joint may bend this one's given: the one who's kissed leans in less.</param>
+/// <param name="Amount">How much of what each joint may bend this one's given.</param>
 /// <param name="Legs">The legs may take them there too: bent, or down on the knees.</param>
-/// <param name="Tiptoe">...or up on tiptoes: the shorter of two, mouth to mouth.</param>
+/// <param name="Tiptoe">...or up on tiptoes to a high spot, or for the shorter partner mouth to mouth.</param>
 /// <param name="Lick">A lick: the knees spread and slide in, the body leant in a shape of its own - the back bowed, the neck and the head bent back.</param>
 /// <param name="LegsAt">Where the legs go by, if not the lips' spot: a head's nod, a bob's stroke move that, not the legs.</param>
 /// <param name="Paced">A lick, a bob knelt down to it: no further on than the knees are down.</param>
-/// <param name="Stroke">A bob: how far this moment of it takes the lips off its middle.</param>
+/// <param name="Stroke">Offset from the steady aim to the required depth at this instant.</param>
 /// <param name="Nod">A lick: how far its nod moves the lips off the spot.</param>
 /// <param name="Sway">...and how far its body rocks with it, degrees: + drawn back at the top of a lick, - in at the bottom.</param>
 /// <param name="Fresh">...and it's eased in again from nothing: its reach for her eased in again from none.</param>
 /// <param name="Shared">The stance chosen together with the other mouth's.</param>
 /// <param name="Blend">How far the shared kiss has eased in, including when a later try succeeds.</param>
+/// <param name="NeckOnly">Only the neck and head may move when a paired animation places the bodies.</param>
+/// <param name="Contact">Keep the point on a moving surface, including the stroke, with the back sharing the reach.</param>
+/// <param name="Entry">The opening used by the shaft bend this frame, in place of the kissing point.</param>
 internal readonly record struct Lean(Vector3 At, Vector3 Facing, float W, Vector2 Tilt = default, float Amount = 1, bool Legs = false, bool Tiptoe = false,
     bool Lick = false, Vector3? LegsAt = null, bool Paced = false, Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false,
-    ReachState Shared = default, float Blend = 0f);
+    ReachState Shared = default, float Blend = 0f, bool NeckOnly = false, bool Contact = false, Vector3? Entry = null);
 
 // Bringing a mouth to a spot: where somebody's lips are, and the back, the neck and the head bent till they're where they're wanted - a kiss, a
 // mouth's own DPS, two at a pair emote. The legs, where a lean isn't enough, are KissLegs.cs's.
@@ -40,7 +43,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     internal readonly record struct People(Func<nint, Vector3> LipsClicked, Func<nint, bool> Carried);
 
     /// <param name="Legs">The legs put where the spot wants them. False: they don't help.</param>
-    /// <param name="Bow">The back bowed to what their hands hold, as much of it as goes with the lips.</param>
+    /// <param name="Bow">Bow to what their hands hold. True when a turn for the hands follows.</param>
     /// <param name="Turn">...and turned after it, their arms along. The hands themselves are put on once the mouths are done. False: neither.</param>
     /// <param name="Done">What's been turned is kept track of.</param>
     /// <param name="EaseLick">How far the back reaches as the knees come down.</param>
@@ -148,7 +151,10 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     }
 
     /// <summary>Where someone's mouth is, as they stand right now (world).</summary>
-    internal bool Mouth(nint actor, out Vector3 world) {
+    internal bool Mouth(nint actor, out Vector3 world) => MouthAt(actor, out world, false);
+
+    /// <summary>For choosing a kneel, look under a crouch already made for the hands.</summary>
+    internal bool MouthAt(nint actor, out Vector3 world, bool beforeHands) {
         world = default;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var at, out var turn, out var scale)) return false;
@@ -159,7 +165,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var unit = KissUnit(body, pose, count);
         if(unit <= 0f) return false;
         var restHead = RestTransform(pose, head).Turn;
-        if(!KissMouth(pose, head, restHead, LipsOf(actor, pose, head, restHead, unit), out var mouth, out _)) return false;
+        if(!KissMouth(pose, head, restHead, LipsOf(actor, pose, head, restHead, unit), out var mouth, out _, beforeHands ? body : null)) return false;
         world = at + Vector3.Transform(mouth * scale, turn);
         return float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z);
     }
@@ -174,7 +180,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     private readonly HashSet<int> touched = new();
 
     // (the frame each one was last leant in, how far, whether the hips go down to a kneel; and what's left of a lean from before they did)
-    private readonly Dictionary<nint, (int Frame, float W, bool Kneel, float Left)> leantIn = ByAddress.Map<(int Frame, float W, bool Kneel, float Left)>();
+    private readonly Dictionary<nint, (int Frame, float W, bool Kneel, float Left, ContactMotion Motion)> leantIn = ByAddress.Map<(int, float, bool, float, ContactMotion)>();
     private const float LeanLeaves = 0.4f;   // (s for all of one to come off while the hips get down)
 
     /// <summary>Their body's leant for a mouth, since the frame before at least.</summary>
@@ -209,14 +215,18 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         if(unit <= 0f) { Miss = "no body size"; return false; }
         var restHead = RestTransform(pose, head).Turn;
         var lips = LipsOf(actor, pose, head, restHead, unit);
+        // The configured entry can be well away from the closed lips. Its offset turns with the head.
+        // Oral still checks the actual opening afterwards, including any change from the jaw or throat.
+        if(lean.Entry is { } entry && Read(pose, head, out var headAt, out var headTurn))
+            lips = LipRest.Off(headAt, headTurn, Vector3.Transform(entry - rootAt, toMine) / rootScale, restHead);
 
         // (what the game had - for whatever's been posed already this frame: before that)
-        var askLegs = (legs || crouching.Level(actor) > 0.001f) && !people.Carried(actor);
+        var askLegs = !lean.NeckOnly && (legs || crouching.Level(actor) > 0.001f) && !people.Carried(actor);
         before.Clear();
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) { Miss = "a bone not readable"; return false; }
-            before[i] = askLegs ? StanceReach.StartBone(body, i, bone) : StartOf(body, i, *bone);
+            before[i] = askLegs || lean.Contact ? StanceReach.StartBone(body, i, bone) : StartOf(body, i, *bone);
         }
         touched.Clear();
         // (the arms: as they were held before any of it - turned back to that after, not swung along with the back)
@@ -249,7 +259,8 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             // stood, while they get there; on the way out the lick's own ease takes it off as ever)
             // A shared kiss can take the taller one down just partway. Let the lean follow the squat too.
             var squat = lean.Shared.Posture is { Drop: > 0f };
-            var followHips = lean.Lick || lean.Paced || squat || lean.Shared.Posture is { Sit: not null };
+            var followHips = lean.Lick || lean.Paced || squat || lean.Shared.Posture is { Sit: not null } ||
+                lean.Tiptoe && lean.Shared.Posture == null && down?.Choice.Posture is { Sit: not null };
             if(followHips && down != null && down.To.Kneel) {
                 var gotDown = down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
                 // (leant already as they turn from their feet to their knees - still going up or down for a hand's hold: that comes off as the
@@ -268,9 +279,16 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             if(followHips && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
             if(squat) hipsToGo *= lean.Blend;
         }
+        // The hands can finish standing up while the mouth is still easing in. Once the hips no
+        // longer hold the lean back, take it up at the same rate it came off.
+        if(lean.Entry.HasValue && leantIn.TryGetValue(actor, out var prior) && prior.Frame == renderFrame - 1)
+            w = MathF.Min(w, prior.W + Math.Clamp(lastDt, 0f, .1f) / LeanLeaves);
         // (what their hands hold: the back goes some of the way to it before the lips, which come last - they're the ones that must be there)
-        if(hasHead) {
-            limbs.Bow(actor, body, pose, headWas, touched);
+        if(hasHead && !lean.NeckOnly) {
+            // The turn carries the face from the head as it finds it. First bring the face down
+            // with the legs and bow, or the turn records it as having followed a crouch it missed.
+            if(limbs.Bow(actor, body, pose, headWas, touched) && touched.Contains(head))
+                MoveHungSkeletons(actor, pose, before);
             Quaternion leftBowed = default, rightBowed = default;
             if(hasLeft) Read(pose, armLeft, out _, out leftBowed);
             if(hasRight) Read(pose, armRight, out _, out rightBowed);
@@ -290,29 +308,41 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         }
         leanPhase.Dispose();
         leanPhase = time("lean: 3 reach, head");
-        goal -= hipsToGo + facing * (0.003f * unit);   // (the lips on the skin, pressed in a hair)
-        // (how much of what each joint may bend this one's given: the one who's kissed leans in less)
+        goal -= hipsToGo + facing * (lean.Entry.HasValue ? 0f : 0.003f * unit);   // (press the lips into skin only)
+        // (how much of what each joint may bend this one's given)
         var bend = Math.Clamp(lean.Amount, 0f, 1f) * w;
         var lipsOff = Vector3.Transform(lips, Quaternion.Inverse(restHead));   // (in the head joint's own axes)
+        var motion = (lean.Contact || lean.Lick) && leantIn.TryGetValue(actor, out var shown) && shown.Frame == renderFrame - 1 ? shown.Motion : default;
         // (a lick, Oral.cs: a lean of its own instead)
-        if(lean.Lick) LickLean(actor, body, pose, head, restHead, lips, unit, new(ReachPoint.HeadPoint, Vector3.Lerp(from, goal, w), lipsOff) { Weight = Math.Clamp(lickReach, 0f, 1f), Bow = 0f }, w, bend,
-            Vector3.Transform(lean.Nod, toMine) / rootScale, lean.Sway);
-        else {
+        if(lean.Lick) {
+            var nod = Vector3.Transform(lean.Nod, toMine) / rootScale;
+            motion = LickLean(actor, body, pose, unit, new(ReachPoint.HeadPoint, Vector3.Lerp(from, goal + nod, w), lipsOff) {
+                Weight = Math.Clamp(lickReach, 0f, 1f), Bow = 0f, Travel = Vector3.Zero
+            }, w, bend, lean.Sway, motion);
+        } else {
             // The head's turned so the mouth faces the skin, then the back and the neck take the lips back onto the spot. The kissing
             // itself, on it: rolled side to side (and turned a little with it), nodded up and down.
             Span<BackJoint> joints = stackalloc BackJoint[ApeReach.BackMoves];
             for(var j = 0; j < joints.Length; j++) joints[j] = new((j == 0 ? firstMost : KissMost[j]) * Degree * bend, Extra: AfterTurn * Degree * bend);
             joints[^1] = joints[^1] with { Extra = HeadRound * Degree };
-            Bend(body, pose, unit, new(ReachPoint.HeadPoint, goal, lipsOff, -facing) {
-                Weight = Math.Clamp(w, 0f, 1f), Tilt = new Vector3(lean.Tilt.X * .35f, lean.Tilt.Y, lean.Tilt.X) * (w * Degree), Meet = lean.Blend, Bow = 0f
-            }, joints);
+            if(lean.NeckOnly) {
+                joints[..3].Clear();   // no spine movement, even after a tilt
+                joints[^2] = joints[^2] with { Extra = 0 };   // save the last bit of reach for both joints together
+            }
+            var travel = lean.Contact ? Vector3.Transform(lean.Stroke, toMine) / rootScale : Vector3.Zero;
+            motion = Bend(body, pose, unit, new(ReachPoint.HeadPoint, goal + travel, lipsOff, -facing) {
+                Weight = Math.Clamp(w, 0f, 1f), Tilt = new Vector3(lean.Tilt.X * .35f, lean.Tilt.Y, lean.Tilt.X) * (w * Degree), Meet = lean.Blend, Bow = 0f,
+                Travel = lean.Contact ? travel : null
+            }, joints, motion);
+            // With the back fixed, turning the joints one at a time leaves the lips short along the face's forward axis.
+            if(lean.NeckOnly && Read(pose, head, out _, out var turn) && KissMouth(pose, head, restHead, lips, out var at, out _))
+                Nod(body, pose, unit, turn * Quaternion.Inverse(restHead), at, Vector3.Lerp(from, goal, w), AfterTurn * Degree * bend);
         }
         leanPhase.Dispose();
         leanPhase = time("lean: 4 rock, arms");
-        // (a bob: all of the above for the middle of it, the face down the shaft - then the body rocked for where it is now: in a straight
-        // line, the head turned back as it was - slid along the shaft, not nodded)
+        // A free rock keeps its original path. A contact already includes the stroke in the reach.
         Span<ReachMove> moves = stackalloc ReachMove[ApeReach.BackMoves];
-        if(!lean.Lick && lean.Stroke != Vector3.Zero) {
+        if(!lean.Lick && !lean.Contact && lean.Stroke != Vector3.Zero) {
             var now = StanceReach.Read(body, pose, ref model);
             now.Put(moves[..ApeReach.Rock(now.Frame(MotionTransform.Identity, unit), Vector3.Transform(lean.Stroke, toMine) / rootScale * w, KissBobBendShare, KissBobBendMost * Degree, KissBobKnee, moves)], touched);
         }
@@ -322,16 +352,20 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         leanPhase = time("lean: 5 done");
         limbs.Done(actor, body, pose, count, before, touched);
         ByAddress.MakeRoom(leantIn, 64, actor);
-        leantIn[actor] = (renderFrame, w, kneels, left);
+        leantIn[actor] = (renderFrame, w, kneels, left, motion);
         body.MouthTaken = w;
         leanPhase.Dispose();
         return true;
     }
 
     /// <summary>Where the lips are as the head is now, and which way the face looks.</summary>
-    internal static bool KissMouth(hkaPose* pose, int head, Quaternion restHead, Vector3 lips, out Vector3 at, out Vector3 looks) {
+    internal static bool KissMouth(hkaPose* pose, int head, Quaternion restHead, Vector3 lips, out Vector3 at, out Vector3 looks, Body? original = null) {
         at = looks = default;
         if(!Read(pose, head, out var headAt, out var headTurn)) return false;
+        if(original != null) {
+            var start = StartOf(original, head, pose->ModelPose[head]);
+            (headAt, headTurn) = (ToVector(start.Translation), TurnOf(start));
+        }
         var turned = Quaternion.Normalize(headTurn * Quaternion.Inverse(restHead));
         at = headAt + Vector3.Transform(lips, turned);
         looks = Vector3.Transform(Vector3.UnitZ, turned);
@@ -342,48 +376,48 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     private const float HeadRound = 35f, AfterTurn = 10f;   // (degrees: the head turned to the skin by no more; and what the back and neck have in reserve to put the lips back after it turns)
 
     /// <summary>The back, the neck and the head bent for the lips, each as far as it may.</summary>
-    private void Bend(Body body, hkaPose* pose, float unit, in ReachGoal goal, ReadOnlySpan<BackJoint> joints) {
+    private ContactMotion Bend(Body body, hkaPose* pose, float unit, in ReachGoal goal, ReadOnlySpan<BackJoint> joints, ContactMotion motion = default) {
         var now = StanceReach.Read(body, pose, ref model);
         Span<ReachMove> moves = stackalloc ReachMove[ApeReach.BackMoves];
         Span<ReachMiss> misses = stackalloc ReachMiss[1];
-        now.Put(moves[..ApeReach.BendBack(now.Frame(MotionTransform.Identity, unit), [goal], moves, misses, joints)], touched);
+        var frame = now.Frame(MotionTransform.Identity, unit);
+        var count = goal.Travel.HasValue ? motion.Follow(frame, goal, moves, misses, joints, Math.Clamp(lastDt, 0f, .1f))
+            : ApeReach.BendBack(frame, [goal], moves, misses, joints);
+        now.Put(moves[..count], touched);
+        return motion;
     }
 
-    private const float KissLickNodMost = 15f;                  // (a lick's nod: the neck's and the head's turn for it at most, degrees, each)
     private const float KissBobBendShare = 0.5f, KissBobBendMost = 12f;   // (a bob: how much of the bend a straight line needs the top of the back takes, and at most either way of the middle, degrees)
     private const float KissBobKnee = 0.04f;   // (...how near all the way straight (m short of it) it starts easing toward straight instead)
 
-    /// <summary>A lick's lean (a <see cref="Lean.Lick"/>): the body put in the lick's shape - the back bowed forward,
-    /// the neck and the head bent back - then the back alone, a little either way of that, puts the lips on the spot; last
-    /// the lick itself: the neck and the head nodded, the lips slid by <paramref name="nod"/> (this one's own axes) along
-    /// her skin, kept as far off it as the spot is - the body rocked a little under it by <paramref name="sway"/> (degrees).
-    /// </summary>
-    /// <param name="spot">The lips' spot. Its weight: how far the back's reach for it has eased in yet - none till they're nearly down on their
-    /// knees: the body goes down in its shape, not tipped over at her from half stood.</param>
-    private void LickLean(nint actor, Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, float unit, in ReachGoal spot, float w, float bend, Vector3 nod, float sway) {
-        // (the hips' share less what the legs' hinge has tipped them already: that's eased in by itself)
+    /// <summary>A lick rocks the body by <paramref name="sway"/> degrees while the lips follow the nod along the skin.</summary>
+    private ContactMotion LickLean(nint actor, Body body, hkaPose* pose, float unit, in ReachGoal spot, float w, float bend, float sway, ContactMotion motion) {
+        // Put the rock in the requested shape. Applying it after the reach moves the lips back off the skin.
+        // The waist moves the chest, the middle and upper back share the counter-turn.
         var hinged = scene.Stances.Of(actor) is { } down && down.DoneFrame == renderFrame ? down.HingeDone : 0f;
         Span<BackJoint> joints = stackalloc BackJoint[ApeReach.BackMoves];
         Span<float> shape = stackalloc float[ApeReach.BackMoves];
+        var reach = spot.Weight!.Value;
         for(var j = 0; j < joints.Length; j++) {
-            joints[j] = new(KissLickSlack[j] * Degree * bend);
+            // Keep the nod within its own allowance. Give it to the same reach as the back
+            // so that it can follow the spot even with the neck at its limit.
+            var slack = KissLickSlack[j] * (j >= 3 ? reach : 1f);
+            joints[j] = new(slack * Degree * bend);
             shape[j] = KissLickAngles[j] * Degree;
         }
+        var rock = sway * reach * Degree;
+        shape[0] -= rock;
+        shape[1] += .5f * rock;
+        shape[2] += .5f * rock;
         var now = StanceReach.Read(body, pose, ref model);
         ApeReach.ShapeBack(now.Frame(MotionTransform.Identity, unit), shape, w, joints, hinged);
-        Bend(body, pose, unit, spot, joints);
-        // a little of the lick in the body, as the reference rocks: the bottom of the back tipped back toward the top of each
-        // lick and in toward the bottom of it, the middle and the top of the back half that each the other way - the chest
-        // moved, not tipped; the lips a little off her at the top, a little in at the bottom. Getting down: none of it yet
-        var rock = sway * w * spot.Weight!.Value * Degree;
-        now = StanceReach.Read(body, pose, ref model);
-        Span<ReachMove> moves = stackalloc ReachMove[3];
-        now.Put(moves[..ApeReach.Pitch(now.Frame(MotionTransform.Identity, unit), [-rock, .5f * rock, .5f * rock], moves)], touched);
-        // the lick: the neck and the head pitched about the head's own left-right, together - the lips slid up her or down by the nod and
-        // nowhere else, as near as two turns get. The back holds as rocked under it
-        if(nod == Vector3.Zero || !Read(pose, head, out _, out var headTurn) || !KissMouth(pose, head, restHead, lips, out var start, out _)) return;
-        now = StanceReach.Read(body, pose, ref model);
-        var axis = Vector3.Transform(Vector3.UnitX, headTurn * Quaternion.Inverse(restHead));
-        now.Put(moves[..ApeReach.Nod(now.Frame(MotionTransform.Identity, unit), start, start + nod * w, axis, KissLickNodMost * Degree, moves)], touched);
+        return Bend(body, pose, unit, spot, joints, motion);
+    }
+
+    private void Nod(Body body, hkaPose* pose, float unit, Quaternion facing, Vector3 from, Vector3 to, float most) {
+        var now = StanceReach.Read(body, pose, ref model);
+        Span<ReachMove> moves = stackalloc ReachMove[2];
+        var axis = Vector3.Transform(Vector3.UnitX, facing);
+        now.Put(moves[..ApeReach.Nod(now.Frame(MotionTransform.Identity, unit), from, to, axis, most, moves)], touched);
     }
 }

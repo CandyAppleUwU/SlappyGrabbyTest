@@ -43,6 +43,7 @@ internal sealed class HandsSync(Settings config, Holds holds, TestToy testToy, L
                         .Append(",\"ph\":").Append(F(MathF.Round((float)(hold.Grip.StrokePhase - Math.Floor(hold.Grip.StrokePhase / (Math.PI * 2)) * Math.PI * 2) * 20) / 20));
                     if(hold.Grip.StrokeAgainst) text.Append(",\"vs\":1");   // (your two hands against each other)
                     if(hold.Finger) text.Append(",\"fg\":1");
+                    if(hold.Finger && hold.Grip.StrokePose == StrokePose.FingerCurl) text.Append(",\"fc\":1");
                     if(hold.Finger && hold.Grip.FingerWhich == 1) text.Append(",\"fa\":1");   // (the butthole - older versions: her pussy)   // (fingering her, not stroking: her pussy's spot)
                 }
                 if(hold.Grip.ThumbToBase) text.Append(",\"gb\":1");
@@ -108,12 +109,13 @@ internal sealed class HandsSync(Settings config, Holds holds, TestToy testToy, L
             w.Stroking = Num(h, "st", 0f) == 1f;
             w.Finger = w.Stroking && zone == PenisZone && Num(h, "fg", 0f) == 1f;
             w.FingerAnal = w.Finger && Num(h, "fa", 0f) == 1f;   // (only ever a hand DPS's: the penis's zone, its Lalafell and Touch checks)
+            w.FingerCurl = w.Finger && !w.FingerAnal && Num(h, "fc", 0f) == 1f;
             w.Against = w.Stroking && Num(h, "vs", 0f) == 1f;
             var strokeSpeed = Num(h, "sp", float.NaN);
             var strokePhase = Num(h, "ph", float.NaN);
             if(w.Stroking && float.IsFinite(strokeSpeed) && float.IsFinite(strokePhase)) {
                 w.Speed = Math.Clamp(strokeSpeed, 10f, 240f);
-                w.Amount = Math.Clamp(Num(h, "sa", 0.6f), 0.1f, 1f);
+                w.Amount = Math.Clamp(Num(h, "sa", 0.6f), .1f, 1f);
                 w.Phase = Math.Clamp(strokePhase, 0f, MathF.Tau);
             }
             var tilt = Num(h, "gl", float.NaN);

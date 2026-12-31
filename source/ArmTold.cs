@@ -235,7 +235,7 @@ internal sealed partial class Arms {
 
     /// <summary>A pair's hand to be shown by the arm they told.</summary>
     internal static bool GoesTold(HandHold hold, nint actor) =>
-        hold.Arm.Told != null && hold.Arm.NewArm != false && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin &&
+        hold.Arm.Told != null && hold.Arm.NewArm != false && ZoneDef.All[hold.Zone].Kind is ZoneKind.Skin or ZoneKind.Butt or ZoneKind.Breasts &&
         !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaOnly(hold.Actor) && !LalaOnly(actor) &&
         // (passed out: a hand on them stays as it is, but not on a breast or the butt)
         !(LalaGuard(hold.Actor) && hold.Arm.Told is { Cloud: { } skin, Vertex: >= 0 } told && told.Vertex < skin.Vertices.Count && ZoneDef.GlidesOver(skin.Vertices[told.Vertex].Kind));
@@ -346,6 +346,7 @@ internal sealed partial class Arms {
         }
 
         var (holds, halts) = (false, false);
+        Vector3? heldAt = null, followFrom = null;
         if(!hold.Releasing && hold.Arm.Told is { IsNone: false } told && skin && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale)) {
             var undo = Quaternion.Inverse(rootTurn);
             var to = Quaternion.Normalize(undo * theirTurn);
@@ -354,6 +355,7 @@ internal sealed partial class Arms {
             if(SkinAt(theirBody, theirPose, cloud, told, theirScale, out var spot, out var lies)) {
                 // another arm, or shown again: gone to at once, as on their screen (Aim) - or over to it, not through them. On its way still, from where it comes to a stand on that
                 var news = arm.Told != told;
+                if(!news) heldAt = shift + Vector3.Transform(spot, to);
                 var next = (news || arm.Off) && arm.Goal.Reaches ? Make(told.Wrist, told.Hand, told.Swing, told.Raise, told.Forward, told.Fingers) : null;
                 var other = next is { } far && Far(arm.Goal.Joints(there), far.Joints(there));
                 var over = other && !ArmFlow.Straight(rig, there, arm.Goal, next!.Value);
@@ -362,6 +364,10 @@ internal sealed partial class Arms {
                     // on from where it is on their skin
                     if(news) {
                         if(arm.Told is { } was && was.Cloud == cloud && SkinAt(theirBody, theirPose, cloud, was, theirScale, out var wasSpot, out var wasLies)) {
+                            // Both spots are on this frame's skin. The old one carries the arm here.
+                            // The change to the new one belongs to the wrist interpolation below.
+                            heldAt = shift + Vector3.Transform(wasSpot, to);
+                            followFrom = shift + Vector3.Transform(spot, to);
                             var back = Quaternion.Conjugate(lies);
                             (arm.Wrist, arm.Hand) = (Vector3.Transform(wasSpot + Vector3.Transform(arm.Wrist, wasLies) - spot, back), Quaternion.Normalize(back * wasLies * arm.Hand));
                             arm.Left = ToldTakes;
@@ -417,7 +423,7 @@ internal sealed partial class Arms {
                 left.Write(rig, frame, from, metres);
                 ToldWay(arm.Over, rig.Read(from, metres), from, metres, goal);
             } else if(arm.From == null && !stays) ToldWay(arm.Way, frame, made.Model, metres, goal);
-            ShowNewArm(hold, arm, goal, stays, halts, frame, made.Model, metres, dt);
+            ShowNewArm(hold, arm, goal, stays, halts, frame, made.Model, metres, dt, heldAt, followFrom);
             WriteArmBones(made, pose, tree, touched);
         }
         arm.Weight = hold.Weight;
@@ -444,7 +450,7 @@ internal sealed partial class Arms {
     internal TrunkLean ToldLeanNow(HandSlots set, nint actor, TrunkLean told, bool on, float dt) {
         if(!toldPeople.TryGetValue(actor, out var person)) return default;
         var trunk = person.Trunk;
-        if(trunk.Frame < renderFrame - 2) (trunk.To, trunk.Now, trunk.Share) = (default, default, 1);
+        if(trunk.Frame < renderFrame - 2) trunk.Upright();
         trunk.Frame = renderFrame;
         on &= set[0] is { } l && !l.Releasing && GoesTold(l, actor) || set[1] is { } r && !r.Releasing && GoesTold(r, actor);
         trunk.Go(on ? told : default, false);

@@ -97,11 +97,12 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
             var nearestDistance = float.MaxValue;
             foreach(var hold in hands) {
                 if(hold == null || hold.Releasing || hold.Actor != actor || hold.Zone != ZoneDef.SkinZone || (glides && hold.Arm.NewArm != true)) continue;
+                if(hold.Spot.OwnBody && ArmOrHandSide(cloud.Vertices[vertex].PartBone) == hold.Side) continue;
                 var from = hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count
                     ? Vector3.DistanceSquared(cloud.Vertices[hold.Spot.ClickedVertex].Rest, cloud.Vertices[vertex].Rest) : 1e6f;
                 if(from < nearestDistance) { nearestDistance = from; nearest = hold; }
             }
-            if(nearest != null && nearest.Spot.ClickedVertex != vertex) SlideTouch(nearest, cloud, vertex, hit);
+            if(nearest != null) SlideTouch(nearest, cloud, vertex, hit);
             return;
         }
         foreach(var hold in hands) {
@@ -117,7 +118,8 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
                 if(!float.IsNaN(v.T)) hold.Grip.GripGoal = Math.Clamp(v.T, HandPoser.GripMin, HandPoser.GripMax);   // (slides there)
                 continue;
             }
-            if(hold.Spot.ClickedVertex == spot && hold.Spot.ClickedCloud == cloud) continue;
+            if(hold.Spot.ClickedVertex == spot && hold.Spot.ClickedCloud == cloud &&
+                (hold.Arm.NewArm != true || spot != vertex || hit.Mesh == null || hold.Spot.ClickedHit == hit)) continue;
             if(!SlideDue(hold)) continue;
             hold.Spot.ClickedVertex = spot;
             hold.Spot.ClickedCloud = cloud;
@@ -128,6 +130,9 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
 
     // (lands again there, gliding over: Hands.cs)
     internal void SlideTouch(HandHold hold, SkinCloud cloud, int vertex, SurfaceHit hit) {
+        // The pick can cross a triangle while the same corner stays nearest. APE follows the exact hit.
+        if(hold.Spot.ClickedVertex == vertex && hold.Spot.ClickedCloud == cloud &&
+            (hold.Arm.NewArm != true || hit.Mesh == null || hold.Spot.ClickedHit == hit)) return;
         if(MeetStill(hold) || !SlideDue(hold)) return;
         hold.Spot.SlideHit = hit;   // (before SlideTo: the bone update goes by that)
         hold.Spot.SlideTo = vertex;
@@ -172,11 +177,10 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
         return true;
     }
 
-    /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out
-    /// afresh - every frame was a big slowdown); the last spot is caught up with as soon as the mouse rests.</summary>
+    /// <summary>The rebuilt arm follows the latest exact pick. Only a fresh landing needs the slower cadence.</summary>
     private static bool SlideDue(HandHold hold) {
         var now = DateTime.UtcNow;
-        if((now - hold.Spot.SlidAt).TotalSeconds < 0.08) return false;
+        if(hold.Arm.NewArm != true && (now - hold.Spot.SlidAt).TotalSeconds < 0.08) return false;
         hold.Spot.SlidAt = now;
         return true;
     }
