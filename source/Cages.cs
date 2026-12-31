@@ -179,7 +179,7 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
             var shown = cage.Item != 0 || cage.Name.Length > 0 ? CageName(cage, all.Names) : "Select a piece...";
             if(ImGui.BeginCombo("Piece##cageitem", shown, ImGuiComboFlags.HeightLarge)) {
                 if(ImGui.IsWindowAppearing()) { find = string.Empty; ImGui.SetKeyboardFocusHere(); }
-                ImGui.SetNextItemWidth(-1);
+                ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);   // (not -1: the list is as wide as what's in it, a pixel less each frame)
                 ImGui.InputTextWithHint("##cagefind", "Search...", ref find, 64);
                 var count = 0;
                 if(all.BySlot != null && all.BySlot.TryGetValue(cage.Slot, out var list))

@@ -82,7 +82,7 @@ internal sealed class KeyConditions(Settings config) {
         var changed = false;
         ImGui.SetNextItemWidth(width);
         if(ImGui.BeginCombo("##keyjobs", KeyJobsLabel(), ImGuiComboFlags.HeightLarge)) {
-            ImGui.SetNextItemWidth(-1);
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);   // (not -1: the list is as wide as what's in it, a pixel less each frame)
             ImGui.InputTextWithHint("##keyjobfind", "Search...", ref keyJobFind, 32);
             if(ImGui.Selectable("All", config.KeybindJobs.Count == 0, ImGuiSelectableFlags.DontClosePopups) && config.KeybindJobs.Count > 0) { config.KeybindJobs.Clear(); changed = true; }
             foreach(var job in KeyJobs()) {

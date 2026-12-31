@@ -1639,7 +1639,7 @@ internal sealed class UndressPage(Undressing undressing, UndressControls undress
             return false;
         }
         if(ImGui.IsWindowAppearing()) { itemFind = string.Empty; ImGui.SetKeyboardFocusHere(); }
-        ImGui.SetNextItemWidth(-1);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);   // (not -1: the list is as wide as what's in it, a pixel less each frame)
         ImGui.InputTextWithHint("##finditem", "Search...", ref itemFind, 64);
         if(ImGui.Selectable("Nothing", current == 0)) { picked = 0; done = true; }
         var count = 0;
