@@ -33,6 +33,14 @@ internal static class Wire {
             ("StrokeAmount", .8f), ("StrokePhase", 9.0), ("ThumbToBase", true), ("StrokeThick", .011f), ("StrokeNudge", new Vector2(.01f, -.02f)), ("PatMode", 1), ("PatTurn", new Vector3(4.4f, -8, 12))));
         yield return ("hand.finger", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Penis")), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", .5f), ("Finger", true), ("FingerWhich", 1), ("FingerHigh", .015f)));
         yield return ("hand.skin", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Skin"))));
+        // (a throat squeezed: how hard goes with the hand; whose is taken and whose isn't, and the breath that's left, on their own)
+        yield return ("hand.choke", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Skin")), ("Squeeze", .42f)));
+        yield return ("choke", h => {
+            Hear(h, PalUid, "{\"v\":1,\"h\":[{\"s\":0,\"to\":\"" + Ident(Me) + "\",\"z\":" + Zone("Skin") + ",\"sq\":0.8}]}");
+            h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", PalUid), ("ChokeOk", true)) };
+            h.Call("DenyConsent", Enum.Parse(Headless.Kind("ConsentKind")!, "Choke"), OtherUid);
+            Headless.Set(h.Get("chokes.breath")!, "Left", .37f);
+        });
         yield return ("hand.told", h => {
             Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Breasts")), ("Told", Told("ToldArm")), ("Meet", new Vector3(.1f, .2f, -.05f)), ("Grasp", true), ("GraspTold", Told("ToldGrasp")));
             var arms = h.Get("arms|armTrunk");

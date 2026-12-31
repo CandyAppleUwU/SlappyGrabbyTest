@@ -22,6 +22,8 @@ internal sealed partial class Consents {
     private readonly LeashActions leashes;
     private readonly Action save;
     private readonly TouchRules touch;
+    /// <summary>Whose hand may squeeze your throat.</summary>
+    internal ChokeRules Choke { get; }
 
     /// <summary>What may land on whom without a question.</summary>
     internal TouchRules Touch => touch;
@@ -35,6 +37,7 @@ internal sealed partial class Consents {
         this.leashes = leashes;
         this.save = save;
         touch = new TouchRules(config, pairs, pairList);
+        Choke = new ChokeRules(pairList);
     }
 
     // ---------------------------------------------------------------- one question at a time
@@ -125,6 +128,7 @@ internal sealed partial class Consents {
         if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => d.Uid == uid);
         toyOnce.Remove(uid);
         remoteToyOnce.Remove(uid);
+        Choke.Unticked(uid);
         ForgetUndress(uid);
         if(handsAsking == uid) EndHandsAsk();
         if(leashAsking == uid) EndLeashAsk();
@@ -155,6 +159,7 @@ internal sealed partial class Consents {
         dpsOnceFor.Clear();
         toyOnce.Clear();
         remoteToyOnce.Clear();
+        Choke.EndOnce();
         // (a notification's answer can still be waiting for the next frame)
         foreach(var (id, toast) in consentToasts)
             if(toast.Answer == ConsentChoice.Once) {
@@ -205,6 +210,7 @@ internal sealed partial class Consents {
     // Toys go by DPS, and so do the 18+ ways of a leash and of being carried)
     internal bool DeclinesDps => config.AutoDenyDps && !config.DefDpsOk || !AdultOptions.AdultShown(config);
     internal bool DeclinesUndress => config.AutoDenyUndress && !config.DefUndressOk || !AdultOptions.AdultShown(config);
+    internal bool DeclinesChoke => !AdultOptions.AdultShown(config);
 
     // (being carried, being on a leash: the 18+ ways of it are asked about on their own - unless their DPS is allowed, or you've said always to one)
     private readonly HashSet<string> lewdOnce = new();   // (carried upside down)
@@ -221,7 +227,7 @@ internal sealed partial class Consents {
     private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || LewdType(TypePart(w.Skin)));
     internal bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || leash18Once.Contains(uid) || LewdTicked(uid));
 
-    internal enum ConsentKind { Hands, Leash, Balloon, Carry, TailDrag, Lewd, Kiss, Undress, Dps, Toy, RemoteToy, Fight, Leash18 }
+    internal enum ConsentKind { Hands, Leash, Balloon, Carry, TailDrag, Lewd, Kiss, Undress, Dps, Toy, RemoteToy, Fight, Leash18, Choke }
 
     // (a balloon goes by Carry for a yes, but is a leash when you say no)
     internal void DenyConsent(ConsentKind kind, string uid) {
@@ -235,6 +241,7 @@ internal sealed partial class Consents {
             case ConsentKind.Undress: undressDenied[uid] = now.AddSeconds(15); break;
             case ConsentKind.Dps or ConsentKind.Toy: dpsDenied[uid] = now.AddSeconds(20); break;
             case ConsentKind.RemoteToy: remoteToyDenied[uid] = now.AddSeconds(20); break;
+            case ConsentKind.Choke: Choke.Deny(uid); break;
             case ConsentKind.Fight:
                 foreach(var (told, till) in fightDenied) if(till <= now) fightDenied.Remove(told);
                 fightDenied[uid] = now.AddSeconds(15);
@@ -293,6 +300,11 @@ internal sealed partial class Consents {
                 else if(auto != null) { auto.KissOk = true; auto.Own |= OwnKiss; }
                 else if(pairs.ByCode.TryGetValue(uid, out var kisser) && kisser.Kiss.KissTo.Length > 0 && kisser.Kiss.KissTo == Presence.MyIdent())
                     kissAnswers[uid] = ConsentChoice.Once;
+                break;
+            case ConsentKind.Choke:
+                if(pair != null) pair.ChokeOk = true;
+                else if(auto != null) auto.ChokeOk = true;
+                else Choke.Once(uid);
                 break;
             case ConsentKind.Undress:
                 if(pair != null) pair.UndressOk = true;
@@ -649,6 +661,7 @@ internal sealed partial class Consents {
         (pair.HandsOk, pair.LeashOk, pair.CarryOk, pair.KissOk, pair.UndressOk, pair.DpsOk, pair.TouchOk) = (had.HandsOk, had.LeashOk, had.CarryOk, had.KissOk, had.UndressOk, had.DpsOk, had.TouchOk);
         (pair.Throws, pair.Fluids) = (had.Throws, had.Fluids);
         (pair.PairEmotes, pair.AnimSync, pair.LewdOk) = (had.PairEmotes, had.AnimSync, had.LewdOk && pref.Uid == pair.Uid);
+        pair.ChokeOk = had.ChokeOk && pref.Uid == pair.Uid;
     }
 
     /// <summary>(Taken off the list) with another sync plugin still syncing them they're an auto pair from here on, who gets what everyone gets: what
@@ -659,7 +672,7 @@ internal sealed partial class Consents {
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
             before.Throws &= pair.Throws; before.Fluids &= pair.Fluids;   // (before Touch: not set yet, they go by it)
             before.HandsOk &= pair.HandsOk; before.LeashOk &= pair.LeashOk; before.CarryOk &= pair.CarryOk; before.KissOk &= pair.KissOk;
-            before.UndressOk &= pair.UndressOk; before.DpsOk &= pair.DpsOk; before.TouchOk &= pair.TouchOk; before.LewdOk &= pair.LewdOk;
+            before.UndressOk &= pair.UndressOk; before.DpsOk &= pair.DpsOk; before.TouchOk &= pair.TouchOk; before.LewdOk &= pair.LewdOk; before.ChokeOk &= pair.ChokeOk;
             if(before.PairEmotes == Settings.EmotePolicy.Allow) before.PairEmotes = pair.PairEmotes;
             if(before.AnimSync == Settings.EmotePolicy.Allow) before.AnimSync = pair.AnimSync;
         }

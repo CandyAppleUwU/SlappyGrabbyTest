@@ -193,6 +193,7 @@ UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | holdHandsWindow.Tick
 UiOn | parked hands | () => holds.ParkedHandsTick(hands)
 UiOn | hands waiting | handAsking.WaitForYes
+UiOn | chokes | chokes.Update | chokes.Clear
 UiOn | slap back | slapBack.SlapBackTick
 UiOn | gpose | gposeSession.GposeTick
 UiOn | late hands | following.LateHandsTick
@@ -233,7 +234,8 @@ UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(); ha
 UiOn | prop bubbles | propBubbles.Draw | propBubbles.Clear
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | games | games.Draw
-UiOn | passed out bubble | passedOutBubble.Draw
+UiOn | passed out bubble | new PassedOutBubble(passedOut, mainConfig, Image).Draw
+UiOn | choke dial | new ChokeDial(chokes, mainConfig).Draw
 UiOn | face pose export | facePose.Update
 UiOn | interaction | () => { handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null); if(! fight.Down && ! PassedOut.Me && ! drool.UpdateDroolPick() && ! mouseOwner.BlocksGrab && ! dpsPick.UpdateDpsPick(mainConfig) && ! shaftTipPick.UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! kissControls.UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! leashMouse.Update(interaction.OverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine); else if(mouseOwner.ByHand) interaction.HandButtons(); } | grabbing.EndGrab
 UiOn | zoom lock | leashMouse.UpdateZoomLock

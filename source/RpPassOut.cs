@@ -16,7 +16,8 @@ namespace GrabbySlappy;
 // waking them up, a hand on the shoulder, carrying them off.
 /// <param name="ends">What goes on with you, and ends as you go down.</param>
 /// <param name="clock">Seconds, the same on every screen.</param>
-internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
+/// <param name="breath">None of it left: down too.</param>
+internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath breath, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
     /// <param name="Pairs">The pair a character is, their copy too.</param>
     /// <param name="Kept">A duty, a fight, GPose, another plugin's animation with you in it: nobody passes out now, and whoever's out gets up.</param>
@@ -70,7 +71,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
 
     private bool Now => sleepy.Now != RpSleepy.Stage.Awake;
     /// <summary>Your own screen, from in there.</summary>
-    internal RpSleepy.View Screen => sleepy.Shown;
+    internal RpSleepy.View Screen => sleepy.Shown.With(breath.Screen);
     /// <summary>Down, or going down.</summary>
     internal bool Down => sleepy.Now is RpSleepy.Stage.Going or RpSleepy.Stage.Out;
     /// <summary>Over: they may get up whenever they like.</summary>
@@ -84,6 +85,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         var dt = Math.Clamp(lastDt, 0, .1f);
         var me = around.Me();
         var may = config.Enabled && config.RpPassOut && me != 0 && !around.Kept();
+        if(may && breath.OutFor is { } seconds) sleepy.GoNow(seconds);
         // (as it was the last time it was looked at: told to go in between, it had gone already by now, and nobody fell)
         var was = stageWas;
         sleepy.Step(dt, tipsiness.Drunk, may, moves, me != 0 && limbs.Sits(me) is var (down, leans) && (down || leans), Woken(me, dt),
@@ -308,6 +310,8 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
 
     /// <summary>Their lids: shut, and up again a little before they are. Null: they aren't out.</summary>
     internal float? Lids(nint who) => shown.TryGetValue(who, out var o) ? LidsOf(o) : null;
+    /// <summary>...and how heavy they are of somebody who's short of breath.</summary>
+    internal float ShortOfBreath(nint who) => Breath.Lids(who == around.Me() ? breath.Left : around.Pairs.For(who)?.Consent.Choke.Breath ?? 1);
     private float LidsOf(OutBody o) {
         var t = (float)(clock() - o.At);
         return o.Stage switch { RpSleepy.Stage.Going => Math.Clamp(.4f + t / 1.2f, 0, 1), RpSleepy.Stage.Out => 1, _ => Math.Clamp(1.1f - t / 3, .35f, 1) };

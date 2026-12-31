@@ -288,10 +288,13 @@ internal struct ShaftGrip {
     internal int FingerReachFrame = -1;   // (...the frame that was worked out in)
 }
 
-/// <summary>What the hand keeps as it wraps around an ear, a tail or a lock of hair.</summary>
+/// <summary>What the hand keeps as it wraps around an ear, a tail, a lock of hair or a throat.</summary>
 internal struct LooseGrip {
     public LooseGrip() { }
 
+    /// <summary>A throat: how hard it's to be squeezed, 0 to 1 - and how hard it is, once they've said yes (Chokes.cs).</summary>
+    internal float Squeeze { get; set; }
+    internal float SqueezeShown { get; set; }
     internal DateTime LooseAt;            // (when the grip point was last found: kept for a moment if the chain goes missing)
     internal float TailFitRadius = float.NaN;   // (...the tail: how thick its skin is there, measured (world, m - TailFit.cs); NaN: not known)
     internal string? HairLock;            // a lock of hair: which one (its tip bone) - kept while out of reach too, so it's that one taken again
@@ -495,6 +498,9 @@ internal sealed class HandHold {
     public int Zone;
     public float Weight;                // 0..1: blends in when grabbing, out when letting go
     public bool Releasing { get; private set; }
+    /// <summary>It rests on somebody's throat now, from in front or beside.</summary>
+    internal bool OnThroat => this is { Releasing: false, Away: false, Slap: false } && Zone == ZoneDef.SkinZone && Spot.ClickedCloud is { } cloud &&
+        Spot.ClickedVertex >= 0 && Spot.ClickedVertex < cloud.Vertices.Count && cloud.Vertices[Spot.ClickedVertex].Area == TouchArea.Throat;
 
     // (only a hand that owned the pull lets that go too. A slap lands even if the arm was sent back early.)
     internal void LetGo(HandRelease why) {

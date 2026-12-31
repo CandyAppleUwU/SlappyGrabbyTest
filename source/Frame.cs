@@ -13,7 +13,6 @@ public sealed partial class Plugin {
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
         FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, phase == CrashNote.Phase.Ui ? drawn : timed, say, null, steps);
         var held = new HeldStandIns();   // (whose leash, phone or stick is in a hand this frame)
-        var passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         var doings = new Doings(scene, names, holds, phone, fight, hugging, toybox, pairs.All, ownActors);
         return new FrameLists(
             // (before the game's own update)
@@ -244,7 +243,7 @@ public sealed partial class Plugin {
                 new("hold pose", holdPoses.Tick),
                 new("hold hands window", holdHandsWindow.Tick),
                 new("parked hands", () => holds.ParkedHandsTick(hands)),
-                new("hands waiting", handAsking.WaitForYes),
+                new("hands waiting", handAsking.WaitForYes), new("chokes", chokes.Update, chokes.Clear),   // (before "passed out": no breath left, and down they go)
                 new("slap back", slapBack.SlapBackTick),
                 new("gpose", gposeSession.GposeTick),
                 new("late hands", following.LateHandsTick),
@@ -286,7 +285,7 @@ public sealed partial class Plugin {
                 new("prop bubbles", propBubbles.Draw, propBubbles.Clear),
                 new("prop offers", propOffers.DrawRpOffers),
                 new("games", games.Draw),
-                new("passed out bubble", passedOutBubble.Draw),
+                new("passed out bubble", new PassedOutBubble(passedOut, mainConfig, Image).Draw), new("choke dial", new ChokeDial(chokes, mainConfig).Draw),
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
                     handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null);

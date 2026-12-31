@@ -24,7 +24,8 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
     /// <summary>What of it is seen of somebody.</summary>
     /// <param name="Body">How heavy their lids are, how much of the sway shows on them, how much of it up the back (StandingBody.SwayOf).</param>
     /// <param name="OutLids">Passed out: how far those are shut then. Null: they aren't.</param>
-    internal readonly record struct Seen(Func<nint, (float Lids, float Much, float Top)> Body, Func<nint, float?> OutLids);
+    /// <param name="Breath">How heavy they are for want of breath.</param>
+    internal readonly record struct Seen(Func<nint, (float Lids, float Much, float Top)> Body, Func<nint, float?> OutLids, Func<nint, float> Breath);
 
     /// <summary>One person's, as it's shown: gone over to bit by bit.</summary>
     /// <param name="Seed">Whose sway it is: every screen works out the same from it.</param>
@@ -152,7 +153,7 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
     internal float LidsOf(nint actor) {
         if(seen.OutLids(actor) is { } shut) return shut;
         var (lids, much, _) = seen.Body(actor);
-        return lids * much * (1 - .55f * LevelOf(actor).Wired);
+        return MathF.Max(lids * much * (1 - .55f * LevelOf(actor).Wired), seen.Breath(actor));
     }
 
     /// <summary>A face with heavy lids, or ones that won't close: on whatever there is of one. None: the game's own, that goes on talking and smiling

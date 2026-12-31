@@ -29,6 +29,7 @@ Unloaded | consents
 Unloaded | games
 Unloaded | props
 Unloaded | passed out
+Unloaded | chokes
 Unloaded | ipc
 Unloaded | animation listener
 Unloaded | penumbra listener
@@ -96,6 +97,7 @@ TurnedOff | toys in hand
 TurnedOff | games
 TurnedOff | props
 TurnedOff | passed out
+TurnedOff | chokes
 TurnedOff | hug
 TurnedOff | toy remote
 TurnedOff | fight
@@ -140,6 +142,7 @@ LoggedOut | consents
 LoggedOut | toys
 LoggedOut | games
 LoggedOut | passed out
+LoggedOut | chokes
 LoggedOut | hug
 LoggedOut | DPS
 LoggedOut | toy remote

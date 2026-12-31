@@ -20,6 +20,7 @@ internal sealed partial class Consents {
         ["Kiss"] = "Kissing.\nOn: they can kiss you without asking.\nOff: you'll be asked for each kiss. Accept Once lasts until they let go or change targets.",
         ["Undress"] = "Undress.\nOn: while grabbing you, their undress key removes that outfit piece without asking.\nOff: you'll be asked first.\nApplies locally via Glamourer; use /slappy redress to restore everything.",
         ["DPS"] = "DPS.\nOn: they can start DPS with you without asking.\nOff: you'll be asked each time.",
+        ["Choke"] = "Choke (18+).\nOn: a hand of theirs on your throat can squeeze without asking.\nOff: you'll be asked each time.\nWith no breath left you pass out, if passing out is on.",
         ["Touch"] = "Touch.\nOn: their grabs and slaps can land on you.\nOff: they can't grab or slap you at all, on anyone's screen.\nHand holding, kissing, thrown items and 18+ fluids have their own settings.",
         ["Thrown items"] = "Thrown items.\nOn: things they throw can hit you and knock you back.\nOff: nothing they throw hits you.\nA ball can still be passed to your hands.",
         ["18+ fluids"] = "18+ fluids.\nOn: theirs can land on you.\nOff: nothing of theirs lands on you, on anyone's screen.",

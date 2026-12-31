@@ -220,6 +220,7 @@ internal sealed unsafe partial class HandPoser {
     }
 
     private const float CurlA = 45f, CurlB = 55f, CurlMin = -0.35f, CurlMax = 1f;   // degrees per joint at curl 1
+    private const float SqueezeCurl = 0.14f;   // (of a curl: some 6 degrees a joint)
 
     /// <summary>The hand near enough the camera (and on screen) for its fingers touching the skin to be seen.</summary>
     private unsafe bool FingersSeen(Body body, PoseView pose, int side) {
@@ -329,7 +330,9 @@ internal sealed unsafe partial class HandPoser {
             }
             ref var curl = ref hold.Arm.Curl[i];
             curl = HandShapes.EaseCurl(curl, float.IsNaN(goal) ? 0 : goal, dt);
-            if(MathF.Abs(curl) >= 1e-4f) FingerBones.Put(body, pose, moves[..HandShapes.CurlMoves(hinges, curl, moves)], touched);
+            // (a throat squeezed: closed that little further than where they touch - the skin gives)
+            var closed = MathF.Min(curl + hold.Wrap.SqueezeShown * SqueezeCurl, CurlMax);
+            if(MathF.Abs(closed) >= 1e-4f) FingerBones.Put(body, pose, moves[..HandShapes.CurlMoves(hinges, closed, moves)], touched);
         }
     }
 

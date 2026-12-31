@@ -448,6 +448,7 @@
   BorrowedCamera
   BoxedGlass
   BreastShape
+  Breath
   Cages
   CameraHold
   CameraWay
@@ -456,6 +457,7 @@
   CardModel
   Carrying
   CarryPoser
+  ChokeSaid
   CleanOf
   ClimaxCapture
   Climaxes
@@ -1082,6 +1084,9 @@
   CardWire
   CharacterListWindow
   CharacterStatus
+  ChokeDial
+  ChokeRules
+  Chokes
   ClimaxHearts
   CommandTable
   CommandWords

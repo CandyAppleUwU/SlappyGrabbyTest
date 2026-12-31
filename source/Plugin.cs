@@ -108,6 +108,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandsSync handsSync;
     private readonly LeashSync leashSync;
     private readonly HandAsking handAsking;
+    private readonly Chokes chokes;
     private readonly StateIn stateIn;
     private readonly StateOut stateOut;
     private readonly RemoteStates remoteStates;
@@ -775,7 +776,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsHands = new HandDps(actorSettings, scene, holds, handPoser, dps, dpsRates, dpsFingers, holeSpots, testToy, patHands, shafts, springs, climaxes,
             oral, openMouths, voices, tally, ownToys, names, pairs, handPlans, handGrips);
         toybox = new Toybox(() => config, Save, pairs, props, toyPosing, dpsFingers, penisModes, localOne, consents, keys);
-        tipsiness = new Tipsiness(mainConfig, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, Tipsiness.Place.Here), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
+        tipsiness = new Tipsiness(mainConfig, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, Tipsiness.Place.Here), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who), who => passedOut!.ShortOfBreath(who)), () => RpClock);
+        var breath = new Breath();
+        chokes = new Chokes(holds, pairs, pairRoster, consents, breath, localOne);
 
         // ---- leaning, props
         leanView = new LeanView(overlay, standIns);
@@ -819,7 +822,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, map.Hits, p => Tumbling.RpShape(p));
         HearProps(propMakers);
         unsafe {
-            passedOut = new PassedOut(mainConfig, tipsiness, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down || animationSync.AnimHeld(SelfActor()?.Address ?? 0)),
+            passedOut = new PassedOut(mainConfig, tipsiness, breath, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down || animationSync.AnimHeld(SelfActor()?.Address ?? 0)),
                 new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), [
                     // (pairs are told so. No hand's left on anything, locked or not: it stayed up there, the arm drawn out to it. Not what everything
                     // let go of does besides: a leash stays where it is, pairs' hands stay on you)

@@ -214,7 +214,7 @@ internal sealed partial class PairList {
 
     /// <summary>Anything set for them that isn't what everyone gets (the Consent tab's defaults).</summary>
     internal bool AutoPrefSet(AutoPairPref p) =>
-        p.PairEmotes.HasValue || p.AnimSync.HasValue || p.Own > 0 || p.LewdOk ||
+        p.PairEmotes.HasValue || p.AnimSync.HasValue || p.Own > 0 || p.LewdOk || p.ChokeOk ||
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
         p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk ||
         p.Throws != config.DefThrows || p.Fluids != config.DefFluids;

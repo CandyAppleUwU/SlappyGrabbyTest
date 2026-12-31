@@ -95,6 +95,7 @@ internal sealed class PairAudioUi(Settings config, Consents consents, PairList p
         Add("Kiss", p.Kiss, config.AutoDenyKiss && !config.DefKissOk);
         Add("Undress", p.Undress, consents.DeclinesUndress);
         Add("DPS", p.Dps, consents.DeclinesDps);
+        Add("Choke", p.Choke, consents.DeclinesChoke);
         var emotes = p.PairEmotes ?? config.PairEmotes;
         Add("Pair Emotes", emotes == Settings.EmotePolicy.Allow, emotes == Settings.EmotePolicy.Deny);
         var animations = p.AnimSync ?? config.AnimSync;

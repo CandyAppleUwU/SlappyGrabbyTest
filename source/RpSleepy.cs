@@ -79,7 +79,8 @@ internal sealed class RpSleepy {
         }
     }
     /// <summary>Down, now: because they say so.</summary>
-    internal void GoNow() { if(Now == Stage.Awake) To(Stage.Going); }
+    /// <param name="outFor">Seconds till they may get up.</param>
+    internal void GoNow(float outFor = OutFor) { if(Now == Stage.Awake) { To(Stage.Going); down = OutFor - Math.Clamp(outFor, 0, OutFor); } }
     /// <summary>Up. False: not yet.</summary>
     internal bool GetUp() { if(Now != Stage.Out || Left > 0) return false; To(Stage.Waking); return true; }
     internal void Clear() { Now = Stage.Awake; For = Tired = rest = down = 0; wave = -1; next = 20; Shown = default; }
@@ -88,7 +89,9 @@ internal sealed class RpSleepy {
     // ---------------------------------------------------------------- your own screen
 
     /// <summary>How it looks from in there. Blur, Dark: 0 to 1. Shut: the lids, 0 open. Slow all of it: nothing on it ever flashes.</summary>
-    internal readonly record struct View(float Blur, float Dark, float Shut);
+    internal readonly record struct View(float Blur, float Dark, float Shut) {
+        internal View With(View other) => new(MathF.Max(Blur, other.Blur), MathF.Max(Dark, other.Dark), MathF.Max(Shut, other.Shut));
+    }
     internal View Shown { get; private set; }
     private View Screen(float falls, float rises) {
         switch(Now) {

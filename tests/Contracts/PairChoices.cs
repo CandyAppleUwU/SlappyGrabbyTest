@@ -26,7 +26,7 @@ internal static class PairChoices {
 
         // (allowed as an auto pair, added by their code, some of it taken back, taken off the list: what counts from then on)
         wrong.Clear();
-        string[] oks = ["HandsOk", "LeashOk", "CarryOk", "KissOk", "UndressOk", "DpsOk", "TouchOk", "ThrowOk", "FluidsOk", "LewdOk"];
+        string[] oks = ["HandsOk", "LeashOk", "CarryOk", "KissOk", "UndressOk", "DpsOk", "TouchOk", "ThrowOk", "FluidsOk", "LewdOk", "ChokeOk"];
         object allow = Enum.Parse(Headless.SettingsType.GetNestedType("EmotePolicy")!, "Allow"), ask = Enum.Parse(allow.GetType(), "Ask");
         foreach(var back in oks.Append("PairEmotes").Append("AnimSync").Append("")) {
             var h = Wire.Start();
