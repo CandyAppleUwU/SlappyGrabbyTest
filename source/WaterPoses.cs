@@ -156,14 +156,9 @@ public static class WaterPoses {
             // (an arm out along the top of it, bent a little; the other way one hand lies on their thigh)
             if(way == 2 && s == 0) { var hip = b.Hip(s); var lies = Vector3.Lerp(hip, new Vector3(x * side, knee.Y, knee.X), .60f) + new Vector3(-x * .015f, .092f, 0) * leg / .81f; b.Arm(s, lies, new(x * .9f, .2f, -.7f), new(-x * .20f, -.10f, 1), -Vector3.UnitY); continue; }
             var turn = (84 + 6 * life.Shifts(18 + s, 9, 1.6f)) * MathF.PI / 180; var at = new Vector3(x * MathF.Sin(turn) * round, top + .030f, -MathF.Cos(turn) * round); var from = b.Shoulder(s); var way_ = at - from; if(way_.Length() > b.ArmLong * .97f) at = from + way_ * (b.ArmLong * .97f / way_.Length()); at.Y = MathF.Max(at.Y, top + .030f);
-            b.Arm(s, at, Rests(b, s, at, MathF.Max(top + .055f, at.Y + (from.Y - at.Y) * .42f)), new(x * .55f, -.05f, 1), -Vector3.UnitY);
+            // (the elbow a little lower than halfway between the shoulder and the hand, but not into the tube; out and back)
+            b.Arm(s, at, new(x * .12f * b.ArmLong, MathF.Max(top + .055f, at.Y + (from.Y - at.Y) * .42f) - (from.Y + at.Y) / 2, -.30f * b.ArmLong), new(x * .55f, -.05f, 1), -Vector3.UnitY);
         }
-    }
-    /// <summary>The way an elbow goes to come to rest at that height, out and back from them: where the round it can be on, between the shoulder and the hand, is that high.</summary>
-    private static Vector3 Rests(WholeStance b, int s, Vector3 hand, float high) {
-        var from = b.Shoulder(s); var far = MathF.Max(Vector3.Distance(from, hand), .01f); var on = (hand - from) / far; var along = (far * far + b.UpperArm * b.UpperArm - b.LowerArm * b.LowerArm) / (2 * far); var round = MathF.Sqrt(MathF.Max(b.UpperArm * b.UpperArm - along * along, 1e-6f));
-        var up = Vector3.UnitY - on * on.Y; if(up.LengthSquared() < .01f) return new(WholeStance.Way(s), 0, -.5f); up = Vector3.Normalize(up); var out_ = Vector3.Cross(on, up); if(Vector3.Dot(out_, new(WholeStance.Way(s) * .6f, 0, -.8f)) < 0) out_ = -out_;
-        var cos = Math.Clamp((high - from.Y - on.Y * along) / (round * up.Y), -1, 1); return up * cos + out_ * MathF.Sqrt(1 - cos * cos);
     }
     private const float RingFits = .365f;                   // (the hole, of how long their legs are: wider, and they'd fall through between the two sides of it)
     // ---- hands together: one over the other, never through it

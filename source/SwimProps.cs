@@ -18,8 +18,8 @@ internal sealed class SwimProps(GameParts its, GameHub Games) : TableGame {
     internal override string PutUpSays(string type) => "Click it to get in. Shift + drag moves it.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => GardenDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
     internal override bool Stirs(RpItem item) => true;
-    /// <summary>You're in it: what's to be done is at the top of the screen.</summary>
-    internal override bool MineIs(RpItem item) => Swimmers.You is { } you && you.Pool == item.P.Id;
+    /// <summary>You're in it, or on something that floats in it: what's to be done is at the top of the screen, and the mouse leaves it alone.</summary>
+    internal override bool MineIs(RpItem item) => Swimmers.You is { } you && you.Pool == item.P.Id || Games.Around.Seats.Yours is { P.Rig.Kind: "float" } on && Games.Around.Pools.At(on.P.PutAt, .3f) is { } around && around.Item == item;
     internal override bool Played(RpItem item) { foreach(var s in Swimmers.All.Values) if(s.In && s.Pool == item.P.Id) return true; return false; }
     internal override (string Name, Action Does)? First(RpItem item, int free) => MineIs(item) ? null : ("Get in", () => Swimmers.GetIn(item, SwimDoes.Climb));
     internal override void Menu(RpItem item, nint me) {

@@ -20,8 +20,6 @@ public sealed class WholeStance {
     public float Thigh => its.UpperLeg;
     public float Shin => its.LowerLeg;
     public float ArmLong => its.UpperArm + its.LowerArm;
-    public float UpperArm => its.UpperArm;
-    public float LowerArm => its.LowerArm;
     public float Ankle => its.Ankle;
     /// <summary>How high the hips' joints are when they stand; how much further up the shoulders, the chin; how far to the side a shoulder is.</summary>
     public float HipsHigh => middle.Y;
