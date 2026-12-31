@@ -9,11 +9,16 @@ using PresetSettings = GrabbySlappy.Settings;
 
 namespace GrabbySlappy;
 
-/// <summary>A saved DPS setup: its settings (as text) and, made in GPose, who gives into whose spot there (by name).</summary>
-public sealed class DpsPreset {
+/// <summary>A saved DPS setup: its settings (as text) and, made in GPose, who gives into whose spot there.</summary>
+public sealed class DpsPreset : IOwnedPreset {
     public string Name = string.Empty;
+    public string Actor = string.Empty;          // (whom it's tied to - PresetMemory.cs; one only, as first saved)
+    public List<string> Actors = new();
     public string Settings = "{}";
     public List<DpsPresetPair> Pairs = new();
+    string IOwnedPreset.Name => Name;
+    string IOwnedPreset.Actor { get => Actor; set => Actor = value; }
+    List<string> IOwnedPreset.Actors => Actors;
 
     // (what a preset holds: every DPS setting - the DPS window's, its dropdowns', your spots, your hands' strokes, dangling;
     // not where things were picked on a body (the penis's tip, the liquids' spots), nor how far sounds are heard)
@@ -75,14 +80,17 @@ public sealed class DpsPreset {
 
 /// <summary>Serializable giver, receiver, spot, and action kind saved as part of a GPose DPS preset.</summary>
 public sealed class DpsPresetPair {
-    public string Giver = string.Empty, Receiver = string.Empty;
+    public string Giver = string.Empty, Receiver = string.Empty;   // (their names, as the lists had them)
+    public string GiverKey = string.Empty, ReceiverKey = string.Empty;   // (who they are, PresetKeys.cs - empty: not kept)
     public int Spot;
     public int Kind;   // (a hand: 1 fingering her pussy, 2 the butthole; a mouth: 2 a rimjob - 0, or saved before it was kept: neither)
 }
 
 // DPS presets (the DPS window, above its dropdowns): every DPS setting saved under a name - and in GPose who's posed into
-// whom - loaded again (in GPose: the pairs found again by name among the actors there), or deleted (asked first).
-internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profiles, DpsActors dpsActors, PosedDps posedDps, Pairs pairs, Action save) {
+// whom - loaded again (in GPose: the pairs found again among the actors there), or deleted (asked first). Each is tied to
+// whoever had it on, and the list follows whoever's settings are shown (PresetMemory.cs).
+internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profiles, DpsActors dpsActors, PosedDps posedDps,
+    PresetKeys keys, PresetMemory memory, Action save) {
     private Settings config => actorSettings.Yours();
     internal IReadOnlyList<DpsPreset> All => config.DpsPresets ?? [];
     private string dpsPresetName = string.Empty;
@@ -118,54 +126,85 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
             foreach(var cage in target.Cages ?? new List<CageSetup>()) cage.On = cagesOn.Contains(cage.Id);
         } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex}"); }
         profiles.Refresh(target);
-        // (in GPose: its pairs, found again by name among the actors here)
-        if(Client.IsGPosing && preset.Pairs.Count > 0) {
-            var actors = dpsActors.DpsPoseActors();
-            nint Find(string name) { foreach(var (address, actorName) in actors) if(actorName == name) return address; return 0; }
-            posedDps.ClearWithKinds();
-            var missing = 0;
-            foreach(var pair in preset.Pairs) {
-                var giver = Find(pair.Giver);
-                var receiver = Find(pair.Receiver);
-                if(giver == 0 || receiver == 0) { missing++; continue; }
-                posedDps.AddFromPreset(giver, receiver, pair.Spot, pair.Kind);
-            }
-            if(missing > 0) Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\": {missing} saved pair(s) not found in the scene.");
+    }
+
+    // (in GPose: its pairs, found again among the actors here - by who they are, else by name, as an earlier save had them)
+    private void LoadPairs(DpsPreset preset) {
+        if(!Client.IsGPosing || preset.Pairs.Count == 0) return;
+        var actors = dpsActors.DpsPoseActors();
+        static bool Is(string a, string b) => b.Length > 0 && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        // (a save without who they are has only the name - or, from before the two were apart, that in the name's place)
+        nint Find(string key, string saved) {
+            var who = key.Length > 0 ? key : saved;
+            foreach(var (address, _) in actors) if(Is(who, keys.Of(address))) return address;
+            foreach(var (address, name) in actors) if(Is(saved, name) || Is(saved, keys.Legacy(address))) return address;
+            return 0;
         }
-        save();
+        posedDps.ClearWithKinds();
+        var missing = 0;
+        foreach(var pair in preset.Pairs) {
+            var giver = Find(pair.GiverKey, pair.Giver);
+            var receiver = Find(pair.ReceiverKey, pair.Receiver);
+            if(giver == 0 || receiver == 0) { missing++; continue; }
+            posedDps.AddFromPreset(giver, receiver, pair.Spot, pair.Kind);
+        }
+        if(missing > 0) Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\": {missing} saved pair(s) not found in the scene.");
+    }
+
+    // (picked by hand, or over IPC: its settings and its pairs)
+    private void Load(DpsPreset preset, Settings target) {
+        DpsPresetLoad(preset, target);
+        LoadPairs(preset);
         Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\" loaded.");
     }
 
     private int Find(string? name) => name == null || config.DpsPresets == null ? -1 : config.DpsPresets.FindIndex(p => p.Name == name.Trim());
 
-    private void Pick(int at, DpsPreset preset) {
-        dpsPresetPicked = at;
-        dpsPresetName = preset.Name;
+    /// <summary>(Someone just started being edited, or yourself once the character is there) the one they had. An actor gets
+    /// its settings again - who's posed into whom stays as it is. Yours are as you saved them: only said which is on.</summary>
+    internal void AutoLoad(nint actor) {
+        config.DpsPresets ??= new List<DpsPreset>();
+        if(memory.Remembered(config.DpsPresets, actor) is not { } preset) return;
+        if(actor != 0) DpsPresetLoad(preset, actorSettings.Of(actor));
+        memory.Took(preset.Name);
+        save();
     }
+
+    internal void Forget(nint actor) { if(memory.Forget(actor)) save(); }
 
     // (IPC: into yours - not whoever's settings the window happens to show)
     internal bool Apply(string? name) {
         if(Find(name) is not (var at and >= 0) || config.DpsPresets?[at] is not { } preset) return false;
-        DpsPresetLoad(preset, config);
-        Pick(at, preset);
+        Load(preset, config);
+        memory.TookForNow(preset.Name);
+        save();
         return true;
     }
 
-    /// <summary>These settings - and in GPose who's posed into whom - saved under that name (over the one that has it).</summary>
-    internal void Save(string name, Settings source) {
+    // (under that name, over the one that has it - whom that one was tied to stays)
+    private DpsPreset Store(string name, Settings source) {
         var presets = config.DpsPresets ??= new List<DpsPreset>();
         var existing = presets.FindIndex(p => p.Name == name);
         var preset = new DpsPreset { Name = name, Settings = DpsPresetSave(source) };
-        if(Client.IsGPosing) {
-            var actors = dpsActors.DpsPoseActors();
-            string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return pairs.NameOf(who); }
+        if(existing >= 0) (preset.Actor, preset.Actors) = (presets[existing].Actor, new List<string>(presets[existing].Actors));
+        string Who(nint actor) { var key = keys.Of(actor); return PresetKeys.Passing(key) ? string.Empty : key; }
+        if(Client.IsGPosing)
             foreach(var (giver, receiver, spot) in posedDps.All)
-                preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot, Kind = posedDps.KindOf((giver, receiver, spot)) });
-        }
+                preset.Pairs.Add(new DpsPresetPair { Giver = dpsActors.GposeActorName(giver), Receiver = dpsActors.GposeActorName(receiver),
+                    GiverKey = Who(giver), ReceiverKey = Who(receiver), Spot = spot, Kind = posedDps.KindOf((giver, receiver, spot)) });
         if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
-        dpsPresetPicked = existing >= 0 ? existing : presets.Count - 1;
+        return preset;
+    }
+
+    private void Saved(string name) {
         save();
         Say($"[Slappy & Grabby] DPS preset \"{name}\" saved.");
+    }
+
+    /// <summary>(IPC) These settings - and in GPose who's posed into whom - saved under that name, tied to no one new.</summary>
+    internal void Save(string name, Settings source) {
+        Store(name, source);
+        Saved(name);
     }
 
     internal bool Remove(string? name) {
@@ -178,9 +217,8 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
         if(config.DpsPresets is not { } presets) return;
         var gone = presets[at].Name;
         presets.RemoveAt(at);
-        if(dpsPresetPicked == at) dpsPresetPicked = -1;
-        else if(dpsPresetPicked > at) dpsPresetPicked--;
         dpsPresetDelete = -1;   // (one being asked about: its place may be another's now)
+        memory.Deleted(gone);
         save();
         Say($"[Slappy & Grabby] DPS preset \"{gone}\" deleted.");
     }
@@ -190,7 +228,7 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
         // (yours - kept in your settings even while a GPose actor's are being edited)
         config.DpsPresets ??= new List<DpsPreset>();
         var presets = config.DpsPresets;
-        if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
+        dpsPresetPicked = memory.Picked(presets);   // (follows whoever's settings are shown)
         var changed = false;
         ImGui.SetNextItemWidth(width * scale);
         if(ImGui.BeginCombo("##dpspresets", dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : "Preset")) {
@@ -198,9 +236,13 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
             for(var i = 0; i < presets.Count; i++) {
                 ImGui.PushID(i);
                 var deleteWidth = ImGui.CalcTextSize("Delete").X + ImGui.GetStyle().FramePadding.X * 2;
-                if(ImGui.Selectable(presets[i].Name, i == dpsPresetPicked, ImGuiSelectableFlags.None, new Vector2(ImGui.GetContentRegionAvail().X - deleteWidth - ImGui.GetStyle().ItemSpacing.X, 0))) {
-                    Pick(i, presets[i]);
-                    DpsPresetLoad(presets[i], actorSettings.Editing);
+                var tied = PresetMemory.Tied(presets[i]);
+                if(ImGui.Selectable($"{presets[i].Name}{(tied.Length > 0 ? $" ({tied})" : string.Empty)}", i == dpsPresetPicked, ImGuiSelectableFlags.None, new Vector2(ImGui.GetContentRegionAvail().X - deleteWidth - ImGui.GetStyle().ItemSpacing.X, 0))) {
+                    memory.Tie(presets, presets[i]);
+                    Load(presets[i], actorSettings.Editing);
+                    memory.Took(presets[i].Name);
+                    memory.Keep();
+                    save();
                     changed = true;
                 }
                 ImGui.SameLine();
@@ -210,7 +252,10 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        if(ImGui.Button((big ? "SAVE" : "Save") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
+        if(ImGui.Button((big ? "SAVE" : "Save") + "##dpspresetsave")) {
+            dpsPresetName = dpsPresetPicked >= 0 ? presets[dpsPresetPicked].Name : $"Preset {presets.Count + 1}";
+            ImGui.OpenPopup("##dpspresetname");
+        }
         if(PluginTip.BeginPopup("##dpspresetname")) {
             ImGui.TextUnformatted(Client.IsGPosing && posedDps.All.Count > 0 ? "Save DPS settings and current GPose pairings as:" : "Save DPS settings as:");
             ImGui.SetNextItemWidth(220 * scale);
@@ -221,7 +266,10 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
             if(existing >= 0) ImGui.TextDisabled("Name already exists; saving will overwrite it.");
             if(name.Length == 0) ImGui.BeginDisabled();
             if((ImGui.Button(existing >= 0 ? "Overwrite" : "Save") || enter) && name.Length > 0) {
-                Save(name, actorSettings.Editing);
+                memory.Tie(presets, Store(name, actorSettings.Editing));
+                memory.Took(name);
+                memory.Keep();
+                Saved(name);
                 ImGui.CloseCurrentPopup();
             }
             if(name.Length == 0) ImGui.EndDisabled();

@@ -30,7 +30,7 @@ internal sealed partial class Holds {
     }
 }
 
-/// <summary>State, offsets, look, and hands for one client-side spawned actor in the Actors panel.</summary>
+/// <summary>State, offsets, look, and hands for one client-side spawned actor in the actors' table.</summary>
 internal sealed class ActorOne {
     public Own Own = Own.None;
     public nint Address => Own.Address;
@@ -59,15 +59,15 @@ internal sealed class ActorOne {
     public ActorLook? Look;
 }
 
-// Actors of your own (the DPS window's pink tab): characters beside you, on your screen only - each a clone of you, or a
+// Actors of your own (the DPS window's actors' table): characters beside you, on your screen only - each a clone of you, or a
 // look somebody saved to an MCDF file (its mods through a Penumbra collection of its own, its outfit and body through
 // Glamourer, its sizes through Customize+). Several at once. Each is one of our own client characters, as the test copy
 // is - so everything that takes a copy takes them: grabbed, held by the hand, leashed, carried - walked along with you
 // then, and left where you let go - and a DPS: with you (Give / Receive on one targeted), or between any of you (the
-// panel's Scene: who gives, who receives, where - as GPose's list). Each can have DPS settings and holes of its own
+// table's roles: who gives, who receives, and what - as in GPose). Each can have DPS settings and holes of its own
 // (picked above the presets), be put into your animation (Set Anim), have you targeted (its head follows you), and be
-// moved a little from where it stands, crouched (Actor Offset - gone again once it's led anywhere).
-internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSettings actorSettings, TestCopy copyForTests, OwnObjects ownObjects,
+// moved a little from where it stands, crouched (under its row - gone again once it's led anywhere).
+internal sealed class Actors(List<ActorOne> actorList, Settings config, Scene scene, ActorSettings actorSettings, TestCopy copyForTests, OwnObjects ownObjects,
     Companions companions, Holds holds, Leading leading, Leashes leashes, Carrying carrying, LedAnimation ledAnimation, LineUps lineUps,
     ActorAnimations actorAnimations, ActorLooks actorLooks, ActorPresets presets, ActorNameCollections nameCollections, Action sparringStillThere, Func<Grabbing> grabbing, Func<nint> puppet,
     Action<Acting, Lips> updateInteraction) {
@@ -148,36 +148,24 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
     internal string? LabelOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Label.Length > 0 ? a.Label : null; return null; }
 
-    /// <summary>The actor picked in the panel (its row clicked - clicked again: none; a new one: picked as it's made).</summary>
+    /// <summary>The actor picked (its row in the actors' table; a new one: picked as it's made).</summary>
     internal ActorOne? Picked() => OfMine(Client.IsGPosing ? Targets.GPoseTarget?.Address ?? 0 : actorClicked);   // (GPose: the one you pose as there)
 
     /// <summary>An actor's controlled now - Actor Controls out of GPose; in GPose, someone other than yourself posed as.</summary>
     internal bool ControlOn => Client.IsGPosing ? puppet() != 0 && puppet() != (actorSettings.GposeSelfCopy()?.Address ?? 0) : Controlled != null;
-    private nint actorClicked;   // (the row last clicked in the panel: the one picked, whether or not the game took it as your target)
+    private nint actorClicked;   // (the row last clicked in the table: the one picked, whether or not the game took it as your target)
 
-    internal void Click(nint who, bool picked) {
-        if(picked) {
-            // (clicked again: let go of - the DPS settings yours again)
-            actorClicked = 0;
-            actorSettings.StopEditing(who);
-            return;
-        }
-        actorClicked = who;
-        actorSettings.Edit(who);   // (...and the DPS settings its own)
+    /// <summary>(Out of GPose) made your target.</summary>
+    internal void Target(nint who) {
         try { foreach(var obj in Objects) if(obj.Address == who) { Targets.Target = obj; break; } } catch(Exception) { }
         // (not taken that way: put there as it is)
         try { ActorTargetStraight(who); } catch(Exception) { }
     }
 
-    internal void ClickInGpose(nint who, bool picked) {
-        if(picked) {
-            // (clicked again: yourself again)
-            var yourself = actorSettings.GposeSelfCopy();
-            try { if(yourself != null) Targets.GPoseTarget = yourself; } catch(Exception) { }
-            return;
-        }
-        try { foreach(var obj in Objects) if(obj.Address == who) { Targets.GPoseTarget = obj; break; } } catch(Exception) { }
+    /// <summary>(The actors' table) picked, its DPS settings shown - your target stays as it is. 0: yourself.</summary>
+    internal void Select(nint who) {
         actorClicked = who;
+        actorSettings.Edit(who);
     }
 
     /// <summary>An actor made your target where the usual way didn't take it.</summary>
@@ -188,7 +176,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     }
 
     internal void SetAnimation(ActorOne actor, bool copy) {
-        if(copy) actorAnimations.Copy(actor, YouNow()); else actorAnimations.Free(actor);
+        if(copy) actorAnimations.Copy(actor, actorSettings.You); else actorAnimations.Free(actor);
     }
 
     internal void TargetYou(ActorOne actor, bool on) => actor.TargetsYou = on;
@@ -280,12 +268,18 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         actors.Add(actor);
         ActorsChanged();
         actorSaid = string.Empty;
-        // (settings of its own from the start - a copy of yours: its sounds, its shaft, all of it go by them at once - and
-        // the DPS settings turned to it: what's changed there now is this actor's)
-        actorSettings.Edit(actor.Address);
-        actorClicked = actor.Address;
         Log.Event("actor", $"made: slot {own.Index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
+    }
+
+    // (once it has its look: who it is - and so which presets are its - is known only then)
+    private void SelectSpawned(nint address) {
+        // (settings of its own from the start - a copy of yours: its sounds, its shaft, all of it go by them at once - and
+        // the DPS settings turned to it: what's changed there now is this actor's)
+        Select(address);
+        if(!Client.IsGPosing || !config.AutoTargetNewActors) return;
+        try { foreach(var obj in Objects) if(obj.Address == address) { Targets.GPoseTarget = obj; break; } }
+        catch(Exception ex) { Log.Warning($"[actors] auto-target: {ex}"); }
     }
 
     /// <summary>A clone of you: you as you are now, kept - a look of its own (your mods' files, what you wear, your body,
@@ -293,12 +287,13 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// telling what you're drawn with: a plain copy of you instead - that one does follow your look.)</summary>
     internal void SpawnActorClone() {
         if(actorLooks.LookOfYou() is not { } yours) {
-            if(ActorSpawn(false) is { } linked) { linked.Lift = LiftOfYou(); linked.Note = "Clone follows your current appearance (couldn't read active mods from Penumbra)."; }
+            if(ActorSpawn(false) is { } linked) { linked.Lift = LiftOfYou(); linked.Note = "Clone follows your current appearance (couldn't read active mods from Penumbra)."; SelectSpawned(linked.Address); }
             return;
         }
         if(ActorSpawn(true) is not { } actor) return;
         actor.Lift = LiftOfYou();
         actorLooks.Put(actor, yours);
+        SelectSpawned(actor.Address);
     }
 
     /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
@@ -315,6 +310,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { actorSaid = "File not found."; return; }
         if(ActorSpawn(true) is not { } actor) return;
         actorLooks.Put(actor, path);
+        SelectSpawned(actor.Address);
     }
 
     internal void SpawnActorPreset(ActorPreset preset) {
@@ -325,6 +321,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         if(ActorSpawn(true, name) is not { } actor) return;
         var note = preset.Profile is { } profile && sizes.Length == 0 ? $"The profile \"{profile.Name}\" couldn't be read." : string.Empty;
         actorLooks.Put(actor, preset, sizes, note);
+        SelectSpawned(actor.Address);
     }
 
     /// <summary>A preset changed or deleted: the actors made from it go, the next is made anew.</summary>
@@ -355,6 +352,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
 
     // (the game can give the same address to the next actor, even when it took this one away itself)
     private void LetActorGo(ActorOne actor) {
+        actorSettings.Forget(actor.Address);   // (while it's still known who it was)
         ActorHandsDrop(actor);
         if(actorHandsLast == actor) { actorHandsShown = 0; actorHandsObject = null; actorHandsLast = null; }
         holds.ForgetOther(actor.Address);
@@ -371,13 +369,10 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         ActorsChanged();
     }
 
-    /// <summary>You - in GPose the one you're in there: your own character as posed, not the one left outside.</summary>
-    private nint YouNow() => (Client.IsGPosing ? actorSettings.GposeSelfCopy()?.Address : Objects.LocalPlayer?.Address) ?? 0;
-
     /// <summary>(Every frame, UI) each actor: gone (a zone change, the game cleared it) - forgotten; its look from a file on
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
     internal unsafe void UpdateActors() {
-        actorAnimations.You(YouNow());   // (your animation mods, as they're loaded: remembered - Copy Anim)
+        actorAnimations.You(actorSettings.You);   // (your animation mods, as they're loaded: remembered - Copy Anim)
         if(actors.Count > 0 || nameCollections.Any) SeeToNames();
         actorLooks.OthersStarted(PluginStarts.Glamourer(), PluginStarts.Customize());
         if(actors.Count == 0) { actorAnimations.NobodyOut(); return; }

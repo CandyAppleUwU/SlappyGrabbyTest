@@ -18,6 +18,7 @@ public sealed class Settings : IPluginConfiguration {
     public List<string>? Migrated;               // (what was done once to these by a newer version, by name: Migrations.cs)
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
+    public bool AutoTargetNewActors = false;      // GPose: make a newly spawned clone or MCDF actor the camera target
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start). 0 = not set
     public int GroupKey = (int)VirtualKey.CONTROL; // hold this instead to grab / slap both cheeks or both breasts at once. 0 = not set
     public int HandLockKey = (int)VirtualKey.L;                     // press: your hands stay where they hold (again: let go). 0 = not set
@@ -326,6 +327,11 @@ public sealed class Settings : IPluginConfiguration {
     public int CageSquirtStyle;                 // ...as a stream (0) or a splash (1)
     public List<HolePreset>? HolePresets = new();   // hole presets: the three spots by name (HolePresets.cs)
     public List<DpsPreset>? DpsPresets = new();   // DPS presets, by name (DpsPresets.cs)   // a hand DPS (HandDps.cs): each hand's own strokes - left, right
+    public Dictionary<string, string> DpsPresetLastByActor = new();   // who someone is (PresetKeys.cs) - the DPS preset last loaded or saved for them
+    public Dictionary<string, string> HolePresetLastByActor = new();   // ...the hole preset last loaded or saved for them
+    public string DpsPresetLast = string.Empty;     // ...and the one last put into your own saved settings
+    public string HolePresetLast = string.Empty;
+    public Dictionary<string, string> SceneRoleByActor = new();   // ...giver or receiver in the actors' table, as they last had it (SceneRoles.cs)
     public bool AutoAlign = true;              // Give / Receive: lined up first (SimpleHeels) and the animations started over together - off: neither
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...
     public float FaceStrength = 1f;             // ...this strong (0 to 1.5)

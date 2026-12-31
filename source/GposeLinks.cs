@@ -70,7 +70,8 @@ internal sealed class GposeLinks(Settings mainConfig, PosedDps posedDps, Carryin
 
     internal bool SceneLinkDisabled(int type) => !mainConfig.Enabled || (type is 0 or 1 or 6 && !mainConfig.DpsOn);
 
-    internal LinkResult AddSceneLink(nint doer, nint other, int action, int kind) {
+    /// <summary>That action between those two - done that way (none said: as it is, or as it comes).</summary>
+    internal LinkResult AddSceneLink(nint doer, nint other, int action, int? kind = null) {
         var act = GposeActions.PoseActions[action];
         if(doer == other && act.Type != 1) return LinkResult.Invalid;
         var full = false;
@@ -88,12 +89,13 @@ internal sealed class GposeLinks(Settings mainConfig, PosedDps posedDps, Carryin
                 full = carrying.SceneCarryFull;
                 break;
             case 3:
-                holdPoses.SceneHoldPickSet(doer, other, kind);
+                if(kind is { } hold) holdPoses.SceneHoldPickSet(doer, other, hold);
                 if(FindSceneLink(doer, other, action) == null) holds.GposeHandHold(doer, other);
                 break;
             case 4 or 5:
                 leashes.GposeLeashAdd(doer, other, act.Type == 5);
-                foreach(var (holder, line) in leashes.Posed) if(act.Type == 4 && holder == doer && line.Actor == other) Leashes.SetPoseLook(line, LeashLook(line.Skin, kind));
+                if(kind is { } look && act.Type == 4)
+                    foreach(var (holder, line) in leashes.Posed) if(holder == doer && line.Actor == other) Leashes.SetPoseLook(line, LeashLook(line.Skin, look));
                 full = leashes.PoseFull;
                 break;
         }

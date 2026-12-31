@@ -147,8 +147,8 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
 /// <summary>Draws the DPS window body showing active interactions, give/receive role toggles, and settings sections.</summary>
 internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons buttons, KeyBindings bindings,
     DpsPick dpsPick, TestToy testToy, DpsRates dpsRates, DpsCommands dpsCommands, ClimaxHearts hearts,
-    Toybox toybox, Window toyboxWindow, DpsPosePage dpsPosePage, LineUps lineUps, DpsProfiles dpsProfiles,
-    DpsPresets dpsPresets, Window dpsConfigWindow, OptionsWindow optionsWindow, Action save) {
+    Toybox toybox, Window toyboxWindow, PosedDps posedDps, LineUps lineUps,
+    DpsPresets dpsPresets, Window dpsConfigWindow, OptionsWindow optionsWindow, ActorStrip strip, Action save) {
     /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
     private bool HeartRound(string id, float size) {
         var lit = hearts.HeartForced;
@@ -533,72 +533,92 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
         return rows.Count > 0;
     }
 
+    // (always: Toys, Align, the heart - and out of GPose STOP. By themselves they're on one row with the actors' button
+    // and give or receive, the spots and the speed under it; with the actors' table up they're on its title row, drawn
+    // there once it's known whether STOP is wanted, and who does what is picked in the table)
     private bool DrawStart(float left, float width, float gap, bool active) {
         var changed = false;
-        if(!Client.IsGPosing) {
-            // (give or receive on the left - Auto align on the right, the same line)
-            var bottom = config.CompactBottom;
-            var segAt = ImGui.GetCursorScreenPos();
-            // (the heart at the right, as tall as the two rows beside it - its buttons out; the rows narrower by it)
-            var tileHeight = ImGui.GetFrameHeight() + 2 * Scale;
-            var segHeight = ImGui.GetFrameHeight() + 2 * Scale;
-            var heartSize = segHeight + gap + tileHeight;
-            var inner = width - heartSize - gap * 1.5f;
-            changed |= DpsRoleSwitch(inner, out var segmentWidth);
-            bottom = config.CompactBottom;
-            var segment = new Vector2(segmentWidth / 2 - 2 * Scale, segHeight);
-            var afterSwitch = ImGui.GetCursorScreenPos();
-            ImGui.SetCursorScreenPos(new Vector2(left + width - heartSize, segAt.Y));
-            HeartRound("dpswindow", heartSize);
-            changed |= DpsSwitch("dpsautoalign", "Align", ref config.AutoAlign, new Vector2(left + inner, segAt.Y + (segment.Y - 18 * Scale) / 2));
-            Tip("Align with your partner via SimpleHeels and sync animations before starting.");
-            // (Toys: right after Give / Receive - lit while one's held, and there then with 18+ options out of sight too)
-            var toysOut = toyboxWindow.IsOpen || toybox.Holds;
-            var toysSize = new Vector2(ImGui.CalcTextSize("Toys").X + 36 * Scale, segment.Y);
-            var toysAt = new Vector2(segAt.X + segmentWidth + 8 * Scale, segAt.Y);
-            if(toysOut || AdultOptions.AdultShown(config)) {
-                ImGui.SetCursorScreenPos(toysAt);
-                if(ToyButton("dpstoybox", "Toys", toysSize, toysOut)) toyboxWindow.Toggle();
-                Tip("Toys to hold in either hand");
-            } else toysSize.X = 0;
-            if(active) {
-                // (Stop all: between the switch and Auto align - only while something's going on)
-                var stopSize = new Vector2(ImGui.CalcTextSize("STOP").X + 14 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
-                var alignWidth = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
-                var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
-                ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
-                if(DpsPill("dpsstopall", "STOP", stopSize, Look.Stop)) { dpsCommands.DpsStopAll(); testToy.Drop(); }
-                Tip("Stop all active DPS interactions involving you.");
-            }
-            ImGui.SetCursorScreenPos(afterSwitch);
-            ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
-            // (the spots: short words, as many across as fit - the rest wrap)
-            var least = 58 * Scale;
-            var spots = DpsButtons.Spots;
-            var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, spots.Length);
-            var tile = (inner - gap * (across - 1)) / across;
-            var spotsAt = ImGui.GetCursorScreenPos();
-            for(var k = 0; k < spots.Length; k++) {
-                var spot = spots[k];
-                var which = spot.Which;
-                var column = k % across;
-                var row = k / across;
-                ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
-                var lit = buttons.Lit(which, bottom);
-                if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", spot.Short, tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) buttons.DpsSpotClicked(which, bottom);
-                bindings.BindPopup($"{(bottom ? "r" : "g")}{which}", spot.Name, null, DpsButtons.DpsCommandText(which, bottom));
-            }
-            buttons.DpsPartPicker();
-            var spotRows = (spots.Length + across - 1) / across;
-            ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
-            // (how fast you and your partner go - right-click: back to 100%)
-            changed |= buttons.DpsSpeedSlider(width, "Playback speed for you and your partner");
-            ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
-        } else {
-            dpsPosePage.DpsPose();
-            ImGui.Dummy(new Vector2(1, 8 * Scale));
+        var top = strip.Top;
+        var back = ImGui.GetCursorScreenPos();
+        var segAt = top?.At ?? back;
+        // (the heart at the right, as tall as the rows beside it - its buttons out; the rows narrower by it)
+        var tileHeight = ImGui.GetFrameHeight() + 2 * Scale;
+        var segHeight = ImGui.GetFrameHeight() + 2 * Scale;
+        var heartSize = top != null ? segHeight : segHeight + gap + tileHeight;
+        var inner = width - heartSize - gap * 1.5f;
+        // (Toys: lit while one's held, and there then with 18+ options out of sight too)
+        var toysOut = toyboxWindow.IsOpen || toybox.Holds;
+        var toysSize = new Vector2(toysOut || AdultOptions.AdultShown(config) ? ImGui.CalcTextSize("Toys").X + 36 * Scale : 0, segHeight);
+        var stopSize = new Vector2(ImGui.CalcTextSize("STOP").X + 14 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
+        var alignWidth = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
+        var toysAt = new Vector2(segAt.X + (top?.Taken ?? 0) + 8 * Scale, segAt.Y);
+        if(top == null) {
+            strip.Button(segHeight);
+            ImGui.SameLine(0, 6 * Scale);
+            var switchAt = ImGui.GetCursorScreenPos().X;
+            // (the switch as wide as leaves the rest of the row its room, STOP included)
+            var taken = switchAt - left + 8 * Scale + toysSize.X + 6 * Scale + stopSize.X + 22 * Scale + alignWidth;
+            changed |= DpsRoleSwitch(MathF.Max(100 * Scale, inner - taken), out var segmentWidth);
+            toysAt.X = switchAt + segmentWidth + 8 * Scale;
         }
+        var bottom = config.CompactBottom;
+        ImGui.SetCursorScreenPos(new Vector2(left + width - heartSize, segAt.Y));
+        HeartRound("dpswindow", heartSize);
+        changed |= DrawAlign(top != null, new Vector2(left + inner, segAt.Y + (segHeight - 18 * Scale) / 2));
+        if(toysSize.X > 0) {
+            ImGui.SetCursorScreenPos(toysAt);
+            if(ToyButton("dpstoybox", "Toys", toysSize, toysOut)) toyboxWindow.Toggle();
+            Tip("Toys to hold in either hand");
+        }
+        if(active && !Client.IsGPosing) {
+            // (Stop all: between Toys and Auto align - only while something's going on)
+            var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
+            ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segHeight - stopSize.Y) / 2));
+            if(DpsPill("dpsstopall", "STOP", stopSize, Look.Stop)) { dpsCommands.DpsStopAll(); testToy.Drop(); }
+            Tip("Stop all active DPS interactions involving you.");
+        }
+        if(top != null) {
+            ImGui.SetCursorScreenPos(back);
+            return changed;
+        }
+        ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segHeight + gap));
+        // (the spots: short words, as many across as fit - the rest wrap)
+        var least = 58 * Scale;
+        var spots = DpsButtons.Spots;
+        var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, spots.Length);
+        var tile = (inner - gap * (across - 1)) / across;
+        var spotsAt = ImGui.GetCursorScreenPos();
+        for(var k = 0; k < spots.Length; k++) {
+            var spot = spots[k];
+            var which = spot.Which;
+            var column = k % across;
+            var row = k / across;
+            ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
+            var lit = buttons.Lit(which, bottom);
+            if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", spot.Short, tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) buttons.DpsSpotClicked(which, bottom);
+            bindings.BindPopup($"{(bottom ? "r" : "g")}{which}", spot.Name, null, DpsButtons.DpsCommandText(which, bottom));
+        }
+        buttons.DpsPartPicker();
+        var spotRows = (spots.Length + across - 1) / across;
+        ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
+        // (how fast you and your partner go - right-click: back to 100%)
+        changed |= buttons.DpsSpeedSlider(width, "Playback speed for you and your partner");
+        ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
         return changed;
+    }
+
+    // (one switch in one place, one setting: by itself you're lined up with your partner before it starts - with the
+    // actors' table up, the giver's moved onto the receiver as they're added)
+    private bool DrawAlign(bool tabled, Vector2 rightAt) {
+        if(!tabled) {
+            var changed = DpsSwitch("dpsautoalign", "Align", ref config.AutoAlign, rightAt);
+            Tip("Align with your partner via SimpleHeels and sync animations before starting.");
+            return changed;
+        }
+        var auto = posedDps.AutoAlign;
+        if(DpsSwitch("dpsautoalign", "Align", ref auto, rightAt)) posedDps.SetAutoAlign(auto);
+        Tip("When adding a pussy or anus interaction, moves and turns the giver to line up with the receiver.\nYou can fine-tune the position with the align nudge.");
+        return false;
     }
 
     private bool DrawSettings(ImDrawListPtr draw, float left, float width, float gap) {
@@ -636,8 +656,6 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
         }
         ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
         if(!open) return changed;   // (folded: just its name)
-        // (GPose, or an actor of yours about: whose settings these are - yours, or an actor's own - above the presets)
-        dpsProfiles.DrawGposeProfilePicker(Scale);
         // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while
         // it's out - its settings then a dropdown of their own, first among the rest)
         {

@@ -491,12 +491,11 @@ internal sealed class GposeWindow : Window {
     internal void OpenGposeDrawer() => gposeDrawerOpen = true;
 
     // (up before: still up coming out. Brought up for GPose: away again)
-    internal void GposeWindowsEnter(DpsWindow dpsWindow, ClimaxHearts hearts, ActorsPanel actorsPanel) {
+    internal void GposeWindowsEnter(DpsWindow dpsWindow, ClimaxHearts hearts) {
         gposeOpenedDps = !dpsWindow.IsOpen;
         gposeHeartWas = hearts.HeartForced;
         if(config.GposeAutoOpen) dpsWindow.AutoOpen();
         OpenGposeDrawer();
-        actorsPanel.Open();
     }
 
     internal void GposeWindowsLeave(Window dpsWindow, ClimaxHearts hearts) {
@@ -505,9 +504,9 @@ internal sealed class GposeWindow : Window {
         hearts.Force(gposeHeartWas);
     }
 
-    /// <summary>(The DPS window, GPose) a third tab at its side - a cogwheel, under the actors': GPose's own settings (the
+    /// <summary>(The DPS window, GPose) a tab at its side - a cogwheel, under the align nudge's place: GPose's own settings (the
     /// hand lock, crouching to reach, letting go, exporting a pose) - for the actor you pose as. Out by itself going in.</summary>
-    internal void DrawGposeDrawer(Vector2 windowAt, Vector2 windowSize, bool alignShowing, float actorsBottom) {
+    internal void DrawGposeDrawer(Vector2 windowAt, Vector2 windowSize, bool alignShowing) {
         if(!Client.IsGPosing) return;
         var scale = ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
@@ -516,13 +515,13 @@ internal sealed class GposeWindow : Window {
         var wide = 390f * scale;
         var view = ImGui.GetMainViewport();
         var right = windowAt.X - (tab + wide) < view.Pos.X;
-        var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + (ActorsPanel.ActorTabDown + 44f) * scale;
+        var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 44f * scale;
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
         if(gposeDrawerOpen) {
-            // (under whichever of the other two panels is out)
+            // (under the align nudge's panel while that's out)
             var alignBottom = alignShowing ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
-            var top = MathF.Max(tabTop, MathF.Max(alignBottom, actorsBottom) + 4f * scale);
+            var top = MathF.Max(tabTop, alignBottom + 4f * scale);
             ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X + tab : windowAt.X - tab - wide, top), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(wide, 0f), ImGuiCond.Always);
             if(ImGui.Begin("##dpsgposedrawer", flags)) {

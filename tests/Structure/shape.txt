@@ -262,7 +262,7 @@ files with several classes of their own, over 60 lines each, and how many:
   Leash.cs 7
   LeashDev.cs 2
   LeashSpot.cs 2
-  OptionsWindow.cs 9
+  OptionsWindow.cs 8
   PairListView.cs 2
   PenisPat.cs 2
   PenisSoft.cs 2
@@ -338,7 +338,7 @@ files that are too long, over 500 lines, and how many they may have:
   LeadWalk.cs 1300
   Leash.cs 2200
   LooseChains.cs 900
-  OptionsWindow.cs 1700
+  OptionsWindow.cs 1600
   Oral.cs 600
   PenisSoft.cs 900
   Phone.cs 1800

@@ -407,7 +407,7 @@ internal static unsafe class Program {
             h.Call("hearts.UpdateClimax");
             Is(wrong, "Plappy can press the heart without drawing Slappy's overlay", h.Call("hearts.Press", 0), true);
             Is(wrong, "heart press queued", h.Get("hearts.heartPressed"), 1);
-            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"), h.Its("actorsPanel"));
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"));
             Is(wrong, "GPose entry", window.IsOpen, false);
             h.Call("dpsCommands.OpenDps", false);
             Is(wrong, "manual open", window.IsOpen, true);
@@ -431,11 +431,11 @@ internal static unsafe class Program {
             h.Call("dpsWindow.Follow", me.At);
             Is(wrong, "your DPS", window.IsOpen, true);
             window.IsOpen = false;
-            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"), h.Its("actorsPanel"));
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"));
             Is(wrong, "GPose entry", window.IsOpen, true);
             window.IsOpen = false;
             h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
-            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"), h.Its("actorsPanel"));
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"));
             Is(wrong, "GPose entry, you held as well", window.IsOpen, false);
         });
         Case("theirs into yours: you're put on their shaft, both held still meanwhile, then the DPS and both play on", (h, wrong) => {

@@ -92,6 +92,127 @@ internal static class ActorsOwn {
         check("a speed you've changed while it goes is yours alone", wrong, "so it is");
         Presets(check);
         Mirror(check);
+        Yourself(check);
+        Roles(check);
+    }
+
+    private static void Roles(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var copy = Headless.Someone("Testa Probe", 201, default);
+        var other = Headless.Someone("Invented Actor", 202, default);
+        Headless.Around(Headless.Someone("Testa Probe", 0, default), copy, other);
+        var h = Headless.Start();
+        var posing = false;
+        void Pose(bool on) { posing = on; h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles"); }
+        var rows = new List<(nint, string)> { (copy.Address, "Testa Probe"), (other.Address, "Invented Actor") };
+        var part = Headless.Kind("SceneRoles")!.GetNestedType("Part", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+        var remembered = (IDictionary)Headless.SettingsType.GetField("SceneRoleByActor")!.GetValue(h.Settings)!;
+        void Drawn() => h.Call("dpsWindow.strip.roles.Update", rows);
+        void Picked(nint who, string what) => h.Call("dpsWindow.strip.roles.Pick", who, Enum.Parse(part, what));
+        void Are(string when, nint giver, nint receiver) {
+            var (g, r) = ((nint)h.Call("dpsWindow.strip.roles.get_Giver")!, (nint)h.Call("dpsWindow.strip.roles.get_Receiver")!);
+            string Name(nint who) => who == 0 ? "nobody" : who == copy.Address ? "you" : "them";
+            if(g != giver || r != receiver) wrong.Add($"{when}: {Name(g)} gives and {Name(r)} receives");
+        }
+        Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
+        Headless.Answer("IClientState.IsGPosing", _ => posing);
+        Headless.Answer("ITargetManager.GPoseTarget", _ => copy);
+        try {
+            h["Enabled"] = true;
+            Pose(true);
+            // (the bodies as ticked - a skin read can't be had here)
+            h["IHavePenis"] = true;
+            h.Call("actorSettings.Edit", other.Address);
+            Headless.Set(h.Call("actorSettings.Of", other.Address)!, "IHavePussy", true);
+            Drawn();
+            Are("guessed off their bodies", copy.Address, other.Address);
+            if(remembered.Count != 0) wrong.Add("a guess alone was remembered");
+            h.Call("dpsWindow.strip.roles.Used");
+            if(remembered["Testa Probe"] as string != "Giver" || remembered["Invented Actor"] as string != "Receiver") wrong.Add("what a scene was made with wasn't remembered");
+
+            Picked(other.Address, "Giver");
+            Picked(copy.Address, "Receiver");
+            Are("picked by hand", other.Address, copy.Address);
+            Pose(false);
+            Pose(true);
+            Drawn();
+            Are("the next GPose", other.Address, copy.Address);
+
+            // (the first in the table had it, and was last to lose it: not given back over who has it now)
+            Picked(copy.Address, "Giver");
+            Picked(other.Address, "Giver");
+            Pose(false);
+            Pose(true);
+            Drawn();
+            Are("taken off somebody, then the next GPose", other.Address, 0);
+
+            Pose(false);
+            remembered.Clear();
+            remembered["Invented Actor"] = "Receiver";
+            (h["IHavePenis"], h["IHavePussy"]) = (false, true);
+            Pose(true);
+            Drawn();
+            Are("had last, against a guess", 0, other.Address);
+        } finally {
+            Headless.Answer("ITargetManager.GPoseTarget", _ => null!);
+            Headless.Answer("IClientState.IsGPosing", _ => false);
+            Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => false);
+            Headless.Around();
+        }
+        check("giver and receiver are guessed, then as each last had it", wrong, "so they are");
+    }
+
+    private static void Yourself(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var copy = Headless.Someone("Testa Probe", 201, default);
+        var other = Headless.Someone("Invented Actor", 202, default);
+        Headless.Around(Headless.Someone("Testa Probe", 0, default), copy, other);
+        var h = Headless.Start();
+        static float Speed(object settings) => (float)Headless.SettingsType.GetField("DpsSpeed")!.GetValue(settings)!;
+        string On() => (string)h.Call("dpsPresets.memory.Active", (nint)0)!;
+        void Picked(string name) { h.Call("dpsPresets.memory.Took", name); h.Call("dpsPresets.memory.Keep"); }
+        var posing = false;
+        void Pose(bool on) { posing = on; h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles"); }
+        Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
+        Headless.Answer("IClientState.IsGPosing", _ => posing);
+        Headless.Answer("ITargetManager.GPoseTarget", _ => copy);
+        try {
+            (h["Enabled"], h["DpsSpeed"]) = (true, .5f);
+            h.Call("dpsPresets.Save|Save", "Slow", h.Settings);
+            (h["DpsSpeed"]) = .75f;
+            Picked("Mine");
+            Pose(true);
+
+            h.Call("actorSettings.FollowGposeTarget");
+            if(h.Call("actorSettings.get_Editing") != h.Settings || (bool)h.Call("actorSettings.HasOwn", copy.Address)!)
+                wrong.Add("your copy, targeted, got settings of its own");
+            if((nint)h.Call("actorSettings.EditedAs", copy.Address)! != 0 || (nint)h.Call("actorSettings.EditedAs", other.Address)! != other.Address)
+                wrong.Add("your copy isn't taken as you, or someone else is");
+            h["DpsSpeed"] = 1.25f;
+            if(Speed(h.Call("actorSettings.Of", copy.Address)!) != 1.25f) wrong.Add("your copy missed a change made in GPose");
+            h["gposePuppet"] = other.Address;
+            if((string)h.Call("dpsPresets.keys.Self")! != "Testa Probe") wrong.Add("yours were named after whoever you pose as");
+            h["gposePuppet"] = (nint)0;
+
+            Picked("Picked");
+            h["DpsSpeed"] = 1.5f;   // (changed after it, with no preset: put back to what was picked)
+            Pose(false);
+            if(Speed(h.Settings) != 1.25f || On() != "Picked") wrong.Add($"a preset picked in GPose didn't last: {Speed(h.Settings)}, {On()}");
+
+            Pose(true);
+            h["DpsSpeed"] = 1.5f;
+            if(h.Ipc["GrabbySlappy.Gpose.Preset.Load"].Answers!.DynamicInvoke("Slow") is not true || Speed(h.Settings) != .5f || On() != "Slow")
+                wrong.Add($"loaded over IPC it isn't said to be on: {Speed(h.Settings)}, {On()}");
+            Pose(false);
+            if(Speed(h.Settings) != 1.25f || On() != "Picked") wrong.Add($"one loaded over IPC stayed: {Speed(h.Settings)}, {On()}");
+        } finally {
+            h["gposePuppet"] = (nint)0;
+            Headless.Answer("ITargetManager.GPoseTarget", _ => null!);
+            Headless.Answer("IClientState.IsGPosing", _ => false);
+            Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => false);
+            Headless.Around();
+        }
+        check("in GPose you're yourself: your own settings and presets", wrong, "a preset picked there lasts, the rest is put back");
     }
 
     private static void Mirror(Action<string, IReadOnlyList<string>, string> check) {

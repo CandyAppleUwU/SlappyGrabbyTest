@@ -762,7 +762,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         var top = rowAt.Y + (rowHeight - height) / 2;
         {
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
-            if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), hearts.HeartForced, DpsPink, DpsPinkLit))
+            if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), hearts.HeartForced, DpsPink, DpsPinkLit, coloured: true))
                 hearts.HeartToggle();
             if(ImGui.IsItemHovered()) PluginTip.Action(hearts.HeartForced ? "Hide heart controls" : "Show heart controls");
             changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);

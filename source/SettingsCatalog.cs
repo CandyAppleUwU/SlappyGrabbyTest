@@ -113,6 +113,7 @@ internal sealed partial class OptionsWindow {
         Toggle(Page.General, "Plugin", "Enabled", "Enable plugin", "Turning this off ends interactions and disconnects Sync.", "on off pause", c => ref c.Enabled,
             "Interactions are always disabled in combat and PvP."),
         Toggle(Page.General, "Plugin", "InGpose", "Allow in GPose", "Grab and slap while using Group Pose.", "camera photo", c => ref c.InGpose),
+        Toggle(Page.General, "GPose", "AutoTargetNewActors", "Auto-target new actors", "Make a newly spawned clone or MCDF actor the GPose camera target.", "gpose camera target clone mcdf actor", c => ref c.AutoTargetNewActors),
         Toggle(Page.General, "Plugin", "InDuty", "Allow in duties", "Grab and slap outside combat.", "dungeon instance", c => ref c.InDuty,
             "Following by hand or leash is unavailable in duties and PvP."),
         Toggle(Page.General, "Features", "DpsOn", "Dynamic penetration system (18+)", "Enable DPS interactions and display them for pairs.", "dps", c => ref c.DpsOn),

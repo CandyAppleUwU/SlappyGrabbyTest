@@ -21,6 +21,12 @@ internal sealed class PenisModes(ActorSettings actorSettings, Cages cages, Pairs
         return DpsChain(actor, out _, out var whichChain) && whichChain == 1 ? PenisFlaccid : PenisErect;
     }
 
+    /// <summary>Whether this one has a penis, once that can be told - their skin asked for if it has to be. Null: not read yet.</summary>
+    internal bool? HasPenisOnceRead(nint actor) {
+        if(cages.CageOf(actor) == null && !SaysHasPussy(actor) && !SaysHasPenis(actor) && Skin(actor) == null) { RequestSkin(actor); return null; }
+        return PenisModeOf(actor) != PenisNone;
+    }
+
     // (yours - or, posed as an actor with settings of its own, those; an actor's own settings - never someone else's taken for yours)
     private bool SaysHasPenis(nint actor) =>
         actor == (SelfActor()?.Address ?? 0) ? actorSettings.Of(actor).IHavePenis : actorSettings.SceneMode && actorSettings.Own(actor) is { } own && own.IHavePenis;

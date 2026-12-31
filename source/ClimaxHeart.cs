@@ -75,7 +75,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(shaftTipPick.SettingsSeen) shaftTipPick.DrawClickedTip();
         // (an actor's settings shown: on the actor, as it has it set)
-        if(actorSettings.Editing.CumShowTip && shaftTipPick.SettingsSeen && opening.PenisTipWorld(actorSettings.EditingAnActor ? actorSettings.EditedActor : self.Address, false, out var tip, out var tipDir)) {
+        if(actorSettings.Editing.CumShowTip && shaftTipPick.SettingsSeen && opening.PenisTipWorld(actorSettings.EditingAnActor ? actorSettings.EditedActor : actorSettings.You, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
                 draw.AddCircleFilled(screen, 5f * UiScale, 0xFFB469FF, 16);

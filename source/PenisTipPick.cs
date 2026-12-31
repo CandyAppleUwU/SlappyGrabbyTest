@@ -118,7 +118,7 @@ internal sealed class ShaftTipPick(ActorSettings actorSettings, PenisModes modes
     /// <summary>(The Tip opening dropdown open) your clicked tip shown: a blue dot.</summary>
     internal void DrawClickedTip() {
         // (an actor's settings shown: on its shaft, not yours)
-        var whose = actorSettings.EditingAnActor ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;
+        var whose = actorSettings.EditingAnActor ? actorSettings.EditedActor : actorSettings.You;
         if(whose == 0 || !penisTipWorld(whose, true, out var tip, out var way, skinTip: true)) return;
         var outward = SafeNormal(way, -Vector3.UnitY);
         var up = Root(whose, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;

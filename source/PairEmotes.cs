@@ -101,7 +101,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
         if (self == actor.Address) return "Select yourself in GPose first.";
         if (actor.Hands[0] != null || actor.Hands[1] != null || ActorHeld(actor.Address))
             return "Free the actor's hands first.";
-        // Use the rendered positions, including any offsets from the Actors panel.
+        // Use the rendered positions, including any offsets set on your actors.
         if (!Root(self, out var a, out _, out _) || !Root(actor.Address, out var b, out _, out _))
             return "Waiting for both poses to load.";
         return Vector3.DistanceSquared(a, b) < 4 ? null : "Move the actor within 2 m.";

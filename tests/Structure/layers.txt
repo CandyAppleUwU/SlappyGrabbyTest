@@ -110,6 +110,7 @@
   IdleFacePreset
   ILogGate
   Instead
+  IOwnedPreset
   IpcGates
   IpcObjects
   JsonNumbers
@@ -818,6 +819,9 @@
   PotBail
   PourState
   PovHead
+  PresetKeys
+  PresetMemories
+  PresetMemory
   Press
   Prop
   PropArms
@@ -937,6 +941,7 @@
   SceneArm
   SceneFront
   SceneMath
+  SceneRoles
   SceneSays
   SeatMotion
   SeatPlace
@@ -1088,7 +1093,9 @@
 4 Features, not yet:
 5 Edges:
   ActorPresetsWindow
-  ActorsPanel
+  ActorRowControls
+  ActorSpawnMenu
+  ActorStrip
   ArmSync
   Around
   AroundHud

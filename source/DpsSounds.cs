@@ -9,16 +9,19 @@ namespace GrabbySlappy;
 // It's told each frame where a shaft or a hand is, and notices the strokes in it itself. Heard close up only; each on its own tick, loudness
 // and distance (DPS settings, Sounds). All of it on the main thread: the bone update and the UI.
 /// <param name="tip">Where someone's shaft ends, drawn or not. Null: they've none.</param>
-internal sealed class DpsSounds(Settings yours, Sounds sounds, RecordedSounds recorded, Func<nint, Vector3?> tip) {
+internal sealed class DpsSounds(ActorSettings actorSettings, Sounds sounds, RecordedSounds recorded, Func<nint, Vector3?> tip) {
     private const float Far = 5f;
     private enum Place { Hole, Breasts, Hand, Mouth }
     private static Place PlaceOf(int which) => which switch { DpsLink.Mouth => Place.Mouth, DpsLink.Tits => Place.Breasts, DpsLink.LeftHand or DpsLink.RightHand => Place.Hand, _ => Place.Hole };
 
-    private bool On => yours.Enabled && yours.SoundDps;
+    private Settings Yours => actorSettings.Yours();
+    // (yours alone - but in GPose, an actor's own if you're posed as one with settings of its own, same as a pair's)
+    private Settings Mine => actorSettings.Of(SelfActor()?.Address ?? 0);
+    private bool On => Yours.Enabled && Yours.SoundDps;
 
     private void Play(nint source, string sound, Vector3? at, float volume, float far) {
         if(volume <= 0.001f || recorded.Take(sound) is not { } clip) return;
-        sounds.PlayClip(clip, at, Math.Clamp(volume, 0f, 2f), far, yours.RoomEcho, source);
+        sounds.PlayClip(clip, at, Math.Clamp(volume, 0f, 2f), far, Mine.RoomEcho, source);
     }
 
     // ---- how wet a hole is
@@ -86,18 +89,20 @@ internal sealed class DpsSounds(Settings yours, Sounds sounds, RecordedSounds re
         // (all the way out of it: nothing)
         if(way == Turn.None || inside <= (way == Turn.In ? -0.03f : 0f) || !On) return;
         var loud = Math.Clamp(0.65f + speed * 0.6f, 0.65f, 1.2f);
+        var mine = Mine;
         if(place == Place.Hand) Stroked(on, at, loud);
-        else if(place == Place.Breasts && yours.SndTitsOn) Play(on, "dps_stroke", at, yours.SndTitsVolume * loud, Sounds.HeardWithin(yours.SndTitsFar, Far));
+        else if(place == Place.Breasts && mine.SndTitsOn) Play(on, "dps_stroke", at, mine.SndTitsVolume * loud, Sounds.HeardWithin(Yours.SndTitsFar, Far));
         else if(place == Place.Hole && way == Turn.Out) {
             // (wetter: more often, and louder)
             var wet = Wetter((on, which), now, WetPerStroke);
-            if(yours.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
-                Play(on, "dps_squelch", at, yours.SndSquelchVolume * loud * (0.45f + 0.55f * wet), Sounds.HeardWithin(yours.SndSquelchFar, 3f));
+            if(mine.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
+                Play(on, "dps_squelch", at, mine.SndSquelchVolume * loud * (0.45f + 0.55f * wet), Sounds.HeardWithin(Yours.SndSquelchFar, 3f));
         }
     }
 
     private void Stroked(nint by, Vector3 at, float loud) {
-        if(yours.SndStrokeOn) Play(by, "dps_stroke", at, yours.SndStrokeVolume * loud, Sounds.HeardWithin(yours.SndStrokeFar, 8f));
+        var mine = Mine;
+        if(mine.SndStrokeOn) Play(by, "dps_stroke", at, mine.SndStrokeVolume * loud, Sounds.HeardWithin(Yours.SndStrokeFar, 8f));
     }
 
     /// <summary>(The bone update, each stroking hand, every frame) up and down the shaft: each turn a stroke.</summary>
@@ -114,8 +119,8 @@ internal sealed class DpsSounds(Settings yours, Sounds sounds, RecordedSounds re
     /// <param name="grip">How deep.</param>
     internal void Finger(object hand, nint whose, float grip, Vector3 at, float speed) {
         if(!float.IsFinite(grip)) return;
-        if(HandTurned(fingering, hand, whose, -grip, 0.05f) == Turn.In && On && yours.SndFingerOn)
-            Play(whose, "dps_finger", at, yours.SndFingerVolume * HandLoud(speed), Sounds.HeardWithin(yours.SndFingerFar, 5f));
+        if(HandTurned(fingering, hand, whose, -grip, 0.05f) == Turn.In && On && Mine.SndFingerOn)
+            Play(whose, "dps_finger", at, Mine.SndFingerVolume * HandLoud(speed), Sounds.HeardWithin(Yours.SndFingerFar, 5f));
     }
 
     private Turn HandTurned(Dictionary<object, Turning> hands, object hand, nint whose, float far, float least) {
@@ -152,7 +157,8 @@ internal sealed class DpsSounds(Settings yours, Sounds sounds, RecordedSounds re
             if(spot.Place == Place.Hole) Wetter(spot.Hole, now, WetPerThrob);
         } else if(tip(who) is { } end) at = end;   // (in nothing - coming on their own: at the tip)
         else return;
-        if(yours.SndThrobOn) Play(who, "dps_throb", at, yours.SndThrobVolume, Sounds.HeardWithin(yours.SndThrobFar, 10f));
+        var mine = Mine;
+        if(mine.SndThrobOn) Play(who, "dps_throb", at, mine.SndThrobVolume, Sounds.HeardWithin(Yours.SndThrobFar, 10f));
     }
 
     // ---- your heart
@@ -173,7 +179,7 @@ internal sealed class DpsSounds(Settings yours, Sounds sounds, RecordedSounds re
         var now = clock.Elapsed.TotalSeconds;
         if(t < 0.05) beatNext = now;
         if(now < beatNext) return;
-        if(On && yours.SndHeartOn) Heart(yours.SndHeartVolume * loud);
+        if(On && Mine.SndHeartOn) Heart(Mine.SndHeartVolume * loud);
         beatNext = now + gap * (0.95 + 0.1 * random.NextDouble());
     }
 }

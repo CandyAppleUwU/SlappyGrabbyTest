@@ -73,8 +73,8 @@ internal sealed class DpsSide {
     public double AskedAt = -100;
 }
 
-// GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
-// receiver too; each giver's one shaft goes to one place
+// GPose: givers and receivers picked by hand (the DPS window's actors' table) - any number of givers on a receiver,
+// a giver a receiver too; each giver's one shaft goes to one place
 internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, SceneAligns sceneAligns, AnimationSync animationSync,
     List<(nint Giver, nint Receiver, int Hole)> scenePoses, ExternalTiming timing, Action save) {
     private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = scenePoses;
@@ -111,18 +111,11 @@ internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, Scen
     internal bool AutoAlign => settings.Yours().AutoAlign;
     internal void SetAutoAlign(bool on) { settings.Yours().AutoAlign = on; save(); }
 
-    internal void AddFromPanel(nint giver, nint receiver, int spot) {
-        var config = settings.Yours();
-        if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
-        Add(giver, receiver, spot);
-    }
-
     internal void AddFromPreset(nint giver, nint receiver, int spot, int kind) {
         Add(giver, receiver, spot);
         if(kind is 1 or 2 && Contains((giver, receiver, spot))) dpsPoseKinds[(giver, receiver, spot)] = kind;
     }
 
-    internal void RemoveAt(int index) => dpsPose.RemoveAt(index);
     internal bool Contains((nint Giver, nint Receiver, int Hole) link) => dpsPose.Contains(link);
     internal bool Remove((nint Giver, nint Receiver, int Hole) link) => dpsPose.Remove(link);
     internal bool End(nint from, nint on, int which) =>
