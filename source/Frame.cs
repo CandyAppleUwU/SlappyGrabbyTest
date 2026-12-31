@@ -13,6 +13,7 @@ public sealed partial class Plugin {
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
         FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, phase == CrashNote.Phase.Ui ? drawn : timed, say, null, steps);
         var held = new HeldStandIns();   // (whose leash, phone or stick is in a hand this frame)
+        var passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         var doings = new Doings(scene, names, holds, phone, fight, hugging, toybox, pairs.All, ownActors);
         return new FrameLists(
             // (before the game's own update)

@@ -248,7 +248,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly LegHandles legHandles;
     private readonly StandingBody standing;
     private readonly PassedOut passedOut;
-    private readonly PassedOutBubble passedOutBubble;
     private readonly OpenMouths openMouths;
     private readonly Tally tally;
     private readonly StatCounts statCounts;
@@ -881,7 +880,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
             propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, leanView,
             propMenus, ballGame, tumbling, throwing);
-        passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
 
         // ---- what was kept from last time
         SupportSessions.Start(Interface.GetPluginConfigDirectory(), SupportSessions.Versions(), Log);
