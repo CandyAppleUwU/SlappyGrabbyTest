@@ -46,6 +46,9 @@ internal static unsafe class HeldLoop {
     internal static (ushort All, ushort Upper) Plays(nint who) { var c = CharacterAt(who); return c == null ? default : (c->Timeline.TimelineSequencer.GetSlotTimeline(0), c->Timeline.TimelineSequencer.GetSlotTimeline(1)); }
     /// <summary>Which going-on emote the game has them in, by its row of EmoteMode. 0: none.</summary>
     internal static byte LoopOf(nint who) { var c = CharacterAt(who); return c != null && c->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.EmoteLoop ? c->ModeParam : (byte)0; }
+    /// <summary>Held in nothing for as long as the game's asked something, and in what they were after that, if it hasn't put them in another. What it was: 0 for nothing.</summary>
+    internal static ushort Loosed(nint who) { var c = CharacterAt(who); if(c == null) return 0; var had = c->Timeline.BaseOverride; c->Timeline.BaseOverride = 0; return had; }
+    internal static void Again(nint who, ushort had) { var c = CharacterAt(who); if(c != null && had != 0 && c->Timeline.BaseOverride == 0) c->Timeline.BaseOverride = had; }
     /// <summary>What they're held in, by whoever. 0: nothing.</summary>
     internal static ushort KeptIn(nint who) { var c = CharacterAt(who); return c == null ? (ushort)0 : c->Timeline.BaseOverride; }
     /// <summary>Up from it: stood at once, not when the loop's over.</summary>

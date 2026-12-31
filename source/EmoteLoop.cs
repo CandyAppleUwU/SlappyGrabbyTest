@@ -6,6 +6,8 @@ namespace GrabbySlappy;
 
 /// <summary>What an emote plays with all of the body, and whether it goes on till they do something else (a dance) or is over by itself (a wave).</summary>
 internal readonly record struct EmoteLoop(ushort Plays, bool GoesOn) {
+    /// <summary>One that sits or lays them down, or gets them up from that by the game's own: they'd be off what they're on.</summary>
+    internal static bool Settles(uint emote) => emote is >= 50 and <= 53 or 88 or 89;
     /// <summary>Those that go on, by their row of EmoteMode: what the game says somebody's in.</summary>
     internal static IReadOnlyDictionary<byte, EmoteLoop> Going(IReadOnlyDictionary<uint, EmoteLoop> all) {
         var going = new Dictionary<byte, EmoteLoop>();

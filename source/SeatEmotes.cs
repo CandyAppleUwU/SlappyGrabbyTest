@@ -9,6 +9,8 @@ namespace GrabbySlappy;
 internal sealed unsafe class SeatEmotes(Func<double> clock) {
     private delegate byte PlayEmoteDelegate(EmoteController* of, uint emote, void* how);
     private readonly GameHook<PlayEmoteDelegate> hook = new("an emote");
+    private delegate byte AskEmoteDelegate(EmoteManager* of, ushort emote, void* how);
+    private readonly GameHook<AskEmoteDelegate> asks = new("an emote of your own");
     // (asked and told on whatever thread the game begins one)
     private readonly ConcurrentDictionary<nint, ushort> held = ByAddress.Shared<ushort>();
     private readonly ConcurrentDictionary<nint, EmoteLoop> begun = ByAddress.Shared<EmoteLoop>();
@@ -35,10 +37,25 @@ internal sealed unsafe class SeatEmotes(Func<double> clock) {
 
     /// <summary>(Every frame) Looks for emotes for as long as somebody's held.</summary>
     internal void Step() {
-        if(held.IsEmpty) { if(hook.IsOn) hook.Rest(); return; }
+        if(held.IsEmpty) { if(hook.IsOn) hook.Rest(); if(asks.IsOn) asks.Rest(); return; }
         whole ??= EmoteLoop.All(); going ??= EmoteLoop.Going(whole);
-        var now = clock(); if(hook.Settled(now)) return;
+        var now = clock(); if(!asks.Settled(now)) asks.Ready(now, static () => EmoteManager.Addresses.ExecuteEmote.Value is var at and not 0 ? at : throw new InvalidOperationException("the game's function isn't known"), Asked);
+        if(hook.Settled(now)) return;
         hook.Ready(now, static () => EmoteController.Addresses.PlayEmote.Value is var at and not 0 ? at : throw new InvalidOperationException("the game's function isn't known"), Detour);
+    }
+
+    /// <summary>(The game's thread) You've asked for one: /mdance, the emote window, a hotbar. The game begins none for somebody who's held in a base animation - a dance it drops there and then, any other it only has written in the chat for everybody -,
+    /// so for as long as it's asked they aren't held in any. It's begun as anywhere else then, and everybody sees it.</summary>
+    private byte Asked(EmoteManager* of, ushort emote, void* how) {
+        if(asks.Original is not { } game) return 0;
+        nint you = 0; ushort had = 0; byte did;
+        try { you = SelfActor()?.Address ?? 0; if(you != 0 && held.ContainsKey(you) && emote != ChangePose && !EmoteLoop.Settles(emote)) had = HeldLoop.Loosed(you); } catch(Exception ex) { Log.Warning(ex, "[seats] an emote of yours couldn't be let through"); }
+        try { did = game(of, emote, how); } finally { HeldLoop.Again(you, had); }
+        try {
+            if(LoggingOn && had != 0) Log.Warning($"[seats] you've asked for emote {emote}: {(did != 0 ? "begun" : "refused")}, goes on as {HeldLoop.LoopOf(you)}");
+            if(had != 0 && did != 0 && whole?.TryGetValue(emote, out var one) == true && (!one.GoesOn || HeldLoop.LoopOf(you) != 0) && HeldLoop.Instead(you, had, one.Plays)) { held[you] = one.Plays; begun[you] = one; }
+        } catch(Exception ex) { Log.Warning(ex, "[seats] an emote of yours couldn't be taken up"); }
+        return did;
     }
 
     private byte Detour(EmoteController* of, uint emote, void* how) {
@@ -53,5 +70,5 @@ internal sealed unsafe class SeatEmotes(Func<double> clock) {
 
     /// <summary>One of them isn't there any more.</summary>
     internal void Forget(nint who) { held.TryRemove(who, out _); begun.TryRemove(who, out _); changes.TryRemove(who, out _); }
-    internal void Dispose() { held.Clear(); changes.Clear(); hook.Off(); }
+    internal void Dispose() { held.Clear(); changes.Clear(); hook.Off(); asks.Off(); }
 }
