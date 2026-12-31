@@ -15,9 +15,11 @@ public readonly struct LieLife(float time, int seed) {
     /// <param name="every">Seconds from one to the next.</param>
     /// <param name="takes">...and how long that move takes.</param>
     public float Shifts(int which, float every, float takes) {
-        var t = Time / every + Of(which, -7) * .5f + .5f; var n = (int)MathF.Floor(t); return Of(which, n - 1) + (Of(which, n) - Of(which, n - 1)) * Ease((t - n) * every / takes);
+        var t = Time / every + Of(which, -7) * .5f + .5f; var n = (int)MathF.Floor(t); return To(which, n - 1) + (To(which, n) - To(which, n - 1)) * Ease((t - n) * every / takes);
     }
     /// <summary>A foot that wags for some seconds now and then, -1 to 1.</summary>
     public float Wags(int which) => MathF.Max(0, Shifts(which, 6.5f, 1.4f)) * MathF.Sin(Time * 5.2f + which);
+    // (one way, then the other: two alike after one another and they lay there like a board)
+    private float To(int which, int n) => ((n & 1) == 0 ? 1 : -1) * (.2f + .8f * MathF.Abs(Of(which, n)));
     private float Of(int which, int n) { var h = unchecked((uint)(n * 73856093) ^ (uint)(which * 19349663) ^ (uint)((seed & 0xffff) * 83492791)); h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15; return (h & 0xffff) / 32767.5f - 1; }
 }
