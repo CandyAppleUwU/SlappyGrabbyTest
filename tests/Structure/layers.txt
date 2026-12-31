@@ -353,6 +353,7 @@
   Rig
   RpArmView
   RpHandForm
+  HandAxes
   ScreenMood
   ShaftBones
   ShaftCurve
@@ -1048,6 +1049,8 @@
   WeaponFollow
   Wearables
   HeldLoop
+  EmoteLoop
+  EmoteRun
   SeatEmotes
   WholeBody
   Wrists

@@ -155,6 +155,12 @@ internal static unsafe partial class Program {
         }
         // moved by its handle
         h.Setting("RpCuffUp", 0f); Frames(60); var low = At("j_te_l").Y; h.Setting("RpCuffUp", 1f); Frames(90); Check(At("j_te_l").Y > low + .06f, "not higher", At("j_te_l").Y - low); h.Setting("RpCuffUp", 0f);
+        // the chain: from eye to eye, each link in the next, however near or far the wrists are
+        foreach(var far in new[] { 0f, .5f, 1f }) foreach(var behind in new[] { false, true }) { h.Setting("RpCuffApart", far); if((bool)Party.Cuffs.Behind != behind) Party.Cuffs.Turn(); Frames(100); float[] c = Chain(item); var off = Enumerable.Range(0, 4).Max(i => c[i]); if(looks) Console.WriteLine($"     chain, {far:0.0} apart{(behind ? " behind" : "")}: {string.Join(" ", c.Select(x => $"{x * 1000:0.0}"))} mm"); Check(off < .0155f * (float)item.P.Size * (c[4] > 1.01f ? c[4] : 1), "the chain's in pieces", off); }
+        h.Setting("RpCuffApart", 0f);
+        // bent over: dragged down in the world they go down, and in to their back; and all of it back again
+        if(!(bool)Party.Cuffs.Behind) Party.Cuffs.Turn(); sways = () => Bent(1.45f); Frames(120); var high = At("j_te_l").Y; for(var i = 0; i < 40; i++) { Party.Cuffs.Drag(new Vector3(0, -.01f, 0)); Frame(); } Frames(60); var lower = At("j_te_l").Y; if(looks) Console.WriteLine($"     bent over: the hands {high:0.00} up, dragged down {lower:0.00}"); Check(lower < high - .08f, "bent over: not to be dragged down", $"{high} {lower}");
+        Check((bool)Party.Cuffs.Moved, "moved"); Party.Cuffs.Reset(); Frames(90); Check(!(bool)Party.Cuffs.Moved && MathF.Abs(At("j_te_l").Y - high) < .02f, "put back", At("j_te_l").Y - high); sways = null; Frames(20);
         Party.Cuffs.TakeOff(); Frames(5); Check(!(bool)Party.Cuffs.Any && !Said().TryGetProperty("cuff", out _), "off again", $"mine {Party.Cuffs.Mine} any {Party.Cuffs.Any} me {Party.Cuffs.Has(me)} pal {Party.Cuffs.Has(pal)} said {Said()} errors {string.Join(";", h.Errors.TakeLast(2))}"); Check(!((IDictionary)h.Get("props.items")!).Contains((long)item.P.Id), "taken off: still about"); Frames(5);
         // (nobody puts them on somebody else: a pair who has yours on, has them on themselves, never you)
         var theirs = Up("rp_handcuffs", There, ours: false); Party.Cuffs.PutOn(theirs, false); Frames(5); Check(!(bool)Party.Cuffs.Has(me), "a pair's aren't put on you"); string key = theirs.Key; for(var i = 0; i < 20; i++) { Tells($",\"cuff\":[\"{key}\",0,0,0,0.5]"); Frame(); }
@@ -168,6 +174,17 @@ internal static unsafe partial class Program {
         var drawn = (Matrix4x4[])left.Clone(); var under = new bool[n]; var pin = left[arm].Translation; var by = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new(1, .4f, .2f)), degrees * MathF.PI / 180);
         for(var i = 0; i < n; i++) { under[i] = i == arm || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(under[i]) drawn[i] = Matrix4x4.CreateTranslation(pin + Vector3.Transform(left[i].Translation - pin, by)); }
         legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, frame]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]); return World(drawn[at].Translation);
+    }
+    /// <summary>All of them bent forward at the hips by so much.</summary>
+    private static void Bent(float by) {
+        int hips = -1; for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == "j_sebo_a") hips = i; if(hips < 0) return; var q = Quaternion.CreateFromAxisAngle(Vector3.UnitX, by); var pin = myPose->ModelPose[hips].Translation; var p0 = new Vector3(pin.X, pin.Y, pin.Z); var under = new bool[myPose->Skeleton->Bones.Length];
+        for(var i = 0; i < under.Length; i++) { under[i] = i == hips || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = p0 + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - p0, q); var r = Quaternion.Normalize(q * new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W)); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (r.X, r.Y, r.Z, r.W); }
+    }
+    /// <summary>How far the ends of the chain are off what they hang in - eye to link, link to link twice, link to eye (metres) - and how far it's drawn out.</summary>
+    private static float[] Chain(dynamic item) {
+        var parts = (Array)(item.DrinkParts is Open o ? o.It! : item.DrinkParts); T Of<T>(int i, string n) => (T)Headless.Field(parts.GetValue(i)!.GetType(), n)!.GetValue(parts.GetValue(i)!)!; var anchor = (Vector3)item.P.Rig.Anchor; float size = item.P.Size; Vector3 grip = item.P.Grip.At;
+        Vector3 On(int i, Vector3 own) => grip + (Of<Vector3>(i, "Offset") + Vector3.Transform(own * Of<Vector3>(i, "Scale"), Of<Quaternion>(i, "Turn")) - anchor) * size; Vector3 End(int i, float s) => On(5 + i, new((i - 1) * .015f + s * .012f, 0, 0));
+        return [Vector3.Distance(On(1, new(-.030f, 0, 0)), End(0, -1)), Vector3.Distance(End(0, 1), End(1, -1)), Vector3.Distance(End(1, 1), End(2, -1)), Vector3.Distance(End(2, 1), On(3, new(.030f, 0, 0))), Of<Vector3>(5, "Scale").X];
     }
     /// <summary>Where the middle of that one of a pair of cuffs is, the world's.</summary>
     private static Vector3 Ring(dynamic item, int side) { float[] hoop = item.P.Rig.Hoops[side]; object part = ((Array)(item.DrinkParts is Open o ? o.It! : item.DrinkParts)).GetValue(1 + 2 * side)!; Vector3 P(string n) => (Vector3)Headless.Field(part.GetType(), n)!.GetValue(part)!; var turn = (Quaternion)Headless.Field(part.GetType(), "Turn")!.GetValue(part)!; var own = P("Offset") + Vector3.Transform(new Vector3(hoop[0], hoop[1], hoop[2]) * P("Scale"), turn); return (Vector3)item.P.Grip.At + (own - (Vector3)item.P.Rig.Anchor) * (float)item.P.Size; }

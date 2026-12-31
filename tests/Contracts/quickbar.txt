@@ -130,6 +130,12 @@ Props | prop:rp_snowball | Snowball
 Props | prop:rp_tennisball | Tennis ball
 Props | prop:rp_candle | Candle
 Props | prop:rp_candles | Three candles
+Props | prop:rp_partyballoon | Balloon
+Props | prop:rp_heartballoon | Heart balloon
+Props | prop:rp_laptop | Laptop
+Props | prop:rp_phone | Phone
+Props | prop:rp_flipphone | Flip phone
+Props | prop:rp_handcuffs | Handcuffs
 Props | prop:rp_greenscreen | Green screen
 Signs | sign:Wave | Wave
 Signs | sign:Peace | Peace

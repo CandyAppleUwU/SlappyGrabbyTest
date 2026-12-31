@@ -570,6 +570,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         arm.Fingers = PlacedHands.OwnSide(f, outward);
         arm.Palm = PlacedHands.OwnSide(n, outward);
         arm.ShapeNow = RpShapeNow(arm, hold, second ? 0 : p.Action, on?.Open ?? MathF.Max(p.HoldOpen, arm.Turns));
+        if(!second && p.Works.ThumbOn > 0 && arm.ShapeNow is { } bent) arm.ShapeNow = GripWork.RpThumbOn(bent, arm.ShapeMade, arm.Form, new HandAxes(wrist, f, n, Vector3.Cross(n, f) * outward, knuckles), Own(p.World(p.Works.ThumbAt) - shoulder), Own(p.Grip.Axis(Vector3.UnitY)), p.Works.ThumbOn);
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (shoulder + World(wrist), World(f), World(n));
 
         void TurnBar() {
@@ -820,9 +821,6 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(open > .001f) HandShapes.Between(now, RpOpened, .80f * open, .55f * open, now);
         return now;
     }
-
-    /// <summary>A cigarette's turn with its lit end that way.</summary>
-    internal static Quaternion RpSmokeRest(Vector3 way) => FromTo(Vector3.UnitZ, way);
 
     /// <summary>The hand on a surface, or coming off it as they turn away.</summary>
     private void RpLean(nint who, int side, RpArm arm, LeanHand lean) {

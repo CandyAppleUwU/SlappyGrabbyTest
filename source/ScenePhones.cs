@@ -10,43 +10,46 @@ using static SlappyProps.SceneSays;
 namespace SlappyProps;
 
 /// <summary>A phone in the hand: looked at, tapped, scrolled, held to the ear and talked into. One that folds is opened for that and shut again after.</summary>
-internal sealed class ScenePhones(ISceneHands scene,List<FaceCue> faces,Dictionary<(long,Hand),CapHand> caps)
+internal sealed class ScenePhones(ISceneHands scene,List<FaceCue> faces)
 {
     const float PhoneUp=.80f,PhoneDown=.75f;
     internal static float Rnd(long a,int n){uint h=(uint)(a*2654435761u)^(uint)n*2246822519u;h^=h>>15;h*=0x2c1b3c6d;h^=h>>12;return (h&0xffff)/65535f;}
 
-    /// <summary>What the thumb's at by then: how far down the page they are, where they touch it (its own metres), how firmly (0: off it). A few flicks, a look, a tap or two, never the same twice.</summary>
-    internal static (float Page,Vector2 At,float On) Thumbed(long id,float t)
+    /// <summary>How far under its middle it's held (its own metres): low enough for that hand's thumb to get at the keys.</summary>
+    internal static float HeldLow(bool folds)=>folds?.060f:.042f;
+    /// <summary>What the thumb's at by then: how far down the page they are, where it is over the screen or the keys (its own metres, from where it's held, x to the thumb's side), how firmly it's on that (0: over it). A few lines typed, a flick, a look, never the same twice.</summary>
+    /// <param name="keys">One with keys: nothing but typing on that.</param>
+    internal static (float Page,Vector2 At,float On) Thumbed(long id,float t,bool keys)
     {
-        float page=0,from=0;int n=0;t=MathF.Max(t,0);
-        for(;;n++)
+        float page=0,from=0;var was=Key(0,0);t=MathF.Max(t,0);
+        for(int n=0;;n++)
         {
-            float r=Rnd(id,n),q=Rnd(id,n+500);bool taps=r>.72f;float lasts=taps?.62f+.5f*q:.95f+1.5f*q*q;
+            float r=Rnd(id,n),q=Rnd(id,n+500);int taps=r<(keys?.82f:.50f)?5+(int)(q*9):0;bool flick=!keys&&r>.60f;
+            float each=.20f+.09f*Rnd(id,n+700),far=.020f+.030f*q,lasts=taps>0?taps*each+.20f+.7f*q:flick?1.05f+1.3f*q*q:.6f+.9f*q;
+            Vector2 low=new(.0120f,.0005f),high=new(.0015f,.0105f);
             if(t<from+lasts||n>4000)
             {
                 float u=t-from;
-                if(taps){var at=new Vector2((Rnd(id,n+900)-.5f)*.040f,-.02f+(Rnd(id,n+1300)-.5f)*.060f);return (page,at,Ease((u-.10f)/.10f)*(1-Ease((u-.26f)/.10f)));}
+                // (over to the next one, down on it, up again)
+                if(taps>0){int k=Math.Min((int)(u/each),taps-1);float v=u/each-k;return (page,Vector2.Lerp(k==0?was:Key(n,k-1),Key(n,k),Smooth(v/.55f)),Ease((v-.48f)/.17f)*(1-Ease((v-.80f)/.18f)));}
+                if(!flick)return (page,was,0);
                 // (a flick: up the screen, let go of while it still runs)
-                float k=Smooth(u/.30f);return (page+(.020f+.030f*q)*(1-MathF.Exp(-MathF.Max(u-.04f,0)*5.5f)),new(.006f*MathF.Sin(n),-.030f+.044f*k),Ease(u/.05f)*(1-Ease((u-.24f)/.10f)));
+                float w=u-.22f;return (page+far*(1-MathF.Exp(-MathF.Max(w-.04f,0)*5.5f)),w<0?Vector2.Lerp(was,low,Smooth(u/.22f)):Vector2.Lerp(low,high,Smooth(w/.28f)),Ease((w+.05f)/.05f)*(1-Ease((w-.22f)/.10f)));
             }
-            if(!taps)page+=(.020f+.030f*q);from+=lasts;
+            if(taps>0)was=Key(n,taps-1);else if(flick){page+=far;was=high;}from+=lasts;
         }
+        // (a thumb goes round where it grows from, a finger's breadth nearer and further at most: the keys there are along that)
+        Vector2 Key(int n,int k){float a=MathF.Floor(Rnd(id,n*31+k*7+900)*4.99f)/4-.5f,b=MathF.Floor(Rnd(id,n*31+k*7+1300)*2.99f)-1;return (keys?new Vector2(.0128f,.0292f):new Vector2(.0070f,.0055f))+(keys?new Vector2(.0050f,-.0050f):new Vector2(.0100f,-.0100f))*a+new Vector2(.0012f,.0012f)*b;}
     }
 
     internal string RunScroll(ISceneJob j,ActorPose a,float age)
     {
-        var p=j.P;var r=p.Rig;var f=FrontOf(a,p.Side);bool stop=age>=j.Hold;float near=stop?MathF.Min(1,j.Hold/PhoneUp)*(1-Smooth((age-j.Hold)/PhoneDown)):Smooth(age/PhoneUp);
-        var (page,at,on)=Thumbed(p.Id,age-PhoneUp);p.Played=page;p.Open=stop?1-Ease((age-j.Hold)/.35f):Ease((age-.40f)/.40f);
-        bool folds=r.Opens>0;
+        var p=j.P;var r=p.Rig;var f=FrontOf(a,p.Side);float s=Sign(p.Side);bool stop=age>=j.Hold;float near=stop?MathF.Min(1,j.Hold/PhoneUp)*(1-Smooth((age-j.Hold)/PhoneDown)):Smooth(age/PhoneUp);
+        bool folds=r.Opens>0;var (page,at,on)=Thumbed(p.Id,age-PhoneUp,folds);p.Played=page;p.Open=stop?1-Ease((age-j.Hold)/.35f):Ease((age-.40f)/.40f);
         // before their chest, near the middle, its screen to their eyes. It gives a little under a tap
         var goal=new Pose(f.At(new(.030f,-.110f-.0015f*on,.325f)),f.Turn(PhoneSeen*Rot(X,.020f*on)*Rot(Z,.04f*MathF.Sin(age*.7f))));scene.Bring(p,goal,null,near,false);
-        // the other hand does it, if there's nothing in it; else it's this one's thumb, and only the phone moves
-        var other=Other(p.Side.Value);
-        if(near>.55f&&!stop&&scene.Held(p.Owner,other)==null&&!scene.Taken(p.Owner,other))
-        {
-            var spot=folds?new Vector3(at.X*.7f,-.0062f,-.052f+at.Y*.35f):new Vector3(at.X,-.0062f,at.Y+r.Anchor.Z*.5f);var off=-Y*(.016f*(1-on)+.002f);
-            caps[(p.Owner,other)]=new(p.Id,p.World(spot+off),p.Grip.Axis(Y),f.Way(new(.75f,-.60f,.20f)),p.Size){Local=spot+off,How="screen"};
-        }
+        // the thumb of the hand that has it: over the screen all along, down on it
+        p.Works.ThumbAt=new(-at.X*s,-.0062f-.011f*(1-on),at.Y-HeldLow(folds));p.Works.ThumbOn=Smooth((near-.55f)/.40f);
         scene.Hear(j,0,age-.42f,folds?"flip":"unlock",p.Grip.At);
         scene.Watches(p.Owner,Use.Scroll,p.World(new(0,-.006f,.01f)),near*.95f);
         return stop&&age-j.Hold>=PhoneDown?"complete":null;

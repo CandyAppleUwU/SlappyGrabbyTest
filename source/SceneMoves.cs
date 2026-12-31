@@ -8,7 +8,7 @@ namespace SlappyProps;
 internal sealed class SceneMoves(ISceneHands scene,Dictionary<long,Prop> items,Dictionary<long,ActorPose> actors,List<Heard> heard,List<FaceCue> faces,Dictionary<(long,Hand),CapHand> caps,List<Reaching> reaches)
 {
     readonly ScenePeels peels=new(scene,caps);
-    readonly ScenePhones phones=new(scene,faces,caps);
+    readonly ScenePhones phones=new(scene,faces);
     /// <summary>What is eaten off, filled and turned with something.</summary>
     internal SceneDishes Dishes {get;}=new(scene,items,actors,heard,faces,caps,reaches);
 

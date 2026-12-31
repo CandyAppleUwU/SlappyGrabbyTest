@@ -31,4 +31,29 @@ internal static unsafe partial class Program {
         }
         sways = null; Frames(5);
     }
+
+    /// <summary>A line typed, the page flicked on: by the hand that has the phone, its thumb over the glass on its own side; the other hand stays out of it. (How near it gets, on hands as they're drawn: tests/Grips)</summary>
+    private static void Thumbs() {
+        _ = Party; stands = Stood; var use = Headless.Dll.GetType("SlappyProps.Use")!; var doings = Open.Of(h.Get("propDoings")!); var n = 0;
+        foreach(var type in new[] { "rp_flipphone", "rp_phone" }) foreach(var side in new[] { 1, 0 }) {
+            dynamic? got = null; for(var i = 0; i < 400 && (got = props.Equip(me, side, type, 1f)) is null; i++) Frame(); if(got is null) { Check(false, type + " is not there"); return; } dynamic item = got!; scene = props.Scene; item.Key = $"ABCDEF04{n++:00}"; item.Shown = true; Frames(60); var e = side == 1 ? "_r" : "_l"; var o = side == 1 ? "_l" : "_r"; var free = At("j_te" + o);
+            Vector3 Own(Vector3 w) => (Vector3)item.P.Rig.Anchor + Vector3.Transform(w - (Vector3)item.P.Grip.At, Quaternion.Inverse((Quaternion)item.P.Grip.Turn)) / (float)item.P.Size;
+            doings.RpUseIt(item, Enum.Parse(use, "Scroll"), 1); Frames(110); float jerk = 0, over = 9, sides = 0; var taps = 0; var had = Own(At("j_oya_b" + e)); var by = Vector3.Zero; var down = false; Vector3 lo = new(9), hi = new(-9);
+            for(var i = 0; i < 60 * 6; i++) {
+                Frame(); var to = (Vector3)item.P.Works.ThumbAt; var on = to.Y > -.0085f; if(on && !down) taps++; down = on; var knee = Own(At("j_oya_b" + e)); if(MathF.Abs(knee.X) < (float)item.P.Rig.Box[3] - .002f) over = MathF.Min(over, -knee.Y); lo = Vector3.Min(lo, knee); hi = Vector3.Max(hi, knee); sides += MathF.Sign(Own(At("j_oya_a" + e)).X * to.X); var moved = knee - had; if(i > 0) jerk = MathF.Max(jerk, (moved - by).Length()); (had, by) = (knee, moved);
+            }
+            if(looks) Console.WriteLine($"     {type} {e}: {taps} times down, its joint {(over < 9 ? $"{over * 1000:0.0} mm over the glass at the lowest" : "beside it")}, about {(hi - lo) * 1000:0.0} mm, jerks {jerk * 1000:0.0} mm, on its own side {sides / 3.6f:0} %");
+            Check(taps > 1, $"{type} {e}: hardly anything typed", taps); Check(sides > 300, $"{type} {e}: it types on the far side", sides); Check((hi - lo).Length() > .003f, $"{type} {e}: the thumb stays where it is", hi - lo); Check(jerk < .005f, $"{type} {e}: it jerks", jerk); Check(Vector3.Distance(At("j_te" + o), free) < .12f, $"{type} {e}: the other hand comes too"); Gone(item); Frames(40);
+        }
+    }
+
+    /// <summary>When an emote's over for somebody who's sat: a wave as it would begin again, a dance once they've stopped it.</summary>
+    private static void Emoted() {
+        dynamic Run(bool goes) => Open.Of(Headless.New("EmoteRun", [("does", Headless.New("EmoteLoop", [("Plays", (ushort)706), ("GoesOn", goes)])), ("since", 0d)]));
+        var wave = Run(false); var over = -1d; for(var t = 0d; t < 6 && over < 0; t += 1 / 60d) { var at = t < .1 ? 50 : t < 2.5 ? t * 30 : (t - 2.5) * 30; if(!(bool)wave.GoesOn(t, (float)at, false)) over = t; } Check(Math.Abs(over - 2.5) < .05, "a wave is over when it's over", over);
+        var still = Run(false); over = -1; for(var t = 0d; t < 6 && over < 0; t += 1 / 60d) if(!(bool)still.GoesOn(t, (float)(Math.Min(t, 2.5) * 30), false)) over = t; Check(over is > 2.5 and < 2.9, "...one that stands still at its end too", over);
+        var dumb = Run(false); over = -1; for(var t = 0d; t < 9 && over < 0; t += 1 / 60d) if(!(bool)dumb.GoesOn(t, 0f, false)) over = t; Check(over is > 4 and < 8, "...one that says nothing of itself after a while", over);
+        var dance = Run(true); over = -1; for(var t = 0d; t < 30 && over < 0; t += 1 / 60d) if(!(bool)dance.GoesOn(t, (float)(t * 30 % 100), t is > .5 and < 20)) over = t; Check(Math.Abs(over - 20) < .05, "a dance goes on till it's stopped", over);
+        var not = Run(true); over = -1; for(var t = 0d; t < 30 && over < 0; t += 1 / 60d) if(!(bool)not.GoesOn(t, 0f, false)) over = t; Check(over is > 2.5 and < 3.5, "one the game never took up doesn't go on for ever", over);
+    }
 }

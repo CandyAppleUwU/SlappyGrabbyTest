@@ -21,8 +21,18 @@ internal static unsafe class HeldLoop {
         if(want == 0 || had == want && c->Timeline.BaseOverride == want || had == 0 && c->Timeline.BaseOverride != 0) return had;
         c->Timeline.BaseOverride = want; c->Timeline.TimelineSequencer.PlayTimeline(want); return want;
     }
-    /// <summary>Let out of it for something else, that begins now: nothing's played in its place.</summary>
-    internal static void LetsGo(nint who, ushort had) { var c = CharacterAt(who); if(c != null && had != 0 && c->Timeline.BaseOverride == had) c->Timeline.BaseOverride = 0; }
+    /// <summary>Something else in place of the one they're held in, begun already or not. False: they aren't held in that any more.</summary>
+    internal static bool Instead(nint who, ushort had, ushort now) { var c = CharacterAt(who); if(c == null || had == 0 || c->Timeline.BaseOverride != had) return false; c->Timeline.BaseOverride = now; return true; }
+    /// <summary>They're still in that: played, if something else is. False: something else has them.</summary>
+    internal static bool Keeps(nint who, ushort one) {
+        var c = CharacterAt(who); if(c == null || c->Timeline.BaseOverride != one) return false;
+        if(c->Timeline.TimelineSequencer.GetSlotTimeline(0) != one) c->Timeline.TimelineSequencer.PlayTimeline(one); return true;
+    }
+    /// <summary>How far what's played on all of them has got, and whether the game has them in an emote that goes on.</summary>
+    internal static (float At, bool InLoop) Gets(nint who) {
+        var c = CharacterAt(who); if(c == null) return default; var plays = c->Timeline.TimelineSequencer.GetSchedulerTimeline(0);
+        return (plays == null ? 0 : plays->CurrentTimestamp, c->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.EmoteLoop);
+    }
     /// <summary>What the game plays on all of them; on them from the hips up. 0: nothing.</summary>
     internal static (ushort All, ushort Upper) Plays(nint who) { var c = CharacterAt(who); return c == null ? default : (c->Timeline.TimelineSequencer.GetSlotTimeline(0), c->Timeline.TimelineSequencer.GetSlotTimeline(1)); }
     /// <summary>Up from it: stood at once, not when the loop's over.</summary>

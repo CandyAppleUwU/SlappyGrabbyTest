@@ -20,7 +20,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal SeatWay Way { get; set; } internal SeatNudge By { get; set; }
         internal Vector3? Looks { get; set; }                             // (whom they've picked: where that one's head is, the world's)
         internal bool Emotes { get; set; }                                // (the game has them do something else than sit)
-        internal double EmoteAt { get; set; } = -9; internal bool Let { get; set; }   // (since when; let out of their loop for it)
+        internal EmoteRun? Run { get; set; } internal double EmoteEnd { get; set; } = -9;   // (the one that goes on, when the last one was over)
         internal SeatMotion Moves { get; } = new();
         /// <summary>Where they are on it now, on the way to where they go; how much of their arms lies on it.</summary>
         internal SeatPlace? Place { get; set; } internal float ArmsOn { get; set; }
@@ -152,13 +152,14 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     private static nint TargetedBy(nint who) { foreach(var one in Objects) if(one.Address == who) return one.TargetObject?.Address ?? 0; return 0; }
     /// <summary>They sit by the game's own animation, as at a card table.</summary>
     private void Moves(nint who, Sitter s) {
-        var now = RpClock; if(Emotes.Began(who)) (s.Let, s.EmoteAt) = (true, now); var (all, upper) = HeldLoop.Plays(who);
-        // (an emote, as long as it goes on: their loop stays off them, then they're back in it. That's over a moment later, the game goes from one to the other softly)
-        if(s.Let && s.Wants && (now - s.EmoteAt < .3 || IsEmote(all))) { if(now - s.EmoteAt > .3) s.EmoteAt = now - .3; s.Emotes = true; return; }
-        if(s.Let) (s.Let, s.Anim) = (false, 0);
-        s.Anim = HeldLoop.Sits(who, s.Anim, s.Wants && s.W > 0 ? Games.Around.Poses.For(who, false) : (ushort)0); Emotes.Holds(who, s.Anim); s.Emotes = now - s.EmoteAt < .75 || s.Anim != 0 && upper != 0;
+        var now = RpClock; if(Emotes.Began(who) is { } begins) (s.Run, s.Anim) = (new(begins, now), begins.Plays);
+        // (an emote, as long as it goes on: then they're back in the way they sit. The game goes from one to the other softly, so it's over a moment later)
+        if(s.Run is { } run) {
+            var (at, inLoop) = HeldLoop.Gets(who); if(s.Wants && run.GoesOn(now, at, inLoop) && HeldLoop.Keeps(who, run.Does.Plays)) { Emotes.Holds(who, s.Anim); s.Emotes = true; return; }
+            (s.Run, s.EmoteEnd) = (null, now);
+        }
+        s.Anim = HeldLoop.Sits(who, s.Anim, s.Wants && s.W > 0 ? Games.Around.Poses.For(who, false) : (ushort)0); Emotes.Holds(who, s.Anim); s.Emotes = now - s.EmoteEnd < .4 || s.Anim != 0 && HeldLoop.Plays(who).Upper != 0;
     }
-    private bool IsEmote(ushort plays) { if(plays == 0) return false; var key = its.Timelines.TimelineKey(plays); return key.Length > 0 && !key.StartsWith("normal/", StringComparison.Ordinal) && !key.StartsWith("battle/", StringComparison.Ordinal) && !key.Contains("pose", StringComparison.Ordinal); }
     private static void Still(nint who, Sitter s) => s.Anim = HeldLoop.Up(who, s.Anim);
 
     internal string Say() => Mine.Length > 0 && Mine[0] != '#' && SelfActor() is { } me ? new SeatSaid(Mine, mySeat, myArms, myWay, Moved(me.Address)).Say() : string.Empty;

@@ -21,6 +21,7 @@ internal static class Program {
         if(!right) failed++;
     }
 
+    private static readonly bool looks = Environment.GetEnvironmentVariable("SEE") == "1";
     private static int Main(string[] args) {
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         return Run(args is ["write"]);   // (Dalamud's types are there only from here on)
@@ -32,6 +33,7 @@ internal static class Program {
         Was.GripPlaceAt = (cup, width) => (float[])Ask("GripPlaceAt", cup, width)!;
         Measured.Run(Check, Holds, Method("RpGripWork", 5), at => Ask("RpFormFrom", at)!);
         Tray();
+        Typing();
         Props();
         Kept();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
@@ -130,9 +132,27 @@ internal static class Program {
             for(var f = 0; f < 5; f++) {
                 // (its joints as the shape has them: which way each part goes, up out of the palm)
                 var first = f == 0 ? 0 : 2 + (f - 1) * 3; var y = root[f].Y; for(var j = 0; j < (f == 0 ? 2 : 3); j++) y += Vector3.Normalize(new Vector3(shape[(first + j) * 6], shape[(first + j) * 6 + 1], shape[(first + j) * 6 + 2])).Y * part[f, j] * (j == 2 ? .6f : 1);
-                var off = (under - y - (f == 0 ? .108f : .085f)) * palm * 1000; says += $" {off:0.0}"; worst = MathF.Max(worst, MathF.Abs(off));
+                var off = (under - y - (f == 0 ? .19f : .085f)) * palm * 1000; says += $" {off:0.0}"; worst = MathF.Max(worst, MathF.Abs(off));
             }
+            Check(under > .345f, $"a tray on a {hand} hand is clear of the ball of its thumb", under);   // (.32 of a palm out of it, on the hands the game draws)
             Check(worst < 4, $"a tray on a {hand} hand lies on every finger", says + " mm");
+        }
+    }
+
+    /// <summary>The thumb of the hand that has a phone: on whatever it's sent to type or flick at, on that and not in it.</summary>
+    private static void Typing() {
+        var thumbed = Headless.Dll.GetType("SlappyProps.ScenePhones")!.GetMethod("Thumbed", Headless.Any)!; var on = Method("RpThumbOn", 7);
+        foreach(var (hand, (form, palm)) in hands) foreach(var (what, half, anchor, keys) in new[] { ("phone", .0381f, -.018f, false), ("flip phone", .0240f, -.040f, true) }) {
+            var low = (float)Headless.Dll.GetType("SlappyProps.ScenePhones")!.GetMethod("HeldLow", Headless.Any)!.Invoke(null, [keys])!;
+            var grip = Ask("RpGripWork", How("Box", half, ("Faces", true), ("OverY", -low), ("Phone", true)), form, palm, palm / .0754f, anchor)!; var size = palm / .0754f; Vector3 at = (Vector3)Of(grip, "At")!, top = (Vector3)Of(grip, "Axis")!, side = (Vector3)Of(grip, "Side")!, screen = Vector3.Cross(top, side);
+            var root = ((Vector3[])Of(form, "Root")!)[0]; var part = (float[,])Of(form, "Part")!; var toThumb = MathF.Sign(Vector3.Dot(side, root - at)); var axes = Headless.New("HandAxes", [("Wrist", Vector3.Zero), ("Fingers", Vector3.UnitX), ("Out", Vector3.UnitY), ("Thumb", Vector3.UnitZ), ("Long", 1f)]); var shape = (float[])Of(grip, "Shape")!;
+            var lowKnee = 9f; Vector3 Miss(Vector2 to, float up, out float pad) {
+                var goal = at + (side * (toThumb * to.X) + top * (to.Y - low - anchor) + screen * (.0062f + up)) * (size / palm); var made = (float[])on.Invoke(null, [shape, new float[84], form, axes, goal, -screen, 1f])!; Vector3 W(int i) => Vector3.Normalize(new(made[i], made[i + 1], made[i + 2]));
+                var knee = root + W(0) * part[0, 0]; lowKnee = MathF.Min(lowKnee, Vector3.Dot(knee - goal, screen) * palm / size + .0062f); var tip = root + W(0) * part[0, 0] + W(6) * part[0, 1] * .62f; var off = (tip - goal) * palm / size; pad = Vector3.Dot(off, screen); return off - screen * pad;
+            }
+            if(looks) { Console.WriteLine($"     {hand}, {what}: root {root:0.00} at {at:0.00} top {top:0.00} screen {screen:0.00} thumb's side {toThumb}"); for(var z = keys ? .05f : .02f; z > (keys ? .015f : -.01f); z -= .005f) Console.WriteLine($"       {z * 1000,4:0}: " + string.Join(" ", Enumerable.Range(-3, 7).Select(i => { var m = Miss(new(i * .005f, z), 0, out var pad); return $"{m.Length() * 1000,5:0.0}/{pad * 1000,4:0.0}"; }))); }
+            float worst = 0, deep = 9; var taps = 0; lowKnee = 9; for(var id = 1L; id < 6; id++) for(var t = 0f; t < 30; t += 1 / 30f) { var said = thumbed.Invoke(null, [id, t, keys])!; var tuple = (System.Runtime.CompilerServices.ITuple)said; var pressed = (float)tuple[2]!; if(pressed < .9f) continue; taps++; var m = Miss((Vector2)tuple[1]!, 0, out var pad); worst = MathF.Max(worst, m.Length()); deep = MathF.Min(deep, pad); }
+            if(looks) Console.WriteLine($"     off by {worst * 1000:0.0} mm, its pad {deep * 1000:0.0} over the glass, its joint {lowKnee * 1000:0.0}"); Check(taps > 200 && lowKnee > .008f && worst < .008f && deep > .002f, $"a {hand} hand's thumb types on a {what} it holds", $"{taps} looks, off by {worst * 1000:0.0} mm, {deep * 1000:0.0} mm over it");
         }
     }
 

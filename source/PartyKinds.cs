@@ -23,7 +23,7 @@ internal static class PartyKinds {
         "rp_tomato" => new(RpHoldKind.Wrap, .0340f), "rp_carrot" => new(RpHoldKind.Wrap, .0125f), "rp_nugget" => new(RpHoldKind.Slab, .0092f, true, Points: true, Front: true), "rp_nuggets" => new(RpHoldKind.Palm, .0520f),
         "rp_snowball" => new(RpHoldKind.Wrap, .0385f), "rp_tennisball" => new(RpHoldKind.Wrap, .0325f),
         "rp_candle" => new(RpHoldKind.Palm, .0520f), "rp_candles" => new(RpHoldKind.Palm, .0700f), "rp_partyballoon" or "rp_heartballoon" => new(RpHoldKind.Wrap, .0030f),
-        "rp_flipphone" => new(RpHoldKind.Box, .0240f, true, OverY: -.0480f, Phone: true), "rp_phone" => new(RpHoldKind.Box, .0381f, true, Phone: true), "rp_handcuffs" => new(RpHoldKind.Tips, .0050f, Barred: true),
+        "rp_flipphone" => new(RpHoldKind.Box, .0240f, true, OverY: -SlappyProps.ScenePhones.HeldLow(true), Phone: true), "rp_phone" => new(RpHoldKind.Box, .0381f, true, OverY: -SlappyProps.ScenePhones.HeldLow(false), Phone: true), "rp_handcuffs" => new(RpHoldKind.Tips, .0050f, Barred: true),
         _ => null,
     };
 

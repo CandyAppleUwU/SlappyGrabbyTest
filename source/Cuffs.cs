@@ -20,6 +20,22 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
     internal bool Behind => back;
     internal void Turn() => back = !back;
 
+    // ---- where the wrists are, the arms' own way (their chest's): how high, how far out from it. In arms of an ordinary length
+    private const float LowFront = -.360f, OutFront = .185f, LowBack = -.385f, OutBack = -.135f;
+    private static float Rises(bool behind) => behind ? .16f : .22f;
+    /// <summary>How far one step of "further out" is. Behind them it goes in a good deal further than out: bent over, the hands lie on their back only that way.</summary>
+    private static float Reaches(bool behind, float out_) => behind ? out_ < 0 ? .21f : .10f : .14f;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (Quaternion Frame, float Size)> frames = ByAddress.Shared<(Quaternion, float)>();   // (as they were last held)
+    /// <summary>Your hands moved by so much (the world's metres), whichever way you're bent.</summary>
+    internal void Drag(Vector3 by) {
+        if(SelfActor() is not { } me || !frames.TryGetValue(me.Address, out var f)) return; var own = Vector3.Transform(by, Quaternion.Inverse(f.Frame)) / MathF.Max(f.Size, .05f);
+        config.RpCuffUp = Math.Clamp(config.RpCuffUp + own.Y / Rises(back), -1, 1); config.RpCuffOut = Math.Clamp(config.RpCuffOut + (back ? -own.Z : own.Z) / Reaches(back, config.RpCuffOut), -1, 1);
+    }
+    /// <summary>Which way is away from you, for hands held there. None: they aren't yet.</summary>
+    internal Vector3 Away => SelfActor() is { } me && frames.TryGetValue(me.Address, out var f) ? Vector3.Transform(back ? -Vector3.UnitZ : Vector3.UnitZ, f.Frame) : Vector3.Zero;
+    internal bool Moved => MathF.Abs(config.RpCuffUp) + MathF.Abs(config.RpCuffOut) + config.RpCuffApart > .01f;
+    internal void Reset() { (config.RpCuffUp, config.RpCuffOut, config.RpCuffApart) = (0, 0, 0); Save(); }
+
     private RpItem? Find(string key) { foreach(var item in props.All) if(!item.Going && item.P.Rig.Kind == "cuffs" && PoolKey(item) == key) return item; return null; }
     internal bool Has(nint who) => on.ContainsKey(who);
     /// <summary>Whose arms are to be looked at as they're drawn.</summary>
@@ -46,7 +62,7 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
     internal void TakeOff() {
         if(Find(Mine) is { } item && SelfActor() is { } me) { PlaySound("rp_cuffs_off", me.Position + Vector3.UnitY, .26f, 9, me.Address); props.Remove(item.P.Id); }
         // (at once: with nothing of these about any more nobody steps them, and the arms stayed where they were)
-        if(SelfActor() is { } own) { on.Remove(own.Address); offs.Remove(own.Address); }
+        if(SelfActor() is { } own) { on.Remove(own.Address); offs.Remove(own.Address); frames.TryRemove(own.Address, out _); }
         Mine = string.Empty;
     }
 
@@ -69,7 +85,9 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
         if(!on.TryGetValue(who, out var o) || LeanArm(who, side, arm) is not { } b) return null; var h = o.How; var way = side == 0 ? 1f : -1; var reach = arm.Length * arm.WorldScale; var k = reach / .47f;
         Vector3 W(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), b.Frame); var middle = b.Shoulder - W(way * .125f * k, 0, 0);
         // (the wrists: a hand's breadth apart, at the hips' height; behind, against the small of the back. The hands side by side, not through each other)
-        var apart = (.064f + .050f * h.Apart) * k; var wrist = h.Back ? middle + W(way * apart, -.385f * k + .16f * h.Up * k, (-.135f - .10f * h.Out) * k) : middle + W(way * apart, -.360f * k + .22f * h.Up * k, (.185f + .14f * h.Out) * k);
+        if(side == 0) frames[who] = (b.Frame, k);
+        // (no further than their chain goes)
+        var apart = (.064f + .022f * h.Apart) * k; var rise = Rises(h.Back) * h.Up; var far = Reaches(h.Back, h.Out) * h.Out; var wrist = middle + (h.Back ? W(way * apart, (LowBack + rise) * k, (OutBack - far) * k) : W(way * apart, (LowFront + rise) * k, (OutFront + far) * k));
         var fingers = Vector3.Normalize(h.Back ? W(-way * .22f, -.93f, -.22f) : W(-way * .06f, -.45f, .88f)); var palm = Vector3.Normalize(h.Back ? W(way * .10f, -.20f, -.97f) : W(-way * .93f, -.30f, -.16f)); palm = Vector3.Normalize(palm - fingers * Vector3.Dot(palm, fingers));
         // (behind them: round their hips, one side each. Straight there went through them)
         if(h.Back) {
@@ -88,6 +106,8 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
     }
     private readonly Dictionary<long, double> waits = new();
 
+    // (as the model has them, metres: an eye's middle from its cuff's; a link's middle from that, to the next one; how far apart they were made)
+    private const float Eye = .0500f, LinkIn = .0143f, LinkEnd = .0247f, LinkMid = .0208f, LinkApart = .0150f;
     /// <summary>(The bone update, once the arms are where they are) round both wrists. False: nobody has these on.</summary>
     internal bool Carried(RpItem item) {
         if(item.P.Rig.Kind != "cuffs") return false; nint who = 0; foreach(var (one, o) in on) if(o.Item == item.P.Id) who = one; if(who == 0) return Waits(item);
@@ -103,14 +123,17 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
             var other = wrist[1 - s] - wrist[s]; var to = SafeNormal(other - along[s] * Vector3.Dot(other, along[s]), Vector3.UnitX); var rest = new Vector3(r.Hoops[s][0], r.Hoops[s][1], r.Hoops[s][2]); var faces = s == 0 ? 1f : -1;
             var z = along[s]; var x = to * faces; var y = Vector3.Cross(z, x); var q = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1)));
             // (it hangs a little to the lower side of the wrist)
-            var centre = Vector3.Lerp(had - Vector3.UnitY * ((.03f + .05f * s) * p.Size), wrist[s] - Vector3.UnitY * (.004f * p.Size), round); var part = Part.Map(rest, In(centre), q, Vector3.One); parts[1 + 2 * s] = parts[2 + 2 * s] = part; locks[s] = centre + to * ((r.Ring[0] + .012f) * p.Size);
+            var centre = Vector3.Lerp(had - Vector3.UnitY * ((.03f + .05f * s) * p.Size), wrist[s] - Vector3.UnitY * (.004f * p.Size), round); var part = Part.Map(rest, In(centre), q, Vector3.One); parts[1 + 2 * s] = parts[2 + 2 * s] = part; locks[s] = centre + to * (Eye * p.Size);
         }
-        // the chain: from lock to lock, down in the middle by as much as it's too long
-        int first = (int)r.Links[2], links = (int)r.Links[1]; var long_ = r.Links[0] * p.Size; var span = Vector3.Distance(locks[0], locks[1]); var sag = MathF.Sqrt(MathF.Max(0, long_ * long_ - span * span)) * .42f;
-        for(var i = 0; i < links; i++) {
-            var u = (i + .5f) / links; var at = Vector3.Lerp(locks[0], locks[1], u) - Vector3.UnitY * (sag * 4 * u * (1 - u)); var d = locks[1] - locks[0] - Vector3.UnitY * (sag * 4 * (1 - 2 * u)); var rest = new Vector3(-r.Links[0] / 2 + r.Links[0] * u, 0, 0);
-            // (arms that are held further apart than it's long: its links drawn out a little, not each by itself in the air)
-            parts[first + i] = Part.Map(rest, In(at), FromTo(Vector3.UnitX, SafeNormal(d, Vector3.UnitX)), new(Math.Clamp(span / MathF.Max(long_, .001f), 1, 1.8f), 1, 1));
+        // the chain: from the eye of one to the eye of the other, every link in the one before. Too long for that, its two ends hang down as steep as it takes
+        int first = (int)r.Links[2]; var gap = locks[1] - locks[0]; var span = gap.Length(); var level = SafeNormal(gap, Vector3.UnitX); var down = SafeNormal(-Vector3.UnitY + level * level.Y, -Vector3.UnitZ);
+        float end = LinkEnd * p.Size, mid = LinkMid * p.Size, cos = Math.Clamp((span - mid) / (2 * end), -1, 1), sin = MathF.Sqrt(1 - cos * cos), more = Math.Clamp(span / (2 * end + mid), 1, 2);
+        var up = along[0] + along[1];
+        for(var i = 0; i < 3; i++) {
+            var d = i == 1 ? level : level * cos + down * (i == 0 ? sin : -sin); var at = i == 0 ? locks[0] + d * (LinkIn * p.Size * more) : i == 2 ? locks[1] - d * (LinkIn * p.Size * more) : (locks[0] + locks[1]) / 2 + down * (end * sin);
+            // (across the eyes, as they're made. Arms further apart than it's long: its links drawn out a little, still in each other)
+            var z = SafeNormal(up - d * Vector3.Dot(up, d), Vector3.Cross(level, down)); var y = Vector3.Cross(z, d);
+            parts[first + i] = Part.Map(new((i - 1) * LinkApart, 0, 0), In(at), Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(d.X, d.Y, d.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1))), new(more, 1, 1));
         }
         return true;
     }
@@ -119,6 +142,7 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
         if(Mine != PoolKey(item)) { if(item.From.Length == 0) { if(ImGui.Selectable("Hands in front")) PutOn(item, false); if(ImGui.Selectable("Hands behind")) PutOn(item, true); } return; }
         if(ImGui.Selectable("Take them off")) { TakeOff(); return; }
         if(ImGui.Selectable(back ? "Hands in front" : "Hands behind")) back = !back;
+        if(ImGui.Selectable("Reset the hands", false, Moved ? ImGuiSelectableFlags.None : ImGuiSelectableFlags.Disabled)) Reset();
         ImGui.SetNextItemWidth(150); var changed = false; float up = config.RpCuffUp, out_ = config.RpCuffOut, apart = config.RpCuffApart;
         changed |= ImGui.SliderFloat("Higher", ref up, -1, 1, "%.2f"); ImGui.SetNextItemWidth(150); changed |= ImGui.SliderFloat("Further out", ref out_, -1, 1, "%.2f"); ImGui.SetNextItemWidth(150); changed |= ImGui.SliderFloat("Apart", ref apart, 0, 1, "%.2f");
         if(changed) (config.RpCuffUp, config.RpCuffOut, config.RpCuffApart) = (Math.Clamp(up, -1, 1), Math.Clamp(out_, -1, 1), Math.Clamp(apart, 0, 1)); if(ImGui.IsItemDeactivatedAfterEdit() || changed && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) Save();

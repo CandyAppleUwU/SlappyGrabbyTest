@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using SlappyProps;
 
@@ -33,7 +34,20 @@ internal static partial class GripWork {
     private static RpGripped RpPhoneHeld(in RpHow how, RpHandForm hand, float half, float spot) {
         const float wide = .072f;                           // (the one it's fitted to)
         float[] three = new float[84], two = new float[84]; var fit = PhoneModel.PhoneFitFor(2 * half * PhoneModel.PhoneFitHand / wide, PhoneModel.PhoneFitHand, three, two);
-        return new(how, (float[])(hand.Three ? fit.Fingers : fit.FingersTwo).Clone(), fit.At / PhoneModel.PhoneFitHand + fit.Top * spot, fit.Top, Vector3.Cross(fit.Screen, fit.Top));
+        var across = Vector3.Cross(fit.Screen, fit.Top);
+        // (a slim one nearer to the thumb: out on the fingers, that got at nothing but its edge)
+        var slim = Math.Clamp((.40f - half) * .65f, 0, .06f);
+        return new(how, (float[])(hand.Three ? fit.Fingers : fit.FingersTwo).Clone(), fit.At / PhoneModel.PhoneFitHand + fit.Top * spot - across * slim, fit.Top, across);
+    }
+
+    /// <summary>Its thumb brought over to a spot, the rest of them as they are.</summary>
+    /// <param name="made">Where that's written (the shape itself too).</param>
+    /// <param name="at">Where its pad is to be, into: which way it's pressed there.</param>
+    internal static float[] RpThumbOn(float[] shape, float[] made, RpHandForm hand, in HandAxes axes, Vector3 at, Vector3 into, float much) {
+        if(!ReferenceEquals(shape, made)) shape.AsSpan(0, 84).CopyTo(made); Span<float> was = stackalloc float[12]; made.AsSpan(0, 12).CopyTo(was);
+        var press = axes.Way(into); RpSetThumb(made, HandShapes.ThumbTo(hand[0], axes.In(at) - press * (RpHandForm.Skin * .80f), press));
+        if(much < 1) for(var j = 0; j < 2; j++) { Vector3 Of(ReadOnlySpan<float> a, int k) => new(a[k], a[k + 1], a[k + 2]); RpSetJoint(made, j, SafeNormal(Vector3.Lerp(Of(was, j * 6), Of(made, j * 6), much), Vector3.UnitX), SafeNormal(Vector3.Lerp(Of(was, j * 6 + 3), Of(made, j * 6 + 3), much), Vector3.UnitZ)); }
+        return made;
     }
 
     /// <summary>Hung on the arm rather than held: in the bend of it, or by its loop on the wrist.</summary>

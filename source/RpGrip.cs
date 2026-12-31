@@ -69,7 +69,7 @@ internal static partial class GripWork {
 
     /// <summary>The other hand on something held in the first: a can's ring, a box's lid, a straw, what's put on a drink.</summary>
     internal static RpHow RpOnHow(string? how) => how switch {
-        "page" => new(RpHoldKind.Pinch, .0008f, Second: true), "wand" => new(RpHoldKind.Cup, .0146f, Second: true), "tab" => new(RpHoldKind.Pinch, .0012f, Second: true), "lid" => new(RpHoldKind.Pinch, .0040f, Second: true), "straw" => new(RpHoldKind.Pinch, .0030f, Second: true), "screen" => new(RpHoldKind.Tip, .0008f, Second: true, Pose: 1), "handle" => new(RpHoldKind.Wrap, .0165f, Second: true), "lens" => new(RpHoldKind.Wrap, .0440f, Second: true), "top" => new(RpHoldKind.Pinch, .0045f, Second: true), "side" => new(RpHoldKind.Wrap, .0590f, Second: true), _ => RpCapHow,
+        "page" => new(RpHoldKind.Pinch, .0008f, Second: true), "wand" => new(RpHoldKind.Cup, .0146f, Second: true), "tab" => new(RpHoldKind.Pinch, .0012f, Second: true), "lid" => new(RpHoldKind.Pinch, .0040f, Second: true), "straw" => new(RpHoldKind.Pinch, .0030f, Second: true), "handle" => new(RpHoldKind.Wrap, .0165f, Second: true), "lens" => new(RpHoldKind.Wrap, .0440f, Second: true), "top" => new(RpHoldKind.Pinch, .0045f, Second: true), "side" => new(RpHoldKind.Wrap, .0590f, Second: true), _ => RpCapHow,
     };
 
     internal static readonly RpHow RpShieldHow = new(RpHoldKind.Shield, 0, Second: true);         // (round a flame)
@@ -172,6 +172,8 @@ internal static partial class GripWork {
     }
     internal static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };
 
+    /// <summary>A cigarette's turn with its lit end that way.</summary>
+    internal static Quaternion RpSmokeRest(Vector3 way) => FromTo(Vector3.UnitZ, way);
     internal static Vector3 RpAcross(Vector3 axis, Vector3 way, Vector3 other) {
         var flat = way - axis * Vector3.Dot(way, axis);
         return flat.LengthSquared() > .04f ? Vector3.Normalize(flat) : SafeNormal(other - axis * Vector3.Dot(other, axis), Vector3.UnitX);
@@ -483,7 +485,7 @@ internal static partial class GripWork {
         RpSetFinger(shape, hand, 2, 3, 10, 15, 1);
         RpSetFinger(shape, hand, 3, 4, 12, 18, -3);
         RpSetFinger(shape, hand, 4, 6, 16, 23, -8);
-        var wide = how.Radius > .05f; var high = wide ? .29f : .155f;
+        var wide = how.Radius > .05f; var high = wide ? .36f : .155f;   // (clear of the ball of the thumb: that's up to .32 on a hand as it's drawn, and came through a tray)
         if(wide) {
             // (as a waiter has it: the hand opened under it, each finger up till its pad lies on it, the thumb too, out to its side. Flat it hung a thumb's width under a tray)
             ReadOnlySpan<float> apart = [9, 2, -6, -15];
@@ -491,7 +493,7 @@ internal static partial class GripWork {
                 var up = MathF.Asin(Math.Clamp((high - RpHandForm.Skin - hand.Root[f].Y) / (hand.Part[f, 0] + hand.Part[f, 1] + .6f * hand.Part[f, 2]), 0, .5f)) * 180 / MathF.PI;
                 RpSetFinger(shape, hand, f, up, up, up * .6f, apart[f - 1]);
             }
-            var rise = Math.Clamp((high - .108f - hand.Root[0].Y) / (hand.Part[0, 0] + hand.Part[0, 1]), -.2f, .4f);
+            var rise = Math.Clamp((high - .19f - hand.Root[0].Y) / (hand.Part[0, 0] + hand.Part[0, 1]), -.2f, .4f);
             RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.62f, rise, .78f)), Vector3.Normalize(new Vector3(.80f, rise, .60f)), Vector3.Normalize(new Vector3(.05f, 1, -.05f)));
         } else RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.55f, -.24f, .80f)), Vector3.Normalize(new Vector3(.76f, -.10f, .64f)), Vector3.Normalize(new Vector3(.2f, .85f, -.4f)));
         var axis = Vector3.UnitY;

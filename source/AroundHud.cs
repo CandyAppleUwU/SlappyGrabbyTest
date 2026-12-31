@@ -19,7 +19,7 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
         shown += ((any ? 1 : 0) - shown) * (1 - MathF.Exp(-Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f) * 10)); if(!any) return;
         cuffs.Draw();
         var does = new List<(string Name, Action Does)>(9);
-        if(around.Cuffs.Mine.Length > 0) { does.Add(("Take the cuffs off", around.Cuffs.TakeOff)); does.Add((around.Cuffs.Behind ? "Hands in front" : "Hands behind", around.Cuffs.Turn)); }
+        if(around.Cuffs.Mine.Length > 0) { does.Add(("Take the cuffs off", around.Cuffs.TakeOff)); does.Add((around.Cuffs.Behind ? "Hands in front" : "Hands behind", around.Cuffs.Turn)); if(around.Cuffs.Moved) does.Add(("Reset hands", around.Cuffs.Reset)); }
         if(around.Rides.Mine.Length > 0) does.Add(("Get off", around.Rides.GetOff));
         if(around.Seats.Mine.Length > 0) { Sat(does, around.Seats); }
         var view = GameRoom.Now; var k = UiScale * BubbleUsual; Games.Cards.Buttons.OverNone();

@@ -13,6 +13,8 @@ internal sealed class PropWorks
     internal float BiteShown,BitePulled;                       // (Pulled: noodles, how far they've been drawn in: metres)
     internal float RoseTo=1;                                   // (a rose in the teeth: which side its head's to)
     internal int PeelBy=1;                                     // (a banana: which side of it was pulled down first)
+    /// <summary>A phone: where on it the thumb of the hand that has it is to be (its own metres, the pad), how much of that (0: as it's held).</summary>
+    internal Vector3 ThumbAt;internal float ThumbOn;
     /// <summary>Where it's being worked at (a spatula: the one that's to be turned). Null: nowhere told.</summary>
     internal Vector3? WorkAt;
     internal long Pot;internal Vector3 PotAt;                  // (a ladle: the pot it's been in, where)
