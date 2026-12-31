@@ -155,6 +155,15 @@ internal sealed partial class PropWords {
         return any;
     }
 
+    /// <summary>Thrown, and something else in that hand already: the word that it's flying isn't here yet. Told of as both in one hand, each took it from the other, every frame: neither was to be seen, and the arm went on throwing.</summary>
+    private static void OutOfTheHand(List<RpSaid> all) {
+        for(var i = all.Count - 1; i >= 0; i--) {
+            var one = all[i]; if(one.Side is not (0 or 1) || !one.Drink.Contains('w')) continue;
+            var other = false; foreach(var o in all) other |= o.Side == one.Side && o.Number != one.Number;
+            if(other && RpReadMore(RpSplit(one.Drink).More).Winds) all.RemoveAt(i);
+        }
+    }
+
     /// <summary>All a pair has, from one word of theirs: what's in it, and the others as last heard of.</summary>
     internal static List<RpSaid> RpHearAll(RemotePlayer remote, JsonElement d) {
         var known = remote.Props.RpKnown ??= new();
@@ -177,7 +186,9 @@ internal sealed partial class PropWords {
         var there = new HashSet<int>(all.Select(s => s.Number));
         if(d.TryGetProperty("rps", out var rest) && rest.ValueKind == JsonValueKind.Array)
             for(var i = 0; i < rest.GetArrayLength() && all.Count < RpMost; i++)
-                if(rest[i].NumInt32(out var number) && there.Add(number)) { if(known.TryGetValue(number, out var it)) all.Add(it.Said); else misses = true; }   // (changed since: as it was till that's here. Not heard of yet: it's coming)
+                // (changed since: as it was till that's here. Not heard of yet: it's coming. In a hand as last heard: it's out of that by now, or it'd have been told of in full)
+                if(rest[i].NumInt32(out var number) && there.Add(number)) { if(known.TryGetValue(number, out var it) && it.Said.Side < 0) all.Add(it.Said); else misses = true; }
+        OutOfTheHand(all);
         remote.Props.RpMissesFrom = !misses ? 0 : remote.Props.RpMissesFrom != 0 ? remote.Props.RpMissesFrom : Environment.TickCount64;
         // (a number we don't know can take the place of one that's gone, leaving the count the same)
         if(misses || known.Count > there.Count) foreach(var gone in known.Keys) if(!there.Contains(gone)) known.Remove(gone);

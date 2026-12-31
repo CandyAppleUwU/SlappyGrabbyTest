@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Collections;
 using System.Numerics;
 using System.Text.Json;
@@ -28,5 +30,24 @@ internal static unsafe partial class Program {
         Hears("w2:0.25:0"); var thrown = Sees(4); Check(thrown.Swings == 1 && thrown.Most > .1f, "a pair's throw: not one swing", thrown); Check((float)theirs.P.Swung < .02f, "...and never back from it", theirs.P.Swung);
         Hears("w1:0.5:0"); Sees(.3); Hears("w2:0.5:0"); var again = Sees(1); Check(again.Swings == 1, "their next throw: not one swing", again);
         Gone(theirs); Till(3, () => !AnyLeft());
+    }
+
+    // one prop, as it's told of: its number, what it is, where it is (0 and 1 a hand, -1 put down), more
+    private static string One(int number, string type, int side, string more = "", float x = 0, float z = 0) { var v = new string[35]; Array.Fill(v, "0"); (v[0], v[1], v[2], v[3], v[6], v[24], v[26]) = (number.ToString(), $"\"{type}\"", side.ToString(), "1", "-1", "1", "-1"); if(side < 0) (v[12], v[13], v[14]) = (FormattableString.Invariant($"{Stood.X + x}"), FormattableString.Invariant($"{Stood.Y}"), FormattableString.Invariant($"{Stood.Z + z}")); return "[" + string.Join(",", v.Take((int)Headless.Dll.GetType("GrabbySlappy.PropWords")!.GetField("RpSentNow", Headless.Any)!.GetRawConstantValue()!)) + $",\"\",\"~{more}\"]"; }
+    private static void PairSays(string props) { Headless.Dll.GetType("GrabbySlappy.PropWords")!.GetMethod("ReceiveRpProps", Headless.Any)!.Invoke(null, [remote, System.Text.Json.JsonDocument.Parse("{\"v\":1" + props + "}").RootElement]); h.Call("propWords.UpdateRpPairs"); }
+    /// <summary>A pair throws something, and takes something else in that hand. The word that the first one's out of it never comes: with more than eight things about only its number's said. What they have now is in the hand, and there.</summary>
+    private static void TwoInAHand() {
+        _ = Party; foreach(var how in new[] { "listed", "both", "taken up" }) {
+            var about = string.Join(",", Enumerable.Range(0, 7).Select(i => One(20 + i, "rp_beer", -1, "", 1 + i * .3f, 2))); string Rest() => about;
+            void For(double seconds, string all) { Till(seconds, () => { PairSays(all); h.Call("throwing.UpdateRpTumble"); return false; }); }
+            For(2, $",\"rpp\":[{(how == "taken up" ? One(12, "rp_apple", -1, "", .4f, .5f) + "," : "")}{One(11, "rp_basketball", 1)},{Rest()}]"); var ball = props.Held(pal, 1); Check(ball != null && ball.P.Type == "rp_basketball", how + ": the pair's ball isn't in the hand");
+            For(.6, $",\"rpp\":[{(how == "taken up" ? One(12, "rp_apple", -1, "", .4f, .5f) + "," : "")}{One(11, "rp_basketball", 1, "w1:0.25:0")},{Rest()}]"); For(.4, $",\"rpp\":[{(how == "taken up" ? One(12, "rp_apple", -1, "", .4f, .5f) + "," : "")}{One(11, "rp_basketball", 1, "w2:0.25:0")},{Rest()}]");
+            // (from here on the ball's as it was last said: thrown, in the hand)
+            var after = how == "listed" ? $",\"rpp\":[{One(12, "rp_apple", 1)},{Rest()}],\"rps\":[11]" : $",\"rpp\":[{One(11, "rp_basketball", 1, "w2:0.25:0")},{One(12, "rp_apple", 1)},{Rest()}]"; var made = new HashSet<long>(); var had = 0; var frames = 0;
+            For(1.5, after); Till(1.5, () => { PairSays(after); h.Call("throwing.UpdateRpTumble"); frames++; if(props.Held(pal, 1) is { } now && (string)now.P.Type == "rp_apple") { had++; made.Add((long)now.P.Id); } return false; });
+            var has = props.Held(pal, 1); if(looks) Console.WriteLine($"     {how}: the apple in the hand in {had} of {frames} frames, made {made.Count} times, shown {has?.Shown}"); Check(had == frames && made.Count == 1, how + ": what they have now isn't in the hand, or anew every frame", $"{had} of {frames}, {made.Count}"); Check(has != null && (bool)has.Shown && (float?)h.Get("propHands").GetType().GetMethod("RpArmWeight", Headless.Any)!.Invoke(h.Get("propHands"), [pal, 1]) > .95f, how + ": the hand isn't up with it");
+            For(2, ""); Check(props.Held(pal, 1) == null, how + ": still something in the hand");
+        }
+        PairSays("");
     }
 }
