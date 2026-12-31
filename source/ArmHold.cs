@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -86,6 +85,8 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         public readonly ClearanceFrame Frame = new(new BodySnapshot(theirs == null ? [Resting(0, mine)] : [Resting(0, mine), Resting(1, theirs)]));
         private PointSurface? surface;
         public PointSurface Surface => surface ??= new(Frame.Snapshot);
+        /// <summary>...made now, unless that's been stopped: it throws then. (Not halfway through: APE has no way to be stopped in there, and what it laid out it keeps for the next time)</summary>
+        public void MakeSurface(CancellationToken stop) { stop.ThrowIfCancellationRequested(); surface = new(Frame.Snapshot); }
         /// <summary>How your upper body has to go for a hand to reach them, or your own legs (null: not made). Has poses of its own, for the background.</summary>
         public ArmLean? Lean;
         public void MakeLean() => Lean = new(Frame.Snapshot, Mine.Rigs);
@@ -386,14 +387,15 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     private readonly Dictionary<nint, (SurfaceMesh? Mesh, Rig Rig)> armBodiesAsked = ByAddress.Map<(SurfaceMesh? Mesh, Rig Rig)>();
     private readonly Dictionary<nint, (ArmBody Mine, ArmBody Theirs)> armScenesAsked = ByAddress.Map<(ArmBody Mine, ArmBody Theirs)>();
     private Task? armMaking;   // (one thing at a time)
+    private (nint Who, CancellationTokenSource Stop)? armAhead;   // ...it's for the mouse alone, and is stopped once that's no longer on them (null: for you, or a hand of yours)
     private static bool armWarm;
-    // A body is about 12 MB, and most of a second's work to make.
+    // A body is about 13 MB and expensive to build. Keep it as long as its surface to avoid rebuilding it.
     internal const long ArmPointIdle = 1000;
     private volatile bool armAwaited;      // the skin or surface of a body a hand needs is still being made
     /// <summary>What a hand needs of the bodies is being made. (Any thread.)</summary>
     private bool ArmsComing => armAwaited || armMaking is { IsCompleted: false };
-    private const long ArmBodyIdle = 60_000, ArmPointFor = 250;   // ms: dropped when not asked for so long; the mouse was on them so lately (ArmPointIdle), and for so long
-    private const int ArmBodiesKept = 3;   // others' at once: those your hands are on, and the one the mouse is on
+    private const long ArmBodyIdle = SkinLibrary.SurfaceIdle, ArmPointFor = 250;   // ms: dropped when not asked for so long; the mouse was on them so lately (ArmPointIdle), and for so long
+    private const int ArmBodiesKept = SkinLibrary.SurfacesKept;   // others' at once: about 80 MB
     private (nint Who, long Since) armPointed;
     private int armHandsFrame;             // the last frame an arm was worked out in
     private readonly ArmHand?[] armHands = new ArmHand?[2];
@@ -422,30 +424,53 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     private const int ArmSettleMost = 3000;   // ...and so many seconds ahead at most, for so many questions, is an arm that's found taken at once
     private static readonly Part[][] ArmOwn = [[new(0, 0, 1)], [new(0, 0, 2)]], ArmOwnBoth = [[new(0, 0, 1), new(0, 0, 2)], [new(0, 0, 2), new(0, 0, 1)]];   // the arm that's posed; and your other one too
 
-    /// <summary>UI thread: prepares your body and those you hold or rest the mouse on with the grab key, so they're there when you click. Not everyone
-    /// the mouse passes, nor yours before a hand's to be used: that was a body after the other in a crowd, and one with each change of clothes.</summary>
+    /// <summary>UI thread: prepares your body on demand, and those you hold or rest the mouse on - so
+    /// they're there when you click. Not everyone the mouse passes: in a crowd that was a body after the other.</summary>
     /// <param name="me">You - 0: nobody's now.</param>
     /// <param name="wanted">Whose besides, the first of them first - and whether their skin's asked for here too.</param>
     /// <param name="pointed">Who the mouse is on, or was a moment ago.</param>
-    /// <param name="inUse">A hand of yours needs them now.</param>
-    internal void UpdateArmBodies(nint me, List<(nint Who, bool Skin)> wanted, nint pointed, bool inUse) {
+    /// <param name="grabKeys">The grab keys are held: without them the mouse asks for nobody, and what's being made for it alone is stopped.</param>
+    /// <param name="hand">A hand is still in use, even on yourself where nobody else is wanted.</param>
+    internal void UpdateArmBodies(nint me, List<(nint Who, bool Skin)> wanted, nint pointed, bool grabKeys, bool hand) {
         if(armHandsFrame < renderFrame - 60) DropArmHands();
         var now = Environment.TickCount64;
+        if(!grabKeys) pointed = 0;
         if(pointed != armPointed.Who) armPointed = (pointed, now);
-        armAwaited = me != 0 && inUse && Coming(me);
-        if(armMaking is { IsCompleted: false } || me == 0) return;
-        var rests = pointed != 0 && now - armPointed.Since >= ArmPointFor;
-        if(inUse || rests) {
+        var pointedLong = pointed != 0 && now - armPointed.Since >= ArmPointFor;
+        // Feed the skin queue even while a scene is being built. WornLooks coalesces requests
+        // within the frame, so the second hand can get its surface without waiting for the first.
+        var demand = me != 0 && (grabKeys || hand || wanted.Count != 0);
+        if(demand) {
             RequestSkin(me);
             RequestSurface(me);
-            if(PrepareArm(me, me)) return;
             foreach(var (who, skin) in wanted) {
-                if(skin) { RequestSkin(who); RequestSurface(who); }
-                armAwaited |= Coming(who);
-                if(PrepareArm(me, who)) return;
+                if(!skin) continue;
+                RequestSkin(who);
+                RequestSurface(who);
             }
-            if(rests && pointed != me && PrepareArm(me, pointed)) return;
         }
+        // (a hand waits for these, not for what the mouse is only on)
+        var awaited = false;
+        if(me != 0 && (hand || wanted.Count != 0)) {
+            awaited = Coming(me);
+            foreach(var (who, _) in wanted) awaited |= Coming(who);
+        }
+        armAwaited = awaited;
+        if(armMaking is { IsCompleted: false }) {
+            if(armAhead is { } ahead && !Wanted(wanted, ahead.Who) &&
+               (!grabKeys || pointedLong && pointed != ahead.Who || HandWaiting(me, wanted))) ahead.Stop.Cancel();
+            return;
+        }
+        if(armAhead is { } made) {
+            if(made.Stop.IsCancellationRequested) armScenesAsked.Remove(made.Who);   // (made the next time it's asked for)
+            made.Stop.Dispose();
+            armAhead = null;
+        }
+        if(me == 0) return;
+        if(demand && PrepareArm(me, me)) return;
+        foreach(var (who, _) in wanted)
+            if(PrepareArm(me, who)) return;
+        if(pointedLong && pointed != me && !Wanted(wanted, pointed) && !HandWaiting(me, wanted) && PrepareArm(me, pointed, true)) return;
         nint oldest = 0;
         var others = 0;
         foreach(var (who, body) in armBodies) {
@@ -458,6 +483,18 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         static bool Coming(nint who) => SkinBeingRead(who) || Skin(who) is { SurfaceBuilding: true };
     }
 
+    // A speculative scene yields only when a hand has a surface to work on. A missing skin can take seconds.
+    private bool HandWaiting(nint me, List<(nint Who, bool Skin)> wanted) {
+        foreach(var (who, _) in wanted)
+            if(Skin(who)?.Surface != null && !ArmReadyFor(me, who)) return true;
+        return false;
+    }
+
+    private static bool Wanted(List<(nint Who, bool Skin)> wanted, nint who) {
+        foreach(var one in wanted) if(one.Who == who) return true;
+        return false;
+    }
+
     /// <summary>The hands' last arms let go: they'd keep the bodies they were on.</summary>
     private void DropArmHands() {
         armHands[0] = armHands[1] = null;
@@ -466,7 +503,8 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
 
     /// <summary>Starts making what's missing for a hand of yours on this character: their body, then the two of you
     /// together. False: nothing to do, or not yet.</summary>
-    private unsafe bool PrepareArm(nint me, nint who) {
+    /// <param name="ahead">No hand's on them yet, only the mouse: it can be stopped (armAhead).</param>
+    private unsafe bool PrepareArm(nint me, nint who, bool ahead = false) {
         if(Skin(who) is not { } cloud || cloud.Surface is not { } mesh || !Presence.Has(who) || (who != me && LalaOnly(who))) return false;
         var pose = Pose(who, out var skeleton);
         if(pose == null) return false;
@@ -478,13 +516,25 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             theirs.UsedAt = Environment.TickCount64;
             if(armScenesAsked.TryGetValue(who, out var pair) && pair == (mine, theirs)) return false;
             armScenesAsked[who] = (mine, theirs);
+            var stop = ahead ? CancellationTokenSource.CreateLinkedTokenSource(Background.Stopping) : null;
+            if(stop != null) armAhead = (who, stop);
+            var till = stop?.Token ?? Background.Stopping;
             armMaking = Background.Run("arm bodies", stopping => {
+                var started = Stopwatch.GetTimestamp();
                 try {
                     var scene = new ArmScene(mine, who, who == me ? null : theirs);
+                    scene.MakeSurface(till);
+                    till.ThrowIfCancellationRequested();
+                    var surfaceDone = Stopwatch.GetTimestamp();
                     scene.Surface.Rebind([new(0, 0, 1), new(0, 0, 2), new(0, 0, BodyData.Shaft)]);   // (room for both arms and the shaft before the bone update)
                     scene.MakeLean();
+                    till.ThrowIfCancellationRequested();
+                    var leanDone = Stopwatch.GetTimestamp();
                     try { if(who == me && !armWarm) WarmArm(scene, stopping); } catch(Exception ex) { Log.Warning(ex, "[arm] couldn't warm up"); }
                     armScenes[who] = scene;
+                    Log.Event("arm", $"self {who == me}, ahead {ahead}, surface {Stopwatch.GetElapsedTime(started, surfaceDone).TotalMilliseconds:0} ms, bind and lean {Stopwatch.GetElapsedTime(surfaceDone, leanDone).TotalMilliseconds:0} ms, practice {Stopwatch.GetElapsedTime(leanDone).TotalMilliseconds:0} ms");
+                } catch(OperationCanceledException) {   // (the mouse left them, or it's unloading)
+                    Log.Event("arm", $"ahead {ahead}, cancelled after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
                 } catch(Exception ex) { Log.Warning(ex, "[arm] couldn't put the bodies together"); }
             });
             return true;
@@ -522,14 +572,12 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         return true;
     }
 
-    /// <summary>All of APE compiled ahead, as our own code is (Warm.cs), and the belly taken hold of once on the body at rest, for nobody to see: left to
+    /// <summary>The belly taken hold of once on the body at rest, for nobody to see: left to
     /// your first click, it would stand still for a tenth of a second.</summary>
     private static void WarmArm(ArmScene scene, CancellationToken stopping) {
         armWarm = true;
-        foreach(var (method, with) in WarmMethods(typeof(ArmRig).Assembly)) {
-            if(stopping.IsCancellationRequested) return;
-            try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
-        }
+        // The first self scene exercises the solver on this worker before a hand uses it.
+        if(stopping.IsCancellationRequested) return;
         var mine = scene.Mine;
         Vector3 hips = default;
         for(var b = 0; b < mine.Main; b++) if(mine.Data.Bones[b].Name == "j_kosi") hips = mine.Rest[b].Translation;
@@ -541,11 +589,17 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         Part[] own = [new(0, 0, 1)];
         scene.Surface.Rebind(own);
         var slide = new ArmSlide(rig) { Reach = ArmFar };
-        for(var n = 0; n < 60; n++) slide.Update(frame, new(belly + new Vector3(0, n * 0.001f, 0), Vector3.UnitZ, Vector3.UnitX), scene.Surface, own, 1 / 60f);
+        for(var n = 0; n < 60; n++) {
+            if(stopping.IsCancellationRequested) return;
+            slide.Update(frame, new(belly + new Vector3(0, n * 0.001f, 0), Vector3.UnitZ, Vector3.UnitX), scene.Surface, own, 1 / 60f);
+        }
         if(slide.Solver.State != ArmState.Held) return;
         var (way, flow, arm) = (new ArmPath(rig), new ArmFlow(rig), slide.Laid(frame).On(rig, frame, scene.Surface, out _, out _));
         ArmFlow.Straight(rig, frame, arm, arm, scene.Surface, own);
-        for(var n = 0; n < ArmWayFrames; n++) way.Find(frame, model, metres, arm, scene.Surface, own, ArmWayQueries);
+        for(var n = 0; n < ArmWayFrames; n++) {
+            if(stopping.IsCancellationRequested) return;
+            way.Find(frame, model, metres, arm, scene.Surface, own, ArmWayQueries);
+        }
         way.Take(frame, model, metres, arm);
         var share = 0f;
         for(var n = 0; n < 10; n++) way.Write(share = way.Go(share, 1, 1 / 60f, frame, model, metres, arm), frame, arm, (Matrix4x4[])mine.Rest.Clone(), metres, flow, 1 / 60f);

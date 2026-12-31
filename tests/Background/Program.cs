@@ -22,6 +22,12 @@ internal static class Program {
     private static bool Ended(Task task) { try { return task.Wait(Long); } catch(AggregateException) { return true; } }
 
     private static int Main() {
+        foreach(var (logical, expected) in new[] { (1, 1), (2, 1), (4, 2), (6, 2), (8, 3), (12, 4), (16, 4), (24, 4), (64, 4) }) {
+            var actual = Background.BatchWorkers(logical);
+            Check($"{logical} logical processors allow {expected} workers per batch", actual == expected, actual);
+            var warm = Background.WarmWorkers(logical);
+            Check($"{logical} logical processors limit startup to {Math.Min(2, expected)} workers", warm == Math.Min(2, expected), warm);
+        }
         var said = new ConcurrentQueue<string>();
         Background.Failed = (name, ex) => said.Enqueue($"{name}: {ex.Message}");
         Before(said);

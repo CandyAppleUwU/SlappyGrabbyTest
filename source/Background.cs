@@ -24,6 +24,13 @@ internal static class Background {
     /// <summary>For what's running: unloading has begun.</summary>
     internal static CancellationToken Stopping => stop.Token;
 
+    /// <summary>Worker limit per CPU-intensive batch while the game is running, including its calling worker.</summary>
+    // Four: twice as many finished a body or the warm-up a quarter sooner at most, and heated twice the cores for it.
+    internal static int BatchWorkers(int logicalProcessors) => Math.Clamp(1 + (logicalProcessors - 1) / 3, 1, 4);
+
+    // Startup compiles continuously for several seconds. Keep short, interactive body builds independent.
+    internal static int WarmWorkers(int logicalProcessors) => Math.Min(2, BatchWorkers(logicalProcessors));
+
     /// <summary>Begun on another thread. Asked for once it's unloading, or not begun by then: never done, and the task is a cancelled one - so whoever
     /// reads what came of it asks first whether it did (IsCompletedSuccessfully).</summary>
     /// <param name="after">Only once this has ended, whichever way.</param>
