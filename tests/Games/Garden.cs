@@ -126,6 +126,23 @@ internal static unsafe partial class Program {
         }
         stands = Stood; Frames(3);
     }
+    /// <summary>Every way there is to lie on something, looked at for a while: the hands.</summary>
+    private static void HandsLaid() {
+        _ = Party; var ball = Open.Of(h.Get("ballGame")!); stands = Stood; foreach(var type in new[] { "rp_float_mattress", "rp_sun_lounger", "rp_ring" }) {
+            ball.RpSetUp(type); Frames(5); dynamic? item = null; foreach(var one in ((System.Collections.IDictionary)h.Get("props.items")!).Values) if((string)Open.Of(one!).P.Type == type) item = Open.Of(one!); if(item == null) { Check(false, type + ": not put up"); continue; }
+            Party.Seats.Click(item); Check(Till(14, () => ((string)Party.Seats.Mine).Length > 0), type + ": never on it"); Frames(150); for(var way = 0; way < 4; way++) { h.Setting("RpSitPose", way); Frames(45); for(var i = 0; i < 3; i++) { Hands($"{type}, way {way}", i == 0); Frames(70); } }
+            h.Setting("RpSitPose", 0); Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(3);
+        }
+    }
+    /// <summary>Their hands as they are now: not through each other, not in the face, the fingers bent a little.</summary>
+    private static void Hands(string name, bool tells) {
+        var k = mySkeleton->Transform.Scale.Y; (Vector3 A, Vector3 B)[] Of(string e) { var all = new List<(Vector3, Vector3)>(); foreach(var one in new[] { "hito", "naka", "kusu", "ko" }) { Vector3 w = Drawn("j_te" + e), a = Drawn($"j_{one}_a{e}"), b = Drawn($"j_{one}_b{e}"); all.Add((w, a)); all.Add((a, b)); all.Add((b, b + (b - a) * 1.0f)); } Vector3 r = Drawn("j_oya_a" + e), t = Drawn("j_oya_b" + e); all.Add((r, t)); all.Add((t, t + (t - r) * .7f)); return [.. all]; }
+        var left = Of("_l"); var right = Of("_r"); var near = 9f; foreach(var (a, b) in left) foreach(var (c, d) in right) for(var i = 0; i <= 8; i++) for(var j = 0; j <= 8; j++) near = MathF.Min(near, Vector3.Distance(Vector3.Lerp(a, b, i / 8f), Vector3.Lerp(c, d, j / 8f)));
+        var ahead = Ahead("j_kao"); var up = Drawn("j_kao") - Drawn("j_kubi"); up = Vector3.Normalize(up - ahead * Vector3.Dot(up, ahead)); var face = Drawn("j_kao") + (up * .075f + ahead * .045f) * k; var off = 9f; foreach(var (a, b) in left.Concat(right)) for(var i = 0; i <= 8; i++) off = MathF.Min(off, Vector3.Distance(Vector3.Lerp(a, b, i / 8f), face));
+        if(looks && tells) { Console.WriteLine($"     hands {name}: {near / k * 1000:0} mm apart, {off / k * 1000:0} mm from the middle of the face"); Console.WriteLine("       bones " + string.Join(" ", new[] { "j_kosi", "j_sebo_c", "j_kubi", "j_kao" }.Concat(new[] { "_l", "_r" }.SelectMany(e => new[] { "j_ude_a", "j_ude_b", "j_te", "j_hito_a", "j_hito_b", "j_naka_a", "j_naka_b", "j_kusu_a", "j_kusu_b", "j_ko_a", "j_ko_b", "j_oya_a", "j_oya_b" }.Select(n => n + e))).Select(n => { var q = (Drawn(n) - Drawn("j_kosi")) / k; return FormattableString.Invariant($"{n}={q.X:0.0000},{q.Y:0.0000},{q.Z:0.0000}"); })) + FormattableString.Invariant($" up={up.X:0.000},{up.Y:0.000},{up.Z:0.000} ahead={ahead.X:0.000},{ahead.Y:0.000},{ahead.Z:0.000}")); }
+        Check(near > .017f * k, name + ": the hands go through each other", $"{near / k * 1000:0} mm"); Check(off > .088f * k, name + ": a hand in the face", $"{off / k * 1000:0} mm");
+        foreach(var e in new[] { "_l", "_r" }) { var bent = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(Drawn("j_kusu_a" + e) - Drawn("j_te" + e)), Vector3.Normalize(Drawn("j_kusu_b" + e) - Drawn("j_kusu_a" + e))), -1, 1)) * 57.3f; Check(bent > 5, name + ": fingers like sticks", bent); }
+    }
     private static Vector3 InPool(dynamic pool, Vector3 at) => Vector3.Transform(at - (Vector3)pool.P.Grip.At, Quaternion.Inverse((Quaternion)pool.P.Grip.Turn)) / (float)pool.P.Size;
 
     /// <summary>Put up twice as big as it's made: it is, pairs are told, and whoever sits or lies on it still does. Off it again they look the way they did.</summary>
@@ -222,6 +239,7 @@ internal static unsafe partial class Program {
                 h.Setting("RpSitPose", way); Frames(way == 0 ? 160 : 60); var worst = 0f; var what = ""; for(var f = 0; f < 90; f++) { Frame(); if(f % 15 != 0) continue; float size = item.P.Size;
                     foreach(var (a, b, r) in parts) for(var i = 0; i <= 8; i++) { var at = InPool(item, Vector3.Lerp(Drawn(a), Drawn(b), i / 8f)); var flat = new Vector2(at.X - on[0], at.Y - on[1]).Length() - round; var into = (tube - MathF.Sqrt(flat * flat + (at.Z - high) * (at.Z - high))) * size + r; if(into > worst) (worst, what) = (into, $"{a} {i}/8"); } }
                 if(looks) { Console.WriteLine($"     {type} {big * 100:0} %, way {way}: {worst * 100:0.0} cm in at most ({what})"); if(way < 2) Console.WriteLine("       side " + string.Join(" ", new[] { "j_kao", "j_sebo_c", "j_kosi", "j_asi_b_l", "j_asi_d_l", "j_ude_a_l", "j_ude_b_l", "j_te_l" }.Select(n => { var q = InPool(item, Drawn(n)); return FormattableString.Invariant($"{n}={-q.Y:0.000},{q.Z:0.000},{q.X:0.000}"); })) + FormattableString.Invariant($" tube={round:0.000},{high:0.000},{tube:0.000}")); }
+                float Up_(string n) => InPool(item, Drawn(n)).Z; if(way == 0) Check(Up_("j_ude_b_l") < Up_("j_ude_a_l") - .01f && Up_("j_ude_b_r") < Up_("j_ude_a_r") - .01f, $"{type} {big * 100:0} %: the elbows stick up", $"{Up_("j_ude_b_l"):0.000} {Up_("j_ude_a_l"):0.000} {Up_("j_te_l"):0.000}");
                 Check(worst < .045f, $"{type} {big * 100:0} %, way {way}: through it", $"{worst} {what}"); Check(Torn() < .02f, $"{type}, way {way}: a limb that grows or shrinks", Torn());
             }
             h.Setting("RpSitPose", 0); Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); Frames(3);

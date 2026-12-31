@@ -20,6 +20,8 @@ public sealed class WholeStance {
     public float Thigh => its.UpperLeg;
     public float Shin => its.LowerLeg;
     public float ArmLong => its.UpperArm + its.LowerArm;
+    public float UpperArm => its.UpperArm;
+    public float LowerArm => its.LowerArm;
     public float Ankle => its.Ankle;
     /// <summary>How high the hips' joints are when they stand; how much further up the shoulders, the chin; how far to the side a shoulder is.</summary>
     public float HipsHigh => middle.Y;
@@ -36,6 +38,7 @@ public sealed class WholeStance {
         middle = (rest[its.Thigh[0]].At + rest[its.Thigh[1]].At) / 2; Shoulders = rest[its.Upper[0]].At.Y - middle.Y; Chin = rest[its.Head].At.Y - middle.Y; Broad = MathF.Abs(rest[its.Upper[0]].At.X - rest[its.Upper[1]].At.X) / 2;
         foreach(var b in new[] { its.Hara, its.Kosi, its.Waist, its.Spine, its.Chest, its.Neck, its.Head }) if(b >= 0) Own[b] = true;
         foreach(var two in new[] { its.Thigh, its.Shin, its.Foot, its.Collar, its.Upper, its.Fore, its.Hand }) foreach(var b in two) if(b >= 0) Own[b] = true;
+        for(var s = 0; s < 2; s++) { for(var i = 0; i < 12; i++) if(its.Finger[s, i] >= 0) Own[its.Finger[s, i]] = true; for(var i = 0; i < 2; i++) if(its.Thumb[s, i] >= 0) Own[its.Thumb[s, i]] = true; }
         // (the second half of a knee, the toes: the game bends those as well, and whatever it plays under this would go on in them, the shin one way and the foot another)
         for(var i = 0; i < n; i++) if(names[i].StartsWith("j_asi_c_", StringComparison.Ordinal) || names[i].StartsWith("j_asi_e_", StringComparison.Ordinal)) Own[i] = true;
         for(var i = 0; i < n; i++) if(names[i].StartsWith("j_sk_", StringComparison.Ordinal) && names[i].Length > 8 && names[i][7] == 'a' && names[i][5] is 'f' or 's') { skirts.Add((i, names[i].EndsWith("_l", StringComparison.Ordinal) ? 0 : 1, names[i][5] == 'f' ? .86f : .60f)); Own[i] = true; }
@@ -54,7 +57,7 @@ public sealed class WholeStance {
     }
 
     /// <summary>Begun: the hips' joints' middle there, the pelvis turned so (from standing straight, looking ahead).</summary>
-    public WholeStance At(Vector3 hips, Quaternion pelvis) { this.hips = hips; Array.Clear(set); Set(its.Hara, pelvis); Set(its.Kosi, pelvis); Run(); return this; }
+    public WholeStance At(Vector3 hips, Quaternion pelvis) { this.hips = hips; Array.Clear(set); Fingers(0, 1).Fingers(1, 1); Set(its.Hara, pelvis); Set(its.Kosi, pelvis); Run(); return this; }
     /// <summary>The chest turned so, the back between it and the pelvis bent evenly; the head.</summary>
     public WholeStance Back(Quaternion chest, Quaternion head) {
         var from = turn[its.Kosi]; Set(its.Waist, Quaternion.Slerp(from, chest, .30f)); Set(its.Spine, Quaternion.Slerp(from, chest, .68f)); Set(its.Chest, chest); Set(its.Neck, Quaternion.Slerp(chest, head, .45f)); Set(its.Head, head);
@@ -97,7 +100,23 @@ public sealed class WholeStance {
             // (the forearm goes round with it, half of the way)
             var axis = Vector3.Normalize(end - joint); var rel = hand * Quaternion.Inverse(low); var p = Vector3.Dot(new Vector3(rel.X, rel.Y, rel.Z), axis); var twist = Quaternion.Normalize(new Quaternion(axis * p, rel.W)); Set(b, Quaternion.Slerp(Quaternion.Identity, twist.W < 0 ? -twist : twist, .5f) * low);
         }
+        Curls(side, turn[c]);
         Run();
+    }
+
+    /// <summary>(Before that arm's put anywhere) how far its fingers are bent: 1 as in a hand that's let hang, 0 straight; how far the thumb's in to them.</summary>
+    public WholeStance Fingers(int side, float curl, float thumb = .5f) { (curls[side], thumbs[side]) = (curl, thumb); return this; }
+    private readonly float[] curls = [1, 1], thumbs = [.5f, .5f];
+    // (each joint on from the one before it, about the line across the palm; the outer fingers further than the first one)
+    private void Curls(int side, Quaternion hand) {
+        int c = its.Hand[side], mid = its.Finger[side, 3], first = its.Finger[side, 0], last = its.Finger[side, 9]; if(mid < 0 || first < 0 || last < 0) return;
+        var along = Vector3.Normalize(rest[mid].At - rest[c].At); var over = Vector3.Normalize(rest[first].At - rest[last].At); var faces = Vector3.Normalize(Vector3.Cross(along, over) * Way(side)); var across = Vector3.Normalize(Vector3.Cross(along, faces));
+        for(var f = 0; f < 4; f++) {
+            Quaternion By(float degrees) => hand * Quaternion.CreateFromAxisAngle(across, degrees * curls[side] * MathF.PI / 180); float a = 13 + 4 * f, b = a + 20 + 3 * f, d = b + 13 + 2 * f;
+            Set(its.Finger[side, f * 3], By(a)); Set(its.Finger[side, f * 3 + 1], By(b)); Set(its.Finger[side, f * 3 + 2], By(d));
+        }
+        int root = its.Thumb[side, 0], tip = its.Thumb[side, 1]; if(root < 0 || tip < 0) return;
+        var in_ = FromTo(Vector3.Normalize(rest[tip].At - rest[root].At), Vector3.Normalize(along + faces * .45f + over * .25f)); Set(root, hand * Quaternion.Slerp(Quaternion.Identity, in_, thumbs[side] * .7f)); Set(tip, hand * Quaternion.Slerp(Quaternion.Identity, in_, MathF.Min(thumbs[side] * 1.3f, 1)));
     }
 
     /// <summary>All of it, as bones.</summary>
