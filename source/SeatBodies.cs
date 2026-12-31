@@ -34,7 +34,7 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         if(!wholeBody.Reads(who, rest, now)) return false;
         var p = item.P; var size = MathF.Max(rootScale.Y, .05f); var tub = p.Rig.Wet > 0; var dt = Math.Clamp(lastDt, 0, .1f);
         // (asleep in it: nothing's done, nobody's looked at)
-        var asleep = PassedOut.Is(who); s.Moves.Free.Sees(sit, now, n, HeldLoop.Plays(who).All, s.Free && !asleep, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, s.Free, dt);
+        var asleep = PassedOut.Is(who); s.Moves.Free.Sees(sit, now, n, who, s.Free && !asleep, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, dt);
 
         // the seat, as their own skeleton measures
         var toModel = Quaternion.Inverse(rootTurn);
@@ -48,7 +48,6 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         sit.Lay(now, to, In(On(at.Spot)), MathF.Atan2(faces.X, faces.Z), floor, null, null);
         if(tub && s.Way == SeatWay.In) { var mid = (Seat(sit.Shoulder(to, 0)) + Seat(sit.Shoulder(to, 1))) / 2; sit.LeansBack(to, MathF.Atan2(faces.X, faces.Z), SeatSpots.Leans(new Vector2(mid.X, mid.Y).Length(), size / p.Size, sit.Torso * size / p.Size, TubShape.Of(p.Rig) is var tubs ? tubs.Edge * tubs.Far(MathF.Atan2(mid.Y, mid.X)) : 0) * (1 - s.Moves.Emotes)); }
         if(!tub && Games.Around.Saunas.Stoops(who) is > 0 and var stoop) sit.LeansBack(to, MathF.Atan2(faces.X, faces.Z), -stoop);
-        s.Moves.Loosen(sit, to, MathF.Atan2(faces.X, faces.Z), floor);
         s.Moves.Look(sit, to, asleep || s.Free || s.Looks is not { } look ? null : In(look), dt);
 
         // their arms on it, unless they've something else to do

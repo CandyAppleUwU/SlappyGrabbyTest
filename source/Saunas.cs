@@ -40,6 +40,8 @@ internal sealed class Saunas(GameParts parts, GameHub games, WaterFx fx) : Game(
     /// <summary>How much steam there is in it, 0 to 1; how much of it's just come off the stones.</summary>
     internal (float Steam, float Burst) How(RpItem item) => rooms.TryGetValue(item.P.Id, out var r) ? (r.Steam, r.Burst) : (0, 0);
 
+    /// <summary>Pouring it is offered: not ready yet, so only to the dev.</summary>
+    internal static bool Ladled(GameParts its) => its.Dev.IsDev();
     /// <summary>Water on the stones, by that one.</summary>
     internal void Ladles(RpItem item, nint who) { var r = Of(item); if(RpClock - r.LadleAt < Pours) return; (r.LadleAt, r.By, r.Hissed) = (RpClock, who, false); }
     /// <summary>Whoever's in it: they get hot.</summary>
@@ -152,7 +154,8 @@ internal sealed class SaunaProps(GameParts its, GameHub Games) : TableGame {
         // (on your own screen, whoever's it is)
         ImGui.TextDisabled("Walls out of the way"); var walls = its.Config.RpSaunaWalls;
         for(var i = 0; i < Walls.Length; i++) { if(i > 0) ImGui.SameLine(); if(ImGui.RadioButton(Walls[i], walls == i)) { its.Config.RpSaunaWalls = i; its.Save(); } } ImGui.Separator();
-        if(ImGui.Selectable("Water on the stones")) Games.Around.Acts.Do(item, GardenAct.Ladle);
+        if(GrabbySlappy.Saunas.Ladled(its) && ImGui.Selectable("Water on the stones")) Games.Around.Acts.Do(item, GardenAct.Ladle);
+        Seats.Laps.Menu(item);
         if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable("Sit down")) Seats.Click(item); return; }
         if(ImGui.Selectable("Get up")) Seats.GetUp(); Games.Around.Poses.Menu();
     }

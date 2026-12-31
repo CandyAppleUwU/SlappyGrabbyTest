@@ -44,6 +44,8 @@ internal static unsafe class HeldLoop {
     }
     /// <summary>What the game plays on all of them; on them from the hips up. 0: nothing.</summary>
     internal static (ushort All, ushort Upper) Plays(nint who) { var c = CharacterAt(who); return c == null ? default : (c->Timeline.TimelineSequencer.GetSlotTimeline(0), c->Timeline.TimelineSequencer.GetSlotTimeline(1)); }
+    /// <summary>What they're held in, by whoever. 0: nothing.</summary>
+    internal static ushort KeptIn(nint who) { var c = CharacterAt(who); return c == null ? (ushort)0 : c->Timeline.BaseOverride; }
     /// <summary>Up from it: stood at once, not when the loop's over.</summary>
     internal static ushort Up(nint who, ushort had) {
         if(had == 0 || !ObjectAlive(who)) return had; var c = CharacterAt(who);

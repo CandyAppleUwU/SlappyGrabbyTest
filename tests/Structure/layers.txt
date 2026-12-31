@@ -1317,6 +1317,7 @@
   SaunaProps
   Saunas
   SeatBodies
+  SeatLaps
   SeatPanel
   SeatPoseMenu
   SeatProps

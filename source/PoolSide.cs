@@ -28,9 +28,9 @@ internal sealed class PoolSide(GameParts parts, GameHub games) : Game(parts, gam
     /// <summary>(The bone update) them on it, in their own room. at: the middle of its rim there; way: into the water; floor: what's under their feet. Null: they can't be.</summary>
     internal bool[]? Lays(nint who, WholeBody whole, RestBones rest, RaceBone[] to, Vector3 at, Vector3 way, float floor) {
         if(!on.TryGetValue(who, out var s) || WholeBody.SitOf(who, rest) is not { Good: true } sit) return null; var n = rest.Rest.Length; if(now.Length < n) (now, bare) = (new RaceBone[n + 32], new RaceBone[n + 32]);
-        if(!whole.Reads(who, rest, now) || !Root(who, out var rootAt, out var rootTurn, out var scale)) return null; var dt = Math.Clamp(lastDt, 0, .1f); s.Moves.Free.Sees(sit, now, n, HeldLoop.Plays(who).All, s.Free, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes, s.Free, dt);
+        if(!whole.Reads(who, rest, now) || !Root(who, out var rootAt, out var rootTurn, out var scale)) return null; var dt = Math.Clamp(lastDt, 0, .1f); s.Moves.Free.Sees(sit, now, n, who, s.Free, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes, dt);
         var faces = MathF.Atan2(way.X, way.Z); floor = MathF.Max(floor, at.Y + sit.Flesh - sit.Shin * .97f);   // (their feet as far down as they go)
-        sit.Lay(now, to, at, faces, floor, null, null); s.Moves.Loosen(sit, to, faces, floor);
+        sit.Lay(now, to, at, faces, floor, null, null);
         s.Moves.Look(sit, to, !s.Free && s.Looks is { } look ? Vector3.Transform(look - rootAt, Quaternion.Inverse(rootTurn)) / MathF.Max(scale.Y, .05f) : null, dt);
         // (a hand either side of them, over its edge)
         s.ArmsOn = Math.Clamp(s.ArmsOn + (s.Laid && !emotes && !s.Free ? 1 : -1) * dt / .4f, 0, 1); if(s.ArmsOn <= 0) { s.Moves.Free.Lays(sit, rest.Parents, to, at, faces); return sit.Own; }

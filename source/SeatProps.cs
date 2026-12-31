@@ -36,7 +36,7 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
             TubLook.Menu(its, item, me);
             ImGui.Separator();
         }
-        if(wet) for(var i = 0; i < GrabbySlappy.Seats.Places(item.P).Length; i++) if(Seats.HasLap(item, i, out var whose) && ImGui.Selectable($"Sit on {Seats.NameOf(whose)}'s lap##{i}")) Seats.Click(item, i);
+        Seats.Laps.Menu(item);
         if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable(wet ? "Get in" : "Sit down")) Seats.Click(item); return; }
         if(ImGui.Selectable(wet ? "Get out" : "Get up")) Seats.GetUp();
         Games.Around.Poses.Menu();

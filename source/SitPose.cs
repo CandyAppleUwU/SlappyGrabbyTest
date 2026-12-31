@@ -83,25 +83,6 @@ public sealed class SitPose {
         }
     }
 
-    /// <summary>What an emote does with their hips, legs and feet (stands: as the game has it, on their feet), on somebody who's sat: each as far from the way it is there as it's from standing straight. So much of it.</summary>
-    public void Loose(RaceBone[] to, RaceBone[] stands, float faces, float much, float floor) {
-        // (the hips as they go in it: tipped, turned, to a side, up off the seat. Never down through that)
-        var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var tips = Within(Quaternion.Normalize(stands[kosi].Turn * Quaternion.Inverse(rest[kosi].Turn)), much); var hips = (to[thigh[0]].At + to[thigh[1]].At) / 2;
-        var sway = ((stands[thigh[0]].At + stands[thigh[1]].At) - (rest[thigh[0]].At + rest[thigh[1]].At)) / 2; sway.Y = MathF.Max(0, sway.Y);
-        Moves(to, root, hips, Quaternion.Normalize(round * tips * Quaternion.Inverse(round)), Vector3.Transform(sway, round) * (much * upperLeg / .42f));
-        for(var s = 0; s < 2; s++) {
-            Joint(thigh[s]); Joint(shin[s]); Joint(foot[s]);
-            // (not through what's under them)
-            if(to[foot[s]].At.Y < floor + ankle) { var knee = to[shin[s]].At - Vector3.Lerp(to[thigh[s]].At, to[foot[s]].At, .5f); if(knee.LengthSquared() < 1e-4f) knee = Vector3.Transform(Vector3.UnitZ, round); Limb(to, thigh[s], shin[s], foot[s], to[foot[s]].At with { Y = floor + ankle }, knee, true); }
-        }
-        void Joint(int i) {
-            var up = parents[i]; if(up < 0) return; var made = Quaternion.Inverse(rest[up].Turn) * rest[i].Turn; var does = Quaternion.Inverse(stands[up].Turn) * stands[i].Turn;
-            var by = Within(Quaternion.Normalize(Quaternion.Inverse(made) * does), much); Moves(to, i, to[i].At, Quaternion.Normalize(to[i].Turn * by * Quaternion.Inverse(to[i].Turn)), default);
-        }
-    }
-    /// <summary>So much of a turn.</summary>
-    private static Quaternion Within(Quaternion by, float much) => much >= 1 ? by : Quaternion.Slerp(Quaternion.Identity, by, much);
-
     /// <summary>Where the middle of their hips' joints is, of what they're on in that; how high it is of how high it'd be stood straight.</summary>
     public Vector3 Hips(RaceBone[] of) => (of[thigh[0]].At + of[thigh[1]].At) / 2;
     public float High(RaceBone[] of) => Hips(of).Y / MathF.Max((rest[thigh[0]].At.Y + rest[thigh[1]].At.Y) / 2, .01f);

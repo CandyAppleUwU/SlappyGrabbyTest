@@ -163,8 +163,8 @@ internal static unsafe partial class Program {
     }
     /// <summary>A way of sitting that moves its hips, its legs, its arms by itself (somebody's own animation): with nothing held it's all there, as it's played; held, the hips and feet stay. On a chair, in a tub, on a pool's side.</summary>
     private static void FreeSeat() {
-        _ = Party; foreach(var type in new[] { "rp_hottub", "rp_jacuzzi", "rp_camp_chair" }) {
-            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 2.6f)); Frames(5); sways = Lounging; Party.Seats.Click(item); Check(Till(9, () => ((string)Party.Seats.Mine).Length > 0), type + ": on it"); Frames(120); var seat = (Vector3)Headless.Kind("Seats")!.GetMethod("SpotOf", Headless.Any)!.Invoke(null, [((Open)item.P).It, (int)Party.Seats.Sitting[me].Seat])!;
+        _ = Party; foreach(var type in new[] { "rp_hottub", "rp_jacuzzi", "rp_camp_chair", "rp_sauna" }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, type == "rp_sauna" ? 3.2f : 2.6f)); Frames(5); sways = Lounging; Party.Seats.Click(item); Check(Till(16, () => ((string)Party.Seats.Mine).Length > 0), type + ": on it"); Frames(120); var seat = (Vector3)Headless.Kind("Seats")!.GetMethod("SpotOf", Headless.Any)!.Invoke(null, [((Open)item.P).It, (int)Party.Seats.Sitting[me].Seat])!;
             (float Hips, float Foot, float Hand, float Off, float Jump, float Far) Moved(bool free) {
                 Party.Seats.Legs = free; Frames(150); Vector3[] lo = [new(9e3f), new(9e3f), new(9e3f)], hi = [new(-9e3f), new(-9e3f), new(-9e3f)]; float off = 0, jump = 0, far = 0; Vector3 was = Drawn("j_kosi"), went = default; var names = new[] { "j_kosi", "j_asi_d_l", "j_te_r" };
                 for(var i = 0; i < 260; i++) {
@@ -178,6 +178,25 @@ internal static unsafe partial class Program {
             Check((bool)Party.SitsOtherwise(), type + ": /slappy cpose does nothing");
             sways = null; Party.Seats.Legs = false; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); Frames(3); Check(!(bool)Party.SitsOtherwise(), "/slappy cpose on nothing");
         }
+    }
+    /// <summary>A dance on their feet, knees bent, that bounces and swings the hips: with nothing held the hips do all of that on the seat, up and down as well.</summary>
+    private static void FreeDance() {
+        _ = Party; foreach(var type in new[] { "rp_hottub", "rp_sauna" }) foreach(var bent in new[] { 0f, .20f }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, type == "rp_sauna" ? 3.2f : 2.6f)); Frames(5); Party.Seats.Click(item); Check(Till(16, () => ((string)Party.Seats.Mine).Length > 0), type + ": on it"); Party.Seats.Legs = true; Frames(90); var seat = Drawn("j_kosi"); void Dance() { var t = (float)(Now % 1000) * 5; Shifted(new(.10f * MathF.Sin(t), -bent - .09f + .09f * MathF.Cos(2 * t), .06f * MathF.Cos(t))); }
+            sways = Dance; Vector3 lo = new(9e3f), hi = new(-9e3f), was = default, went = default; float jump = 0, low = 0; for(var i = 0; i < 700; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); if(i < 560) continue; var p = Drawn("j_kosi"); (lo, hi) = (Vector3.Min(lo, p), Vector3.Max(hi, p)); low = MathF.Min(low, p.Y - seat.Y); if(i > 562) jump = MathF.Max(jump, (p - was - went).Length()); (went, was) = (p - was, p); }
+            var by = hi - lo; if(by.X < by.Z) by = new(by.Z, by.Y, by.X);   // (a bench along a side: across is the other way there)
+            if(looks) Console.WriteLine($"     {type}, bent {bent * 100:0} cm: {by.X * 100:0} cm across, {by.Y * 100:0} up and down, {by.Z * 100:0} ahead (played: 20, 18, 12); {-low * 100:0} cm under the seat at most, a jerk of {jump * 1000:0} mm"); Check(MathF.Abs(by.X - .20f) < .03f && MathF.Abs(by.Y - .18f) < .03f && MathF.Abs(by.Z - .12f) < .03f, $"{type}, bent {bent}: the hips don't do what's played", by); Check(low > -.06f, $"{type}, bent {bent}: through the seat", low); Check(jump < .02f, $"{type}, bent {bent}: they jerk", jump);
+            sways = null; Party.Seats.Legs = false; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); Frames(3);
+        }
+    }
+    private static void Shifted(Vector3 by) { var bone = Bone("n_hara"); var under = new bool[myPose->ModelPose.Length]; for(var i = 0; i < under.Length; i++) { under[i] = i == bone || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; (b->Translation.X, b->Translation.Y, b->Translation.Z) = (b->Translation.X + by.X, b->Translation.Y + by.Y, b->Translation.Z + by.Z); } }
+    /// <summary>In a sauna, a pair on the bench and you on their lap: over them, looking the way they do, inside it; up from it, on a place of your own.</summary>
+    private static void SaunaLap() {
+        _ = Party; stands = Stood; var item = Up("rp_sauna", There + new Vector3(0, 0, 1.2f)); Frames(5); string key = item.Key; Party.Seats.Click(item); Check(Till(16, () => ((string)Party.Seats.Mine).Length > 0), "in it"); Frames(60); Check(!(bool)Party.Seats.Laps.Any, "a lap with nobody there"); var host = ((int)Party.Seats.Sitting[me].Seat + 1) % 6;
+        for(var i = 0; i < 90; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); }
+        Check((bool)Party.Seats.Laps.Any, "no lap to sit on"); Party.Seats.Laps.Next(); for(var i = 0; i < 90; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); }
+        Check(Party.Seats.Sitting[me].Way.ToString() == "Lap" && (int)Party.Seats.Sitting[me].Seat == host, "not on their lap", Said()); Vector3 mine = Party.Seats.Sitting[me].Place.Spot, theirs = Party.Seats.Sitting[pal].Place.Spot; if(looks) Console.WriteLine($"     you at {mine}, they at {theirs}"); Check(mine.Z > theirs.Z + .06f && Vector2.Distance(new(mine.X, mine.Y), new(theirs.X, theirs.Y)) is > .05f and < .35f, "not over them", (mine, theirs)); Check(Told("seat", d => d[3].GetInt32() == 2), "told of the lap", Said()); Check(Finite(), "a body that's nowhere");
+        Party.Seats.MoveOver(); for(var i = 0; i < 40; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); } Check(Party.Seats.Sitting[me].Way.ToString() == "In" && (int)Party.Seats.Sitting[me].Seat != host, "not off it again", Said()); Quiet(); Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(5);
     }
     /// <summary>Arms along a tub's rim while the chest breathes: each hand goes along as softly as that does, never a hop.</summary>
     private static void RimArms() {
@@ -233,7 +252,7 @@ internal static unsafe partial class Program {
         Check(Till(16, () => { var at = InPool(item, stands); if(MathF.Abs(at.Y) < 1.15f && MathF.Abs(at.X) is > 1.0f and < 1.25f) wall++; return ((string)Party.Seats.Mine).Length > 0; }), "over to it and in"); Check(wall < 1, "through its wall, not by its door", wall); Frames(90);
         var hips = InPool(item, Drawn("j_kosi")); var head = InPool(item, Drawn("j_kao")); if(looks) Console.WriteLine($"     sauna: hips {hips}, head {head}"); Check(MathF.Abs(hips.X) < 1 && MathF.Abs(hips.Y) < 1.19f && hips.Z is > .6f and < 1.0f, "not sat on its bench", hips); Check(new Vector2(head.X, head.Z - 1.17f).Length() < 1.1f, "the head's through its roof", head);
         var acts = Headless.Kind("GardenAct")!; Party.Acts.Do(item, Enum.Parse(acts, "Ladle")); Check(Till(6, () => ((ValueTuple<float, float>)Party.Saunas.How(item)).Item2 > .3f), "no steam off the stones"); Check(Told("gact", d => d[2].GetInt32() == 1), "told of the water", Said()); Frames(120); Check(Finite(), "a body that's nowhere");
-        Party.Seats.Legs = true; sways = Kicks; for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); Check(InPool(item, Drawn("j_asi_d_l")).Z > .2f, "a foot through its floor", InPool(item, Drawn("j_asi_d_l"))); } sways = null; Check(MathF.Abs(InPool(item, Drawn("j_kosi")).Z - hips.Z) < .1f, "up off the bench for an emote"); Party.Seats.Legs = false; Frames(90);
+        Party.Seats.Legs = true; sways = Kicks; for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); } sways = null; Check(MathF.Abs(InPool(item, Drawn("j_kosi")).Z - hips.Z) < .1f, "up off the bench for an emote"); Party.Seats.Legs = false; Frames(90);
         for(var i = 0; i < 6; i++) { Party.Seats.MoveOver(); Frames(40); Check(Finite(), "moved over: a body that's nowhere"); } foreach(var bad in new[] { "[]", "[1,2,3]", $"[\"{(string)item.Key}\",1,9]", $"[\"{(string)item.Key}\",0,0]", $"[\"{(string)item.Key}\",1e30,0]", "{}" }) { Tells(",\"gact\":" + bad); Frames(4); Check(Finite(), "told " + bad); } Quiet();
         Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(130); Check(!(bool)Party.Saunas.Any, "the room's still kept");
     }

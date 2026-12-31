@@ -39,8 +39,8 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
     }
     private void Sat(List<(string Name, Action Does)> does, Seats seats) {
         var on = seats.Yours; var wet = on is { P.Rig.Wet: > 0 }; does.Add((wet ? "Get out" : on is { P.Rig.Kind: "float" } ? "Get off" : "Get up", seats.GetUp)); if(on is { P.Rig.Garden.Lounges: true }) does.Add(("Lie another way", LiesOtherwise)); else does.Add((Pose, poses.Toggle));
-        if(on is { P.Rig.Kind: "sauna" }) does.Add(("Water on the stones", Ladles));
-        if(seats.Shared) does.Add(("Move over", seats.MoveOver)); if(seats.AnyLap) does.Add(("Sit on a lap", seats.NextLap));
+        if(on is { P.Rig.Kind: "sauna" } && Saunas.Ladled(its)) does.Add(("Water on the stones", Ladles));
+        if(seats.Shared) does.Add(("Move over", seats.MoveOver)); if(seats.Laps.Any) does.Add(("Sit on a lap", seats.Laps.Next));
         does.Add(("Adjust", seat.Toggle)); if(wet || on is { P.Rig.Kind: "sauna" or "dining" }) does.Add(("Options", Options));
     }
     private void Swims(List<(string Name, Action Does)> does, Swimmers swims, Swimmers.Swimmer you) {
