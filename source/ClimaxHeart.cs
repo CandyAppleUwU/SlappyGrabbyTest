@@ -509,7 +509,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
-            case 0: climaxes.HeartCumFor(HeartGposeActor(), me, now); break;
+            case 0: climaxes.HeartCumFor(HeartGposeActor(), me, now, shootOutside: controls.Animation.AnimHeld(me)); break;
             case 1: dpsCommands.OpenDps(true); break;
             case 2:
                 if(Client.IsGPosing) keptFluid.AskCleanAll();   // (GPose: every bit of it, everywhere)

@@ -359,20 +359,20 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     internal void AimSolo(nint me, double now) => HeartCumFor(me, me, now);
 
-    internal void HeartCumFor(nint actor, nint me, double now) {
+    internal void HeartCumFor(nint actor, nint me, double now, bool shootOutside = false) {
         fromHeartButton = true;   // (no milk with it - that's Shoot milk)
         try {
-            if(actor == 0 || actor == me) SoloClimax(me, now);
+            if(actor == 0 || actor == me) SoloClimax(me, now, shootOutside);
             else GposeActorClimax(actor);
         } finally { fromHeartButton = false; }
     }
 
     /// <summary>You come - just you, the DPS going on as it was: in a hole, it throbs in there; taking it, your body goes;
     /// your face and voice, harder, on each throb.</summary>
-    private void SoloClimax(nint me, double now) {
+    private void SoloClimax(nint me, double now, bool shootOutside) {
         if(ClimaxOn || SoloSeqOn) return;   // (your own climax building already: it comes when it's built)
         // (between someone's breasts: they go quicker first - then this, again)
-        if(tits.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
+        if(tits.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds, shootOutside))) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
@@ -381,7 +381,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         }
         if(taking || FingeredNow(me)) StartReceiver();   // (fingered: your body comes - nothing shot)
         else if(!penisModes.MeHasPenis) StartReceiver();   // (a pussy, nothing in it: your body comes - and squirts)
-        if(giving && PenisZone >= 0) Start(inside: givingInHole);
+        // With the animation placed by another plugin, let the manual button emit even in a DPS marked as inside.
+        if(giving && PenisZone >= 0) Start(inside: givingInHole && !shootOutside);
         else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) Start();
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;

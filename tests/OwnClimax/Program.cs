@@ -77,7 +77,12 @@ internal static class Program {
 
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        return Run();
+    }
 
+    // Load the game's assemblies before the JIT sees the fixture's character types.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int Run() {
         Case("the build, the hold and the return to the speed it started at", (h, wrong) => {
             (int Part, double Into, float Speed) At(double t) => ((int, double, float))h.Call("SequencePosition", t, 4f)!;
             if(!(MathF.Abs(At(2).Speed - 4.052941f) < 0.00001f)) wrong.Add("wrong climb from four times the speed");
@@ -326,11 +331,44 @@ internal static class Program {
         });
         Case("your Cum: yours only", (h, wrong) => {
             Dps(h, (Pal, Me));
-            h.Call("SoloClimax", Me.Address, Now(h));
+            h.Call("hearts.HeartButton", 0, Me.Address, true, Now(h));
             Is(wrong, "your body", h.Get("receiverStartCount"), 1);
             Is(wrong, "the sequence", On(h), false);
             Is(wrong, "sent as the heart", h.Get("climaxSyncCount"), 0);
             OthersDont(h, wrong);
+        });
+        foreach(var (held, inside, label) in new[] {
+            (Array.Empty<int>(), true, "with Slappy timing the DPS"),
+            (new[] { (int)Pal.ObjectIndex }, true, "with only the partner held"),
+            (new[] { (int)Me.ObjectIndex, (int)Pal.ObjectIndex }, false, "with both actors held"),
+        }) {
+            Case($"the manual Cum button {label}", (h, wrong) => {
+                h.Going("Dps", "dpsNow", [new object[] { Me.Address, Pal.Address, 2, Headless.New("DpsHole") }]);
+                h.Call("animationSync.IpcAnimHold", held, true);
+                h.Call("hearts.HeartButton", 0, Me.Address, true, Now(h));
+                Is(wrong, "one shot started", h.Get("climaxStartCount"), 1);
+                Is(wrong, "inside as sent to the pair", h.Get("climaxStartInside"), inside);
+            });
+        }
+        Case("the manual Squirt button starts a jet with both actors held", (h, wrong) => {
+            var receiver = Headless.Someone("Proba Receiver", 0, Me.Position);
+            unsafe { ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)receiver.Address)->DrawData.CustomizeData.Sex = 1; }
+            Headless.Around(receiver, Pal, Third);
+            (h["Enabled"], h["CumOn"], h["IHavePussy"], h["SquirtSpotSet"], h["SquirtOnClimax"]) = (true, true, true, true, true);
+            Dps(h, (Pal, receiver));
+            h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
+            h.Call("hearts.HeartButton", 0, receiver.Address, true, Now(h));
+            Later(h, 1);
+            h.Call("jets.PrepareJets");
+            Is(wrong, "jet flowing", h.Call("jets.JetFlowing", (nint)0, false, Now(h)), true);
+        });
+        Case("the shared climax still uses the DPS spot with both actors held", (h, wrong) => {
+            Dps(h, (Me, Pal));
+            h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
+            Heart(h);
+            h.Call("SequenceCome");
+            Is(wrong, "one shot started", h.Get("climaxStartCount"), 1);
+            Is(wrong, "inside as sent to the pair", h.Get("climaxStartInside"), true);
         });
         Case("an actor's Cum, you in it: the actor comes, you don't", (h, wrong) => {
             Dps(h, (Me, Pal));
