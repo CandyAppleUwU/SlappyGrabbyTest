@@ -99,10 +99,10 @@ internal static unsafe partial class Program {
                 Vector3 to = default; for(var i = 0; i < 100; i++) { stands += new Vector3(0, 0, .04f); to = Drawn("j_kao") + Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, round)) * 4; Sights(to); Frame(); var now = Ahead("j_kao"); jerk = MathF.Max(jerk, MathF.Acos(Math.Clamp(Vector3.Dot(had, now), -1, 1))); had = now; face = MathF.Max(face, FaceOff()); }
                 var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to - Drawn("j_kao")), Ahead("j_kao")), -1, 1)); worst = MathF.Max(worst, off); if(looks) Console.WriteLine($"     {type}, {round * 57.3f:0} deg round: off by {off * 57.3f:0} deg");
             }
-            Check(worst < .6f, type + ": the head isn't turned to whom they've picked", worst * 57.3f); Check(face < .003f, type + ": the face isn't on the head", face); Check(jerk < .12f, type + ": the head jerks round", jerk * 57.3f); Sights(null); for(var i = 0; i < 120; i++) { stands += new Vector3(0, 0, .04f); Frame(); } Check(Vector3.Dot(road, Ahead("j_kao")) > .95f, type + ": it doesn't look at the road again", Ahead("j_kao"));
+            Check(worst < .14f, type + ": the head isn't turned to whom they've picked", worst * 57.3f); Check(face < .003f, type + ": the face isn't on the head", face); Check(jerk < .12f, type + ": the head jerks round", jerk * 57.3f); Sights(null); for(var i = 0; i < 120; i++) { stands += new Vector3(0, 0, .04f); Frame(); } Check(Vector3.Dot(road, Ahead("j_kao")) > .95f, type + ": it doesn't look at the road again", Ahead("j_kao"));
             Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
         }
-        stands = Stood; Frames(3); void Sights(Vector3? at) => Party.Rides.Riders[me].Looks = at;
+        stands = Stood; Frames(3); void Sights(Vector3? at) { Party.Rides.Riders[me].Looks = at; if(at is { } on) sways = () => Vanilla(on); else { sways = null; eased = default; } }
     }
 
     private static void RidingSeen() {

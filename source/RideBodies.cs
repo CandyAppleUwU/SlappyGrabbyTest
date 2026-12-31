@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 /// <summary>Whoever's riding, as they're drawn: all of them on their ride, the ride under them.</summary>
 internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, games) {
     private readonly WholeBody wholeBody = new(parts.KissBones, parts.Standing);
-    private RaceBone[] to = [];
+    private RaceBone[] to = [], now = [];
 
     /// <summary>(The bone update, before the hands) everyone on one.</summary>
     internal void Pose() {
@@ -34,7 +34,10 @@ internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, g
         if(props.Find(r.Item, out var item)) { item.P.Grip = r.At; item.P.Size = made; }
         if(unseen) return;
         // (whoever they've picked: their head goes there, not where they ride)
-        if(WholeBody.SitOf(who, rest) is { Good: true } them) r.Head.Look(them, to, r.Looks is { } on ? Vector3.Transform(on - at, Quaternion.Inverse(turn)) / size : null, dt);
+        if((r.Looks != null || r.Head.Glancing) && WholeBody.SitOf(who, rest) is { Good: true } them) {
+            if(now.Length < rest.Rest.Length) now = new RaceBone[rest.Rest.Length + 32];
+            var aims = wholeBody.Reads(who, rest, now) ? r.Head.Glances(them, now, to, r.Looks is { } on ? Vector3.Transform(on - at, Quaternion.Inverse(turn)) / size : null, dt) : null; Games.Around.Seats.Gaze.Aims(who, turn, r.Looks == null ? null : aims);
+        }
         if(wholeBody.Put(who, rest, to, r.Pose.Own, w) is { } touched) its.Crouching.NotePosed(who, touched);
     }
     /// <summary>What Customize+ made of their legs, by how they were posed a frame ago and how that was drawn. Null: not known.</summary>

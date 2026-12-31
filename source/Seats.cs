@@ -24,7 +24,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal bool Free { get; set; }                                  // (an emote has their legs too: up on their feet for it)
         internal Vector3? Looks { get; set; }                             // (whom they've picked: where that one's head is, the world's)
         internal bool Emotes { get; set; }                                // (the game has them do something else than sit)
-        internal byte Going;                                              // (the going-on emote the game had them in)
+        internal ref byte Going => ref going; private byte going;                                              // (the going-on emote the game had them in)
         internal EmoteRun? Run { get; set; } internal double EmoteEnd { get; set; } = -9;   // (the one that goes on, when the last one was over)
         internal SeatMotion Moves { get; } = new();
         /// <summary>Where they are on it now, on the way to where they go; how much of their arms lies on it.</summary>
@@ -34,6 +34,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     internal Dictionary<nint, Sitter> Sitting { get; } = ByAddress.Map<Sitter>();
     internal SeatBodies Bodies { get; } = new(parts, games);
     internal SeatEmotes Emotes { get; } = new(static () => RpClock);
+    internal SeatGaze Gaze { get; } = new(static () => RpClock);
 
     /// <summary>What you sit on, by what it's called everywhere. Empty: nothing.</summary>
     internal string Mine { get; private set; } = string.Empty;
@@ -154,8 +155,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             if(had >= .55f && s.W < .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_out", SpotOf(item.P, s.Seat), .40f, 14, who);
             if(!s.Bodiless || !s.Wants) Moves(who, s, !s.Wants || s.W <= 0 ? (ushort)0 : item?.P.Rig.Garden is { Lounges: true } ? LedAnimation.Idle : Games.Around.Poses.For(who, false)); if(s.W > 0 && ObjectAlive(who)) s.Looks = Picked(who, me.Address); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
         }
-        if(gone != null) foreach(var who in gone) { Sitting.Remove(who); Emotes.Forget(who); }
-        Emotes.Step();
+        if(gone != null) foreach(var who in gone) { Sitting.Remove(who); Emotes.Forget(who); Gaze.Forget(who); }
+        Emotes.Step(); Gaze.Step();
 
         void Sat(nint who, in SeatSaid said) {
             var (key, seat, arms, way, by, free) = said;

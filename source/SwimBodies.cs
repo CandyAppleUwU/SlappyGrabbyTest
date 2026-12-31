@@ -73,7 +73,7 @@ internal sealed class SwimBodies(GameParts parts, GameHub games, Pools pools, Sw
         var over = SmoothStep(Math.Clamp(s.Since / Turns, 0, 1)); var w = SmoothStep(s.W);
         if(does == Swimmers.SwimPose.None) { to = kept.From; w *= 1 - over; }
         else if(over < 1 && s.Since < Turns && kept.From[0].Turn != default) { BoneBlend.Between(rest.Parents, own, kept.From, to, kept.Mid, over); to = kept.Mid; }
-        if(w > .002f && wholeBody.Put(who, rest, to, own, w) is { } touched) { its.Crouching.NotePosed(who, touched); if(does == Swimmers.SwimPose.Edge && sat) swimmers.Side.Eyes(who, rest, to, w * over); }
+        if(w > .002f && wholeBody.Put(who, rest, to, own, w) is { } touched) its.Crouching.NotePosed(who, touched);
 
         Vector3 Clear(float ahead, float behind, float beside) {
             var by = Vector3.Zero; var back = Quaternion.Inverse(rootTurn); ReadOnlySpan<Vector2> ends = [new(0, ahead), new(0, -behind), new(beside, 0), new(-beside, 0)];

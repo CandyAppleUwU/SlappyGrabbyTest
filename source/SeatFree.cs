@@ -32,8 +32,8 @@ internal sealed class SeatFree {
         var tall = sit.High(now); high = age <= dt * 1.5f && much <= 0 ? tall : high + (tall - high) * (1 - MathF.Exp(-dt * 4)); stands = emote && high > (stands ? Down : Stood); up = Math.Clamp(up + (stands ? dt : -dt) * Rises, 0, 1);
         pin += (mean with { Y = low } - pin) * (1 - MathF.Exp(-dt * 6)); much = Math.Clamp(much + (free ? dt : -dt) * Turns, 0, 1);
     }
-    /// <summary>How far the face is off that spot, as the game has them: radians.</summary>
-    internal float Off(SitPose sit, Vector3 at) => plays.Length == 0 ? MathF.PI : sit.Off(plays, at);
+    /// <summary>What the game has them play.</summary>
+    internal RaceBone[] Plays => plays;
     // (once for each that's played: what a report of "it's stuck" needs)
     private void Tells(SitPose sit, nint who, RaceBone[] now) {
         if(!LoggingOn) return; var (all, upper) = HeldLoop.Plays(who); var go = (most - least) * 100;

@@ -18,6 +18,15 @@ internal static unsafe partial class Program {
     private static Vector3 Left(string bone) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == bone) { var r = myPose->ModelPose[i].Rotation; var rest = RestTurnOf(i); return Vector3.Transform(Vector3.Transform(Vector3.UnitX, new Quaternion(r.X, r.Y, r.Z, r.W) * Quaternion.Inverse(rest)), (Quaternion)mySkeleton->Transform.Rotation); } return default; }
     private static Quaternion RestTurnOf(int bone) { var t = Quaternion.Identity; for(var i = bone; i >= 0; i = myPose->Skeleton->ParentIndices[i]) { var r = myPose->Skeleton->ReferencePose[i].Rotation; t = new Quaternion(r.X, r.Y, r.Z, r.W) * t; } return Quaternion.Normalize(t); }
 
+    /// <summary>What the game does about whoever they've picked, as far as it matters here: the way to them from where they really stand, worked out for one part of their gaze - what we have a say in -, then the neck and the head that way, no further than a head goes.</summary>
+    private static Vector2 eased;
+    private static void Vanilla(Vector3 at) {
+        var controller = (nint)(&((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)me)->LookAt.Controller); var part = controller + 0x20 + 0x1E0; *(nint*)(controller + 0x10) = me; *(nint*)(part + 0x190) = controller; *(uint*)(part + 0x18) = 1; var root = (Quaternion)mySkeleton->Transform.Rotation;
+        *(Vector3*)(part + 0x180) = at - Stood_("j_kao"); ((object)Party.Seats.Gaze.It).GetType().GetMethod("Turned", Headless.Any)!.Invoke((object)Party.Seats.Gaze.It, new object[] { part });
+        var way = Vector3.Normalize(Vector3.Transform(*(Vector3*)(part + 0x180), Quaternion.Inverse(root))); eased += (new Vector2(Math.Clamp(MathF.Atan2(way.X, way.Z), -1.25f, 1.25f), Math.Clamp(MathF.Asin(way.Y), -.7f, .7f)) - eased) * .075f; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, eased.X) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -eased.Y); var half = Quaternion.Slerp(Quaternion.Identity, turn, .45f); Swung("j_kubi", half); Swung("j_kao", Quaternion.Normalize(turn * Quaternion.Inverse(half)));
+        Vector3 Stood_(string bone) { var q = myPose->ModelPose[Bone(bone)].Translation; return stands + Vector3.Transform(new(q.X, q.Y, q.Z), root); }
+        void Swung(string name, Quaternion by) { var bone = Bone(name); var o = myPose->ModelPose[bone].Translation; Vector3 pivot = new(o.X, o.Y, o.Z); var under = new bool[myPose->ModelPose.Length]; for(var i = 0; i < under.Length; i++) { under[i] = i == bone || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = pivot + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - pivot, by); var q = Quaternion.Normalize(by * new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W)); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (q.X, q.Y, q.Z, q.W); } }
+    }
     private static void TubLife() {
         var tub = Inside(out var key); int seat = Said().GetProperty("seat")[1].GetInt32();
         Check((bool)props.Games.Of(tub).MineIs(tub), "it still lights up under the mouse for whoever's in it");
@@ -31,10 +40,10 @@ internal static unsafe partial class Program {
         // somebody to look at, all round
         var worst = 0f; foreach(var round in new[] { -1.2f, -.6f, 0, .6f, 1.2f }) {
             var ahead = (Vector3)Headless.Kind("Seats")!.GetMethod("FacesAt", Headless.Any)!.Invoke(null, [((Open)tub.P).It, seat])!; var to = Drawn("j_kao") + Vector3.Transform(ahead, Quaternion.CreateFromAxisAngle(Vector3.UnitY, round)) * 3;
-            Party.Seats.Sitting[me].Looks = to; for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Looks = to; Frame(); }
+            sways = () => Vanilla(to); for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Looks = to; Frame(); }
             var face = Ahead("j_kao"); var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to - Drawn("j_kao")), face), -1, 1)); if(looks) Console.WriteLine($"     looks {round * 57.3f:0} deg round: off by {off * 57.3f:0} deg"); worst = MathF.Max(worst, off);
         }
-        Check(worst < .07f, "the head isn't turned to whom they've picked", worst * 57.3f);
+        sways = null; Check(worst < .07f, "the head isn't turned to whom they've picked", worst * 57.3f);
         // on a lap: a pair's there, you go over
         var host = (seat + 2) % 6; for(var i = 0; i < 60; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); } Check((bool)Party.Seats.Laps.Any, "no lap to sit on"); Party.Seats.Laps.Next(); for(var i = 0; i < 90; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); }
         dynamic my = Party.Seats.Sitting[me].Place, on = Party.Seats.Sitting[pal].Place; Check(((Vector3)my.Spot).Z > ((Vector3)on.Spot).Z + .08f && Vector3.Distance(my.Spot, on.Spot) < .45f, "not on their lap", $"{my.Spot} {on.Spot}"); Check(Told("seat", d => d[1].GetInt32() == host && d[3].GetInt32() == 2), "told of the lap", Said());

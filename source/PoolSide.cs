@@ -21,7 +21,7 @@ internal sealed class PoolSide(GameParts parts, GameHub games) : Game(parts, gam
         if(sits) s.Looks = Seats.Picked(who, SelfActor()?.Address ?? 0); else if(s.Anim == 0 || !ObjectAlive(who)) { on.Remove(who); seats.Emotes.Forget(who); }
     }
     /// <summary>(Once they've all been asked about) emotes are looked for as long as anybody sits.</summary>
-    internal void Done() { if(on.Count > 0 || looks) Games.Around.Seats.Emotes.Step(); looks = on.Count > 0; }   // (once more after the last one's up: nothing's looked for then)
+    internal void Done() { if(on.Count > 0 || looks) { Games.Around.Seats.Emotes.Step(); Games.Around.Seats.Gaze.Step(); } looks = on.Count > 0; }   // (once more after the last one's up: nothing's looked for then)
     /// <summary>The game has them sat by now, or in an emote over that.</summary>
     internal bool Sits(nint who) => on.TryGetValue(who, out var s) && s.Wants && (s.Emotes || s.Anim != 0 && HeldLoop.Plays(who).All == s.Anim);
 
@@ -40,10 +40,8 @@ internal sealed class PoolSide(GameParts parts, GameHub games) : Game(parts, gam
 
         bool[] Ends() {
             s.Moves.Free.Lays(sit, rest.Parents, sit.Own, to, at, at, faces);
-            s.Moves.Look(sit, to, s.Looks is { } look ? Vector3.Transform(look - rootAt, Quaternion.Inverse(rootTurn)) / MathF.Max(scale.Y, .05f) : null, dt, s.Run != null); return sit.Own;
+            Games.Around.Seats.Gaze.Aims(who, rootTurn, s.Moves.Aims(sit, s.Loose ? s.Moves.Free.Plays : now, to, s.Looks is { } look ? Vector3.Transform(look - rootAt, Quaternion.Inverse(rootTurn)) / MathF.Max(scale.Y, .05f) : null)); return sit.Own;
         }
     }
-    /// <summary>(Once they're drawn so) their eyes.</summary>
-    internal void Eyes(nint who, RestBones rest, RaceBone[] to, float w) { if(on.TryGetValue(who, out var s) && WholeBody.SitOf(who, rest) is { Good: true } sit) s.Moves.Eyes(its.Faces.Heads, who, sit, to, w); }
     internal void Off() { foreach(var (who, s) in on) { HeldLoop.Up(who, s.Anim); Games.Around.Seats.Emotes.Forget(who); } on.Clear(); }
 }

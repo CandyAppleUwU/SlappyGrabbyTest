@@ -29,7 +29,7 @@ internal static unsafe partial class Program {
     private static nint me, pal;
     private static Vector3 stands = Stood;
     private static float shoes;                  // (how high a heels plugin has you)
-    private static FFXIVClientStructs.Havok.Animation.Rig.hkaPose* myFace; private static Action? glances;   // (what the game does with the eyes)
+    private static FFXIVClientStructs.Havok.Animation.Rig.hkaPose* myFace;
     private static bool follows;                // (the character is where its body is: for what asks the game where you are)
     private static FFXIVClientStructs.Havok.Animation.Rig.hkaPose* myPose, palPose;
     private static FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* mySkeleton;
@@ -142,7 +142,7 @@ internal static unsafe partial class Program {
         Body.Pose = palPose; Body.Stand();
         Body.Pose = myPose; Body.Stand();
         sways?.Invoke();
-        if(myFace != null) { Body.HeadStands(myPose, myFace); glances?.Invoke(); }
+        if(myFace != null) Body.HeadStands(myPose, myFace);
         mySkeleton->Transform.Position = stands + Vector3.UnitY * shoes; if(follows && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me)->DrawObject != null) { var its = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me; its->Position = stands; its->DrawObject->Object.Position = stands + Vector3.UnitY * shoes; }
         ((IDictionary)h.Get("handsPosedNow")!).Clear();
         at = "standing"; h.Call("standing.PoseBeforeHands"); at = "bodies"; games.Bodies();

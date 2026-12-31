@@ -117,7 +117,8 @@ internal static unsafe class Body {
     /// <summary>The game's: the face where the head is.</summary>
     internal static void HeadStands(hkaPose* body, hkaPose* face) {
         var on = body->ModelPose.Data[HeadOf(body)]; var turn = new Quaternion(on.Rotation.X, on.Rotation.Y, on.Rotation.Z, on.Rotation.W); var at = new Vector3(on.Translation.X, on.Translation.Y, on.Translation.Z);
-        face->ModelPose.Data[0] = Bone(at, turn); face->ModelPose.Data[1] = Bone(at + Vector3.UnitY * .12f, turn);
+        var still = Quaternion.Identity; if(stands is { Length: > 0 } && HeadOf(body) is >= 0 and var h && h < stands.Length) still = new(stands[h].Rotation.X, stands[h].Rotation.Y, stands[h].Rotation.Z, stands[h].Rotation.W);   // (over with the head, if the game has turned that)
+        face->ModelPose.Data[0] = Bone(at, turn); face->ModelPose.Data[1] = Bone(at + Vector3.Transform(Vector3.UnitY * .12f, Quaternion.Normalize(turn * Quaternion.Inverse(still))), turn);
     }
     internal static int HeadOf(hkaPose* body) { for(var i = 0; i < body->Skeleton->Bones.Length; i++) if(body->Skeleton->Bones[i].Name.String == "j_kao") return i; return -1; }
     /// <summary>How far the face is off the head it hangs on, metres; how far it's turned off it.</summary>

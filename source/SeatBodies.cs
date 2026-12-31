@@ -57,9 +57,8 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
             if(any && s.ArmsOn < 1) { var w = SmoothStep(s.ArmsOn); for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w)); }
         }
         s.Moves.Free.Lays(sit, rest.Parents, sit.Own, to, In(On(at.Spot)), In(On(Stands(p, at, s, size / p.Size))), MathF.Atan2(faces.X, faces.Z));
-        s.Moves.Look(sit, to, asleep || s.Looks is not { } look ? null : In(look), dt, s.Run != null);
+        Games.Around.Seats.Gaze.Aims(who, rootTurn, s.Moves.Aims(sit, loose ? s.Moves.Free.Plays : now, to, asleep || s.Looks is not { } look ? null : In(look)));
         if(wholeBody.Put(who, rest, to, sit.Own, SmoothStep(s.W)) is not { } touched) return false;
-        s.Moves.Eyes(its.Faces.Heads, who, sit, to, SmoothStep(s.W));
         its.Crouching.NotePosed(who, touched); return true;
 
         SitHand? Hand(int side) {

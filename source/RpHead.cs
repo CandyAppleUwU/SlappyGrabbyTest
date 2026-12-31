@@ -36,9 +36,6 @@ internal sealed class PropHeads(PropHeads.Others others) {
     /// <summary>Their eyes, and the head with them, on a place in the world for so many seconds.</summary>
     internal void LookAt(nint who, Vector3 at, float seconds) => lookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
-    /// <summary>(Once the head's where it goes) the eyes on a spot in their own room, as far round as eyes go.</summary>
-    internal void EyesOn(nint who, Vector3 at, float much, Quaternion skull, Quaternion restHead) { if(much > .001f) others.EyesTo(who, at, much, 30, skull, restHead); }
-
     /// <summary>Whose head is off where it was, or on its way back.</summary>
     internal Dictionary<nint, float>.KeyCollection Off => backs.Keys;
 

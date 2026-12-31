@@ -949,6 +949,7 @@
   SceneSays
   SeatMotion
   SeatFree
+  SeatGaze
   SeatPlace
   SeatSpots
   LoungeSpots

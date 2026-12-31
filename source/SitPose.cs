@@ -92,29 +92,17 @@ public sealed class SitPose {
         for(var i = 0; i < rest.Length; i++) to[i] = own[i] ? new(at + Vector3.Transform(plays[i].At - pin, round), Quaternion.Normalize(round * plays[i].Turn)) : plays[i];
     }
 
-    private const float Round = 1.40f, Drifts = .32f, Nods = .85f, NeckShare = .45f;          // (as far round as a head goes, how far it can lie over to a side by itself for somebody who's lying; up and down)
-    private static readonly Vector2 Behind = new(1.85f, 2.5f);                  // (right behind them: not looked at)
-    /// <summary>The head's turn in that, and at rest.</summary>
-    public (Quaternion Now, Quaternion Still) Skull(RaceBone[] of) => head < 0 ? (Quaternion.Identity, Quaternion.Identity) : (of[head].Turn, rest[head].Turn);
-    /// <summary>The way their face is turned in that.</summary>
-    private Vector3 Faces(RaceBone[] of) => Vector3.Transform(Vector3.UnitZ, Quaternion.Normalize(of[head].Turn * Quaternion.Inverse(rest[head].Turn)));
-    /// <summary>How far off that spot their face is in that, radians.</summary>
-    public float Off(RaceBone[] of, Vector3 at) => head < 0 || (at - of[head].At) is var way && way.LengthSquared() < 1e-6f ? 0 : MathF.Acos(Math.Clamp(Vector3.Dot(Faces(of), Vector3.Normalize(way)), -1, 1));
-    /// <summary>The head to a spot, all the way: off where the game has it (posed: it's as it should lie already), then round, then up or down. Both at once it'd come to lie on their shoulder.
-    /// How far each goes is APE's (HeadSolver).</summary>
-    public void Looks(RaceBone[] to, Vector3 at, float much, bool posed) {
-        if(neck < 0 || head < 0) return; var ribs = Quaternion.Normalize(to[chest].Turn * Quaternion.Inverse(rest[chest].Turn));
-        if(!posed) Turned(to, HeadSolver.Keep(Frame(), Quaternion.Normalize(ribs * rest[head].Turn), much, MathF.PI));
-        // (up, for their head: out of the top of it. Somebody lying has it along the bed)
-        var up = Vector3.Transform(Vector3.UnitY, Quaternion.Normalize(to[head].Turn * Quaternion.Inverse(rest[head].Turn))); var way = at - to[head].At; var high = Vector3.Dot(way, up); var flat = way - up * high; var far = flat.Length();
-        var level = Ease(far / MathF.Max(way.Length(), 1e-4f) / .4f);   // (right over them there's no way round to it)
-        var round = HeadSolver.Follow(Frame(), to[head].At + flat, much * level, 1, posed ? Round + Drifts : Round, Behind, default, NeckShare); Turned(to, round); if(round.Found) much *= round.Confidence;
-        var face = Faces(to); face -= up * Vector3.Dot(face, up); if(face.LengthSquared() < 1e-4f) return;
-        Turned(to, HeadSolver.Follow(Frame(), to[head].At + Vector3.Normalize(face) * far + up * high, much, 1, Nods, new Vector2(3, 3.1f), default, NeckShare));
-        static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-        GazeFrame Frame() => new(to[neck].At, to[head].At, default, ribs, to[neck].Turn, to[head].Turn, rest[neck].Turn, rest[head].Turn);
+    // ---- their head: the game's own turning of it, only aimed from where they are
+    private Quaternion Of(RaceBone[] of, int bone) => Quaternion.Normalize(of[bone].Turn * Quaternion.Inverse(rest[bone].Turn));
+    /// <summary>Which way the game's to have them look, as they stand for it (raw), so that they look at that spot once they're put so (to): whatever's been done to the head on the way, undone.</summary>
+    public Vector3 Aim(RaceBone[] raw, RaceBone[] to, Vector3 at) => head < 0 ? Vector3.UnitZ : Vector3.Transform(at - to[head].At, Quaternion.Normalize(raw[head].Turn * Quaternion.Inverse(to[head].Turn)));
+    /// <summary>The same for a pose that has nothing of the game's in it, somebody lying: the game's neck and head on top of how those lie, by so much.</summary>
+    public Vector3 Glance(RaceBone[] raw, RaceBone[] to, Vector3 at, float much) {
+        if(neck < 0 || head < 0) return Vector3.UnitZ; Quaternion lies = Of(to, head), bends = Of(to, neck); var way = Vector3.Transform(at - to[head].At, Quaternion.Inverse(lies));
+        // (the neck's part in the head's own axes, the head's after it: both together are the head's way to lie and the game's turn)
+        var over = Quaternion.Normalize(Quaternion.Inverse(bends) * lies); var first = Quaternion.Slerp(Quaternion.Identity, Of(raw, neck), much); var all = Quaternion.Slerp(Quaternion.Identity, Of(raw, head), much);
+        Moves(to, neck, to[neck].At, Quaternion.Normalize(lies * first * Quaternion.Inverse(over) * Quaternion.Inverse(bends)), default); Moves(to, head, to[head].At, Quaternion.Normalize(lies * all * Quaternion.Inverse(Of(to, head))), default); return way;
     }
-    private void Turned(RaceBone[] to, in GazeResult by) { if(!by.Found) return; Moves(to, neck, to[neck].At, by.NeckDelta, default); Moves(to, head, to[head].At, by.HeadDelta, default); }
 
     /// <summary>A piece of them round something, and along.</summary>
     private void Moves(RaceBone[] to, int from, Vector3 pivot, Quaternion by, Vector3 along) {

@@ -42,11 +42,14 @@ internal sealed class LoungeBodies(GameParts parts, GameHub games) : Game(parts,
         if(WholeBody.SitOf(who, rest) is { Good: true } sit) {
             // (an emote: up for it, on the thing as it floats. Lying down isn't one)
             var dt = Math.Clamp(lastDt, 0, .1f); var does = s.Run != null && !asleep;
-            if((does || s.Moves.Free.Goes) && wholeBody.Reads(who, rest, now)) { var on_ = off + Vector3.Transform(new Vector3(0, high, 0), spin); var ahead = Vector3.Transform(Vector3.UnitZ, spin); s.Moves.Free.Sees(sit, now, n, who, does, does, dt); s.Moves.Free.Lays(sit, rest.Parents, b.Own, to, on_, on_, MathF.Atan2(ahead.X, ahead.Z)); }
-            s.Moves.Look(sit, to, asleep || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size, dt, does, !does);
+            Vector3? sees = asleep || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size;
+            if((does || s.Moves.Free.Goes || sees != null || s.Moves.Glancing) && wholeBody.Reads(who, rest, now)) {
+                var aims = does ? null : s.Moves.Glances(sit, now, to, sees, dt);
+                if(does || s.Moves.Free.Goes) { var on_ = off + Vector3.Transform(new Vector3(0, high, 0), spin); var ahead = Vector3.Transform(Vector3.UnitZ, spin); s.Moves.Free.Sees(sit, now, n, who, does, does, dt); s.Moves.Free.Lays(sit, rest.Parents, b.Own, to, on_, on_, MathF.Atan2(ahead.X, ahead.Z)); if(does) aims = s.Moves.Aims(sit, s.Moves.Free.Plays, to, sees); }
+                Games.Around.Seats.Gaze.Aims(who, rootTurn, sees == null ? null : aims);
+            }
         }
         s.Place = null; if(wholeBody.Put(who, rest, to, b.Own, 1) is not { } touched) return false;
-        if(WholeBody.SitOf(who, rest) is { Good: true } eyes) s.Moves.Eyes(its.Faces.Heads, who, eyes, to, s.W);
         its.Crouching.NotePosed(who, touched); return true;
     }
     /// <summary>One that's been made bigger stays so, up to twice what whoever's in it needs.</summary>

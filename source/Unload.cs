@@ -52,6 +52,7 @@ public sealed partial class Plugin {
         new("toys in hand", toybox.TurnOff, TurnedOff),
         new("games", games.Off, Unloaded, TurnedOff, LoggedOut),   // (before the props go: everybody up, the cameras and the game's bars back - GameHub.cs)
         new("seat emotes", games.Around.Seats.Emotes.Dispose, Unloaded),
+        new("seat gazes", games.Around.Seats.Gaze.Dispose, Unloaded),
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("chokes", chokes.Clear, Unloaded, TurnedOff, LoggedOut),
