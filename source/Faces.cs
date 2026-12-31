@@ -104,6 +104,8 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
     private readonly Dictionary<nint, FaceWrite> writes = ByAddress.Map<FaceWrite>();
     private readonly List<(FaceWrite W, nint Pose, int Count)> drawn = new();   // (written this frame)
     private readonly FaceWork work = new();
+    /// <summary>The lids for eyes that are turned.</summary>
+    internal GameLids Lids { get; } = new();
     private readonly MovingStyles styles = new();
     private readonly Random random = new();
     // (told from wherever it happens, taken up by the next step)
@@ -428,6 +430,7 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
         var tongue = m.Idle && f.Idle is { } idle ? idle.TongueSet : f.Dps.TongueSet;
         work.Tongue(tongue.X, tongue.Y, f.NarrowMouth);
         work.Blink();
+        if(Pose(actor, out var skeleton) != null) work.LidsAfterEyes(Lids, skeleton);
         // (Export Pose: the frame picked on its slider, held - FacePose.cs)
         var held = picking ? null : export.Held(actor, count);
         work.Write(last, result, held, f.Selfie);

@@ -1682,6 +1682,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
                     Remember(under, *iris);
                 }
             }
+            faces.Lids.Bring(skeleton, partial, which[..found], eyes[..found]);
         }
     }
 

@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // first use, as before. (By AdysonLN)
 // What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
 internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngine sounds, LedAnimation ledAnimation, Sweeps sweeps, HeldFaces heldFaces, KeyConditions keyConditions,
-    Wearables clothes, PhoneCollision phoneCollision) {
+    Wearables clothes, PhoneCollision phoneCollision, GameLids lids) {
     private volatile string warmNote = "not yet";
     private volatile bool warmStop, warmDone, librariesDone;
     private readonly long warmFrom = Stopwatch.GetTimestamp();
@@ -77,6 +77,7 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
         One(clothes.LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) Cages.Warm(); });   // (the English names: read only for a cage)
         One(phoneCollision.Find);   // (not a table: where the phone turns the camera's collision off)
+        One(lids.Find);   // (nor this: the game's own lids)
     }
 
     /// <summary>The first save: what makes the texts writes code of its own as it first runs, so compiling ours isn't enough.</summary>

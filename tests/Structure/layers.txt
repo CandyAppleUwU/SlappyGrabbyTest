@@ -565,6 +565,7 @@
   Following
   FxKey
   GameKeyboard
+  GameLids
   GameList
   GameRoom
   GameScreen

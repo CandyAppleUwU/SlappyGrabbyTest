@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -27,6 +28,8 @@ internal sealed unsafe class FaceWork {
     private float over;            // (past 100%: each pose pushed further than it goes)
     private float mouthLeft;       // (what the prop leaves of the mouth and the cheeks)
     private float eyesFree;        // (the eyes on somebody, or a lens: how far they're left alone)
+    private (Quaternion Left, Quaternion Right) gaze;   // (where they look, before an expression has them its own way)
+    private float gazeLeft;        // (what the expression's own eyes leave of that)
     private HashSet<string>? skip; // (bones a layer leaves alone)
     private IdleLook? mouthLook, upperLook;
 
@@ -104,6 +107,8 @@ internal sealed unsafe class FaceWork {
     /// <param name="free">How far the eyes are left alone from here on.</param>
     internal void TakeOff(float free) {
         eyesFree = free;
+        gazeLeft = 0;
+        if(Has("j_f_eye_l", out var left) && Has("j_f_eye_r", out var right)) (gazeLeft, gaze) = (1, (local[left].Turn, local[right].Turn));
         // A game animation can move the jaw root independently of the lip bones.
         var closedJaw = mouthLook is { Lips: not IdleLipPose.Parted } && names.TryGetValue("j_ago", out var rootJaw) ? rootJaw : -1;
         for(var i = 0; i < count; i++) {
@@ -333,6 +338,13 @@ internal sealed unsafe class FaceWork {
                 MathF.Min(1f, MathF.Max(m.Sign.Weight, m.Strength) + 0.3f) * (1f - m.KissHide), guide: m.Idle);
     }
 
+    /// <summary>The lids where the eyes look: the game's own for that went with the rest of its face (TakeOff), and an expression's are made for eyes straight
+    /// ahead. One that has the eyes its own way, or glances about, is left as it was made.</summary>
+    internal void LidsAfterEyes(GameLids lids, Skeleton* skeleton) {
+        if(gazeLeft <= .001f || !Has("j_f_eye_l", out var left) || !Has("j_f_eye_r", out var right)) return;
+        lids.Follow(skeleton, pose, local, (TurnOf(Rest(left)), TurnOf(Rest(right))), gaze, MathF.Min(show, 1) * gazeLeft);
+    }
+
     /// <summary>Back to the character's space, each from the one it hangs on - and written.</summary>
     /// <param name="held">A frame of it that's held instead (Export Pose). Null: as worked out.</param>
     /// <param name="selfie">Your eyes stay on your own lens, as the phone has turned them.</param>
@@ -411,6 +423,7 @@ internal sealed unsafe class FaceWork {
                 influence *= 1f - eyesFree;
                 if(influence <= .001f) continue;
             }
+            if(d.Bone == "j_f_eye_l") gazeLeft *= 1f - influence;
             if(d.Bone.StartsWith("j_f_bero", StringComparison.Ordinal)) {
                 influence *= m.Motion.TongueReach;
                 if(influence <= .001f) continue;
