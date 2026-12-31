@@ -186,8 +186,8 @@ internal sealed partial class PropWords {
         var there = new HashSet<int>(all.Select(s => s.Number));
         if(d.TryGetProperty("rps", out var rest) && rest.ValueKind == JsonValueKind.Array)
             for(var i = 0; i < rest.GetArrayLength() && all.Count < RpMost; i++)
-                // (changed since: as it was till that's here. Not heard of yet: it's coming. In a hand as last heard: it's out of that by now, or it'd have been told of in full)
-                if(rest[i].NumInt32(out var number) && there.Add(number)) { if(known.TryGetValue(number, out var it) && it.Said.Side < 0) all.Add(it.Said); else misses = true; }
+                // (changed since: as it was till that's here. Not heard of yet: it's coming. In a hand as last heard: it's out of that by now, or it'd have been told of in full - where it is instead comes with the next few, it isn't asked for)
+                if(rest[i].NumInt32(out var number) && there.Add(number)) { if(!known.TryGetValue(number, out var it)) misses = true; else if(it.Said.Side < 0) all.Add(it.Said); }
         OutOfTheHand(all);
         remote.Props.RpMissesFrom = !misses ? 0 : remote.Props.RpMissesFrom != 0 ? remote.Props.RpMissesFrom : Environment.TickCount64;
         // (a number we don't know can take the place of one that's gone, leaving the count the same)
