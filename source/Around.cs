@@ -41,6 +41,7 @@ internal sealed class Around(GameParts its, GameHub games) {
         var (rides, sits, cuffed) = (Rides.Any, Seats.Any, Cuffs.Any); foreach(var pair in its.Pairs.All) { var said = pair.Games.Around; rides |= said.Ride != null; sits |= said.Seat != null; cuffed |= said.Cuffs != null; }
         Pools.Step(dt); if(Pools.Any || Swimmers.Any) { Swimmers.Hears(); Swimmers.Step(dt); }
         if(rides) Rides.Step(dt); if(sits) Seats.Step(dt); Seats.Tops(); DinnerProps.Tops(its.Props); Trays.Step(); Grills.Step(dt); Laptops.Step(dt); Balloons.Step(); if(cuffed) Cuffs.Step();
+        if(SelfActor() is { } me && Seats.Emotes.Changes(me.Address)) SitsOtherwise();
         Acts.Step(); Saunas.Step(dt); Campfires.Step(dt); Skin.Step(dt); View.Step(dt);
     }
     /// <summary>(The game's frame)</summary>
@@ -48,6 +49,11 @@ internal sealed class Around(GameParts its, GameHub games) {
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() { Rides.Bodies.Pose(); Seats.Bodies.Pose(); SwimBodies.Pose(); }
     internal Vector3? Walks() => Rides.Walks() ?? Seats.Walks() ?? Swimmers.Walks();
+    /// <summary>(/slappy cpose, or the game's own) the next way to sit or lie, on whatever you're on. False: you're on nothing.</summary>
+    internal bool SitsOtherwise() {
+        if(Seats.Mine.Length == 0 && Swimmers is not { You: not null, Mine: SwimWay.Edge } && !games.Cards.cardSat && !games.Boards.boardSat) return false;
+        Poses.Next(); return true;
+    }
     /// <summary>You're on one of them, all of you.</summary>
     internal bool HasYou => Rides.Mine.Length + Seats.Mine.Length > 0;
     /// <summary>Something of it goes on, whatever became of what it's at.</summary>

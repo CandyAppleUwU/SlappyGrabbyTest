@@ -160,6 +160,46 @@ internal static unsafe partial class Program {
         var t = (float)(Now % 1000) * 5; var by = new Vector3(.18f * MathF.Sin(t), .06f + .06f * MathF.Sin(2 * t), .05f * MathF.Cos(t)); var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .35f * MathF.Sin(t)); var bone = Bone("j_kosi"); var under = new bool[myPose->ModelPose.Length]; var at = myPose->ModelPose[bone].Translation; var pin = new Vector3(at.X, at.Y, at.Z);
         for(var i = 0; i < under.Length; i++) { under[i] = i == bone || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = pin + by + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - pin, q); var r = Quaternion.Normalize(q * new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W)); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (r.X, r.Y, r.Z, r.W); }
     }
+    /// <summary>A way of sitting that moves its hips, its legs, its arms by itself (somebody's own animation): with nothing held it's all there, as it's played; held, the hips and feet stay. On a chair, in a tub, on a pool's side.</summary>
+    private static void FreeSeat() {
+        _ = Party; foreach(var type in new[] { "rp_hottub", "rp_jacuzzi", "rp_camp_chair" }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 2.6f)); Frames(5); sways = Lounging; Party.Seats.Click(item); Check(Till(9, () => ((string)Party.Seats.Mine).Length > 0), type + ": on it"); Frames(120); var seat = (Vector3)Headless.Kind("Seats")!.GetMethod("SpotOf", Headless.Any)!.Invoke(null, [((Open)item.P).It, (int)Party.Seats.Sitting[me].Seat])!;
+            (float Hips, float Foot, float Hand, float Off, float Jump, float Far) Moved(bool free) {
+                Party.Seats.Legs = free; Frames(150); Vector3[] lo = [new(9e3f), new(9e3f), new(9e3f)], hi = [new(-9e3f), new(-9e3f), new(-9e3f)]; float off = 0, jump = 0, far = 0; Vector3 was = Drawn("j_kosi"), went = default; var names = new[] { "j_kosi", "j_asi_d_l", "j_te_r" };
+                for(var i = 0; i < 260; i++) {
+                    Frame(); for(var k = 0; k < 3; k++) { var p = Drawn(names[k]); (lo[k], hi[k]) = (Vector3.Min(lo[k], p), Vector3.Max(hi[k], p)); } var moved = Drawn("j_kosi") - was; if(i > 1) jump = MathF.Max(jump, (moved - went).Length()); (was, went) = (Drawn("j_kosi"), moved); far = MathF.Max(far, Vector3.Distance(Drawn("j_kosi"), seat));
+                    // (each part of them as far from the hips as it's played)
+                    foreach(var n in names) off = MathF.Max(off, MathF.Abs(Vector3.Distance(Drawn(n), Drawn("j_kubi")) - Vector3.Distance(played[n], played["j_kubi"])));
+                }
+                return ((hi[0] - lo[0]).Length(), (hi[1] - lo[1]).Length(), (hi[2] - lo[2]).Length(), off, jump, far);
+            }
+            var held = Moved(false); var free = Moved(true); if(looks) Console.WriteLine($"     {type}: held, hips move {held.Hips * 100:0} cm and a foot {held.Foot * 100:0}; free, {free.Hips * 100:0}, {free.Foot * 100:0}, a hand {free.Hand * 100:0}; off what's played by {free.Off * 1000:0} mm, a jerk of {free.Jump * 1000:0} mm, {free.Far * 100:0} cm from the seat"); Check(held.Hips < .06f, type + ": held hips move", held.Hips); Check(free.Hips > .20f && free.Foot > .20f && free.Hand > .10f, type + ": something's held", free); Check(free.Off < .004f, type + ": not as it's played", free.Off); Check(free.Jump < .02f, type + ": they jerk", free.Jump); Check(free.Far < .45f, type + ": not on the seat", free.Far);
+            Check((bool)Party.SitsOtherwise(), type + ": /slappy cpose does nothing");
+            sways = null; Party.Seats.Legs = false; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); Frames(3); Check(!(bool)Party.SitsOtherwise(), "/slappy cpose on nothing");
+        }
+    }
+    private static readonly Dictionary<string, Vector3> played = [];
+    private static void Lounging() {
+        var t = (float)(Now % 1000) * 3; void Turned(string name, Quaternion q, Vector3 by) { var bone = Bone(name); var under = new bool[myPose->ModelPose.Length]; var at = myPose->ModelPose[bone].Translation; var pin = new Vector3(at.X, at.Y, at.Z); for(var i = 0; i < under.Length; i++) { under[i] = i == bone || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = pin + by + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - pin, q); var r = Quaternion.Normalize(q * new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W)); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (r.X, r.Y, r.Z, r.W); } }
+        Turned("n_hara", Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .25f * MathF.Sin(t)), new(.14f * MathF.Sin(t), -.46f + .05f * MathF.Cos(2 * t), .10f * MathF.Cos(t))); foreach(var (s, o) in new[] { ("l", 0f), ("r", 1.5f) }) { Turned("j_asi_a_" + s, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -1.45f + .25f * MathF.Sin(t + o)), default); Turned("j_asi_b_" + s, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.35f + .35f * MathF.Cos(t + o)), default); Turned("j_ude_a_" + s, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.6f + .3f * MathF.Sin(t + o)), default); }
+        foreach(var n in new[] { "j_kosi", "j_asi_d_l", "j_te_r", "j_kubi" }) { var p = myPose->ModelPose[Bone(n)].Translation; played[n] = new(p.X, p.Y, p.Z); }
+    }
+    /// <summary>In every ring, as big as it comes and twice that, each way there is: on it, not in it. (Its tube is round: how far a leg, an arm, the back is from the middle of that)</summary>
+    private static void Rings(params string[] rings) {
+        _ = Party; var ball = Open.Of(h.Get("ballGame")!); var kept = new Dictionary<string, float>(); h.Setting("RpSizes", kept); (string A, string B, float R)[] parts = [("j_asi_a_l", "j_asi_b_l", .070f), ("j_asi_a_r", "j_asi_b_r", .070f), ("j_asi_c_l", "j_asi_d_l", .045f), ("j_asi_c_r", "j_asi_d_r", .045f), ("j_ude_a_l", "j_ude_b_l", .038f), ("j_ude_a_r", "j_ude_b_r", .038f), ("j_ude_b_l", "j_te_l", .030f), ("j_ude_b_r", "j_te_r", .030f), ("j_kosi", "j_sebo_b", .085f), ("j_sebo_b", "j_kubi", .080f)];
+        foreach(var type in rings) foreach(var big in new[] { 1f, 1.25f, 2f }) {
+            kept[type] = big; stands = Stood; Frames(2); ball.RpSetUp(type); Frames(5); dynamic? item = null; foreach(var one in ((System.Collections.IDictionary)h.Get("props.items")!).Values) if((string)Open.Of(one!).P.Type == type) item = Open.Of(one!); if(item == null) { Check(false, type + ": not put up"); continue; }
+            Party.Seats.Click(item); Check(Till(14, () => ((string)Party.Seats.Mine).Length > 0), type + ": never in it"); var on = (float[])item.P.Rig.Garden.On; float round = (on[3] + on[4]) / 2, tube = (on[4] - on[3]) / 2, high = on[2] - tube;
+            for(var way = 0; way < 3; way++) {
+                h.Setting("RpSitPose", way); Frames(way == 0 ? 160 : 60); var worst = 0f; var what = ""; for(var f = 0; f < 90; f++) { Frame(); if(f % 15 != 0) continue; float size = item.P.Size;
+                    foreach(var (a, b, r) in parts) for(var i = 0; i <= 8; i++) { var at = InPool(item, Vector3.Lerp(Drawn(a), Drawn(b), i / 8f)); var flat = new Vector2(at.X - on[0], at.Y - on[1]).Length() - round; var into = (tube - MathF.Sqrt(flat * flat + (at.Z - high) * (at.Z - high))) * size + r; if(into > worst) (worst, what) = (into, $"{a} {i}/8"); } }
+                if(looks) { Console.WriteLine($"     {type} {big * 100:0} %, way {way}: {worst * 100:0.0} cm in at most ({what})"); if(way < 2) Console.WriteLine("       side " + string.Join(" ", new[] { "j_kao", "j_sebo_c", "j_kosi", "j_asi_b_l", "j_asi_d_l", "j_ude_a_l", "j_ude_b_l", "j_te_l" }.Select(n => { var q = InPool(item, Drawn(n)); return FormattableString.Invariant($"{n}={-q.Y:0.000},{q.Z:0.000},{q.X:0.000}"); })) + FormattableString.Invariant($" tube={round:0.000},{high:0.000},{tube:0.000}")); }
+                Check(worst < .045f, $"{type} {big * 100:0} %, way {way}: through it", $"{worst} {what}"); Check(Torn() < .02f, $"{type}, way {way}: a limb that grows or shrinks", Torn());
+            }
+            h.Setting("RpSitPose", 0); Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); Frames(3);
+        }
+        h.Setting("RpSizes", null); stands = Stood; Frames(3);
+    }
     /// <summary>A sauna's walls: there for whoever only stands in it, out of the way once they sit; always, or never, if that's what they've picked.</summary>
     private static void SaunaWalls() {
         _ = Party; stands = Stood; var item = Up("rp_sauna", Stood + new Vector3(0, 0, 3.2f)); Frames(20); int Open_() { var parts = (System.Collections.IList)Party.Saunas.Parts(item).It!; var n = 0; for(var i = 2; i < 8; i++) if(((Vector3)Headless.Field(parts[i]!.GetType(), "Scale")!.GetValue(parts[i])!).X < .01f) n++; return n; }

@@ -34,7 +34,7 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         if(!wholeBody.Reads(who, rest, now)) return false;
         var p = item.P; var size = MathF.Max(rootScale.Y, .05f); var tub = p.Rig.Wet > 0; var dt = Math.Clamp(lastDt, 0, .1f);
         // (asleep in it: nothing's done, nobody's looked at)
-        var asleep = PassedOut.Is(who); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, s.Free, dt);
+        var asleep = PassedOut.Is(who); s.Moves.Free.Sees(sit, now, n, HeldLoop.Plays(who).All, s.Free && !asleep, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, s.Free, dt);
 
         // the seat, as their own skeleton measures
         var toModel = Quaternion.Inverse(rootTurn);
@@ -49,15 +49,16 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         if(tub && s.Way == SeatWay.In) { var mid = (Seat(sit.Shoulder(to, 0)) + Seat(sit.Shoulder(to, 1))) / 2; sit.LeansBack(to, MathF.Atan2(faces.X, faces.Z), SeatSpots.Leans(new Vector2(mid.X, mid.Y).Length(), size / p.Size, sit.Torso * size / p.Size, TubShape.Of(p.Rig) is var tubs ? tubs.Edge * tubs.Far(MathF.Atan2(mid.Y, mid.X)) : 0) * (1 - s.Moves.Emotes)); }
         if(!tub && Games.Around.Saunas.Stoops(who) is > 0 and var stoop) sit.LeansBack(to, MathF.Atan2(faces.X, faces.Z), -stoop);
         s.Moves.Loosen(sit, to, MathF.Atan2(faces.X, faces.Z), floor);
-        s.Moves.Look(sit, to, asleep || s.Looks is not { } look ? null : In(look), dt);
+        s.Moves.Look(sit, to, asleep || s.Free || s.Looks is not { } look ? null : In(look), dt);
 
         // their arms on it, unless they've something else to do
-        s.ArmsOn = Math.Clamp(s.ArmsOn + (s.Laid && s.Way != SeatWay.Lap && !emotes ? 1 : -1) * dt / .4f, 0, 1);
+        s.ArmsOn = Math.Clamp(s.ArmsOn + (s.Laid && s.Way != SeatWay.Lap && !emotes && !s.Free ? 1 : -1) * dt / .4f, 0, 1);
         if(s.ArmsOn > 0) {
             Array.Copy(to, bare, n); var any = false;
             for(var side = 0; side < 2; side++) if(Free(who, side) && Hand(side) is { } hand) { sit.Arm(to, side, hand); any = true; }
             if(any && s.ArmsOn < 1) { var w = SmoothStep(s.ArmsOn); for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w)); }
         }
+        s.Moves.Free.Lays(sit, rest.Parents, to, In(On(at.Spot)), MathF.Atan2(faces.X, faces.Z));
         if(wholeBody.Put(who, rest, to, sit.Own, SmoothStep(s.W)) is not { } touched) return false;
         its.Crouching.NotePosed(who, touched); return true;
 

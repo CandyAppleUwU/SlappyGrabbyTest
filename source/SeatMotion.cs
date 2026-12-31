@@ -12,6 +12,8 @@ internal sealed class SeatMotion {
     private RaceBone[] kept = [], last = [], whole = [];
     private bool knows;
     private GazeHistory gaze;
+    /// <summary>Nothing of them held.</summary>
+    internal SeatFree Free { get; } = new();
 
     /// <summary>How much of an emote there is, 0 to 1.</summary>
     internal float Emotes { get; private set; }
@@ -23,7 +25,7 @@ internal sealed class SeatMotion {
     /// <returns>Whether they do. (Not if they've never been seen to sit: then it isn't over anything)</returns>
     internal bool Take(SitPose sit, RaceBone[] now, int n, bool emotes, bool free, float dt) {
         if(kept.Length < n) { (kept, last, whole) = (new RaceBone[n + 16], new RaceBone[n + 16], new RaceBone[n + 16]); (knows, Loose) = (false, 0); }
-        var up = emotes && free && knows; if(up) Array.Copy(now, whole, n); Loose = Math.Clamp(Loose + (up ? dt : -dt) * Loosens, 0, 1);
+        var up = emotes && free && knows && Free.Stands; if(up) Array.Copy(now, whole, n); Loose = Math.Clamp(Loose + (up ? dt : -dt) * Loosens, 0, 1);
         if(emotes && knows) {
             Emotes = MathF.Min(1, Emotes + dt * Turns);
             sit.Over(kept, now, last, SmoothStep(Emotes)); Array.Copy(last, now, n); return true;

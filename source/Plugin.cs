@@ -1157,7 +1157,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(devKey, devWindow, tuningWindow, perfWindow, faceCaptureWindow, timelineWindow, dpsDevWindow, handDemoWindow, perf, propBench, shots, propModels, floorDebug, bodyView,
                 faceRecorder, emoteRecorder, climaxCapture, frames.StepCommand, rest => PoseRecorder.Command(rest, scene, filesAhead, holds, dpsActors)),
             actorSettings, bodyCommands, namedCommands, switchCommands, dpsCommands, leashCommands, leashYanks, hearts, cumGroup, jets, interactionStop, statusNotes, characterStatus, quickBar,
-            phone, phoneSnap, signs, undressing, undressControls, ownToys, fight, tumbling, throwing, tipsiness, holdHandsKey, carrying, tailDrag, kissControls, lineUps, hugging, grabTits);
+            phone, phoneSnap, signs, undressing, undressControls, ownToys, fight, tumbling, throwing, tipsiness, holdHandsKey, carrying, tailDrag, kissControls, lineUps, hugging, grabTits, games);
         endings = new Endings(Stops);
 
         // ---- told by the game, Dalamud and each other from here on

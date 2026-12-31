@@ -34,8 +34,8 @@ internal static partial class PropNames {
         (RpTab.Bar, "Big mugs", FontAwesomeIcon.Beer, [("rp_tankard", "Pewter tankard"), ("rp_woodmug", "Wooden tankard")]),
         (RpTab.Snacks, "At the table", FontAwesomeIcon.Utensils, [("rp_pot", "Soup pot"), ("rp_ladle", "Ladle"), ("rp_bowl", "Bowl"), ("rp_noodles", "Noodle cup"), ("rp_cake_choc", "Chocolate cake"), ("rp_cake_berry", "Berry cake"), ("rp_cake_lemon", "Lemon cake"), ("rp_fork", "Fork"), ("rp_soupspoon", "Spoon"), ("rp_chopsticks", "Chopsticks"), ("rp_plate", "Plate"), ("rp_tray_round", "Silver tray"), ("rp_tray_wood", "Wooden tray")]),
         (RpTab.Snacks, "Fresh and fried", FontAwesomeIcon.Carrot, [("rp_tomato", "Tomato"), ("rp_carrot", "Carrot"), ("rp_nuggets", "Chicken nuggets")]),
-        (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_hottub", "Hot tub"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),
-        (RpTab.More, "Pool and sauna", FontAwesomeIcon.SwimmingPool, [("rp_pool_oval", "Oval pool"), ("rp_jacuzzi", "Jacuzzi"), ("rp_sauna", "Sauna"), ("rp_ring", "Swim ring"), ("rp_float_donut", "Donut ring"), ("rp_float_duck", "Duck ring"), ("rp_float_flamingo", "Flamingo ring"), ("rp_float_mattress", "Air mattress"), ("rp_float_lounger", "Floating lounger"), ("rp_float_island", "Island for two"), ("rp_float_tray", "Floating tray"), ("rp_sun_lounger", "Sun lounger"), ("rp_parasol", "Parasol")]),
+        (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),
+        (RpTab.More, "Pool and sauna", FontAwesomeIcon.SwimmingPool, [("rp_pool_oval", "Oval pool"), ("rp_hottub", "Hot tub"), ("rp_jacuzzi", "Jacuzzi"), ("rp_sauna", "Sauna"), ("rp_ring", "Swim ring"), ("rp_float_donut", "Donut ring"), ("rp_float_duck", "Duck ring"), ("rp_float_flamingo", "Flamingo ring"), ("rp_float_mattress", "Air mattress"), ("rp_float_lounger", "Floating lounger"), ("rp_float_island", "Island for two"), ("rp_float_tray", "Floating tray"), ("rp_sun_lounger", "Sun lounger"), ("rp_parasol", "Parasol")]),
         (RpTab.More, "Camp and dinner", FontAwesomeIcon.Fire, [("rp_campfire", "Campfire"), ("rp_log_seat", "Log seat"), ("rp_camp_chair", "Camp chair"), ("rp_string_lights", "String lights"), ("rp_dining_table", "Dining table"), ("rp_dining_cloth", "Table with a cloth")]),
         (RpTab.More, "To throw", FontAwesomeIcon.Snowflake, [("rp_snowball", "Snowball"), ("rp_tennisball", "Tennis ball")]),
         (RpTab.More, "Romance", FontAwesomeIcon.Heart, [("rp_candle", "Candle"), ("rp_candles", "Three candles"), ("rp_partyballoon", "Balloon"), ("rp_heartballoon", "Heart balloon")]),
@@ -53,7 +53,6 @@ internal static partial class PropNames {
 
     // (what only the dev sees till it's ready)
     private static readonly HashSet<string> RpNotReady = ["rp_grill", "rp_spatula", "rp_pot", "rp_ladle", "rp_bowl", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate",
-        "rp_pool_oval", "rp_jacuzzi", "rp_sauna", "rp_ring", "rp_float_donut", "rp_float_duck", "rp_float_flamingo", "rp_float_mattress", "rp_float_lounger", "rp_float_island", "rp_float_tray", "rp_sun_lounger", "rp_parasol",
         "rp_campfire", "rp_log_seat", "rp_camp_chair", "rp_string_lights", "rp_dining_table", "rp_dining_cloth"];
     internal static bool RpDevOnly(string type) => RpNotReady.Contains(type);
     internal const bool RpPutsDown = true;                  // (putting things down)

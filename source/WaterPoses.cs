@@ -133,17 +133,40 @@ public static class WaterPoses {
         }
     }
 
-    /// <summary>In a ring: hung in the hole, knees over its front, arms along it. over: how high its top is over the water, hole: how wide (half), out: how far its outer edge is, apart: what their knees go round, if there's a head there.</summary>
+    /// <summary>In a ring: their bottom in the hole, their back laid on the tube behind them, their knees over the one in front, the calves down along it. One that's a good deal too big for that: sat up on the back of it, their legs down in the hole.</summary>
+    /// <param name="over">How high its top is over the water; hole: how wide (half); out_: how far its outer edge is; apart: what their knees go round, if there's a head there.</param>
     public static void Ring(WholeStance b, float water, float over, float hole, float out_, float apart, int way, in LieLife life) {
-        // (one that's a good deal bigger than they are: at the back of the hole, less lain back, their feet before its front, their arms over the back of it)
-        var wide = Ease((hole / b.LegLong - .36f) / .20f);
-        var breath = life.Breath; var sway = MathF.Sin(life.Time * .9f); var back = WholeStance.X(-49 + 23 * wide + 1.5f * sway + 2.4f * breath) * WholeStance.Z(3 * life.Shifts(1, 10, 2.4f)); b.At(new(0, water - .055f * b.HipsHigh / .9f, float.Lerp(-hole * .30f, .30f * b.LegLong - hole, wide)), WholeStance.X(-52 + 20 * wide) * WholeStance.Y(2 * life.Shifts(2, 12, 2.2f))).Back(back, WholeStance.X((way == 1 ? -44 : -30) + 5 * life.Shifts(3, 8, 1.4f)) * WholeStance.Y(18 * life.Shifts(4, 6.5f, 1.2f)) * WholeStance.Z(5 * life.Shifts(5, 9, 1.5f))).Shrugs(back, 1 + 4 * breath);
+        var tube = (out_ - hole) / 2; var round = (out_ + hole) / 2; var core = new Vector2(round, water + over - tube); var top = water + over; var leg = b.LegLong; var breath = life.Breath; way = ((way % 4) + 4) % 4;
+        if(hole > RingFits * leg) { Perched(b, top, round, hole, way, life); return; }
+        // (the knees just over the front of it, the hips as far behind them as the thighs are long, hung a little way down the hole)
+        var hips = new Vector2(0, top - .105f * leg / .81f); var knees = top + .105f * leg / .81f; hips.X = round - .01f - MathF.Sqrt(MathF.Max(b.Thigh * b.Thigh * .985f - (knees - hips.Y) * (knees - hips.Y), .01f));
+        // (back till it lies on the tube behind: that round, and as much again as a back's thick)
+        var need = tube + .104f * leg / .81f; var to = new Vector2(-round, core.Y) - hips; var lean = 24f; for(var deg = 24f; deg <= 62; deg += 1) { var (sin, cos) = MathF.SinCos(deg * MathF.PI / 180); if(-to.X * sin + to.Y * cos < 0 || MathF.Abs(to.X * cos + to.Y * sin) >= need) lean = deg; else break; }
+        lean -= 1.2f * breath - 1.5f * MathF.Sin(life.Time * .9f) * .5f; var back = WholeStance.X(-lean) * WholeStance.Z(2.6f * life.Shifts(1, 10, 2.4f));
+        b.At(new(0, hips.Y, hips.X), WholeStance.X(-lean * .86f) * WholeStance.Y(2 * life.Shifts(2, 12, 2.2f))).Back(back, WholeStance.X(-lean + (way == 1 ? 22 : 34) + 5 * life.Shifts(3, 8, 1.4f)) * WholeStance.Y(18 * life.Shifts(4, 6.5f, 1.2f)) * WholeStance.Z(5 * life.Shifts(5, 9, 1.5f))).Shrugs(back, 1 + 4 * breath);
         for(var s = 0; s < 2; s++) {
-            var x = WholeStance.Way(s); var kick = MathF.Sin(life.Time * 1.2f + s * 1.9f) * (.55f + .45f * life.Shifts(6, 9, 2)) + .9f * life.Wags(20 + s) * .3f; var knee = new Vector3(x * MathF.Max((.13f + .035f * life.Shifts(8 + s, 8, 1.7f)) * b.LegLong, apart), water + over + .10f * b.LegLong, hole + (out_ - hole) * .55f); var ankle = knee + new Vector3(x * (.02f + .05f * life.Shifts(10 + s, 10, 1.8f)), -.83f + .09f * kick, .42f + .15f * kick) * b.Shin;
-            if(wide > 0) ankle = Vector3.Lerp(ankle, new(x * (.13f + .02f * life.Shifts(10 + s, 10, 1.8f)) * b.LegLong, water + (.01f + .03f * kick) * b.LegLong, MathF.Min(hole - .07f * b.LegLong, b.Hip(s).Z + .94f * b.LegLong)), wide);
-            b.Leg(s, ankle, new(x * .12f, 1, .35f), Quaternion.Identity); b.Foot(s, 34 + 8 * kick + 7 * life.Shifts(12 + s, 5.5f, .9f));
-            if(way == 1) { var behind = b.HeadAt + Vector3.Transform(new Vector3(x * .055f, .045f, -.075f) * b.ArmLong / .55f, back); b.Arm(s, behind, Vector3.Transform(new(x, .35f, .22f - .10f * breath - .12f * life.Shifts(18 + s, 9.5f, 1.8f)), back), Vector3.Transform(new(-x, .25f, -.1f), back), Vector3.Transform(new(0, .1f, 1), back)); continue; }
-            var mid = (hole + out_) / 2; var trail = way == 2 && s == 0; var at = trail ? new Vector3(x * (out_ + .07f), water - .02f + .02f * sway, .10f + .07f * life.Shifts(22, 6, 2.2f)) : Vector3.Lerp(new(x * mid, water + over + .030f, .12f + .03f * sway + .05f * life.Shifts(18 + s, 9, 1.6f)), new(x * mid * .72f, water + over + .030f, -mid * .69f), wide); b.Arm(s, at, new(x * .9f, -.2f, -.7f), trail ? new(x * .35f, -.75f, .5f) : new(x * (.10f + .15f * life.Shifts(24 + s, 8, 1.3f)), -.06f, 1), -Vector3.UnitY);
+            // (the calf down along the round of it: never nearer to its middle than that and half a calf; it swings up off that now and then)
+            var x = WholeStance.Way(s); var side = MathF.Max((.115f + .030f * life.Shifts(8 + s, 8, 1.7f)) * leg, apart); var knee = new Vector2(round - .01f, knees); var d = core - knee; var along = MathF.Atan2(d.Y, d.X) + MathF.Asin(Math.Clamp((tube + .050f * leg / .81f) / d.Length(), 0, 1));
+            along += .05f + .09f * MathF.Max(0, life.Shifts(6 + s, 9, 2)) + .16f * MathF.Max(0, life.Wags(20 + s)); var (sin, cos) = MathF.SinCos(along); var ankle = new Vector3(x * (side + .02f * leg), knee.Y + sin * b.Shin, knee.X + cos * b.Shin);
+            b.Leg(s, ankle, new(x * .10f, 1, -.1f), Quaternion.Identity); b.Foot(s, 26 + 8 * life.Shifts(12 + s, 5.5f, .9f) + 7 * life.Wags(20 + s));
+            if(way == 1) { Behind(b, s, back, breath, life); continue; }
+            // (an arm out along the top of it, bent a little; the other way one hand lies on their thigh)
+            if(way == 2 && s == 0) { var hip = b.Hip(s); var lies = Vector3.Lerp(hip, new Vector3(x * side, knee.Y, knee.X), .60f) + new Vector3(-x * .015f, .092f, 0) * leg / .81f; b.Arm(s, lies, new(x * .9f, .2f, -.7f), new(-x * .20f, -.10f, 1), -Vector3.UnitY); continue; }
+            var turn = (62 + 6 * life.Shifts(18 + s, 9, 1.6f)) * MathF.PI / 180; var at = new Vector3(x * MathF.Sin(turn) * round, top + .030f, -MathF.Cos(turn) * round); var from = b.Shoulder(s); var way_ = at - from; if(way_.Length() > b.ArmLong * .97f) at = from + way_ * (b.ArmLong * .97f / way_.Length()); at.Y = MathF.Max(at.Y, top + .030f);
+            b.Arm(s, at, new(x * .5f, 1, -.7f), new(x * .35f, -.05f, 1), -Vector3.UnitY);
+        }
+    }
+    private const float RingFits = .365f;                   // (the hole, of how long their legs are: wider, and they'd fall through between the two sides of it)
+    private static void Behind(WholeStance b, int s, Quaternion back, float breath, in LieLife life) { var x = WholeStance.Way(s); var behind = b.HeadAt + Vector3.Transform(new Vector3(x * .055f, .045f, -.075f) * b.ArmLong / .55f, back); b.Arm(s, behind, Vector3.Transform(new(x, .35f, .22f - .10f * breath - .12f * life.Shifts(18 + s, 9.5f, 1.8f)), back), Vector3.Transform(new(-x, .25f, -.1f), back), Vector3.Transform(new(0, .1f, 1), back)); }
+    private static void Perched(WholeStance b, float top, float round, float hole, int way, in LieLife life) {
+        var leg = b.LegLong; var breath = life.Breath; var sway = MathF.Sin(life.Time * .9f); var back = WholeStance.X(-9 + 1.2f * sway + 1.6f * breath) * WholeStance.Z(2.4f * life.Shifts(1, 10, 2.4f)); var hipsZ = MathF.Min(-round + .05f, .10f * leg - hole);
+        b.At(new(0, top + b.Sits * .92f, hipsZ), WholeStance.X(-7) * WholeStance.Y(2 * life.Shifts(2, 12, 2.2f))).Back(back, WholeStance.X(-2 + 5 * life.Shifts(3, 8, 1.4f)) * WholeStance.Y(18 * life.Shifts(4, 6.5f, 1.2f)) * WholeStance.Z(4 * life.Shifts(5, 9, 1.5f))).Shrugs(back, 1 + 4 * breath);
+        for(var s = 0; s < 2; s++) {
+            var x = WholeStance.Way(s); var kick = MathF.Sin(life.Time * 1.2f + s * 1.9f) * (.55f + .45f * life.Shifts(6, 9, 2)); var hip = b.Hip(s); var knee = hip + new Vector3(x * (.05f + .02f * life.Shifts(8 + s, 8, 1.7f)), -.03f, .99f) * b.Thigh; var ankle = knee + new Vector3(x * .02f, -.93f, MathF.Max(.16f, (-hole + .10f * leg - knee.Z) / b.Shin) + .14f * kick) * b.Shin;
+            b.Leg(s, ankle, new(x * .10f, 1, .7f), Quaternion.Identity); b.Foot(s, 22 + 10 * kick + 6 * life.Wags(20 + s));
+            if(way == 1) { Behind(b, s, back, breath, life); continue; }
+            var lap = way == 2; var hand = lap ? knee + new Vector3(-x * .02f, .075f, -.14f * leg) : new Vector3(x * (b.Broad + .20f * b.ArmLong), top + .035f, hipsZ - .04f - .02f * life.Shifts(18 + s, 9, 1.6f));
+            b.Arm(s, hand, new(x * .8f, -.1f, -.8f), lap ? new(-x * .15f, -.10f, 1) : new(x * .55f, -.10f, .9f), -Vector3.UnitY);
         }
     }
 

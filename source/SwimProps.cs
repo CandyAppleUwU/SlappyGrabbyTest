@@ -33,14 +33,13 @@ internal sealed class SwimProps(GameParts its, GameHub Games) : TableGame {
     /// <summary>Its water, each piece of it up and down and tipped as the waves go through; its lights.</summary>
     internal override Part[] Parts(RpItem item) {
         var parts = item.DrinkParts?.Length == 16 ? item.DrinkParts : item.DrinkParts = new Part[16]; for(var i = 0; i < parts.Length; i++) parts[i] = Part.Identity;
-        if(item.P.Rig.Garden is not { } g) return parts; var t = Pools.Tide; var stir = Games.Around.Pools.Stirred(item.P.Id); var deep = PoolLook.Of(item.P.Pose).Looks > 0; const float d = .30f;
+        if(item.P.Rig.Garden is not { } g) return parts; var t = Pools.Tide; var stir = Games.Around.Pools.Stirred(item.P.Id); const float d = .30f;
         for(var i = 0; i < Bones && i < g.Waves.Length; i++) {
             var at = new Vector2(g.Waves[i][0], g.Waves[i][1]); float Up(Vector2 on) => BasinShape.Swell(on, t, stir); var up = Up(at); var tip = Quaternion.Normalize(new Quaternion((Up(at + new Vector2(0, d)) - up) / d / 2, -(Up(at + new Vector2(d, 0)) - up) / d / 2, 0, 1)); var pin = new Vector3(at, item.P.Rig.Wet);
             // (near its sides hardly at all: it stays under the mosaic's edge)
             parts[FirstWave + i] = Part.Map(pin, pin + new Vector3(0, 0, up), tip, Vector3.One);
         }
-        // (looking deeper than it is, there's nothing to see of its floor nor of the lamps' light on that)
-        if(g.Glows > 0 && (!item.P.Lit || deep)) parts[g.Glows] = Away;
+        if(g.Glows > 0 && !item.P.Lit) parts[g.Glows] = Away;
         return parts;
     }
 }

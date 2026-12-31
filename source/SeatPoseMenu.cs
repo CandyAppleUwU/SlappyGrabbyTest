@@ -40,9 +40,9 @@ internal sealed class SeatPoseMenu {
                 if(Choice("arms", "On the edge", half, side.Arms)) side.Sit(true, side.Legs); ImGui.SameLine(); if(Choice("arms", "Free", half, !side.Arms)) side.Sit(false, side.Legs);
             }
             var legs = side?.Legs ?? seats.Legs;
-            PanelHeading("Hips and legs in emotes", FontAwesomeIcon.Walking, wide);
-            if(Choice("legs", "Stay put", half, !legs)) Legs(false); ImGui.SameLine(); if(Choice("legs", "Free", half, legs)) Legs(true);
-            if(ImGui.IsItemHovered()) PluginTip.Text("You stay seated, and your hips, legs and feet move along with the emote.");
+            PanelHeading("Your body", FontAwesomeIcon.Walking, wide);
+            if(Choice("legs", "Held in place", half, !legs)) Legs(false); ImGui.SameLine(); if(Choice("legs", "Free", half, legs)) Legs(true);
+            if(ImGui.IsItemHovered()) PluginTip.Text("The animation plays just as it is, hips, legs, arms and all. Only where you sit stays.");
         } finally { PluginTip.EndPopup(); }
         void Legs(bool free) { if(side != null) side.Sit(side.Arms, free); else seats.Legs = free; }
     }

@@ -948,6 +948,7 @@
   SceneRoles
   SceneSays
   SeatMotion
+  SeatFree
   SeatPlace
   SeatSpots
   LoungeSpots
