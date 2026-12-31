@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using System;
+using System.Collections.Generic;
 using System.Collections;
 using System.Linq;
 using System.Numerics;
@@ -91,5 +92,28 @@ internal static unsafe partial class Program {
         var sleep = h.Get("passedOut")!; var sleepy = Headless.Field(sleep.GetType(), "sleepy")!.GetValue(sleep)!; h.Setting("RpPassOut", true); var chin = Ahead("j_kao").Y; sleepy.GetType().GetMethod("GoNow", Headless.Any)!.Invoke(sleepy, [60f]);
         for(var i = 0; i < 240; i++) { Frame(); h.Call("passedOut.Update"); h.Call("passedOut.Pose"); } Check((bool)Headless.Kind("PassedOut")!.GetMethod("Is", Headless.Any)!.Invoke(null, [me])!, "not out"); Check(((string)Party.Seats.Mine).Length > 0, "out: not in the tub any more"); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .03f, "out: sunk through it", Drawn("j_kosi") - hips); Check(Ahead("j_kao").Y < chin - .15f, "out: the head stays up", $"{chin:0.00} {Ahead("j_kao").Y:0.00}"); Check(Drawn("j_kao").Y - ((Vector3)tub.P.Grip.At).Y > .80f, "out: the face in the water", InTub(tub, "j_kao")); Check(Finite(), "out: a body that's nowhere");
         h.Call("passedOut.Clear"); shoes = 0; Frames(20); Outside(tub);
+    }
+
+    /// <summary>The bar with "Get out" and the others: pulled away by one of its buttons without that doing anything, there still when it's next up, back again by its menu; a click does what the button says.</summary>
+    private static void BarMoved() {
+        var tub = Inside(out var key); var io = ImGui.GetIO(); if(Open.Of(h.Settings).RpGameViews is null) h.Setting("RpGameViews", new Dictionary<string, Vector3>()); var views = (Dictionary<string, Vector3>)((Open)Open.Of(h.Settings).RpGameViews).It!; views.Remove("around"); Frames(20);
+        bool On(Vector2 at) { io.MousePos = at; Frame(); return (bool)games.Cards.Buttons.cardOver; }
+        // (its first button: along the line it says it's on)
+        Vector2? First() { var y = views.TryGetValue("around", out var v) && v.X >= 0 ? Math.Clamp(v.Y * io.DisplaySize.Y, 14, io.DisplaySize.Y - 14) : 55; for(var x = 4; x < io.DisplaySize.X; x += 24) if(On(new(x, y))) { while(On(new(x - 3, y))) x -= 3; return new(x + 15, y); } return null; }
+        bool Sat() => (int)Party.Seats.Mine.Length > 0; var was = First();
+        Check(was != null, "no bar at the top"); if(was is not { } from) return; if(looks) Console.WriteLine($"     its first button at {from}");
+        void Press(Vector2 at, int button = 0) { On(at); io.MouseDown[button] = true; Frame(); } void Lets(int button = 0) { io.MouseDown[button] = false; Frame(); Frame(); }
+        foreach(var by in new Vector2[] { new(180, 300), new(-60, 90), new(3000, 3000), new(-9000, -9000), new(260, 240) }) {
+            var before = from; Press(from); for(var i = 1; i <= 12; i++) { io.MousePos = from + by * i / 12; Frame(); } Lets(); Check(Sat(), "pulled along, and out of the tub");
+            var saved = views.TryGetValue("around", out var at) && at.X is >= 0 and <= 1 && at.Y is >= 0 and <= 1; Check(saved, "where it's been pulled to isn't kept", at);
+            var now = First(); Check(now != null, "it's gone out of the screen", by); if(now is not { } there) return; from = there;
+            if(MathF.Abs(by.X) < 1000) Check(Vector2.Distance(there - before, by) < 34, "it isn't where it was pulled to", (before, by, there)); if(looks) Console.WriteLine($"     pulled by {by}: at {there}");
+        }
+        // let go of beside the button: nothing. A click: out
+        Press(from); io.MousePos = from + new Vector2(0, 4); Frame(); Check(Sat(), "it acts before it's let go of"); io.MousePos = from + new Vector2(0, 400); Frame(); Lets(); Check(Sat(), "let go of far off, and out of the tub");
+        var again = First(); Check(again != null, "gone"); if(again is not { } last) return;
+        Press(last, 1); Lets(1); Check((bool)ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel), "no menu to put it back"); io.MousePos = new(3, 3); Press(new(3, 3)); Lets(); Frames(3);
+        views["around"] = new(-1, -1, 1); Frames(3); var home = First(); Check(home is { } h_ && Vector2.Distance(h_, was.Value) < 2, "put back, and somewhere else", home);
+        Press(home ?? last); Lets(); Check(!Sat(), "a click on it does nothing"); io.MousePos = new(-9000); views.Remove("around"); Frames(5); Gone(tub); Frames(5);
     }
 }

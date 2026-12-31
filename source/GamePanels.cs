@@ -323,15 +323,15 @@ internal sealed class GameSpot(string id) {
     internal Vector2 Place(Dictionary<string, Vector3>? saved, GameRoom view, Vector2 rest, Vector2 low, Vector2 high) {
         var at = saved != null && saved.TryGetValue(id, out var had) && had.X >= 0 && float.IsFinite(had.X + had.Y) ? view.Pos + new Vector2(had.X, had.Y) * view.Size : rest; var least = view.Pos - low; var most = view.Pos + view.Size - high; at = new(most.X < least.X ? rest.X : Math.Clamp(at.X, least.X, most.X), most.Y < least.Y ? rest.Y : Math.Clamp(at.Y, least.Y, most.Y)); return new(MathF.Round(at.X), MathF.Round(at.Y));
     }
-    /// <summary>The mouse on it (min to max). free: not at one of its buttons. True: let go of. A double click: back where it was to begin with.</summary>
-    internal bool Pulled(Dictionary<string, Vector3> saved, GameRoom view, Vector2 at, Vector2 min, Vector2 max, bool free, out bool over) {
+    /// <summary>The mouse on it (min to max). free: not at one of its buttons. True: let go of. A double click: back where it was to begin with - not where that's two clicks on a button (twice).</summary>
+    internal bool Pulled(Dictionary<string, Vector3> saved, GameRoom view, Vector2 at, Vector2 min, Vector2 max, bool free, out bool over, bool twice = true) {
         var mouse = ImGui.GetMousePos(); over = holds || !GamePanels.MouseTaken && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X && mouse.Y < max.Y;
         if(GameWindowTools.Zoom(saved, id, min, max, GameWindowTools.Scale(saved, id), over && !holds) ||
             id != "boardtop" && GameWindowTools.ResetMenu(id, over && !holds && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) && GameWindowTools.Reset(saved, id)) {
             Moved = true;
             return true;
         }
-        if(!holds) { if(!over || !free || !ImGui.IsMouseClicked(ImGuiMouseButton.Left)) return false; (holds, Moved, grab, from) = (true, false, at - mouse, mouse); if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && GameWindowTools.Reset(saved, id)) { Moved = true; holds = false; return true; } return false; }
+        if(!holds) { if(!over || !free || !ImGui.IsMouseClicked(ImGuiMouseButton.Left)) return false; (holds, Moved, grab, from) = (true, false, at - mouse, mouse); if(twice && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && GameWindowTools.Reset(saved, id)) { Moved = true; holds = false; return true; } return false; }
         if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) { holds = false; return true; }
         Moved |= Vector2.DistanceSquared(mouse, from) > 25; if(Moved) saved[id] = new(Vector2.Clamp((mouse + grab - view.Pos) / view.Size, Vector2.Zero, Vector2.One), GameWindowTools.Scale(saved, id)); return false;
     }

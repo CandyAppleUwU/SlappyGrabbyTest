@@ -10,17 +10,21 @@ namespace GrabbySlappy;
 internal sealed class SeatPoseMenu {
     private const string Id = "##slappyseatpose";
     private bool wanted, open;
-    private Vector2 at;
+    private Vector2 at, pivot;
 
     /// <summary>(Its button) up, or shut if it was: a click beside a menu has shut that by then.</summary>
     internal void Toggle() => wanted = !open;
-    internal void Under(Vector2 spot) => at = spot;
+    /// <summary>By its button: under that, or over it where there's no room below - never out of the screen.</summary>
+    internal void By(Vector2 button, float half, GameRoom view) {
+        var up = button.Y > view.From.Y + view.Whole.Y / 2; var wide = 280 * UiScale; pivot = new(0, up ? 1 : 0);
+        at = new(Math.Clamp(button.X, view.From.X, MathF.Max(view.From.X, view.From.X + view.Whole.X - wide)), button.Y + (up ? -half : half));
+    }
 
     /// <summary>(In the window its button's in)</summary>
     /// <param name="side">You're sat on a pool's side, not on a seat.</param>
     internal void Draw(Seats seats, SitPoses poses, PoolSide? side = null) {
         if(wanted) { ImGui.OpenPopup(Id); wanted = false; }
-        ImGui.SetNextWindowPos(at, ImGuiCond.Appearing);
+        ImGui.SetNextWindowPos(at, ImGuiCond.Appearing, pivot);
         open = PluginTip.BeginPopup(Id); if(!open) return;
         try {
             var wide = 250 * UiScale; var gap = ImGui.GetStyle().ItemSpacing.X; var half = (wide - gap) / 2; var many = poses.Many;
