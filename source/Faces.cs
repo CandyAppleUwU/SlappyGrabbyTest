@@ -422,6 +422,7 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
         work.Chew();
         work.Reactions();
         work.Sign();
+        work.Lids();
         work.Response();
         work.Glance();
         var tongue = m.Idle && f.Idle is { } idle ? idle.TongueSet : f.Dps.TongueSet;

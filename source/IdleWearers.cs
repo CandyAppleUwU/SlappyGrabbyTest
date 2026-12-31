@@ -54,7 +54,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
         if(signs.MatchingLook(actor) is var match && match > 0) return new(match, 1f, false, false, 1f, 1f, -1, default, tongue);
         var sign = tipsiness.FaceOf(actor, propFaces.FaceFor(actor) ?? atTable(actor) ?? signs.SignFaceFor(actor));
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
-            return sign.Weight > 0 ? new(0, 1f, false, false, 1f, 1f, -1, sign, tongue) : null;
+            return sign.Weight > 0 || sign.OnLids ? new(0, 1f, false, false, 1f, 1f, -1, sign, tongue) : null;
         return face with { Strength = ClampIdleStrength(face.Strength), Sign = sign, TongueSet = tongue, Chosen = true };
     }
 

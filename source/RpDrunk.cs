@@ -155,17 +155,18 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
         return lids * much * (1 - .55f * LevelOf(actor).Wired);
     }
 
-    /// <summary>A face with heavy lids: on whatever there is of one.</summary>
+    /// <summary>A face with heavy lids, or ones that won't close: on whatever there is of one. None: the game's own, that goes on talking and smiling
+    /// under them.</summary>
     internal SignExpression FaceOf(nint actor, SignExpression face) {
         var lids = LidsOf(actor);
         // (caffeine: wide open, one lid jumping)
         var wide = seen.OutLids(actor) == null && LevelOf(actor) is { Wired: > .02f } level ? Jitters(level) : default;
         var top = wide == default ? 0 : seen.Body(actor).Top;
-        if(lids < .02f && top <= 0) return face;
-        if(face.Weight <= 0) face = new SignExpression(Gesture.None, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0) { Prop = true };
-        if(top > 0) face = face with { Wide = wide.Wide * top * (1 - lids) / MathF.Max(face.Weight, .3f), LidLeft = Math.Clamp(wide.LidLeft * top / MathF.Max(face.Weight, .3f), 0, 1), LidRight = Math.Clamp(wide.LidRight * top / MathF.Max(face.Weight, .3f), 0, 1) };
-        if(lids < .02f) return face;
-        return face with { Lids = Math.Clamp(MathF.Max(face.Lids, lids / MathF.Max(face.Weight, .3f)), 0, 1) };
+        // (passed out: nothing else shows on it. As it begins and ends, bit by bit)
+        if(seen.OutLids(actor) is { } shut && SmoothStep(Math.Clamp((shut - .35f) / .65f, 0, 1)) is var still && still > face.Weight)
+            face = new SignExpression(Gesture.None, still, 0, 0, 0, 0, 0, 0, 0, 0, 0) { Prop = true };
+        if(top > 0) face = face with { Awake = Math.Clamp(wide.Wide * top * (1 - lids), 0, 1), LidLeft = Math.Clamp(wide.LidLeft * top, 0, 1), LidRight = Math.Clamp(wide.LidRight * top, 0, 1) };
+        return lids < .02f ? face : face with { Heavy = Math.Clamp(lids, 0, 1) };
     }
 
     /// <summary>What caffeine does to a body with that much of it, this moment.</summary>

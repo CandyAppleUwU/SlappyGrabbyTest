@@ -35,10 +35,15 @@ internal readonly record struct SignExpression(Gesture Kind, float Weight, float
     public float Pucker { get; init; }
     public float Hollow { get; init; }
     public float Swallow { get; init; }
-    public float Wide { get; init; }                   // (eyes wide open; a lid down, each its own: RpJittery.cs)
+    public float Wide { get; init; }                   // (eyes wide open)
+    public float Round { get; init; }                  // (the lips round something so thick - half of it, metres)
+    // (what's in them, on the lids alone and as much as it is, whatever the Weight - over the game's own face too: how heavy they are, how wide
+    // they're held, each one's own jump. RpDrunk.cs)
+    public float Heavy { get; init; }
+    public float Awake { get; init; }
     public float LidLeft { get; init; }
     public float LidRight { get; init; }
-    public float Round { get; init; }                  // (the lips round something so thick - half of it, metres)
+    public bool OnLids => Heavy > 0 || Awake > 0 || LidLeft > 0 || LidRight > 0;
     public static SignExpression Sample(SignArm arm) {
         static float Ramp(float x) => SmoothStep(Math.Clamp(x, 0, 1));
         var kind = arm.Choice.Kind;
