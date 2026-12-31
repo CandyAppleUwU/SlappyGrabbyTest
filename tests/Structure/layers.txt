@@ -456,6 +456,7 @@
   Bartending
   BasinShape
   Bellies
+  BlobSlot
   BodyAims
   BodyProjection
   BodyRoom
@@ -570,6 +571,7 @@
   FloatsApart
   Flood
   FloorDebug
+  FloorDrops
   FloorWords
   WadeSteps
   FluidClean

@@ -6,6 +6,11 @@ namespace GrabbySlappy;
 
 /// <summary>A blob or a strand.</summary>
 internal abstract class KeptPiece {
+    internal double Updated { get; set; }
+    internal bool Floor { get; set; }
+    internal bool Foreign { get; set; }
+    internal bool OnSelf { get; set; }
+    internal bool InSnapshot { get; set; }
     public nint Shooter;                     // (whose it is)
     public double ExpireAt = double.MaxValue;   // (someone's not in your DPS group: gone then - 5 minutes)
     public double SyncLocalAt = -1;          // (when it landed here - for a pair who sends what's on them: CumKeepSync.cs)
@@ -20,6 +25,9 @@ internal abstract class KeptPiece {
 
 /// <summary>One persistent fluid blob stuck to a character's skin or lying on the floor with its rest anchor.</summary>
 internal sealed class KeptBlob : KeptPiece {
+    internal BlobSlot? Slot { get; set; }
+    internal bool FloorShot { get; set; }
+    internal bool Pool { get; set; }
     public bool OnSkin;
     public Vector3 Centre, Stretch;          // (on the floor: as it lies - for good)
     public Quaternion Turn = Quaternion.Identity;

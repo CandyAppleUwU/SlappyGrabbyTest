@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 /// <summary>Everything kept: in groups, by whose body it's on or which bit of floor, and in the order it came. How many there are is
 /// counted as they come and go. The bone update's alone. No game in here: tests/Fluids.</summary>
 internal sealed class KeptStore {
-    // (one most for all of it, nobody's own: past it the oldest let go, whoever's it is)
+    // (one local limit per kind, shared by bodies and the floor)
     internal const int KeptBlobsMost = 600, KeptStrandsMost = 120;
 
     private readonly Dictionary<string, KeptGroup> groups = new();
@@ -27,11 +27,36 @@ internal sealed class KeptStore {
     }
 
     internal void Add(string key, uint owner, Vector3 anchor, KeptPiece piece) {
+        piece.Floor = owner == 0;
         GroupFor(key, owner, anchor).Add(piece);
         order.Add((key, piece));
         Counted(piece, 1);
-        while(blobs > KeptBlobsMost) TakeAt(order.FindIndex(static e => e.Piece is KeptBlob));
-        while(strands > KeptStrandsMost) TakeAt(order.FindIndex(static e => e.Piece is KeptStrand));
+        if(blobs > KeptBlobsMost || strands > KeptStrandsMost) MakeRoom(piece is KeptBlob, clock.Elapsed.TotalSeconds);
+    }
+
+    // Only on overflow. Sent pieces never enter order. Ties go to the least recently fed, then the oldest.
+    private void MakeRoom(bool blob, double now) {
+        var victim = -1;
+        var lowest = 3;
+        var oldest = double.MaxValue;
+        for(var i = 0; i < order.Count; i++) {
+            var piece = order[i].Piece;
+            if((piece is KeptBlob) != blob) continue;
+            var rank = Priority(piece, now);
+            if(rank > lowest || rank == lowest && piece.Updated >= oldest) continue;
+            victim = i;
+            lowest = rank;
+            oldest = piece.Updated;
+        }
+        TakeAt(victim);
+    }
+
+    internal static int Priority(KeptPiece piece, double now) {
+        if(piece.Foreign) return 0;
+        if(piece.InSnapshot) return 2;
+        var rank = piece.OnSelf ? 2 : !piece.Floor || piece is KeptBlob { Pool: true } ? 1 : 0;
+        var age = now - piece.Updated;
+        return age >= 1200 ? 0 : age >= 600 ? Math.Max(0, rank - 1) : rank;
     }
 
     /// <summary>One of a set a pair sent: it has a most of its own, makes nobody else's give way, and goes with its group.</summary>
@@ -80,7 +105,12 @@ internal sealed class KeptStore {
 
     /// <summary>What's left of the time theirs have, a tenth of it (this long at least).</summary>
     internal void Shorten(nint shooter, double least, double now) {
-        foreach(var (_, p) in order) if(p.Shooter == shooter && p.ExpireAt != double.MaxValue) p.ExpireAt = now + Math.Max(least, (p.ExpireAt - now) * 0.1);
+        foreach(var (_, p) in order) {
+            if(p.Shooter != shooter || p.ExpireAt == double.MaxValue) continue;
+            p.ExpireAt = now + Math.Max(least, (p.ExpireAt - now) * 0.1);
+            // A new batch must never inherit the shortened lifetime of this one.
+            if(p is KeptBlob { Foreign: true } blob) blob.FloorShot = false;
+        }
     }
 
     /// <summary>What's in a group, not sent: gone then at the latest.</summary>

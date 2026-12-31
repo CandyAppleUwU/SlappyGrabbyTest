@@ -468,12 +468,15 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
     }
 
     private void DrawKeptBlobs(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> near, int first) {
+        Span<int> byBone = stackalloc int[ShotPerStandIn];
+        BlobSlot.Assign(near, first, byBone, static x => x.B.Slot);
         for(var k = 0; k < ShotPerStandIn; k++) {
-            var i = first + k;
+            var i = byBone[k];
             Vector3 centre = spot, stretch = new(0.0001f);
             var turn = Quaternion.Identity;
-            if(i < near.Count) {
+            if(i >= 0) {
                 var (_, b, body, _) = near[i];
+                if(b.FloorShot) b.Slot = new(first, k);
                 if(!b.OnSkin) { centre = b.Centre; turn = b.Turn; stretch = b.Stretch; }
                 else if(Skin(body) is { } cloud && (cloud.Read == b.Read || KeptRemapBlob(b, cloud, body)) &&
                         needs.SkinSpotNow(body, b.Vertex, b.Around, out var skinAt, out var skinNormal, out var bodyTurn, b.Own))

@@ -237,7 +237,7 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
             foreach(var pool in floodPools) {
                 var w = PoolRadius(pool);
                 // (whose: a pair's kept in their look - and gone with theirs, as their shots are)
-                keptFluid.KeepOnFloor(new KeptBlob {
+                keptFluid.KeepOnFloor(new KeptBlob { Pool = true,
                     Look = fluidLooks.LookOf(floodActor), Shooter = ShotHits.ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
                 });
             }

@@ -562,10 +562,14 @@ internal sealed class KeptFluidSync {
                 looksUsed.Add(look);
                 return true;
             }
-            for(var j = g!.Blobs.Count - 1; j >= 0 && sentBlobs < KeptSyncBlobsMost; j--) {
+            // Only protect the pieces this snapshot actually selects, including the look and skin checks below.
+            foreach(var b in g!.Blobs) b.InSnapshot = false;
+            foreach(var s in g.Strands) s.InSnapshot = false;
+            for(var j = g.Blobs.Count - 1; j >= 0 && sentBlobs < KeptSyncBlobsMost; j--) {
                 var b = g.Blobs[j];
                 if(!b.OnSkin || b.Read != cloud.Read || b.Vertex < 0 || !b.Anchor.Known || KeptSyncLookOut(b.Look) is not { } look || !LookOk(look)) continue;
                 pieces.Add((look, KeptSyncBlobBytes(b, cloud)));
+                b.InSnapshot = true;
                 sentBlobs++;
             }
             for(var j = g.Strands.Count - 1; j >= 0 && sentStrands < KeptSyncStrandsMost; j--) {
@@ -573,6 +577,7 @@ internal sealed class KeptFluidSync {
                 if(s.Points == 0 || s.Read != cloud.Read || KeptStrandLost(s) || KeptSyncLookOut(s.Look) is not { } look) continue;
                 if(KeptSyncStrandBytes(s, cloud) is not { } data || !LookOk(look)) continue;
                 pieces.Add((look, data));
+                s.InSnapshot = true;
                 sentStrands++;
             }
             pieces.Reverse();

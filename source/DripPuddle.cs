@@ -54,12 +54,13 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
         if(!dripPools.TryGetValue(hole, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f ||
            MathF.Abs(pool.Centre.Y - at.Y) > 0.2f || !KeptStillHas(pool)) {
             pool = new DripPool { Centre = at, LastAt = now };
-            pool.Blob = new KeptBlob { Centre = at, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(dripRandom.NextDouble() * Math.PI * 2)), Stretch = new Vector3(0.0001f) };
+            pool.Blob = new KeptBlob { Pool = true, Centre = at, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(dripRandom.NextDouble() * Math.PI * 2)), Stretch = new Vector3(0.0001f) };
             if(from != 0) { pool.Blob.Look = fluidLooks.LookOf(from); pool.Blob.Shooter = from; pool.Blob.Where = at; }
             pool.Key = kept.KeepOnFloor(pool.Blob);
             dripPools[hole] = pool;
         }
         pool.Volume += amount;
+        pool.Blob.Updated = now;
         // (the time since the last drop counts - a gap of a few seconds between drops is still dripping)
         pool.DripFor += (float)Math.Min(now - pool.LastAt, 3.0);
         pool.LastAt = now;
