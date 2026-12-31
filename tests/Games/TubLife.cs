@@ -116,4 +116,28 @@ internal static unsafe partial class Program {
         views["around"] = new(-1, -1, 1); Frames(3); var home = First(); Check(home is { } h_ && Vector2.Distance(h_, was.Value) < 2, "put back, and somewhere else", home);
         Press(home ?? last); Lets(); Check(!Sat(), "a click on it does nothing"); io.MousePos = new(-9000); views.Remove("around"); Frames(5); Gone(tub); Frames(5);
     }
+
+    /// <summary>From place to place in a sauna with both hands on yourself: off gently, and where the hands are bound for, which way they're turned, stays with the body in every frame.</summary>
+    private static void HandsGoOver() {
+        _ = Party; stands = Stood; mySkeleton->Transform.Scale = Vector3.One; var item = Up("rp_sauna", Stood + new Vector3(0, 0, 3.2f)); Frames(5); Party.Seats.Click(item); Check(Till(16, () => ((string)Party.Seats.Mine).Length > 0), "not sat down"); Frames(150);
+        var took = Headless.Kind("HandSlots")!.GetMethod("Take", Headless.Any)!; object own = h.Get("holds")!.GetType().GetProperty("Own", Headless.Any)!.GetValue(h.Get("holds"))!; var holds = new dynamic[2];
+        void Holds() { for(var side = 0; side < 2; side++) { var hold = Headless.New("HandHold", ("Side", side), ("Actor", me), ("Zone", 0), ("Weight", 1f), ("SurfaceWorld", Drawn("j_sebo_c") + new Vector3(side == 0 ? .1f : -.1f, 0, .08f)), ("OutwardWorld", Ahead("j_sebo_c")), ("SmoothFingers", Ahead("j_sebo_c")), ("SmoothFace", -Ahead("j_sebo_c"))); took.Invoke(own, [side, hold]); holds[side] = Open.Of(hold); } }
+        float most = 0, first = 0, off = 0, turned = 0, over = 0; var frames = 0; var longest = 0;
+        for(var go = 0; go < 7; go++) {
+            Holds(); var chest = Drawn("j_sebo_c"); var began = chest; var speed = 0f; Vector3 way0 = Ahead("j_sebo_c"); var rel = new Vector3[2]; for(var i = 0; i < 2; i++) rel[i] = (Vector3)holds[i].Part.SurfaceWorld - chest;
+            Party.Seats.MoveOver(); var till = 0;
+            for(var i = 0; i < 110; i++) {
+                Frame(); frames++; var now = Drawn("j_sebo_c"); var gone = Vector3.Distance(now, chest); if(i == 0) first = MathF.Max(first, gone); most = MathF.Max(most, gone); over = MathF.Max(over, gone - speed); speed = gone; if(gone > .002f) till = i; chest = now;
+                var way = Ahead("j_sebo_c"); var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(way.X, way.Z) - MathF.Atan2(way0.X, way0.Z));
+                for(var side = 0; side < 2; side++) {
+                    off = MathF.Max(off, Vector3.Distance((Vector3)holds[side].Part.SurfaceWorld, now + Vector3.Transform(rel[side], round)));
+                    foreach(var (kept, was) in new (Vector3, Vector3)[] { ((Vector3)holds[side].Part.OutwardWorld, way0), ((Vector3)holds[side].Arm.SmoothFingers, way0), ((Vector3)holds[side].Arm.SmoothFace, -way0) }) turned = MathF.Max(turned, Vector3.Distance(kept, Vector3.Transform(was, round)));
+                }
+            }
+            longest = Math.Max(longest, till); if(looks) Console.WriteLine($"     over {go}: {Vector3.Distance(began, chest):0.00} m in {till} frames, first {first * 100:0.0} cm, most {most * 100:0.0} cm a frame, faster by {over * 100:0.0} at most; the hands' goals off {off * 100:0.00} cm, {turned:0.000}");
+        }
+        for(var side = 0; side < 2; side++) Headless.Kind("HandSlots")!.GetMethod("Drop", Headless.Any)!.Invoke(own, [side]);
+        Check(first < .02f, "it sets off all at once", first); Check(over < .035f, "a jerk on the way over", over); Check(longest < 100, "it takes too long", longest);
+        Check(off < .015f, "the hands go for where the body was", off); Check(turned < .03f, "the hands are turned as the body was", turned); Gone(item); Frames(5);
+    }
 }

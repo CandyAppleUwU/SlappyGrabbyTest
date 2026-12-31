@@ -42,7 +42,8 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         Vector3 On(Vector3 spot) => p.Grip.At + Vector3.Transform(spot * p.Size, p.Grip.Turn);
         Vector3 Way(Vector3 way) => Vector3.Transform(Vector3.Transform(way, p.Grip.Turn), toModel);
         Vector3 Seat(Vector3 own) => Vector3.Transform(rootAt + Vector3.Transform(own * size, rootTurn) - p.Grip.At, Quaternion.Inverse(p.Grip.Turn)) / p.Size;
-        var goes = Goes(s, p, sit, size / p.Size); var at = s.Place is { } had ? SeatPlace.Between(had, goes, 1 - MathF.Exp(-dt * 7)) : goes; s.Place = at;
+        var goes = Goes(s, p, sit, size / p.Size); var had = s.Place; var at = s.Slide.To(goes, dt);
+        if(had is { } from && s.W >= 1) its.Along.Goes(who, On(from.Spot), On(at.Spot), Round(from, at));
         var faces = Way(at.Ahead); var floor = In(On(new(at.Spot.X, at.Spot.Y, at.Floor))).Y;
         if(!tub) floor += BodyState.Lift(who) / size;   // (high shoes: their foot is that much further up. In the water nobody's asked for theirs)
         sit.Lay(now, to, In(On(at.Spot)), MathF.Atan2(faces.X, faces.Z), floor, null, null);
@@ -73,6 +74,8 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
             return new(In(On(laid.Palm)), Way(laid.Fingers), Way(Vector3.UnitZ), true, In(On(laid.Elbow)));
         }
     }
+    /// <summary>How far they've turned, the seat's up being the world's.</summary>
+    private static Quaternion Round(in SeatPlace from, in SeatPlace to) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.IEEERemainder(to.Looks - from.Looks, MathF.Tau));
     /// <summary>Where they dance: on top of it; in a tub or under a roof before their place, on its floor.</summary>
     private static Vector3 Stands(Prop p, in SeatPlace at, Seats.Sitter s, float k) => !SeatLaps.On(p) ? at.Spot : (at.Spot + at.Ahead * ((s.Way == SeatWay.Rim ? .80f : .45f) * k)) with { Z = p.Rig.Deep + s.By.Up / p.Size };
     // (something taken up: the arm goes from where it is, not from hanging down first)

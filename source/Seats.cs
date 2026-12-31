@@ -29,7 +29,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal SeatMotion Moves { get; } = new();
         /// <summary>Where they are on it now, on the way to where they go; how much of their arms lies on it.</summary>
         internal float? Made { get; set; }                                // (a ring: how big it was as they got in)
-        internal SeatPlace? Place { get; set; } internal float ArmsOn { get; set; }
+        internal SeatSlide Slide { get; } = new(); internal SeatPlace? Place => Slide.At; internal float ArmsOn { get; set; }
     }
     internal Dictionary<nint, Sitter> Sitting { get; } = ByAddress.Map<Sitter>();
     internal SeatBodies Bodies { get; } = new(parts, games);

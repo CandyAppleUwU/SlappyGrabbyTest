@@ -1099,7 +1099,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var propWishes = new PropWishes(propPack, propDoings, side => props.Held(props.Me, side)?.P.Id ?? 0);   // (picked before it was here)
         games = new GameHub(new(mainConfig, Save, props, propPack, propWishes, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
             ballGame, pairs, pairRoster, pairSounds, serverLink, soundPlayer, sounds, phone, phoneCamera, phoneFlipCamera, walker, standing, leanView, tipsiness, crouching, kissBones, scene, leashes, fight, ledAnimation,
-            overlay, Ghosts, quickBar, keys, ownObjects, devKey));
+            overlay, Ghosts, quickBar, keys, ownObjects, devKey, new(holds, pairs)));
         games.Join();
         povHead.Also(games.InHead);
         following.Also(games.Walks, games.Faces);

@@ -49,7 +49,7 @@ internal sealed class LoungeBodies(GameParts parts, GameHub games) : Game(parts,
                 Games.Around.Seats.Gaze.Aims(who, rootTurn, sees == null ? null : aims);
             }
         }
-        s.Place = null; if(wholeBody.Put(who, rest, to, b.Own, 1) is not { } touched) return false;
+        s.Slide.Ends(); if(wholeBody.Put(who, rest, to, b.Own, 1) is not { } touched) return false;
         its.Crouching.NotePosed(who, touched); return true;
     }
     /// <summary>One that's been made bigger stays so, up to twice what whoever's in it needs.</summary>

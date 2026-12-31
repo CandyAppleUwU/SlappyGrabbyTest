@@ -648,6 +648,7 @@
   HoldHandsKey
   HoldPoseData
   HoldPoses
+  HeldAlong
   Holds
   HoleFits
   HoleSpots
@@ -951,6 +952,7 @@
   SeatFree
   SeatGaze
   SeatPlace
+  SeatSlide
   SeatSpots
   LoungeSpots
   Sequence
