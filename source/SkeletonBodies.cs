@@ -54,6 +54,9 @@ internal struct Written {
     public hkQsTransformf Base, Result;
     public readonly int Frame = Skeletons.renderFrame;   // (the bone update it was written in)
     public Written() { }
+
+    /// <summary>The bone changed once more after that: what was there before it all is still the same.</summary>
+    public readonly Written Again(hkQsTransformf now) => new() { Valid = Valid, Base = Base, Result = now };
 }
 
 // Each one's record: what was written on their bones, and what was there before.

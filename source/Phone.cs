@@ -1664,8 +1664,8 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
                 bone->Rotation.X = result.X; bone->Rotation.Y = result.Y; bone->Rotation.Z = result.Z; bone->Rotation.W = result.W;
                 // (what's on it now remembered as written - so a frozen face isn't turned again on top next frame)
                 void Remember(int index, hkQsTransformf now) {
-                    leashFaceWritten[partial, index] = leashFaceWritten.TryGetValue(partial, index, out var was) && was.Valid
-                        ? new Written { Valid = true, Base = was.Base, Result = now } : new Written { Valid = false };
+                    leashFaceWritten.TryGetValue(partial, index, out var was);
+                    leashFaceWritten[partial, index] = was.Again(now);
                 }
                 Remember(index, *bone);
                 // the iris and pupil have a bone of their own on the eyeball's: turned with it (left where it was, only the
