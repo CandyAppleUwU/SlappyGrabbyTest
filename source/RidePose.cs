@@ -31,7 +31,7 @@ public sealed class RidePose {
     public float Legs => upperLeg + lowerLeg + ankle;
     public float Fits { get; private set; }
     private readonly float made;
-    private float sole;
+    private float sole, drops;                              // (drops: how much further up they're drawn than their shoes are thick. That's all of them down again, with what they ride)
     /// <summary>What something else does to them once they're posed (Customize+): their legs so much longer than they're made, all of them moved by so much at the hips, at the shoulders.</summary>
     /// <param name="Upper">Thighs, as much of what they're made.</param>
     public readonly record struct Drawn(float Upper, float Lower, Vector3 Hips, Vector3 Shoulders) { public static readonly Drawn AsMade = new(1, 1, default, default); }
@@ -45,8 +45,8 @@ public sealed class RidePose {
         Fit();
     }
     /// <summary>How thick their shoes are under where their feet are made to end (a heels plugin lifts them by it): what they ride is that much lower than they are.</summary>
-    /// <param name="thick">All it lifts them by. With legs made longer (Customize+) some of that only makes up for those, and is no shoe: they stood that much over the deck.</param>
-    public void Wears(float thick) { sole = MathF.Max(0, thick - MathF.Max(0, upperLeg + lowerLeg - its.UpperLeg - its.LowerLeg - longer.Hips.Y)); Fit(); }
+    /// <param name="thick">All it lifts them by: the ground's that far under them. With legs made longer (Customize+) some of that only makes up for those, and is no shoe: they stood that much over the deck.</param>
+    public void Wears(float thick) { sole = MathF.Max(0, thick - MathF.Max(0, upperLeg + lowerLeg - its.UpperLeg - its.LowerLeg - longer.Hips.Y)); drops = thick - sole; Fit(); }
     // (a bigger one for longer legs, for high shoes: not all of it, their arms are no longer)
     private void Fit() => Fits = made * MathF.Pow((upperLeg + lowerLeg) / (its.UpperLeg + its.LowerLeg), .6f) * (1 + .45f * sole / Legs);
     /// <summary>Where it is, as last worked out, and how it's turned; how far its post and its bars are out for them (as it's made: metres); its wheels off the ground, tucked up.</summary>
@@ -154,7 +154,7 @@ public sealed class RidePose {
         hips -= longer.Hips; Run(hips); for(var s = 0; s < 2; s++) Leg(s, feet[s]);
         short_ = 0; var ribs = turn[chest]; if(left) Hand(0); if(right) Hand(1); Run(hips);
         // (up or down a hill: they and their ride, round where it stands)
-        var tilt_ = Quaternion.Normalize(Y(yaw) * X(-hill) * Y(-yaw)); var foot_ = new Vector3(0, -sole, 0); Vector3 Tilted(Vector3 v) => foot_ + Vector3.Transform(v - foot_, tilt_);
+        var tilt_ = Quaternion.Normalize(Y(yaw) * X(-hill) * Y(-yaw)); var foot_ = new Vector3(0, -sole, 0); Vector3 Tilted(Vector3 v) => foot_ + Vector3.Transform(v - foot_, tilt_) - Vector3.UnitY * drops;
         for(var i = 0; i < to.Length && i < at.Length; i++) to[i] = new(Tilted(at[i]), Quaternion.Normalize(tilt_ * turn[i] * rest[i].Turn));
         (RideAt, RideTurn) = (Tilted(RideAt), Quaternion.Normalize(tilt_ * RideTurn));
 

@@ -544,7 +544,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
         // ---- (its line's room kept, said or not)
         ImGui.TextDisabled(propDoings.Drinks.RpMakingDrink ? propDoings.Drinks.RpMakingSays : propDoings.Said.Length > 0 ? propDoings.Said : placedProps.IsPlacing ? "Click to place. Scroll to rotate, right-click to cancel." : " ");
         ImGui.BeginDisabled(!allProps.All.Any(i => i.P.Owner == me.Address));
-        if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "Reset this hand to the prop's default position.") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) Save();
+        if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "Reset this hand to the prop's default position.") && item != null && config.RpEdits?.Remove($"{PhoneInUse.NameOf(item.P, allProps.Scene)}:{hand}") == true) Save();
         Look.PanelOutline(false);
         ImGui.SameLine();
         if(Look.ToolButton("Put all away", FontAwesomeIcon.HandPaper, half, Look.Coral)) allProps.PutAway(me.Address);
@@ -973,9 +973,9 @@ internal sealed partial class PropHandles {
 
     private bool rpEditDirty;
 
-    private void SetRpEdit(RpItem item, int side, SignEditData edit) {
+    private void SetRpEdit(string name, int side, SignEditData edit) {
         if(SignEditClamp(edit) is not { } e) return;
-        (config.RpEdits ??= new())[$"{RpHoldType(item.P)}:{side}"] = SignEditKept(e);
+        (config.RpEdits ??= new())[$"{name}:{side}"] = SignEditKept(e);
         rpEditDirty = true;
     }
 
@@ -995,12 +995,12 @@ internal sealed partial class PropHandles {
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
             var handle = new MouseOwner.Handle(MouseOwner.Kind.PropHand, me.Address, side);
-            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || !mouseOwner.Allows(handle, item.P.Busy)) continue;
+            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || !mouseOwner.Allows(handle, item.P.Busy && !PhoneInUse.Is(item.P, props.Scene))) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
             if(PoseHandle(handle, world, out var move, out var turn, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
-                var edit = propHands.RpEditOf(item);
-                SetRpEdit(item, side, edit with {
+                var edit = propHands.PhoneInUse.Told(item, propHands.RpEditOf(item));
+                SetRpEdit(PhoneInUse.NameOf(item.P, props.Scene), side, edit with {
                     Move = edit.Move + Vector3.Transform(move, Quaternion.Inverse(frame)) / rootScale / MathF.Max(arm.Length, .01f),
                     Turn = Quaternion.Normalize(Quaternion.Inverse(frame) * turn * frame * edit.Turn),
                 });
@@ -1011,7 +1011,7 @@ internal sealed partial class PropHandles {
         for(var side = 0; side < 2; side++)
             if(props.Held(me.Address, side) is { } item && propHands.RpArmOf(me.Address, side) is { } arm) {
                 var edit = propHands.RpEditOf(item);
-                if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
+                if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(RpHoldType(item.P), side, edit with { Swing = swing });
             }
     }
 

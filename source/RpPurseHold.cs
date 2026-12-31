@@ -37,7 +37,17 @@ internal static partial class GripWork {
         var across = Vector3.Cross(fit.Screen, fit.Top);
         // (a slim one nearer to the thumb: out on the fingers, that got at nothing but its edge)
         var slim = Math.Clamp((.40f - half) * .65f, 0, .06f);
-        return new(how, (float[])(hand.Three ? fit.Fingers : fit.FingersTwo).Clone(), fit.At / PhoneModel.PhoneFitHand + fit.Top * spot - across * slim, fit.Top, across);
+        var at = fit.At / PhoneModel.PhoneFitHand + fit.Top * spot - across * slim; var (tips, thick) = ((how.Turned ?? 0) * MathF.PI / 180, .0060f * half / how.Radius);
+        return new(how, (float[])(hand.Three ? fit.Fingers : fit.FingersTwo).Clone(), at, fit.Top, across) { After = Under() };
+
+        // (tipped over to the thumb while that's at it: the fingers up along its back again, where that is then)
+        float[] Under() {
+            var held = at - fit.Top * spot; var toThumb = Vector3.Dot(across, hand.Root[0] - held) < 0 ? -across : across;
+            var by = Quaternion.CreateFromAxisAngle(fit.Top, tips * MathF.Sign(Vector3.Dot(Vector3.Cross(toThumb, -fit.Screen), fit.Top)));
+            var back = new RoundedBar(held, Vector3.Transform(across, by), Vector3.Transform(fit.Screen, by), new Vector2(half, thick), thick * .9f);
+            const float skin = RpHandForm.Skin; var lay = new FingerLay(new Vector3(skin)) { Pad = new(.65f, skin * 1.02f, 2.2f), Link = new(.5f, skin * 1.06f, 1), Easy = new(30, .0045f) };
+            var shape = (float[])(hand.Three ? fit.Fingers : fit.FingersTwo).Clone(); for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, HandShapes.Lay(hand[f], 7 - 4 * f, lay, back)); return shape;
+        }
     }
 
     /// <summary>Its thumb brought over to a spot, the rest of them as they are.</summary>
@@ -46,7 +56,7 @@ internal static partial class GripWork {
     internal static float[] RpThumbOn(float[] shape, float[] made, RpHandForm hand, in HandAxes axes, Vector3 at, Vector3 into, float much) {
         if(!ReferenceEquals(shape, made)) shape.AsSpan(0, 84).CopyTo(made); Span<float> was = stackalloc float[12]; made.AsSpan(0, 12).CopyTo(was);
         var press = axes.Way(into); RpSetThumb(made, HandShapes.ThumbTo(hand[0], axes.In(at) - press * (RpHandForm.Skin * .80f), press));
-        if(much < 1) for(var j = 0; j < 2; j++) { Vector3 Of(ReadOnlySpan<float> a, int k) => new(a[k], a[k + 1], a[k + 2]); RpSetJoint(made, j, SafeNormal(Vector3.Lerp(Of(was, j * 6), Of(made, j * 6), much), Vector3.UnitX), SafeNormal(Vector3.Lerp(Of(was, j * 6 + 3), Of(made, j * 6 + 3), much), Vector3.UnitZ)); }
+        if(much < 1) for(var j = 0; j < 2; j++) { Vector3 Of(ReadOnlySpan<float> a, int k) => new(a[k], a[k + 1], -a[k + 2]); RpSetJoint(made, j, SafeNormal(Vector3.Lerp(Of(was, j * 6), Of(made, j * 6), much), Vector3.UnitX), SafeNormal(Vector3.Lerp(Of(was, j * 6 + 3), Of(made, j * 6 + 3), much), Vector3.UnitZ)); }
         return made;
     }
 

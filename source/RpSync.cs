@@ -49,7 +49,7 @@ internal sealed partial class PropWords(Settings config, Props props, PropPack p
             var p = item.P;
             var text = new StringBuilder(220);
             var doing = scene.Doing(p.Id);
-            var edit = propHands.RpEditOf(item);
+            var edit = propHands.PhoneInUse.Told(item, propHands.RpEditOf(item));
             var side = p.Side is { } hand ? RpSide(hand) : p.Mouth ? 2 : p.Worn > 0 ? 2 + p.Worn : -1;   // (3 to 5: a towel over a shoulder, round the neck)
             // (the spot it's on, and which way round)
             var puts = side >= 0 && doing is { Action: Use.PutDown };   // (on its way down: where to)

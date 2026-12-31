@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using System;
 using System.Collections;
 using System.Linq;
@@ -22,6 +23,9 @@ internal static unsafe partial class Program {
         var tops = Headless.Kind("TableTops")!.GetMethod("Hit", Headless.Any)!; Vector3 mid = tub.P.Grip.At;
         bool Lands(Vector3 at, out Vector3 on) { object?[] with = [at + Vector3.UnitY * 2, -Vector3.UnitY, 5f, null]; var hit = (bool)tops.Invoke(null, with)!; on = hit ? (Vector3)with[3]! : default; return hit; }
         Check(!Lands(mid, out _), "a table that isn't there"); Check(Lands(mid + new Vector3(1.0f, 0, 0), out var rim) && MathF.Abs(rim.Y - mid.Y - .866f) < .01f, "nothing can be put on its rim", rim); scene.SetPose((long)me, tub.P.Id, 1); Frames(3); Check((int)tub.P.Pose == 1 && Lands(mid, out var top) && MathF.Abs(top.Y - mid.Y - .856f) < .01f, "nothing can be put on its table");
+        // the menu under its button: up, drawn, shut again
+        dynamic hud = Party.Hud, menu = hud.poses; bool Opens() => (bool)menu.open; for(var i = 0; i < 20; i++) Drawn_(); Check(!Opens(), "a menu nobody asked for"); menu.Toggle(); for(var i = 0; i < 5; i++) Drawn_(); Check(Opens(), "the menu for how you sit isn't up"); var io = ImGui.GetIO(); io.MousePos = new(3, 700); io.MouseDown[0] = true; Drawn_(); io.MouseDown[0] = false; Drawn_(); Drawn_(); io.MousePos = new(-9000); Check(!Opens(), "it doesn't shut");
+        void Drawn_() => Frame();
         // somebody to look at, all round
         var worst = 0f; foreach(var round in new[] { -1.2f, -.6f, 0, .6f, 1.2f }) {
             var ahead = (Vector3)Headless.Kind("Seats")!.GetMethod("FacesAt", Headless.Any)!.Invoke(null, [((Open)tub.P).It, seat])!; var to = Drawn("j_kao") + Vector3.Transform(ahead, Quaternion.CreateFromAxisAngle(Vector3.UnitY, round)) * 3;
@@ -60,6 +64,10 @@ internal static unsafe partial class Program {
         shoes = .25f; Frames(80); var up = Drawn("j_kosi").Y - hips.Y; Check(MathF.Abs(up - .15f) < .012f, "moved up by the heels plugin", up); Check(Told("seat", d => d.GetArrayLength() == 8 && d[5].GetInt32() == 15), "told of that", Said()); shoes = .1f; Frames(80); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .01f, "and back down", Drawn("j_kosi") - hips);
         // an emote: the hips stay, the arms are free for it
         var hand = Drawn("j_te_l"); for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); } Check(Vector3.Distance(Drawn("j_kosi"), hips) < .02f, "an emote gets them off their seat", Drawn("j_kosi") - hips); Check(Vector3.Distance(Drawn("j_te_l"), hand) > .1f, "an emote with the arms on the rim"); Frames(90); Check(Vector3.Distance(Drawn("j_te_l"), hand) < .02f, "the arms don't come back", Drawn("j_te_l") - hand);
+        // ...and with their legs free all of them does it: up on their feet on its bottom, and down again
+        var knee = Drawn("j_asi_b_l"); Party.Seats.Legs = true; Frames(30); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .02f, "free legs: up without an emote", Drawn("j_kosi") - hips); Check(Told("seat", d => d.GetArrayLength() == 9 && d[8].GetInt32() == 1), "told of free legs", Said());
+        for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); } var tall = Drawn("j_kosi").Y - Drawn("j_asi_d_l").Y; Vector3 sole = InTub(tub, "j_asi_d_l"); if(looks) Console.WriteLine($"     up for an emote: hips {InTub(tub, "j_kosi")}, a foot {sole}, {tall:0.00} m between"); Check(tall > .7f, "free legs: they don't stand up for an emote", tall); Check(new Vector2(sole.X, sole.Y).Length() < .55f && sole.Z is > .05f and < .35f, "free legs: not on the bottom of it", sole); Check(Finite(), "a body that's nowhere");
+        Frames(120); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .02f && Vector3.Distance(Drawn("j_asi_b_l"), knee) < .03f, "free legs: they don't sit down again", Drawn("j_kosi") - hips); Party.Seats.Legs = false; Frames(20);
         // out cold: they stay in it, the head goes down
         var sleep = h.Get("passedOut")!; var sleepy = Headless.Field(sleep.GetType(), "sleepy")!.GetValue(sleep)!; h.Setting("RpPassOut", true); var chin = Ahead("j_kao").Y; sleepy.GetType().GetMethod("GoNow", Headless.Any)!.Invoke(sleepy, [60f]);
         for(var i = 0; i < 240; i++) { Frame(); h.Call("passedOut.Update"); h.Call("passedOut.Pose"); } Check((bool)Headless.Kind("PassedOut")!.GetMethod("Is", Headless.Any)!.Invoke(null, [me])!, "not out"); Check(((string)Party.Seats.Mine).Length > 0, "out: not in the tub any more"); Check(Vector3.Distance(Drawn("j_kosi"), hips) < .03f, "out: sunk through it", Drawn("j_kosi") - hips); Check(Ahead("j_kao").Y < chin - .15f, "out: the head stays up", $"{chin:0.00} {Ahead("j_kao").Y:0.00}"); Check(Drawn("j_kao").Y - ((Vector3)tub.P.Grip.At).Y > .80f, "out: the face in the water", InTub(tub, "j_kao")); Check(Finite(), "out: a body that's nowhere");

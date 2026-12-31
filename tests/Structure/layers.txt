@@ -818,6 +818,7 @@
   PropFlights
   PropGhost
   PropGround
+  PhoneInUse
   PropHands
   PropHeads
   PropKeys
@@ -1264,6 +1265,7 @@
   RightNow
   SeatBodies
   SeatPanel
+  SeatPoseMenu
   SeatProps
   Seats
   ServerInfoBar

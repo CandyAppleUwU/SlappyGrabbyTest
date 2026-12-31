@@ -65,7 +65,7 @@ internal static unsafe partial class Program {
         foreach(var (upper, lower, high) in new[] { (1f, 1f, 0f), (1f, 1f, .11f), (1.18f, 1.18f, 0f), (1.30f, 1.22f, .11f) }) {
             shoes = high; stands = Stood; var item = Up("rp_bike", Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me));
             var legs = Headless.Field(h.Call("BodyFor", me)!.GetType(), "Legs")!.GetValue(h.Call("BodyFor", me))!; var up = new Vector3(0, (upper + lower - 2) * .42f, 0);
-            Vector3[] seen = new Vector3[6]; string[] names = ["j_asi_a_l", "j_asi_b_l", "j_asi_d_l", "j_asi_a_r", "j_asi_b_r", "j_asi_d_r"]; float knee = -9, foot = 0, reach = 0; var n = 0;
+            Vector3[] seen = new Vector3[6]; string[] names = ["j_asi_a_l", "j_asi_b_l", "j_asi_d_l", "j_asi_a_r", "j_asi_b_r", "j_asi_d_r"]; float knee = -9, foot = 0, reach = 0, wheels = 0; var n = 0;
             for(var i = 0; i < 200; i++) {
                 stands += new Vector3(0, 0, .05f); Frame();
                 // (as it's left, and as it'd be drawn)
@@ -76,16 +76,33 @@ internal static unsafe partial class Program {
                 }
                 legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, (int)h.Get("renderFrame")!]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]);
                 if(i < 120) continue; n++;
+                // (whatever their legs are and their shoes: its wheels on the ground, they come down to it)
+                foreach(var one in new[] { 0, 1 }) { float[] w = item.P.Rig.Wheels[one]; var under = (Vector3)item.P.Grip.At + Vector3.Transform((new Vector3(w[0], w[1], w[2] - w[3]) - (Vector3)item.P.Rig.Anchor) * (float)item.P.Size, (Quaternion)item.P.Grip.Turn); wheels = MathF.Max(wheels, MathF.Abs(under.Y - stands.Y)); }
                 // (how far over the hips the higher knee gets, by the thigh; how far the foot's joint is from its pedal, by what it is with legs as made)
                 float thigh = Vector3.Distance(seen[0], seen[1]); knee = MathF.Max(knee, MathF.Max(seen[1].Y - seen[0].Y, seen[4].Y - seen[3].Y) / thigh);
                 dynamic r = Party.Rides.Riders[me]; Vector3 barAt = r.Shape.Bars; reach = MathF.Max(reach, Vector3.Distance(Made(item, At("j_naka_a_l")), (Vector3)r.Shape.HeadFoot + Vector3.Transform(barAt - (Vector3)r.Shape.HeadFoot, Quaternion.CreateFromAxisAngle((Vector3)r.Shape.HeadWay, (float)r.Motion.Steer))) * (float)item.P.Size); float[] crank = item.P.Rig.Crank; float turns = r.Motion.Cranks; var (sn, cs) = MathF.SinCos(turns); float size = item.P.Size;
                 for(var s = 0; s < 2; s++) { var way = s == 0 ? -1f : 1; var pedal = new Vector3(crank[0] + way * crank[3] * cs, s == 0 ? crank[4] : -crank[4], crank[2] - way * crank[3] * sn); var at = Made(item, World(seen[s * 3 + 2])); foot = MathF.Max(foot, MathF.Abs(Vector3.Distance(at, pedal) * size - high - .125f)); }
             }
             heights.Add(($"legs {upper:0.00} {lower:0.00}, shoes {high}", knee, foot)); if(looks) Console.WriteLine($"     {heights[^1].What}: knee {knee * 100:0} % of the thigh over the hip, foot off by {foot * 1000:0} mm, ride {(float)item.P.Size:0.00}, hands off the bars {(reach - up.Y) * 1000:0} mm, post {(float)((dynamic)Party.Rides.Riders[me]).Pose.Post:0.000}");
+            if(looks) Console.WriteLine($"     its wheels {wheels * 1000:0} mm off the ground"); Check(wheels < .02f, $"bicycle, legs {upper:0.00} {lower:0.00}, shoes {high}: it's off the ground", wheels);
             Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
         }
         foreach(var (what, knee, foot) in heights) { Check(knee < heights[0].Knee + .16f, "bicycle, " + what + ": the knees come up too high", $"{knee:0.00}, as made {heights[0].Knee:0.00}"); Check(foot < heights[0].Foot + .03f, "bicycle, " + what + ": the feet aren't on the pedals", $"{foot * 1000:0} mm, as made {heights[0].Foot * 1000:0}"); }
         shoes = 0; stands = Stood; Frames(3);
+    }
+
+    /// <summary>Whom they've picked: their head goes there while they ride, and back to the road after.</summary>
+    private static void LooksRiding() {
+        _ = Party; foreach(var type in new[] { "rp_bike", "rp_scooter", "rp_skateboard" }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 1)); Frames(3); Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me)); Frames(40); var road = Ahead("j_kao"); var worst = 0f; var face = 0f; var jerk = 0f; var had = road;
+            foreach(var round in new[] { -1f, -.5f, .5f, 1f }) {
+                Vector3 to = default; for(var i = 0; i < 100; i++) { stands += new Vector3(0, 0, .04f); to = Drawn("j_kao") + Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, round)) * 4; Sights(to); Frame(); var now = Ahead("j_kao"); jerk = MathF.Max(jerk, MathF.Acos(Math.Clamp(Vector3.Dot(had, now), -1, 1))); had = now; face = MathF.Max(face, FaceOff()); }
+                var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to - Drawn("j_kao")), Ahead("j_kao")), -1, 1)); worst = MathF.Max(worst, off); if(looks) Console.WriteLine($"     {type}, {round * 57.3f:0} deg round: off by {off * 57.3f:0} deg");
+            }
+            Check(worst < .6f, type + ": the head isn't turned to whom they've picked", worst * 57.3f); Check(face < .003f, type + ": the face isn't on the head", face); Check(jerk < .12f, type + ": the head jerks round", jerk * 57.3f); Sights(null); for(var i = 0; i < 120; i++) { stands += new Vector3(0, 0, .04f); Frame(); } Check(Vector3.Dot(road, Ahead("j_kao")) > .95f, type + ": it doesn't look at the road again", Ahead("j_kao"));
+            Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); Gone(item); Frames(3);
+        }
+        stands = Stood; Frames(3); void Sights(Vector3? at) => Party.Rides.Riders[me].Looks = at;
     }
 
     private static void RidingSeen() {

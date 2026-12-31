@@ -15,6 +15,12 @@ internal sealed class PropWorks
     internal int PeelBy=1;                                     // (a banana: which side of it was pulled down first)
     /// <summary>A phone: where on it the thumb of the hand that has it is to be (its own metres, the pad), how much of that (0: as it's held).</summary>
     internal Vector3 ThumbAt;internal float ThumbOn;
+    /// <summary>...how far along it that hand has slid from where it has it else (its own metres).</summary>
+    internal Vector3 HandOver;
+    /// <summary>...and how far it lies over to the thumb in it (radians).</summary>
+    internal float Tipped;
+    /// <summary>Where its holder has it further off while it's used, turned how: the chest's own way, an arm's length each.</summary>
+    internal Vector3 Moved;internal Quaternion Turned=Quaternion.Identity;
     /// <summary>Where it's being worked at (a spatula: the one that's to be turned). Null: nowhere told.</summary>
     internal Vector3? WorkAt;
     internal long Pot;internal Vector3 PotAt;                  // (a ladle: the pot it's been in, where)

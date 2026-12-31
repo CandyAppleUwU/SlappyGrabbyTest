@@ -33,7 +33,7 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         if(!wholeBody.Reads(who, rest, now)) return false;
         var p = item.P; var size = MathF.Max(rootScale.Y, .05f); var tub = p.Rig.Wet > 0; var dt = Math.Clamp(lastDt, 0, .1f);
         // (asleep in it: nothing's done, nobody's looked at)
-        var asleep = PassedOut.Is(who); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, dt);
+        var asleep = PassedOut.Is(who); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, s.Free, dt);
 
         // the seat, as their own skeleton measures
         var toModel = Quaternion.Inverse(rootTurn);
@@ -55,6 +55,7 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
             for(var side = 0; side < 2; side++) if(Free(who, side) && Hand(side) is { } hand) { sit.Arm(to, side, hand); any = true; }
             if(any && s.ArmsOn < 1) { var w = SmoothStep(s.ArmsOn); for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w)); }
         }
+        s.Moves.Rise(to, n, In(On(SeatSpots.UpFrom(p.Rig, at))), MathF.Atan2(faces.X, faces.Z));
         if(wholeBody.Put(who, rest, to, sit.Own, SmoothStep(s.W)) is not { } touched) return false;
         its.Crouching.NotePosed(who, touched); return true;
 

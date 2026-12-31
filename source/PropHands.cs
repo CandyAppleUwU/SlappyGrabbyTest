@@ -179,9 +179,10 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         }
     }
 
+    internal PhoneInUse PhoneInUse { get; } = new(settings, props);
     /// <summary>How the pairs have moved and turned what they hold, a moment on.</summary>
     internal void RpEditsStep() {
-        foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt);
+        foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt); PhoneInUse.Step(lastDt, RpEditOf);
     }
 
     /// <summary>(The bone update, the scene a moment on) every arm of these.</summary>
@@ -556,7 +557,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(hold.How.Faces) sideWay = Facing();
         if(on?.Toward is { } toward) sideWay = Own(toward);
         RollHand();
-        var (wrist, f, n) = hold.Hand(grip, axis, sideWay, knuckles);
+        var (wrist, f, n) = second ? hold.Hand(grip, axis, sideWay, knuckles) : PhoneInUse.HandAt(p.Works, hold, grip + Own(Vector3.Transform(p.Works.HandOver * p.Size, to.Turn)), axis, sideWay, Own(-to.Axis(Vector3.UnitY)), knuckles);
         var first = brought && !arm.Brought;
         if(!second) { if(brought && !arm.Brought) arm.Over.Sets(HandPlace.Shoulder + wrist * toTable, f, n); arm.Brought = brought; }
         if(!second) TurnProp();
@@ -570,7 +571,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         arm.Fingers = PlacedHands.OwnSide(f, outward);
         arm.Palm = PlacedHands.OwnSide(n, outward);
         arm.ShapeNow = RpShapeNow(arm, hold, second ? 0 : p.Action, on?.Open ?? MathF.Max(p.HoldOpen, arm.Turns));
-        if(!second && p.Works.ThumbOn > 0 && arm.ShapeNow is { } bent) arm.ShapeNow = GripWork.RpThumbOn(bent, arm.ShapeMade, arm.Form, new HandAxes(wrist, f, n, Vector3.Cross(n, f) * outward, knuckles), Own(p.World(p.Works.ThumbAt) - shoulder), Own(p.Grip.Axis(Vector3.UnitY)), p.Works.ThumbOn);
+        if(!second && p.Works.ThumbOn > 0 && arm.ShapeNow is { } bent) arm.ShapeNow = GripWork.RpThumbOn(bent, arm.ShapeMade, arm.Form, new HandAxes(wrist, f, n, Vector3.Cross(n, f), knuckles), Own(p.World(p.Works.ThumbAt) - shoulder), Own(p.Grip.Axis(Vector3.UnitY)), p.Works.ThumbOn);
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (shoulder + World(wrist), World(f), World(n));
 
         void TurnBar() {

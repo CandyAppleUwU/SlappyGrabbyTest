@@ -33,6 +33,8 @@ internal sealed class RideBodies(GameParts parts, GameHub games) : Game(parts, g
         r.At = r.Wants && w < 1 ? new(Vector3.Lerp(r.From.At, under.At, w), RaceSeat.Mid(r.From.Turn, under.Turn, w)) : !r.Wants ? new(r.At.At, Quaternion.Slerp(r.At.Turn, Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, m.Heading) * RidePose.Stood), 1 - MathF.Exp(-dt * 7))) : under;
         if(props.Find(r.Item, out var item)) { item.P.Grip = r.At; item.P.Size = made; }
         if(unseen) return;
+        // (whoever they've picked: their head goes there, not where they ride)
+        if(WholeBody.SitOf(who, rest) is { Good: true } them) r.Head.Look(them, to, r.Looks is { } on ? Vector3.Transform(on - at, Quaternion.Inverse(turn)) / size : null, dt);
         if(wholeBody.Put(who, rest, to, r.Pose.Own, w) is { } touched) its.Crouching.NotePosed(who, touched);
     }
     /// <summary>What Customize+ made of their legs, by how they were posed a frame ago and how that was drawn. Null: not known.</summary>

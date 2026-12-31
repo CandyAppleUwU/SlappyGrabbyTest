@@ -27,6 +27,8 @@ internal sealed class Rides(GameParts parts, GameHub games) : Game(parts, games)
         internal int Said { get; set; } internal int Frame { get; set; }                           // (jumps, as it's told)
         internal ushort Anim { get; set; }
         internal double OffAt { get; set; }
+        internal Vector3? Looks { get; set; }                             // (whom they've picked: where that one's head is)
+        internal SeatMotion Head { get; } = new();
     }
     internal Dictionary<nint, Rider> Riders { get; } = ByAddress.Map<Rider>();
     internal RideBodies Bodies { get; } = new(parts, games);
@@ -88,7 +90,7 @@ internal sealed class Rides(GameParts parts, GameHub games) : Game(parts, games)
             if(!ObjectAlive(who) || there == null) { Still(who, r); (gone ??= new()).Add(who); continue; }
             r.Item = there.P.Id;
             r.W = Math.Clamp(r.W + (r.Wants ? 1 : -1.35f) * dt / .55f, 0, 1);
-            Moves(who, r);
+            Moves(who, r); r.Looks = Seats.Picked(who, me.Address);
             Heard.Step(who, r, dt);
             // (yours, further off than what a pair keeps of what you've put down: it's here now)
             if(there.From.Length == 0 && r.W >= 1 && Flat(there.P.PutAt - r.At.At) > 11) Stand(there, r, who, false);

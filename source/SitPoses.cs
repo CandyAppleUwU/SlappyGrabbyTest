@@ -32,6 +32,9 @@ internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, gam
     }
     /// <summary>The next of them.</summary>
     internal void Next(bool ground = false) { config.RpSitPose = (config.RpSitPose + 1) % Math.Max(1, Of(ground).Length); Save(); }
+    /// <summary>How many there are on a chair, which one's yours; that one from now on.</summary>
+    internal int Many => Of(false).Length;
+    internal int Mine { get => Many is > 0 and var n ? config.RpSitPose % n : 0; set { config.RpSitPose = Math.Clamp(value, 0, Most); Save(); } }
     /// <summary>There's more than one way to.</summary>
     internal bool Several => Of(false).Length > 1;
     /// <summary>In the menu of whatever you're sat at.</summary>
