@@ -12,8 +12,9 @@ $source = Join-Path $root 'source\GrabbySlappy.csproj'
 $ape = Join-Path $root 'Ape\Ape.Tests\Ape.Tests.csproj'
 $needGame = @('PerfBench')   # (not offline)
 $quickOnes = @('Structure', 'Contracts', 'FrameSteps', 'StopAll', 'SettingsStore', 'SupportLog', 'Presence', 'Gone', 'Counts')
-# (they count bytes or wait for threads and files: beside others they fail for nothing)
-$alone = @('Garbage', 'Background', 'FilesAhead', 'Hooks', 'CrashNote', 'SettingsStore', 'FirstUse', 'PropFetch')
+# Keep frame budgets, allocation checks and timeouts out of the parallel builds.
+$alone = @('Ape', 'Ape.armtests', 'Ape.grasptests', 'Ape.readertests', 'Games',
+    'Garbage', 'Background', 'FilesAhead', 'Hooks', 'CrashNote', 'SettingsStore', 'FirstUse', 'PropFetch')
 # What isn't in the repository (assets.ps1 gets it), and which suites need it. The plugin builds without.
 $assets = [ordered]@{
     'source\Sounds' = @('Fluids')
@@ -22,20 +23,22 @@ $assets = [ordered]@{
     'props' = @('AdultOptions', 'Contracts', 'Games', 'Garbage', 'PropArms', 'PropFaces', 'PropModels', 'PropTake', 'Props')
 }
 
-# APE returns after the first named suite. Some checks only run with no arguments.
-# SkinSurface already runs skintests.
+# Named APE modes are shortcuts. Only posingtests adds checks absent from the default run
+# (ArmGuideTests, AxisGripTests and ArmGuideDriverTests). The default already calls Grasp through ArmTests.
 $apeModes = @(
     'armtests', 'grasptests', 'contacttests', 'pointtests', 'readertests', 'shapetests', 'partstests',
     'crowdtests', 'hittests', 'posingtests', 'bodytests', 'elbowtests', 'steadytests'
 )
-# (APE's first: two of them take longer than all of ours)
 $suites = @(
     [pscustomobject]@{ Name = 'Ape'; Project = $ape; Options = @('--no-build') }
     foreach ($mode in $apeModes) {
+        if (!$Only -and $mode -ne 'posingtests') { continue }
         [pscustomobject]@{ Name = "Ape.$mode"; Project = $ape; Options = @('--no-build', '--', $mode) }
     }
     foreach ($dir in Get-ChildItem $PSScriptRoot -Directory) {
         if ($dir.Name -in $needGame) { continue }
+        # SkinSurface forwards to APE's skintests, also covered by the default run.
+        if (!$Only -and $dir.Name -eq 'SkinSurface') { continue }
         $project = Get-ChildItem $dir.FullName -Filter *.csproj -File | Select-Object -First 1
         if ($project) { [pscustomobject]@{ Name = $dir.Name; Project = $project.FullName; Options = @() } }
     }
@@ -105,7 +108,13 @@ function Show-Suite($suite) {
     }
     $script:failed++
     Write-Host "FAILED  $($suite.Name), $($suite.Seconds) s"
-    $wrong = @($said | Where-Object { $_ -notmatch '^\s*ok\b' -and $_ -match '\bFAIL\b|error|exception|^\s+at ' })
+    # Contracts prints the reason on indented lines after the failed check.
+    $details = $false
+    $wrong = @(foreach ($line in $said) {
+        if ($line -match '^\s*ok\b') { $details = $false; continue }
+        $details = $line -match '\bFAIL\b|error|exception|^\s+at ' -or ($details -and $line -match '^\s+\S')
+        if ($details) { $line }
+    })
     $(if ($wrong) { $wrong } else { $said | Select-Object -Last 30 }) | ForEach-Object { Write-Host "        $_" }
 }
 $suites | Where-Object { $_.Name -notin $alone } | ForEach-Object -Parallel $run -ThrottleLimit $AtOnce | ForEach-Object { Show-Suite $_ }
