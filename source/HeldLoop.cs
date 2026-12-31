@@ -30,6 +30,8 @@ internal static unsafe class HeldLoop {
     }
     /// <summary>Something else in place of the one they're held in, begun already or not. False: they aren't held in that any more.</summary>
     internal static bool Instead(nint who, ushort had, ushort now) { var c = CharacterAt(who); if(c == null || had == 0 || c->Timeline.BaseOverride != had) return false; c->Timeline.BaseOverride = now; return true; }
+    /// <summary>Held in that, if nothing has them.</summary>
+    internal static bool Takes(nint who, ushort one) { var c = CharacterAt(who); if(c == null || one == 0 || c->Timeline.BaseOverride != 0) return false; c->Timeline.BaseOverride = one; return true; }
     /// <summary>That once, over whatever they're held in: they're back in it by themselves after.</summary>
     internal static void Once(nint who, ushort one) { if(one == 0 || !ObjectAlive(who)) return; var c = CharacterAt(who); if(c != null) c->Timeline.TimelineSequencer.PlayTimeline(one); }
     /// <summary>They're still in that: played, if something else is. False: something else has them.</summary>

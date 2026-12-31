@@ -27,7 +27,7 @@ internal sealed unsafe class SeatEmotes(Func<double> clock) {
     /// It's their base animation from then on, in place of loop. Null: nothing new.</summary>
     internal EmoteLoop? Went(nint who, ushort loop, ref byte was) {
         var now = HeldLoop.LoopOf(who); if(now == was) return null; if(now == 0 || going == null || !going.TryGetValue(now, out var one)) { was = now; return null; }
-        if(!HeldLoop.Instead(who, loop, one.Plays)) return null;   // (not held in anything yet: asked again)
+        if(!(loop == 0 ? HeldLoop.Takes(who, one.Plays) : HeldLoop.Instead(who, loop, one.Plays))) return null;   // (something else has them: asked again)
         was = now; if(LoggingOn) Log.Warning($"[seats] one that goes on: {now}, plays {one.Plays}"); return one;
     }
 

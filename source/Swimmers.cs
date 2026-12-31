@@ -25,7 +25,7 @@ internal sealed class Swimmers(GameParts parts, GameHub games, Pools pools, Wate
     private readonly WadeSteps steps = new(() => Data.GameData.Repositories["ffxiv"].Version);
     internal sealed class Swimmer {
         internal long Pool { get; set; }
-        internal bool In { get; set; } internal bool Seen { get; set; }
+        internal bool In { get; set; } internal bool Seen { get; set; } internal bool Bodiless { get; set; }   // (the last: being drawn anew)
         internal float W { get; set; }                                      // (how much of them is ours)
         internal SwimWay Way { get; set; }
         internal float Phase { get; set; } internal float Speed { get; set; } internal Vector3 Going { get; set; } internal Vector3 Was { get; set; }
@@ -83,6 +83,7 @@ internal sealed class Swimmers(GameParts parts, GameHub games, Pools pools, Wate
         if(config.Enabled && pools.Any) { One(me.Address, new(mine, did, last, Side.Arms, Side.Legs)); foreach(var pair in pairs.All) if(pair.Owner is not 0 and var owner) One(owner, pair.Games.Around.Swim ?? default); }
         List<nint>? gone = null;
         foreach(var (who, s) in All) {
+            if(s.Seen && s.Bodiless) continue;
             if(!s.Seen) { s.In = false; if(!ObjectAlive(who) || !pools.Any) s.W = 0; }
             var hops = s.Hops(now) < 1; s.W = Math.Clamp(s.W + (hops ? 2 : s.In ? 1 : -1) * dt / .30f, 0, 1); s.Since += dt;
             if(!s.In) Dries(who, s, dt); Wades(who, s); Side.Step(who, s is { Seen: true, In: true, Way: SwimWay.Edge } && !hops && !PassedOut.Is(who), s.Arms, s.Legs);
@@ -93,13 +94,15 @@ internal sealed class Swimmers(GameParts parts, GameHub games, Pools pools, Wate
         its.Walker.Wades(You is { } mineNow && mineNow.Hops(now) >= 1);
 
         void One(nint who, SwimSaid said) {
-            if(!Can(who) || !Root(who, out var at, out _, out var scale)) return; var size = MathF.Max(scale.Y, .05f);
+            if(!Can(who)) return;
+            // (redrawn right now, no body to them: still in it, doing what they did)
+            if(!Root(who, out var at, out _, out var scale)) { if(All.TryGetValue(who, out var same)) (same.Seen, same.Bodiless) = (true, true); return; } var size = MathF.Max(scale.Y, .05f);
             All.TryGetValue(who, out var s); var pool = pools.At(at, s is { In: true } ? .10f : -.06f);
             // (they're over the side a moment before the game walks them through it, by how fast they go; once off the ground it's settled for a bit)
             var known = dry.TryGetValue(who, out var walked) && now - walked.Now < .5; var goes = s != null ? (at - s.Was) with { Y = 0 } / MathF.Max(dt, 1e-3f) : known ? (at - walked.At) with { Y = 0 } / MathF.Max((float)(now - walked.Now), 1e-3f) : Vector3.Zero; if(!(goes.Length() < 25)) goes = Vector3.Zero;
             if(s != null && now - s.HopAt < .45) pool = s.In ? pools.Of(s.Pool) : null; else if(s is { In: true }) { if(goes.Length() > .5f && pools.At(at + goes * .20f, .10f) == null) pool = null; } else if(goes.Length() > .5f) pool ??= pools.At(at + goes * .16f, -.06f);
             if(pool == null) dry[who] = (now, at); if(s == null) { if(pool == null) return; All[who] = s = new() { Was = at, Count = said.Count, From = at }; }
-            var went = Goes(s, at, dt); s.Seen = true; s.Way = said.Way; (s.Arms, s.Legs) = (said.Arms, said.Legs);
+            var went = Goes(s, at, dt); (s.Seen, s.Bodiless) = (true, false); s.Way = said.Way; (s.Arms, s.Legs) = (said.Arms, said.Legs);
             if(s.Count < 0) s.Count = said.Count; var does = said.Count != s.Count; s.Count = said.Count;
             if(does && said.Does == SwimDoes.Splash && s.In) Throws(who, s, at, size);
             if((pool != null) != s.In || pool is { } other && other.Item.P.Id != s.Pool && s.In) {
