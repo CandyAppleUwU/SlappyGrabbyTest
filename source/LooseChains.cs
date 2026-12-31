@@ -777,17 +777,33 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     }
 
     /// <summary>The lock a point of the hair mesh hangs from, and how far along it: the lock it's weighted to most (of
-    /// two about as much: the one passing nearer it, as posed now). None weighted to it - hair on the head bone only, the
-    /// crown: none (a hand rests there). With a hand on their hair already, only that lock.</summary>
+    /// two about as much: the one passing nearer it, as posed now). Hair close to the head stays available for touch.
+    /// With a hand on their hair already, only that lock.</summary>
     private readonly Dictionary<string, float> hairVertexWeights = new();   // (HairAtVertex's: kept, not made each frame the mouse is on hair)
     private readonly List<Vector3> hairVertexLine = new();
+    private unsafe bool HairHead(nint actor, hkaPose* pose, out Matrix4x4 toHead) {
+        toHead = default;
+        if(pose == null || !Skeletons.Of(pose).Names.TryGetValue("j_kao", out var index) || !PeekModel(pose, index, out var head)) return false;
+        var shown = ToMatrix(ToVector(head.Translation), TurnOf(head), ToVector(head.Scale));
+        if(!OnBoneThread) shown *= moves.CrouchedHung(actor, "j_kao");
+        return Matrix4x4.Invert(shown, out toHead);
+    }
+
+    private static bool ClearsHead(in Matrix4x4 toHead, Vector3 at) {
+        // The head joint is near the neck. Leave room around the crown and face for a touch.
+        var centre = new Vector3(0f, 0.065f, 0.025f);
+        const float radius = 0.16f;
+        return Vector3.DistanceSquared(Vector3.Transform(at, toHead), centre) > radius * radius;
+    }
+
     internal unsafe bool HairAtVertex(nint actor, int vertex, out string key, out float along) {
         key = string.Empty; along = 0.6f;
         if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var v = cloud.Vertices[vertex];
         if(v.Area != TouchArea.Hair) return false;
         var pose = Pose(actor, out _);
-        if(pose == null || !skinNow.SkinPointNow(BodyFor(actor), pose, cloud, v, out var spot, out _)) return false;
+        if(!HairHead(actor, pose, out var toHead) || !skinNow.SkinPointNow(BodyFor(actor), pose, cloud, v, out var spot, out _) ||
+            !ClearsHead(toHead, spot)) return false;
         var weighted = hairVertexWeights;
         weighted.Clear();
         for(var k = 0; k < v.Bones.Length && k < v.Weights.Length; k++)
@@ -839,10 +855,13 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         if(chains.Count == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var picked = hairPicked.TryGetValue(actor, out var pickedKey) ? LockByTip(chains, pickedKey) : null;
         using var lent = Spare.List(out List<Vector3> line);
+        Matrix4x4 toHead = default;
+        if(!held && !HairHead(actor, Pose(actor, out _), out toHead)) return false;
         // (the hair mesh under the mouse told the lock and how far along: that spot of it)
         if(!held && hairAim is { } aim && aim.Actor == actor) {
             var aimed = LockByTip(chains, aim.Key);
-            if(aimed == null || !ChainLineShown(actor, (hkaPose*)aimed.Pose, aimed.Links, ZoneKind.Hair, line) || !AlongLine(line, aim.Along, out at, out dir, out var aimLength)) return false;
+            if(aimed == null || !ChainLineShown(actor, (hkaPose*)aimed.Pose, aimed.Links, ZoneKind.Hair, line) ||
+                !AlongLine(line, aim.Along, out at, out dir, out var aimLength) || !ClearsHead(toHead, at)) return false;
             key = aimed.Key;
             along = aim.Along;
             lever = aimLength * along;
@@ -871,14 +890,15 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
                     // (the spot on this bit of it nearest the mouse, on the screen)
                     var span = sb - sa;
                     var s = span.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(mouse - sa, span) / span.LengthSquared(), 0f, 1f) : 0f;
+                    var atHere = Vector3.Lerp(line[k - 1], line[k], s);
                     var world = Vector3.Lerp(a, b, s);
                     var side = SafeNormal(Vector3.Cross(SafeNormal(world - camera, Vector3.UnitZ), Vector3.UnitY), Vector3.UnitX);
-                    if(GameGui.WorldToScreen(world, out var screen) && GameGui.WorldToScreen(world + side * radius, out var edge)) {
+                    if(ClearsHead(toHead, atHere) && GameGui.WorldToScreen(world, out var screen) && GameGui.WorldToScreen(world + side * radius, out var edge)) {
                         var pixels = Math.Clamp(Vector2.Distance(screen, edge), 6f, 400f);
                         var distance = Vector2.Distance(mouse, screen);
                         if(distance <= pixels) {
                             var alongHere = Math.Clamp((sofar + piece * s) / total, 0.1f, 1f);
-                            found.Add((chain, alongHere, Vector3.Lerp(line[k - 1], line[k], s), SafeNormal(line[k] - line[k - 1], -Vector3.UnitY),
+                            found.Add((chain, alongHere, atHere, SafeNormal(line[k] - line[k - 1], -Vector3.UnitY),
                                 alongHere * total, distance / pixels, Vector3.Distance(camera, world)));
                         }
                     }

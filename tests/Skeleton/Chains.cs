@@ -46,6 +46,7 @@ internal static unsafe partial class Program {
         });
         Case("a dragged lock corrects the already bent line once per frame", () => Drag("Hair", "j_ex_hair_", 70));
         Case("a dragged tail bends, then points at the shoulder when taut", () => Drag("Tail", "n_sippo_", 240));
+        Case("bangs and the roots of long locks stay touchable while the ends can be pulled", HairClearance);
 
         (bool, object?) Drag(string name, string prefix, float degrees) {
             var p = new Place(2).Make(new("j_kosi", -1, default, Round(0)), new("j_ude_a_l", 0, y, Round(0)));
@@ -89,6 +90,51 @@ internal static unsafe partial class Program {
                 hands.SetValue(was, 0);
                 Headless.Around(Me);
             }
+        }
+    }
+
+    private static (bool, object?) HairClearance() {
+        var head = Vector3.UnitY * 1.6f;
+        Bone[] bones = [new("j_kao", -1, head, Round(0)), new("j_kami_bang", 0, head + new Vector3(0, .1f, .08f), Round(0)),
+            new("j_kami_long_a", 0, head + new Vector3(.06f, .04f, 0), Round(0)), new("j_kami_long_b", 2, head + new Vector3(.06f, -.26f, 0), Round(0))];
+        var who = Drawn(new Place(bones.Length).Make(bones), new Place(1).Make(bones[0]), 0);
+        var root = ((CharacterBase*)((GameObject*)who)->DrawObject)->Skeleton;
+        root->Transform.Rotation = Quaternion.Identity;
+        root->Transform.Scale = Vector3.One;
+        Phase();
+        var names = new List<string>();
+        var skin = Headless.New("SkinCloud", ("Done", true), ("BoneNames", names));
+        var rest = (IDictionary)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!;
+        var vertices = (IList)Headless.Field(skin.GetType(), "Vertices")!.GetValue(skin)!;
+        foreach(var bone in bones[1..]) {
+            vertices.Add(Headless.New("SkinVertex", ("Area", "Hair"), ("Rest", bone.At), ("RestNormal", Vector3.UnitZ),
+                ("Bones", new[] { names.Count }), ("Weights", new[] { 1f })));
+            names.Add(bone.Name);
+            rest[bone.Name] = (bone.At, bone.Turn, Vector3.One);
+        }
+        var skins = (IDictionary)h.Get("skins.there")!;
+        skins[who] = skin;
+        try {
+            string? AtVertex(int index) {
+                object?[] args = [who, index, null, null];
+                return Call("looseChains.HairAtVertex", args) is true ? (string?)args[2] : null;
+            }
+            string? AtCircle(string key, float along, bool held = false) {
+                Call("looseChains.AimHair", (who, key, along));
+                object?[] args = [who, Vector3.UnitZ, .035f, held, null, null, null, null, null];
+                return Call("looseChains.HairSpot", args) is true ? (string?)args[4] : null;
+            }
+            var mesh = (AtVertex(0), AtVertex(1), AtVertex(2));
+            var circles = (AtCircle(bones[1].Name, .8f), AtCircle(bones[3].Name, .05f), AtCircle(bones[3].Name, .8f));
+            Call("looseChains.RememberHair", who, bones[1].Name);
+            var held = AtCircle(bones[1].Name, .6f, held: true);
+            var expected = ((string?)null, (string?)null, (string?)bones[3].Name);
+            return (mesh == expected && circles == expected && held == bones[1].Name, (mesh, circles, held));
+        } finally {
+            Call("looseChains.AimHair", new object?[] { null });
+            Call("looseChains.ForgetHairIfFree", who);
+            skins.Remove(who);
+            Headless.Around(Me);
         }
     }
 }

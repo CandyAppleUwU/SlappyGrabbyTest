@@ -242,9 +242,8 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
                 pickedHit = default;   // (not where the mouse is)
             }
             if(picked && permissions.TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
-            // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
-            // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
-            // skin's pick left (over the face, a breast, someone else in front...: the skin's)
+            // Pull the lock the hair under the mouse hangs from. If it cannot be pulled, keep the surface available
+            // for touch. A nearby lock's circle would otherwise steal the pick from the bangs.
             if(picked && Skin(pickedActor) is { } hairCloud && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
                hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
                 if(config.ZoneOn(ZoneKind.Hair) && !permissions.HairRefused(pickedActor) && grabCircles.HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
@@ -252,7 +251,10 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
                     targets.Add(hairTarget);
                     hovered = targets.Count - 1;
                     picked = false;
-                } else if((hairHovered && pickedActor == targets[hovered].Actor) || !config.UseHands) picked = false;   // (hands off: the hair's only picked for its locks)
+                } else {
+                    if(hairHovered && pickedActor == targets[hovered].Actor) hovered = -1;
+                    if(!config.UseHands) picked = false;
+                }
             }
             if(picked) {
                 meshVertex = pickedVertex;
