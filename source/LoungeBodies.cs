@@ -41,10 +41,12 @@ internal sealed class LoungeBodies(GameParts parts, GameHub games) : Game(parts,
         }
         if(WholeBody.SitOf(who, rest) is { Good: true } sit) {
             // (an emote: up for it, on the thing as it floats. Lying down isn't one)
-            var dt = Math.Clamp(lastDt, 0, .1f); var does = s.Run != null && !asleep; s.Moves.Look(sit, to, asleep || does || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size, dt);
+            var dt = Math.Clamp(lastDt, 0, .1f); var does = s.Run != null && !asleep;
             if((does || s.Moves.Free.Goes) && wholeBody.Reads(who, rest, now)) { var on_ = off + Vector3.Transform(new Vector3(0, high, 0), spin); var ahead = Vector3.Transform(Vector3.UnitZ, spin); s.Moves.Free.Sees(sit, now, n, who, does, does, dt); s.Moves.Free.Lays(sit, rest.Parents, b.Own, to, on_, on_, MathF.Atan2(ahead.X, ahead.Z)); }
+            s.Moves.Look(sit, to, asleep || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size, dt, does, !does);
         }
         s.Place = null; if(wholeBody.Put(who, rest, to, b.Own, 1) is not { } touched) return false;
+        if(WholeBody.SitOf(who, rest) is { Good: true } eyes) s.Moves.Eyes(its.Faces.Heads, who, eyes, to, s.W);
         its.Crouching.NotePosed(who, touched); return true;
     }
     /// <summary>One that's been made bigger stays so, up to twice what whoever's in it needs.</summary>

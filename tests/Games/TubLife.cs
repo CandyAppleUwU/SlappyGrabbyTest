@@ -14,6 +14,8 @@ internal static unsafe partial class Program {
     }
     private static void Outside(dynamic tub) { Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(tub); stands = Stood; Quiet(); Frames(5); }
     private static Vector3 Ahead(string bone) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == bone) { var r = myPose->ModelPose[i].Rotation; var rest = RestTurnOf(i); return Vector3.Transform(Vector3.Transform(Vector3.UnitZ, new Quaternion(r.X, r.Y, r.Z, r.W) * Quaternion.Inverse(rest)), (Quaternion)mySkeleton->Transform.Rotation); } return default; }
+    private static Vector3 Over(string bone) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == bone) { var r = myPose->ModelPose[i].Rotation; var rest = RestTurnOf(i); return Vector3.Transform(Vector3.Transform(Vector3.UnitY, new Quaternion(r.X, r.Y, r.Z, r.W) * Quaternion.Inverse(rest)), (Quaternion)mySkeleton->Transform.Rotation); } return default; }
+    private static Vector3 Left(string bone) { for(var i = 0; i < myPose->Skeleton->Bones.Length; i++) if(myPose->Skeleton->Bones[i].Name.String == bone) { var r = myPose->ModelPose[i].Rotation; var rest = RestTurnOf(i); return Vector3.Transform(Vector3.Transform(Vector3.UnitX, new Quaternion(r.X, r.Y, r.Z, r.W) * Quaternion.Inverse(rest)), (Quaternion)mySkeleton->Transform.Rotation); } return default; }
     private static Quaternion RestTurnOf(int bone) { var t = Quaternion.Identity; for(var i = bone; i >= 0; i = myPose->Skeleton->ParentIndices[i]) { var r = myPose->Skeleton->ReferencePose[i].Rotation; t = new Quaternion(r.X, r.Y, r.Z, r.W) * t; } return Quaternion.Normalize(t); }
 
     private static void TubLife() {
@@ -32,7 +34,7 @@ internal static unsafe partial class Program {
             Party.Seats.Sitting[me].Looks = to; for(var i = 0; i < 90; i++) { Party.Seats.Sitting[me].Looks = to; Frame(); }
             var face = Ahead("j_kao"); var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to - Drawn("j_kao")), face), -1, 1)); if(looks) Console.WriteLine($"     looks {round * 57.3f:0} deg round: off by {off * 57.3f:0} deg"); worst = MathF.Max(worst, off);
         }
-        Check(worst < .5f, "the head isn't turned to whom they've picked", worst * 57.3f);
+        Check(worst < .07f, "the head isn't turned to whom they've picked", worst * 57.3f);
         // on a lap: a pair's there, you go over
         var host = (seat + 2) % 6; for(var i = 0; i < 60; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); } Check((bool)Party.Seats.Laps.Any, "no lap to sit on"); Party.Seats.Laps.Next(); for(var i = 0; i < 90; i++) { Tells($",\"seat\":[\"{key}\",{host},0]"); Frame(); }
         dynamic my = Party.Seats.Sitting[me].Place, on = Party.Seats.Sitting[pal].Place; Check(((Vector3)my.Spot).Z > ((Vector3)on.Spot).Z + .08f && Vector3.Distance(my.Spot, on.Spot) < .45f, "not on their lap", $"{my.Spot} {on.Spot}"); Check(Told("seat", d => d[1].GetInt32() == host && d[3].GetInt32() == 2), "told of the lap", Said());
