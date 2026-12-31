@@ -13,7 +13,7 @@ namespace SlappyProps;
 internal static class Sparks
 {
     /// <summary>Lit where it stands, by a flame brought to it.</summary>
-    internal static bool Fused(Prop p)=>p.Rig.Kind is "hookah" or "firework" or "candle";
+    internal static bool Fused(Prop p)=>p.Rig.Kind is "hookah" or "firework" or "candle" or "campfire";
     internal const float Lasts=75,Whole=.97f;          // (seconds; as good as new)
     /// <summary>How high up a sparkler's burning.</summary>
     internal static float EndOf(Prop p)=>p.Rig.Burn[0]+(p.Rig.Burn[1]-p.Rig.Burn[0])*p.Fill;

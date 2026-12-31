@@ -131,7 +131,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(OnWalls.Hangs(p)) { if(Root(me, out var feet, out _, out _)) RpHangHigh(item, feet.Y); }
         else if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
         game?.MenuOfYours(item, me);
-        if(p.Rig.Kind is "pool" or "cards" or "board" or "race" or "grill" or "seat" && Root(me, out var foot, out _, out _)) RpStandHigh(item, foot.Y - BodyState.Lift(me));
+        if(p.Rig.Kind is "pool" or "cards" or "board" or "race" or "grill" or "seat" or "swim" or "sauna" or "campfire" or "strings" or "dining" && Root(me, out var foot, out _, out _)) RpStandHigh(item, foot.Y - BodyState.Lift(me));
         ImGui.EndDisabled();
         game?.Menu(item, me);
         ImGui.Separator();

@@ -57,6 +57,7 @@ internal sealed class Fireworks(GameParts parts, GameHub games) : Game(parts, ga
         foreach(var (id, at) in fireGone) { for(var i = 0; i < 4; i++) FireSmoke(at + Vector3.UnitY * (.04f + .05f * i), .04f, .22f, .16f, 1.3f, .3f); if(fireAsks == id) fireAsks = 0; props.Remove(id); }
         rpTrails = trails;
         if(Games.Races.Podium.RaceFire) Games.Races.Podium.RaceSparks(skyTo, skyLights);
+        Games.Around.Campfires.Shines(skyLights); Games.Around.Strings.Shines(skyLights);
         // (seen first, heard after: as long as it takes from there)
         for(var i = skyHeard.Count - 1; i >= 0; i--) {
             var s = skyHeard[i];

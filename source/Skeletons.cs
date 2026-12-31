@@ -119,6 +119,7 @@ internal sealed unsafe partial class Rig(hkaSkeleton* at, RestPrint print) {
     internal readonly hkaSkeleton* At = at;
     internal readonly RestPrint Print = print;
     internal int AskedIn;                          // (Presence.AsOf, when last seen to be this one)
+    internal object? Stands;                                     // (a WholeStance, WholeBody.StanceOf: swimming, lying on a float)
     internal SlappyProps.SitPose? Sits;                      // (sat on a seat of ours: SeatBodies.cs)
     internal RestBones? RestAt;                              // (each bone at rest: for a pose of all of them, WholeBody.cs)
     internal SlappyProps.RaceSeat? RaceSeat;                 // (sat in a kart: worked out once for each skeleton)

@@ -94,7 +94,7 @@ internal sealed class PropPack(PropShelf shelf, PropFetch fetch, Func<string, Di
         if(rig.Gives.Length > 0) fetch.Want(shelf.List.IndexOf(rig.Gives), who);
         if(GoesWith(rig.Kind) is { } with) fetch.Want(shelf.List.IndexOf(with), who);
     }
-    private static string? GoesWith(string kind) => kind switch { "smoke" => "rp_lighter", "pack" => "rp_cigarette", "hookah" => "rp_hose", "camera" => "rp_flash", "candle" => "rp_lighter", "grill" => "rp_spatula", _ => null };
+    private static string? GoesWith(string kind) => kind switch { "smoke" => "rp_lighter", "pack" => "rp_cigarette", "hookah" => "rp_hose", "camera" => "rp_flash", "candle" or "campfire" => "rp_lighter", "grill" => "rp_spatula", _ => null };
 
     /// <summary>How far it is: 0 to 1. Below 0: nobody's asked for it yet.</summary>
     internal float Share(string type) => fetch.Share(shelf.List.IndexOf(type));

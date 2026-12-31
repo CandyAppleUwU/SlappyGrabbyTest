@@ -48,6 +48,8 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
             its.Walker.Also((ref float left, ref float forward, ref float turn, bool more) => { fixed(float* l = &left, f = &forward, t = &turn) return Races.Keys.RaceWalks(l, f, t, more) || GameSeatHolds(l, f, t); });
         }
         its.Effects.Also(() => Around.Flames.Any, Around.Flames.Draw);
+        its.Effects.Also(() => Around.Campfires.Any, Around.Campfires.Draw);
+        its.Effects.Also(() => Around.Strings.Any, Around.Strings.Draw);
         PropGhost.SeatsBy(Around.Trays.Under);
         its.Eye.Also(Races.Camera.RaceEyeSets);
         its.Server.Quick += Races.RaceQuick;
@@ -57,7 +59,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     bool IEveryGame.Any() => GamesOn || Fire.RpSkyAny || Around.On;
     void IEveryGame.Before() => Pool.Bodies.PoolCues();
     void IEveryGame.After(PropScene scene) => Fire.RpFireStep(scene);
-    float? IEveryGame.Water(nint who) => Around.Seats.Water(who);
+    float? IEveryGame.Water(nint who) => Around.Seats.Water(who) ?? Around.Swimmers.Water(who);
     void IEveryGame.Posed(List<nint> whose) => Cards.Bodies.CardPosedToo(whose);
     bool IEveryGame.Carried(RpItem item) => Around.Carried(item);
     bool IEveryGame.Works(RpItem held) => Around.Grills.Works(held);

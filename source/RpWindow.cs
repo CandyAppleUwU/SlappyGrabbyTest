@@ -35,6 +35,8 @@ internal static partial class PropNames {
         (RpTab.Snacks, "At the table", FontAwesomeIcon.Utensils, [("rp_pot", "Soup pot"), ("rp_ladle", "Ladle"), ("rp_bowl", "Bowl"), ("rp_noodles", "Noodle cup"), ("rp_cake_choc", "Chocolate cake"), ("rp_cake_berry", "Berry cake"), ("rp_cake_lemon", "Lemon cake"), ("rp_fork", "Fork"), ("rp_soupspoon", "Spoon"), ("rp_chopsticks", "Chopsticks"), ("rp_plate", "Plate"), ("rp_tray_round", "Silver tray"), ("rp_tray_wood", "Wooden tray")]),
         (RpTab.Snacks, "Fresh and fried", FontAwesomeIcon.Carrot, [("rp_tomato", "Tomato"), ("rp_carrot", "Carrot"), ("rp_nuggets", "Chicken nuggets")]),
         (RpTab.More, "Outside", FontAwesomeIcon.Bicycle, [("rp_bike", "Bicycle"), ("rp_skateboard", "Skateboard"), ("rp_scooter", "E-scooter"), ("rp_hottub", "Hot tub"), ("rp_grill", "Grill"), ("rp_spatula", "Spatula")]),
+        (RpTab.More, "Pool and sauna", FontAwesomeIcon.SwimmingPool, [("rp_pool_round", "Round pool"), ("rp_pool_oval", "Oval pool"), ("rp_pool_rect", "Long pool"), ("rp_jacuzzi", "Jacuzzi"), ("rp_sauna", "Sauna"), ("rp_plunge", "Cold plunge"), ("rp_ring", "Swim ring"), ("rp_float_donut", "Donut ring"), ("rp_float_duck", "Duck ring"), ("rp_float_flamingo", "Flamingo ring"), ("rp_float_mattress", "Air mattress"), ("rp_float_lounger", "Floating lounger"), ("rp_float_island", "Island for two"), ("rp_float_tray", "Floating tray"), ("rp_sun_lounger", "Sun lounger"), ("rp_parasol", "Parasol")]),
+        (RpTab.More, "Camp and dinner", FontAwesomeIcon.Fire, [("rp_campfire", "Campfire"), ("rp_log_seat", "Log seat"), ("rp_camp_chair", "Camp chair"), ("rp_blanket_two", "Blanket for two"), ("rp_string_lights", "String lights"), ("rp_dining_table", "Dining table"), ("rp_dining_cloth", "Table with a cloth")]),
         (RpTab.More, "To throw", FontAwesomeIcon.Snowflake, [("rp_snowball", "Snowball"), ("rp_tennisball", "Tennis ball")]),
         (RpTab.More, "Romance", FontAwesomeIcon.Heart, [("rp_candle", "Candle"), ("rp_candles", "Three candles"), ("rp_partyballoon", "Balloon"), ("rp_heartballoon", "Heart balloon")]),
         (RpTab.More, "Desk and studio", FontAwesomeIcon.Laptop, [("rp_laptop", "Laptop"), ("rp_phone", "Phone"), ("rp_flipphone", "Flip phone"), ("rp_handcuffs", "Handcuffs"), ("rp_greenscreen", "Green screen")]),
@@ -50,7 +52,9 @@ internal static partial class PropNames {
     internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
     // (what only the dev sees till it's ready)
-    private static readonly HashSet<string> RpNotReady = ["rp_grill", "rp_spatula", "rp_pot", "rp_ladle", "rp_bowl", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate"];
+    private static readonly HashSet<string> RpNotReady = ["rp_grill", "rp_spatula", "rp_pot", "rp_ladle", "rp_bowl", "rp_fork", "rp_soupspoon", "rp_chopsticks", "rp_plate",
+        "rp_pool_round", "rp_pool_oval", "rp_pool_rect", "rp_jacuzzi", "rp_sauna", "rp_plunge", "rp_ring", "rp_float_donut", "rp_float_duck", "rp_float_flamingo", "rp_float_mattress", "rp_float_lounger", "rp_float_island", "rp_float_tray", "rp_sun_lounger", "rp_parasol",
+        "rp_campfire", "rp_log_seat", "rp_camp_chair", "rp_blanket_two", "rp_string_lights", "rp_dining_table", "rp_dining_cloth"];
     internal static bool RpDevOnly(string type) => RpNotReady.Contains(type);
     internal const bool RpPutsDown = true;                  // (putting things down)
 
@@ -298,6 +302,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
 
     /// <summary>What caffeine does to your own screen (Drunk and high, its effects).</summary>
     private static void CaffeineSettings(Settings config, float wide, float em, ref bool save) {
+        save |= UiToggle("Under water and in steam", ref config.RpRooms); if(ImGui.IsItemHovered()) PluginTip.Text("What your camera sees in a pool, a tub or a sauna. Your own screen only.");
+        save |= UiToggle("Wet skin", ref config.RpWetSkin); if(ImGui.IsItemHovered()) PluginTip.Text("Out of the water, and in a sauna.");
         var seen = config.RpScreenCaffeine * 100;
         if(PanelSlider("Caffeine screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Too much coffee. With drink in you as well, you see less of that.", wide, ref save)) config.RpScreenCaffeine = seen / 100;
         ImGui.BeginDisabled(config.RpScreenCaffeine <= 0);

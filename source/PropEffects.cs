@@ -49,6 +49,8 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
     internal void Also(Func<bool> any, Func<SmokePuff[], int, Vector3, int> drawn) => smoke.Also(any, drawn);
     /// <summary>One more puff, if smoke's on and there's room.</summary>
     internal void Puff(in SmokeAir.Puff puff) { if(smokes() && air.Room(200)) air.Add(puff); }
+    /// <summary>Where somebody's lips are. Null: they aren't known just now.</summary>
+    internal Vector3? MouthOf(nint who) => seen.LipsOf(who)?.Lips.At;
     /// <summary>The air's own time.</summary>
     internal float Time => air.Time;
     /// <summary>(Said every frame) something that goes on sounding there.</summary>

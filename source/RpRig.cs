@@ -166,6 +166,8 @@ public sealed class PropRig
     public float[][] Lights { get; set; } = [];
     public float[] Keys { get; set; } = [];
     public float[][] Writes { get; set; } = [];
+    /// <summary>What only a pool, a float, a sauna, a fire, a dining table have. Null: it's none of them.</summary>
+    public GardenRig? Garden { get; set; }
     // ---- to sit on (Seats.cs): each place, where its hips go, which way round it is; how high the water is, how high its floor; where a hand lies on it (of a tub: how far out)
     public float[][] Sits { get; set; } = [];
     public float Wet { get; set; }
@@ -231,7 +233,8 @@ public sealed class PropRig
         float t=MathF.Max(0,seconds), a=Ease(action), o=Ease(open);
         switch(Kind)
         {
-            case "firework" or "sparkler" or "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "toss" or "spoon" or "food" or "bag" or "console" or "dish" or "cutlery" or "tray" or "candle" or "flower" or "balloon" or "cuffs" or "phone" or "laptop" or "grill" or "ride" or "seat" or "backdrop":break;   // (SampleMore)
+            case "firework" or "sparkler" or "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "toss" or "spoon" or "food" or "bag" or "console" or "dish" or "cutlery" or "tray" or "candle" or "flower" or "balloon" or "cuffs" or "phone" or "laptop" or "grill" or "ride" or "seat" or "backdrop":break;
+            case var its when GardenRig.Fixture(its):break;   // (SampleMore)
             case "drink":
                 // (the drink itself: DrinkLevel. Here: what floats in it)
                 var h=Surface(fill).z;

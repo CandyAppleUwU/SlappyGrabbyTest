@@ -31,6 +31,10 @@ internal sealed record PourFrame(LiquidPiece[] Pieces, int Count, Vector3 Anchor
 internal sealed record SkyFrame(SlappyProps.FireEmitter[] Bursts, int Count, SlappyProps.FireLight[] Lights, int LightCount, Vector2[][] Forms, Vector3 Anchor, float Time, long At, Matrix4x4? Through) : IOverlayFrame {
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
 }
+/// <summary>What the camera's in, or looks down into (RoomView.cs; Aftertouch's RoomFrame has what each number means). Eye: the camera's own place.</summary>
+internal sealed record RoomSight(Vector3 Where, Quaternion Turn, float Scale, bool Steams, Vector4 Shape, Vector4 Level, Vector4 Colour, Vector4 Lamp, float Drops, float Calm, float Time, long At, Matrix4x4? Through, Vector3 Eye = default) : IOverlayFrame {
+    IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
+}
 /// <summary>Focus: metres to whoever's looked at. Shut: the lids. Calm: how much of the moving about is left out.</summary>
 internal sealed record ScreenMood(float Drunk, float High, float Time, float Focus, float Shut, float Calm, Vector3 Near, long At, Matrix4x4? Through, float Blur = 0, float Dark = 0, RpCaffeine.Screen Wired = default) : IOverlayFrame {
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };

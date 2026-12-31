@@ -270,14 +270,15 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                             var smoke = (SmokeFrame?)slots.Fresh(OverlayLayer.Smoke, now);
                             var liquid = (PourFrame?)slots.Fresh(OverlayLayer.Pour, now);
                             var mood = (ScreenMood?)slots.Fresh(OverlayLayer.Mood, now);
+                            var room = (RoomSight?)slots.Fresh(OverlayLayer.Room, now);
                             var sky = (SkyFrame?)slots.Fresh(OverlayLayer.Sky, now);
                             var wish = previews() ? (SurfaceWish?)slots.Fresh(OverlayLayer.Surface, now) : null;
-                            if(frame != null || smoke != null || sky != null || liquid != null || mood != null || wish != null) {
+                            if(frame != null || smoke != null || sky != null || liquid != null || mood != null || wish != null || room != null) {
                                 ran = true;   // (timed by itself)
                                 // (the scene's depth is held on to while it's drawn with: the game's thread may be done with it meanwhile. That leaves
                                 // the moment between reading where it is, above, and this: nothing of the game's says that it's still there)
                                 if(solid != null) solid->AddRef();
-                                try { Run(context, onto, solid, scene, frame, smoke, sky, liquid, mood, wish); } finally { if(solid != null) solid->Release(); }
+                                try { Run(context, onto, solid, scene, frame, smoke, sky, liquid, mood, wish, room); } finally { if(solid != null) solid->Release(); }
                             }
                         }
                     }
@@ -302,7 +303,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     }
 
     private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-        RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, SkyFrame? sky, PourFrame? liquid, ScreenMood? mood, SurfaceWish? wish) {
+        RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, SkyFrame? sky, PourFrame? liquid, ScreenMood? mood, SurfaceWish? wish, RoomSight? room) {
         var now = Environment.TickCount64;
         if(backbuffer == null) return;
         if(frame != null) Volatile.Write(ref lastReached, now);
@@ -372,9 +373,9 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                 }
             }
             // (last: over all that's in the picture. Its own trouble is only its own)
-            if((liquid != null || mood != null) && !picture.Screen.On(now)) try {
+            if((liquid != null || mood != null || room != null) && !picture.Screen.On(now)) try {
                 CrashNote.Now?.Section("pours and the drunk screen");
-                if(gpu.DrawScreen(context, backbuffer, sceneDepth, sceneSize, liquid, mood)) passes.Done();
+                if(gpu.DrawScreen(context, backbuffer, sceneDepth, sceneSize, liquid, mood, room)) passes.Done();
             } catch(Exception ex) {
                 picture.Screen.Start(now);
                 proving.Begin();

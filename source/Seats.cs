@@ -36,19 +36,24 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     private int mySeat; private bool myArms = true, myLegs; private SeatWay myWay, wishWay; private SeatNudge myNudge; private Vector3? shoes;
     private string wish = string.Empty; private int wishSeat; private double wishTill, satAt; private Vector3 satFrom;
 
-    private RpItem? Find(string key) { foreach(var item in props.All) if(!item.Going && item.P.Rig.Sits.Length > 0 && PoolKey(item) == key) return item; return null; }
+    private RpItem? Find(string key) { foreach(var item in props.All) if(!item.Going && Places(item.P).Length > 0 && PoolKey(item) == key) return item; return null; }
     /// <summary>What you sit on. Null: nothing.</summary>
     internal RpItem? Yours => Mine.Length > 0 ? Find(Mine) : null;
-    internal static Vector3 SpotOf(Prop p, int seat) { var s = p.Rig.Sits[Math.Clamp(seat, 0, p.Rig.Sits.Length - 1)]; return p.Grip.At + Vector3.Transform(new Vector3(s[0], s[1], s[2]) * p.Size, p.Grip.Turn); }
+    /// <summary>Where there is to sit on it: a dining table has as many places as it's laid for.</summary>
+    internal static float[][] Places(Prop p) => p.Rig.Garden is { Top.Length: 4 } ? DinnerLaid.Of(p).Places : p.Rig.Sits;
+    internal static Vector3 SpotOf(Prop p, int seat) { var all = Places(p); var s = all[Math.Clamp(seat, 0, all.Length - 1)]; return p.Grip.At + Vector3.Transform(new Vector3(s[0], s[1], s[2]) * p.Size, p.Grip.Turn); }
     /// <summary>Which way whoever sits there looks (the world's).</summary>
-    internal static Vector3 FacesAt(Prop p, int seat) { var s = p.Rig.Sits[Math.Clamp(seat, 0, p.Rig.Sits.Length - 1)]; var a = s[3]; return Vector3.Transform(p.Rig.Sits.Length > 1 ? new Vector3(-MathF.Cos(a), -MathF.Sin(a), 0) : -Vector3.UnitY, p.Grip.Turn); }
+    internal static Vector3 FacesAt(Prop p, int seat) {
+        var all = Places(p); var s = all[Math.Clamp(seat, 0, all.Length - 1)]; var a = p.Rig.Wet > 0 && p.Rig.Garden?.Carries is not { Length: > 0 } ? s[3] + MathF.PI : SeatSpots.Looks(p.Rig, s);
+        return Vector3.Transform(p.Rig.Garden == null && all.Length == 1 ? -Vector3.UnitY : new Vector3(MathF.Cos(a), MathF.Sin(a), 0), p.Grip.Turn);
+    }
     /// <summary>Where they stand before they sit down and once they're up: in front of it, not in it.</summary>
     private static Vector3 StandsAt(Prop p, int seat) => (SpotOf(p, seat) + FacesAt(p, seat) * (p.Rig.Wet > 0 ? .52f : .42f) * p.Size) with { Y = p.Grip.At.Y };
     /// <summary>Who's sat there. 0: nobody.</summary>
     internal nint At(string key, int seat) { foreach(var (who, s) in Sitting) if(s.Key == key && s.Seat == seat && s.Way != SeatWay.Lap && (s.Wants || s.W > .3f)) return who; return 0; }
     /// <summary>How high the water is they're sat in (the world's). Null: they aren't in any.</summary>
     internal float? Water(nint who) => Sitting.Count > 0 && Sitting.TryGetValue(who, out var s) && s.W > .3f && props.Find(s.Item, out var item) && item.P.Rig.Wet > 0 ? item.P.Grip.At.Y + item.P.Rig.Wet * item.P.Size : null;
-    internal int Free(RpItem item) { var n = 0; for(var i = 0; i < item.P.Rig.Sits.Length; i++) if(At(PoolKey(item), i) == 0) n++; return n; }
+    internal int Free(RpItem item) { var n = 0; for(var i = 0; i < Places(item.P).Length; i++) if(At(PoolKey(item), i) == 0) n++; return n; }
 
     /// <summary>A click on one: over to the nearest free place on it, and down.</summary>
     /// <param name="lap">On the lap of whoever sits there instead. Under 0: on a place of your own.</param>
@@ -57,24 +62,29 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         if(SelfActor() is not { } me) return;
         if(!CanSit(me.Address) || Games.Around.Rides.Mine.Length > 0) { rpSaid = Games.Around.Rides.Mine.Length > 0 ? "Get off first." : "You can't sit down now."; return; }
         if(lap >= 0) { (wish, wishSeat, wishWay, wishTill) = (key, lap, SeatWay.Lap, RpClock + 8); return; }
-        var best = -1; var near = float.MaxValue;
-        for(var i = 0; i < item.P.Rig.Sits.Length; i++) if(At(key, i) == 0 && Flat(SpotOf(item.P, i) - me.Position) is var d && d < near) (best, near) = (i, d);
+        var best = Nearest(item, me.Position);
         if(best < 0) { rpSaid = "There's no room left. Right-click it to sit on somebody's lap."; return; }
-        (wish, wishSeat, wishWay, wishTill) = (key, best, SeatWay.In, RpClock + 8);
+        (wish, wishSeat, wishWay, wishTill) = (key, best, SeatWay.In, RpClock + (item.P.Rig.Garden is { Room.Length: 4 } ? 13 : 8));
     }
+    /// <summary>The free place on it that's nearest to there. Under 0: there's none.</summary>
+    private int Nearest(RpItem item, Vector3 to) { var key = PoolKey(item); var best = -1; var near = float.MaxValue; for(var i = 0; i < Places(item.P).Length; i++) if(At(key, i) == 0 && Flat(SpotOf(item.P, i) - to) is var d && d < near) (best, near) = (i, d); return best; }
+    /// <summary>Over to a place nearer to there, if one's free. False: you're as near as it gets.</summary>
+    internal bool Nearer(RpItem item, Vector3 to) { if(Mine != PoolKey(item) || Nearest(item, to) is var at && (at < 0 || Flat(SpotOf(item.P, at) - to) > Flat(SpotOf(item.P, mySeat) - to) - .15f)) return false; (mySeat, myWay, satAt) = (at, SeatWay.In, RpClock); return true; }
+    /// <summary>Your place on it is that near to there.</summary>
+    internal bool By(RpItem item, Vector3 to, float near) => Mine == PoolKey(item) && Flat(SpotOf(item.P, mySeat) - to) < near * item.P.Size;
     /// <summary>You're where there's room for more.</summary>
-    internal bool Shared => Find(Mine) is { } on && on.P.Rig.Sits.Length > 1;
+    internal bool Shared => Find(Mine) is { } on && Places(on.P).Length > 1;
     internal void GetUp() { Mine = wish = string.Empty; }
     /// <summary>In a tub: the next place round, if that's free.</summary>
-    internal void MoveOver() { if(Find(Mine) is not { } item) return; var n = item.P.Rig.Sits.Length; for(var i = 1; i <= n; i++) if(At(Mine, (mySeat + i) % n) == 0) { mySeat = (mySeat + i) % n; if(myWay == SeatWay.Lap) myWay = SeatWay.In; satAt = RpClock; return; } }
+    internal void MoveOver() { if(Find(Mine) is not { } item) return; var n = Places(item.P).Length; for(var i = 1; i <= n; i++) if(At(Mine, (mySeat + i) % n) == 0) { mySeat = (mySeat + i) % n; if(myWay == SeatWay.Lap) myWay = SeatWay.In; satAt = RpClock; return; } }
     /// <summary>In a tub: on its rim with your legs in the water, or down in it.</summary>
     internal bool OnRim => myWay == SeatWay.Rim;
     internal void Rim() { if(myWay == SeatWay.Lap && At(Mine, mySeat) != 0) MoveOver(); if(myWay != SeatWay.Lap) myWay = OnRim ? SeatWay.In : SeatWay.Rim; }
     internal void OnLap(int seat) => (mySeat, myWay, satAt) = (seat, SeatWay.Lap, RpClock);
     /// <summary>Whose lap there is to sit on, one after another: somebody on a place of their own, and no Lalafell in it.</summary>
     internal bool HasLap(RpItem item, int seat, out nint whose) => (whose = At(PoolKey(item), seat)) != 0 && SelfActor() is { } me && whose != me.Address && !LalaOnly(whose) && !LalaOnly(me.Address);
-    internal bool AnyLap { get { if(Find(Mine) is { P.Rig.Wet: > 0 } item) for(var i = 0; i < item.P.Rig.Sits.Length; i++) if(HasLap(item, i, out _)) return true; return false; } }
-    internal void NextLap() { if(Find(Mine) is not { } item) return; var n = item.P.Rig.Sits.Length; for(var i = 1; i <= n; i++) if(HasLap(item, (mySeat + i) % n, out _)) { OnLap((mySeat + i) % n); return; } }
+    internal bool AnyLap { get { if(Find(Mine) is { P.Rig.Wet: > 0 } item) for(var i = 0; i < Places(item.P).Length; i++) if(HasLap(item, i, out _)) return true; return false; } }
+    internal void NextLap() { if(Find(Mine) is not { } item) return; var n = Places(item.P).Length; for(var i = 1; i <= n; i++) if(HasLap(item, (mySeat + i) % n, out _)) { OnLap((mySeat + i) % n); return; } }
     /// <summary>How far you've moved yourself on it.</summary>
     internal SeatNudge Nudge { get => myNudge; set => myNudge = value.Fair(); }
     internal string NameOf(nint who) => RpFirstName(who);
@@ -83,10 +93,10 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     internal bool Legs { get => myLegs; set => myLegs = value; }
     /// <summary>(Passed out in the water: they stay sat in it, asleep)</summary>
     internal bool Stays(nint who) => Sitting.Count > 0 && Sitting.TryGetValue(who, out var s) && s.W > .5f && Find(s.Key) is { P.Rig.Wet: > 0 };
-    private bool CanSit(nint who) => ObjectAlive(who) && (!PassedOut.Is(who) || Stays(who)) && !its.Scene.InCarryPose(who) && !Mounted(who) && !its.Leashes.LeashedBy(who) && !SeatedByGame(who) && !its.Fight.Down;
+    internal bool CanSit(nint who) => ObjectAlive(who) && (!PassedOut.Is(who) || Stays(who)) && !its.Scene.InCarryPose(who) && !Mounted(who) && !its.Leashes.LeashedBy(who) && !SeatedByGame(who) && !its.Fight.Down;
     private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
-    internal Vector3? Walks() => wish.Length > 0 && Find(wish) is { } item ? StandsAt(item.P, wishSeat) : null;
+    internal Vector3? Walks() => wish.Length > 0 && Find(wish) is { } item ? SelfActor() is { } me ? Saunas.Way(item.P, me.Position, StandsAt(item.P, wishSeat)) : StandsAt(item.P, wishSeat) : null;
     /// <summary>The last step backwards: turned round before you sit down, as anybody does.</summary>
     internal float Faces() => wish.Length > 0 && SelfActor() is { } me && Find(wish) is { } item && Flat(StandsAt(item.P, wishSeat) - me.Position) < .6f ? Yaw(FacesAt(item.P, wishSeat)) : float.NaN;
     private static float Yaw(Vector3 way) => MathF.Atan2(way.X, way.Z);
@@ -97,9 +107,9 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     internal void Tops() {
         Span<TableTops.Round> all = stackalloc TableTops.Round[16]; var n = 0;
         foreach(var item in props.All) {
-            if(n > all.Length - 2 || item.Going || !item.P.Placed || !(item.P.Rig.Wet > 0) || its.Placed.Sliding(item.P.Id) || its.Placed.Placing(item.P.Id)) continue;
+            if(n > all.Length - 2 || item.Going || !item.P.Placed || !(item.P.Rig.Wet > 0) || item.P.Rig.Rim.Length < 3 || item.P.Rig.Kind != "seat" || its.Placed.Sliding(item.P.Id) || its.Placed.Placing(item.P.Id)) continue;
             var p = item.P; Vector3 Up(float z) => p.Grip.At + Vector3.Transform(Vector3.UnitZ * (z * p.Size), p.Grip.Turn);
-            all[n++] = new(Up(p.Rig.Rim[2] + .006f), .94f * p.Size, 1.08f * p.Size); if(p.Pose == SeatProps.Tabled) all[n++] = new(Up(p.Rig.Rim[2] - .004f), 0, .275f * p.Size);
+            var tub = TubShape.Of(p.Rig); all[n++] = new(Up(p.Rig.Rim[2] + .006f), (tub.Edge + .04f) * p.Size, (tub.Edge + .18f) * p.Size, tub.Square, p.Grip.Turn); if(TubLook.Of(p.Pose).Table) all[n++] = new(Up(p.Rig.Rim[2] - .004f), 0, .275f * p.Size);
         }
         TableTops.Rounds(all[..n]);
     }
@@ -109,7 +119,9 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         if(SelfActor() is not { } me) { Sitting.Clear(); Mine = wish = string.Empty; return; }
         var now = RpClock;
         if(wish.Length > 0) {
-            if(now > wishTill || Find(wish) is not { } want || wishWay != SeatWay.Lap && At(wish, wishSeat) is not 0 and var other && other != me.Address) wish = string.Empty;
+            if(now > wishTill || Find(wish) is not { } want) wish = string.Empty;
+            // (somebody was quicker: the next one)
+            else if(wishWay != SeatWay.Lap && At(wish, wishSeat) is not 0 and var other && other != me.Address) { wishSeat = Nearest(want, me.Position); if(wishSeat < 0) (wish, wishSeat) = (string.Empty, 0); }
             // (as near as it lets you: a tub's side can be in the way)
             else if(Flat(StandsAt(want.P, wishSeat) - me.Position) is var off && (off <= .36f && !Turns(want, me) || off < 1.5f && now > wishTill - 5)) { (Mine, mySeat, myWay, satAt, satFrom) = (wish, wishSeat, wishWay, now, me.Position); (myNudge, shoes, wish) = (default, null, string.Empty); }
         }
@@ -132,7 +144,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
 
         void Sat(nint who, in SeatSaid said) {
             var (key, seat, arms, way, by, free) = said;
-            if(!ObjectAlive(who) || Find(key) is not { } item || seat >= item.P.Rig.Sits.Length || !Root(who, out var at, out _, out _) || Flat(SpotOf(item.P, seat) - at) > 2 + item.P.Size * 1.5f) return;
+            if(!ObjectAlive(who) || Find(key) is not { } item || seat >= Places(item.P).Length || !Root(who, out var at, out _, out _) || Flat(SpotOf(item.P, seat) - at) > 2 + item.P.Size * 1.5f) return;
             var host = At(key, seat); if(way == SeatWay.Lap && (host == 0 || host == who || LalaOnly(host) || LalaOnly(who))) way = SeatWay.In;
             if(!(item.P.Rig.Wet > 0)) way = SeatWay.In;
             if(way != SeatWay.Lap && host != 0 && host != who) return;
@@ -161,15 +173,15 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             var (at, inLoop) = HeldLoop.Gets(who); if(s.Wants && run.GoesOn(now, at, inLoop) && HeldLoop.Keeps(who, run.Does.Plays)) { Emotes.Holds(who, s.Anim); s.Emotes = true; return; }
             (s.Run, s.EmoteEnd) = (null, now);
         }
-        s.Anim = HeldLoop.Sits(who, s.Anim, s.Wants && s.W > 0 ? Games.Around.Poses.For(who, false) : (ushort)0); Emotes.Holds(who, s.Anim); s.Emotes = now - s.EmoteEnd < .4 || s.Anim != 0 && HeldLoop.Plays(who).Upper != 0;
+        s.Anim = HeldLoop.Sits(who, s.Anim, !s.Wants || s.W <= 0 ? (ushort)0 : props.Find(s.Item, out var on) && on.P.Rig.Garden is { Lounges: true } ? LedAnimation.Idle : Games.Around.Poses.For(who, false)); Emotes.Holds(who, s.Anim); s.Emotes = now - s.EmoteEnd < .4 || s.Anim != 0 && HeldLoop.Plays(who).Upper != 0;
     }
     private static void Still(nint who, Sitter s) => s.Anim = HeldLoop.Up(who, s.Anim);
 
     internal string Say() => Mine.Length > 0 && Mine[0] != '#' && SelfActor() is { } me ? new SeatSaid(Mine, mySeat, myArms, myWay, Moved(me.Address), myLegs).Say() : string.Empty;
-    private const int Places = 12;                       // (on one seat, at most)
+    private const int MostPlaces = 12;                       // (on one seat, at most)
     internal static SeatSaid? Hear(JsonElement d) {
         if(!d.TryGetProperty("seat", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() is var many && many < 3) return null;
-        if(one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || !one[1].NumInt32(out var seat) || seat is < 0 or >= Places) return null;
+        if(one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || !one[1].NumInt32(out var seat) || seat is < 0 or >= MostPlaces) return null;
         if(!one[2].NumInt32(out var laid)) return null; var arms = laid == 1; var way = many > 3 && one[3].NumInt32(out var w) && w is >= 0 and <= (int)SeatWay.Lap ? (SeatWay)w : SeatWay.In;
         float At(int i, float per) => many > i && one[i].NumSingle(out var v) ? v / per : 0;
         return new(key, seat, arms, way, new SeatNudge(At(4, 100), At(5, 100), At(6, 100), At(7, 180 / MathF.PI)).Fair(), At(8, 1) == 1);

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of a pool's outline and what's told of a roast (source/BasinShape.cs, RoastSaid.cs, RoundSquare.cs, FloatsApart.cs): who's in it, where its side is, that the water stays inside. dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>PoolShape.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\BasinShape.cs" Link="BasinShape.cs"/>
+		<Compile Include="..\..\source\FloatsApart.cs" Link="FloatsApart.cs"/>
+		<Compile Include="..\..\source\GardenRig.cs" Link="GardenRig.cs"/>
+		<Compile Include="..\..\source\RoastSaid.cs" Link="RoastSaid.cs"/>
+		<Compile Include="..\..\source\RpRig.cs" Link="RpRig.cs"/>
+		<Compile Include="..\..\source\RoundSquare.cs" Link="RoundSquare.cs"/>
+	</ItemGroup>
+</Project>

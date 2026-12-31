@@ -41,6 +41,8 @@ internal sealed class WholeBody(KissBones bones, StandingBody standing) {
     internal static unsafe RestBones? RestOf(nint who) { var pose = Skeletons.Pose(who, out _); return pose == null || pose->Skeleton == null ? null : RestBones.Of(pose); }
     /// <summary>How they sit: worked out once for each skeleton there is.</summary>
     internal static unsafe SitPose? SitOf(nint who, RestBones rest) { var pose = Skeletons.Pose(who, out _); return pose == null ? null : Skeletons.Of(pose).Sits ??= new(rest.Names, rest.Parents, rest.Rest); }
+    /// <summary>What puts them any way at all: the same, once for each.</summary>
+    internal static unsafe WholeStance? StanceOf(nint who, RestBones rest) { var pose = Skeletons.Pose(who, out _); if(pose == null) return null; var rig = Skeletons.Of(pose); return (WholeStance)(rig.Stands ??= new WholeStance(rest.Names, rest.Parents, rest.Rest)); }
     /// <summary>Their bones as they are now. False: they aren't all there.</summary>
     internal unsafe bool Reads(nint who, RestBones rest, RaceBone[] into) {
         var pose = Skeletons.Pose(who, out _); if(pose == null || BoneAt(pose, 0, hkaPose.PropagateOrNot.DontPropagate) == null || pose->ModelInSync == 0 || pose->ModelPose.Length < rest.Rest.Length) return false;

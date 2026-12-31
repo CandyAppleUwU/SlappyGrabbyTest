@@ -28,12 +28,13 @@ internal sealed class SeatPoseMenu {
                 var row = Math.Min(many, 5); var each = (wide - gap * (row - 1)) / row;
                 for(var i = 0; i < many; i++) { if(i % row != 0) ImGui.SameLine(); if(Choice("way", $"{i + 1}", each, poses.Mine == i)) poses.Mine = i; }
             }
-            if(seats.Yours is { P.Rig.Wet: > 0 }) {
+            if(seats.Yours is { P.Rig.Wet: > 0, P.Rig.Sits.Length: > 0 }) {
                 PanelHeading("Where", FontAwesomeIcon.HotTub, wide);
                 if(Choice("where", "In the water", half, !seats.OnRim) && seats.OnRim) seats.Rim(); ImGui.SameLine(); if(Choice("where", "On the rim", half, seats.OnRim) && !seats.OnRim) seats.Rim();
                 PanelHeading("Arms", FontAwesomeIcon.HandPaper, wide);
                 if(Choice("arms", "On the rim", half, seats.Arms)) seats.Arms = true; ImGui.SameLine(); if(Choice("arms", "Free", half, !seats.Arms)) seats.Arms = false;
             }
+            if(seats.Yours is { } on && !SeatSpots.Rises(on.P.Rig)) return;
             PanelHeading("Legs during emotes", FontAwesomeIcon.Walking, wide);
             if(Choice("legs", "Stay seated", half, !seats.Legs)) seats.Legs = false; ImGui.SameLine(); if(Choice("legs", "Free", half, seats.Legs)) seats.Legs = true;
             if(ImGui.IsItemHovered()) PluginTip.Text("You get up for an emote and do it with your whole body, then sit back down.");

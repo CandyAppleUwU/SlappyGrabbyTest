@@ -326,6 +326,10 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         return control != null && control->IsWalking;
     }
 
+    /// <summary>Up to your chest in water: at a walk for as long as that is, then as it was.</summary>
+    internal void Wades(bool on) { if(on) { wades = true; SetWalkToggle(true); } else if(wades) { wades = false; RestoreWalkToggle(); } }
+    private bool wades;
+
     private unsafe void SetWalkToggle(bool walk) {
         var control = FFXIVClientStructs.FFXIV.Client.Game.Control.Control.Instance();
         if(control == null) return;
@@ -347,7 +351,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         walkFollowingSince = order.FollowingSince;
         walkTarget = order.Target;
         walkFacing = order.Facing;
-        if(order.Pace == WalkPace.Restore) RestoreWalkToggle();
+        if(order.Pace == WalkPace.Restore) { if(!wades) RestoreWalkToggle(); }
         else if(order.Pace != WalkPace.Keep) SetWalkToggle(order.Pace == WalkPace.Walk);
     }
 

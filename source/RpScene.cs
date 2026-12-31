@@ -410,7 +410,7 @@ public sealed partial class PropScene : ISceneHands
     // (Handed from one to another: RpTogether.cs)
     public bool SetLit(long actor,long id,bool on)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah" or "firework" or "sparkler" or "candle" or "grill")||on&&(BurntOut(p)||p.Rig.Kind=="sparkler"&&p.Fill<=0))return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah" or "firework" or "sparkler" or "candle" or "grill")&&!GardenRig.Lights(p.Rig.Kind)||on&&(BurntOut(p)||p.Rig.Kind=="sparkler"&&p.Fill<=0))return false;
         Light(p,on);return true;
     }
     void Light(Prop p,bool on)

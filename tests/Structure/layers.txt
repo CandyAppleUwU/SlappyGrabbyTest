@@ -8,6 +8,7 @@
   ActorAssignment
   ActorLink
   ActorPreset
+  ActSaid
   AdultOptions
   Always
   AroundSaid
@@ -96,6 +97,8 @@
   GameHook
   GameHooks
   GamesSide
+  GardenAct
+  GardenDyes
   GatedLog
   HandSpares
   HandStroke
@@ -195,7 +198,9 @@
   RetiredModels
   Retries
   Retry
+  RoastSaid
   RouletteRules
+  RoundSquare
   RpOutShown
   ScreenProjection
   SeatNudge
@@ -210,6 +215,9 @@
   Someone
   Spare
   SupportLog
+  SwimDoes
+  SwimSaid
+  SwimWay
   SyncCodes
   SyncEndpoint
   SyncPair
@@ -351,6 +359,7 @@
   RestPrint
   ReverbSet
   Rig
+  RoomSight
   RpArmView
   RpHandForm
   HandAxes
@@ -402,6 +411,7 @@
   TripSheets
   TripTexts
   Unseen
+  UpperBody
   WornLooks
   Written
   WrittenOn
@@ -445,6 +455,7 @@
   BallShapes
   BarSips
   Bartending
+  BasinShape
   Bellies
   BodyAims
   BodyProjection
@@ -483,6 +494,7 @@
   CumStyle
   Dangles
   Dining
+  DinnerLaid
   Doings
   DpsActors
   DpsBender
@@ -556,6 +568,7 @@
   FightSparring
   FireState
   FlameDrag
+  FloatsApart
   Flood
   FloorDebug
   FloorWords
@@ -570,6 +583,7 @@
   GameList
   GameRoom
   GameScreen
+  GardenRig
   GhostRun
   GlassIce
   GlassTops
@@ -842,6 +856,7 @@
   PropScene
   ISceneHands
   ISceneJob
+  SaunaLook
   SceneDishes
   SceneMoves
   ScenePeels
@@ -1029,6 +1044,7 @@
   ToySource
   ToyStroke
   Tube
+  TubShape
   Tumble
   TumbleMap
   TumbleRun
@@ -1047,6 +1063,7 @@
   WantedLeash
   WatchPeople
   WatchPoses
+  WaterPoses
   WeaponFollow
   Wearables
   HeldLoop
@@ -1054,6 +1071,7 @@
   EmoteRun
   SeatEmotes
   WholeBody
+  WholeStance
   Wrists
   WhoseProp
   WornFace
@@ -1069,6 +1087,8 @@
   CuffHandle
   BallKeys
   BalloonProps
+  BlanketProps
+  Blankets
   BoardBodies
   BoardHud
   BoardMenuWindow
@@ -1080,6 +1100,8 @@
   BubbleButton
   BubbleOut
   CageWindow
+  CampfireProps
+  Campfires
   CardBodies
   CardBones
   CardButtons
@@ -1113,6 +1135,7 @@
   DevPanel
   DevRows
   DevWindow
+  DinnerProps
   DpsButtons
   DpsCommands
   DpsConfigWindow
@@ -1142,6 +1165,7 @@
   Fireworks
   FitWindow
   Flames
+  FloatProps
   FrameStart
   Game
   GameHub
@@ -1150,6 +1174,7 @@
   GameSpot
   GamesWindow
   GameView
+  GardenActs
   GposeActors
   GposeStyles
   GposeWindow
@@ -1179,6 +1204,7 @@
   LaptopProps
   Laptops
   LeashSync
+  LoungeBodies
   NamedCommands
   NearbyPairs
   NoteStyle
@@ -1207,9 +1233,12 @@
   PoolCamera
   PoolHide
   PoolHud
+  PoolLights
+  PoolLook
   PoolNear
   PoolPlace
   PoolProps
+  Pools
   PoolStance
   PoolTables
   PoolWalk
@@ -1263,6 +1292,9 @@
   Rides
   RideSounds
   RightNow
+  RoomView
+  SaunaProps
+  Saunas
   SeatBodies
   SeatPanel
   SeatPoseMenu
@@ -1289,7 +1321,12 @@
   StatusLine
   StatusNotes
   StatusWindow
+  StringLights
+  StringProps
   SupportSettings
+  SwimBodies
+  Swimmers
+  SwimProps
   SwitchCommands
   SyncClient
   SyncMessages
@@ -1313,6 +1350,8 @@
   TripLead
   Trips
   TripTies
+  TubFoam
+  TubLook
   TuningRows
   TuningWindow
   UiTidy
@@ -1320,6 +1359,8 @@
   UndressPage
   WalkSync
   WareProps
+  WaterFx
+  WetSkin
   WindowScale
   Zoom
   ZoomDrag
@@ -1364,6 +1405,7 @@ plain data, saved: every field is a part of the settings file:
   UndressPiece
 plain data, read once from a file or a model and then only asked:
   CarryData.Pose
+  GardenRig
   HairFile
   HoldPoseData.HoldHand
   HoldPoseData.HoldKind
@@ -1468,6 +1510,7 @@ plain data, handed from one to another:
   SkinCloud.SurfacePick
   StrandPoint
   StrapWay
+  Swimmers.Swimmer
   ToyHeld
   ToyRun
   ToySent

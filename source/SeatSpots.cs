@@ -25,33 +25,34 @@ internal readonly record struct SeatPlace(Vector3 Spot, float Looks, float Floor
 
 /// <summary>Works out where on a chair or in a tub somebody of that size goes.</summary>
 internal static class SeatSpots {
-    private const float Wall = .86f, Back = .145f, Edge = .90f, Shoulders = .125f;   // (a tub's: how far out its side is, a back that thick before it; so far in from its rim's edge are the shoulders of somebody who leans on it)
+    private const float Back = .145f, Shoulders = .125f;   // (a back that thick before a tub's side; so far in from its rim's edge are the shoulders of somebody who leans on it. The tub's own: TubShape)
     private const float Feet = .36f;                     // (how far out they stand in one)
-    private const float Bench = .47f;                    // (how far out it begins)
     private const float Least = .03f;                    // (a cushion thinner than that isn't worth it)
     private const float Lap = .17f;                      // (how far before whoever has them on their lap)
 
     /// <param name="k">How big they are to the seat.</param>
-    internal static SeatPlace Of(PropRig rig, int seat, SeatWay way, SitPose sit, float k, in SeatNudge by, float metres) {
-        var s = rig.Sits[Math.Clamp(seat, 0, rig.Sits.Length - 1)]; var tub = rig.Wet > 0; SeatPlace at;
-        if(!tub) { var small = Math.Clamp(1 - sit.Legs * k / .90f, 0, .6f); at = new(new(s[0], s[1] - small * .46f, s[2]), -MathF.PI / 2, 0, 0); }
+    internal static SeatPlace Of(PropRig rig, float[][] places, int seat, SeatWay way, SitPose sit, float k, in SeatNudge by, float metres) {
+        var s = places[Math.Clamp(seat, 0, places.Length - 1)]; var tub = rig.Wet > 0; SeatPlace at;
+        if(!tub) { var small = Math.Clamp(1 - sit.Legs * k / .90f, 0, .6f); var looks = Looks(rig, s); at = new(new Vector3(s[0], s[1], s[2]) + new Vector3(MathF.Cos(looks), MathF.Sin(looks), 0) * (small * .46f), looks, rig.Garden is { Room.Length: 4 } g ? g.Room[3] : 0, 0); }
         else {
-            var (sin, cos) = MathF.SinCos(s[3]);
-            if(way == SeatWay.Rim) { var r = OnRim(k); var top = rig.Rim[2] + .006f; at = new(new(r * cos, r * sin, top), s[3] + MathF.PI, MathF.Max(s[2], top + (sit.Flesh - sit.Shin * .97f) * k), 0); }   // (their knees over its edge, their feet as far down as they go)
+            var (sin, cos) = MathF.SinCos(s[3]); var tubs = TubShape.Of(rig); var far = tubs.Far(s[3]);
+            if(way == SeatWay.Rim) { var r = OnRim(tubs, s[3], k); var top = rig.Rim[2] + .006f; at = new(new(r * cos, r * sin, top), s[3] + MathF.PI, MathF.Max(s[2], top + (sit.Flesh - sit.Shin * .97f) * k), 0); }   // (their knees over its edge, their feet as far down as they go)
             else {
                 // (their back at its side, however small they are: their arms wouldn't reach its rim else)
-                var r = Math.Clamp(Wall - Back * k, .50f, .83f); var boost = Math.Clamp(rig.Rim[2] + .01f * k - sit.Torso * .93f * k - s[2], 0, rig.Rim[2] - s[2]); if(boost < Least) boost = 0;   // (their shoulders up where its rim is: a cushion under them, if it takes one)
+                var wall = tubs.Wall * far; var r = Math.Clamp(wall - Back * k, MathF.Max(wall - .36f, .08f), wall - .03f); var boost = Math.Clamp(rig.Rim[2] + .01f * k - sit.Torso * .93f * k - s[2], 0, rig.Rim[2] - s[2]); if(boost < Least) boost = 0;   // (their shoulders up where its rim is: a cushion under them, if it takes one)
                 // (their feet no further down than their knees let them: those who are small sat there with their legs straight down, as if they stood. On the bench, if their knees don't come out over it)
-                var feet = MathF.Max(s[2] + boost + (sit.Flesh - sit.Shin * .97f) * k, r - sit.ThighBone * k > Bench ? s[2] : rig.Deep);
+                var feet = MathF.Max(s[2] + boost + (sit.Flesh - sit.Shin * .97f) * k, r - sit.ThighBone * k > tubs.Bench * far ? s[2] : rig.Deep);
                 at = new(new(r * cos, r * sin, s[2] + boost), s[3] + MathF.PI, feet, boost);
             }
         }
         return Moved(at with { Big = k }, by, metres);
     }
+    /// <summary>There's room for that. (At a table there isn't)</summary>
+    internal static bool Rises(PropRig rig) => rig.Kind != "dining";
     /// <summary>Where somebody who sits there gets up on their feet: before it, on the ground; in a tub on its bottom, clear of a table in it.</summary>
     internal static Vector3 UpFrom(PropRig rig, in SeatPlace at) {
-        var tub = rig.Wet > 0; var ahead = tub ? MathF.Max(0, new Vector2(at.Spot.X, at.Spot.Y).Length() - Feet) : .42f;
-        return (at.Spot + at.Ahead * ahead) with { Z = tub ? rig.Deep : 0 };
+        var tub = rig.Wet > 0; var ahead = tub ? MathF.Max(0, new Vector2(at.Spot.X, at.Spot.Y).Length() - MathF.Min(Feet, TubShape.Of(rig).Wall - .30f)) : .42f;
+        return (at.Spot + at.Ahead * ahead) with { Z = tub ? rig.Deep : at.Floor };
     }
     /// <summary>On the lap of whoever sits there.</summary>
     /// <param name="thigh">How high that one's legs come over what they sit on, in the seat's metres; big: how big they are to it.</param>
@@ -62,19 +63,22 @@ internal static class SeatSpots {
         !by.Any ? at : at with { Spot = at.Spot + (at.Ahead * by.Ahead + new Vector3(-at.Ahead.Y, at.Ahead.X, 0) * by.Left + Vector3.UnitZ * by.Up) / metres, Looks = at.Looks + by.Turn, Floor = at.Floor + MathF.Max(by.Up, 0) / metres };
 
     /// <summary>How far out on the rim somebody sits or has their hands: in the middle of it, or as far as they get.</summary>
-    private static float OnRim(float k) => Edge + .085f * MathF.Min(1, k * 1.15f);
+    private static float OnRim(in TubShape tub, float way, float k) => tub.Edge * tub.Far(way) + .085f * MathF.Min(1, k * 1.15f);
+    /// <summary>Which way whoever sits on a dry seat looks, round its middle: straight ahead (-y), or as that place says.</summary>
+    internal static float Looks(PropRig rig, float[] place) => rig.Garden != null && place.Length > 3 ? place[3] : -MathF.PI / 2;
     /// <summary>How far back somebody down in a tub leans to have their back on its side, radians. shoulders: how far out they are; torso: how high.</summary>
-    internal static float Leans(float shoulders, float k, float torso) => Math.Clamp((Edge - Shoulders * k - shoulders) / MathF.Max(torso, .01f) * 1.1f, -.05f, .42f);
+    /// <param name="edge">...how far out its rim begins there.</param>
+    internal static float Leans(float shoulders, float k, float torso, float edge) => Math.Clamp((edge - Shoulders * k - shoulders) / MathF.Max(torso, .01f) * 1.1f, -.05f, .42f);
 
     /// <summary>An arm along a tub's rim: the elbow on it, the forearm along it, the hand laid down. Null: it isn't in reach.</summary>
     /// <param name="shoulder">In the tub's own metres. left: 1 for that arm, -1 for the other.</param>
     internal static (Vector3 Elbow, Vector3 Palm, Vector3 Fingers)? AlongRim(PropRig rig, float round, float left, Vector3 shoulder, float upper, float lower, float palm, float k) {
-        var r = OnRim(k); var thick = .038f * k; var top = rig.Rim[2] + .006f;
-        Vector3 On(float by, float over) { var (sin, cos) = MathF.SinCos(round - left * by); return new(r * cos, r * sin, top + over); }
+        var tub = TubShape.Of(rig); var thick = .038f * k; var top = rig.Rim[2] + .006f;
+        Vector3 On(float by, float over) { var way = round - left * by; var (sin, cos) = MathF.SinCos(way); var r = OnRim(tub, way, k); return new(r * cos, r * sin, top + over); }
         // (from right beside the shoulder on)
         var elbow = MathF.IEEERemainder((round - MathF.Atan2(shoulder.Y, shoulder.X)) * left, MathF.Tau); if(MathF.Abs(elbow) > 1.2f || Vector3.Distance(On(elbow, thick), shoulder) > upper * 1.2f) return null;
         while(elbow < 1.3f && Vector3.Distance(On(elbow, thick), shoulder) < upper * .985f) elbow += .01f;
-        var joint = On(elbow, thick); var hand = elbow; Vector3 Along(float by) { var (sin, cos) = MathF.SinCos(round - left * by); return Vector3.Normalize(new Vector3(sin, -cos, 0) * left + new Vector3(cos, sin, 0) * .08f); }
+        var joint = On(elbow, thick); var hand = elbow; Vector3 Along(float by) { var (sin, cos) = MathF.SinCos(round - left * by); return Vector3.Normalize(Vector3.Normalize(On(by + .03f, 0) - On(by, 0)) + new Vector3(cos, sin, 0) * .08f); }
         while(hand < 2.2f && Vector3.Distance(On(hand, palm * .30f) - Along(hand) * palm * .55f, joint) < lower * .985f) hand += .01f;
         return (joint, On(hand, 0), Along(hand));
     }

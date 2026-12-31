@@ -16,7 +16,9 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
     private string said = string.Empty; private int saidFrame = -99;
     private static readonly Quaternion Level = PropTurns.Upright;
 
-    internal static bool IsTray(Prop p) => p.Rig.Seats.Length > 0;
+    /// <summary>The places there are on it: a dining table has its plates, if it's laid.</summary>
+    internal static float[][] SeatsOf(Prop p) => p.Rig.Garden is not { Top.Length: 4 } ? p.Rig.Seats : DinnerLaid.Laid(p.Pose) ? DinnerLaid.Of(p).Plates : [];
+    internal static bool IsTray(Prop p) => SeatsOf(p).Length > 0;
     internal static bool Fits(Prop p) => !PropScene.Fixture(p.Rig.Kind) && p.Rig.Kind is not ("tray" or "hookah" or "hose" or "ball" or "purse" or "towel" or "balloon" or "cuffs" or "laptop") && p.Rig.Bail.Length == 0;
     internal bool Any => stands.Count > 0;
     private const float Reach = .115f;                               // (metres round a place that are that place's: between them all of a tray)
@@ -26,10 +28,10 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
     internal RpItem? On(RpItem tray, int seat) { var key = PoolKey(tray); foreach(var (id, s) in stands) if(s.Seat == seat && s.Tray == key && props.Find(id, out var item) && item.P.Placed) return item; return null; }
     internal int FreeSeat(RpItem tray, Vector3? near = null) {
         var best = -1; var far = float.MaxValue;
-        for(var i = 0; i < tray.P.Rig.Seats.Length; i++) { if(On(tray, i) != null) continue; var d = near is { } at ? Vector3.Distance(SeatAt(tray, i), at) : i; if(d < far) (best, far) = (i, d); }
+        for(var i = 0; i < SeatsOf(tray.P).Length; i++) { if(On(tray, i) != null) continue; var d = near is { } at ? Vector3.Distance(SeatAt(tray, i), at) : i; if(d < far) (best, far) = (i, d); }
         return best;
     }
-    internal static Vector3 SeatAt(RpItem tray, int seat) { var s = tray.P.Rig.Seats[seat]; return tray.At + Vector3.Transform((new Vector3(s[0], s[1], s[2]) - tray.P.Rig.Anchor) * tray.P.Size, tray.Turn); }
+    internal static Vector3 SeatAt(RpItem tray, int seat) { var s = SeatsOf(tray.P)[seat]; return tray.At + Vector3.Transform((new Vector3(s[0], s[1], s[2]) - tray.P.Rig.Anchor) * tray.P.Size, tray.Turn); }
 
     /// <summary>Which free place the mouse is on, of any tray there is.</summary>
     internal Vector3? Under(Vector2 mouse, Prop? what) {
@@ -37,7 +39,7 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
         Vector3? best = null; var far = 1f;
         foreach(var item in props.All) {
             if(item.Going || !item.Shown || !IsTray(item.P)) continue;
-            for(var i = 0; i < item.P.Rig.Seats.Length; i++) { var at = SeatAt(item, i); if(On(item, i) != null || !GameGui.WorldToScreen(at, out var on)) continue; var wide = GameGui.WorldToScreen(at + Vector3.UnitY * (Reach * item.P.Size), out var over) ? MathF.Max(26, Vector2.Distance(on, over)) : 26; if(Vector2.Distance(on, mouse) / wide is var d && d < far) (best, far) = (at, d); }   // (anywhere on it: the place that's nearest)
+            for(var i = 0; i < SeatsOf(item.P).Length; i++) { var at = SeatAt(item, i); if(On(item, i) != null || !GameGui.WorldToScreen(at, out var on)) continue; var wide = GameGui.WorldToScreen(at + Vector3.UnitY * (Reach * item.P.Size), out var over) ? MathF.Max(26, Vector2.Distance(on, over)) : 26; if(Vector2.Distance(on, mouse) / wide is var d && d < far) (best, far) = (at, d); }   // (anywhere on it: the place that's nearest)
         }
         return best;
     }
@@ -54,7 +56,7 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
                 if(tray.Going || !IsTray(tray.P)) continue;
                 var seat = FreeSeat(tray, p.PutAt); if(seat < 0) continue;
                 // (put down anywhere on it: on it, at the nearest place. Only what stood almost on one of them went along with it, the rest stayed where the tray had been)
-                var off = SeatAt(tray, seat) - p.PutAt; if(MathF.Abs(off.Y) > .09f * tray.P.Size || !(Over(tray, p.PutAt) || new Vector2(off.X, off.Z).Length() < .06f * tray.P.Size)) continue;
+                var off = SeatAt(tray, seat) - p.PutAt; if(MathF.Abs(off.Y) > .09f * tray.P.Size || !(tray.P.Rig.Garden == null && Over(tray, p.PutAt) || new Vector2(off.X, off.Z).Length() < (tray.P.Rig.Garden == null ? .06f : .11f) * tray.P.Size)) continue;
                 stands[p.Id] = new() { Tray = PoolKey(tray), Seat = seat, Turned = p.PutYaw - YawOf(tray), PutAt = p.PutAt }; break;
             }
         }
@@ -85,7 +87,7 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
 
     /// <summary>(The bone update, once what's held is where it is) each where its tray has it. False: it's on none.</summary>
     internal bool Carried(RpItem item) {
-        if(stands.Count == 0 || !stands.TryGetValue(item.P.Id, out var s) || !item.P.Placed || Tray(s.Tray) is not { } tray || !tray.Shown || s.Seat >= tray.P.Rig.Seats.Length) return false;
+        if(stands.Count == 0 || !stands.TryGetValue(item.P.Id, out var s) || !item.P.Placed || Tray(s.Tray) is not { } tray || !tray.Shown || s.Seat >= SeatsOf(tray.P).Length) return false;
         var with = Quaternion.Normalize(tray.Turn * Quaternion.Inverse(Level)); var lies = PropScene.Resting(item.P.Rig, item.P.Size, Vector3.Zero, s.Turned);
         item.P.Grip = new(SeatAt(tray, s.Seat) + Vector3.Transform(lies.At, with), Quaternion.Normalize(with * lies.Turn)); return true;
     }
