@@ -27,6 +27,7 @@ Unloaded | note notifications
 Unloaded | note bars
 Unloaded | consents
 Unloaded | games
+Unloaded | seat emotes
 Unloaded | props
 Unloaded | passed out
 Unloaded | chokes
