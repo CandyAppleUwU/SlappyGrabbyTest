@@ -62,10 +62,10 @@ internal sealed class FloatProps(GameParts its, GameHub Games) : TableGame {
     internal override bool Stirs(RpItem item) => Games.Around.Pools.At(item.P.PutAt, .3f) != null;
     internal override bool MineIs(RpItem item) => Seats.Mine.Length > 0 && Seats.Mine == Game.PoolKey(item);
     internal override bool Played(RpItem item) => item.P.Rig.Sits.Length > 0 && Seats.Free(item) < item.P.Rig.Sits.Length;
-    internal override (string Name, Action Does)? First(RpItem item, int free) => item.P.Rig.Sits.Length == 0 ? null : Seats.Mine == Game.PoolKey(item) ? ("Get off", Seats.GetUp) : Seats.Free(item) == 0 ? null : ("Get on", () => Seats.Click(item));
+    internal override (string Name, Action Does)? First(RpItem item, int free) => item.P.Rig.Sits.Length == 0 ? null : Seats.Mine == Game.PoolKey(item) ? ("Get off", Seats.GetUp) : SeatShare.Full(Seats, item) ? null : ("Get on", () => Seats.Click(item));
     internal override void Menu(RpItem item, nint me) {
         if(item.P.Rig.Sits.Length == 0) return;
-        if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable("Get on")) Seats.Click(item); return; }
+        if(Seats.Mine != Game.PoolKey(item)) { if(!SeatShare.Full(Seats, item) && ImGui.Selectable("Get on")) Seats.Click(item); return; }
         if(ImGui.Selectable("Get off")) Seats.GetUp(); if(ImGui.Selectable("Lie another way")) Games.Around.Poses.Next();
     }
 }

@@ -1321,6 +1321,7 @@
   SeatPanel
   SeatPoseMenu
   SeatProps
+  SeatShare
   Seats
   ServerInfoBar
   ServerLink

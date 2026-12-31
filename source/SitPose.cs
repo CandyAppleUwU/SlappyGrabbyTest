@@ -87,9 +87,9 @@ public sealed class SitPose {
     public Vector3 Hips(RaceBone[] of) => (of[thigh[0]].At + of[thigh[1]].At) / 2;
     public float High(RaceBone[] of) => Hips(of).Y / MathF.Max((rest[thigh[0]].At.Y + rest[thigh[1]].At.Y) / 2, .01f);
     /// <summary>An animation as it is, all of it, only put somewhere: what's at that spot in it (pin) goes over the seat, turned the way it faces.</summary>
-    public void Put(RaceBone[] plays, RaceBone[] to, Vector3 pin, Vector3 seat, float faces) {
+    public void Put(RaceBone[] plays, RaceBone[] to, bool[] own, Vector3 pin, Vector3 seat, float faces) {
         var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var at = seat + Vector3.UnitY * Flesh;
-        for(var i = 0; i < rest.Length; i++) to[i] = Own[i] ? new(at + Vector3.Transform(plays[i].At - pin, round), Quaternion.Normalize(round * plays[i].Turn)) : plays[i];
+        for(var i = 0; i < rest.Length; i++) to[i] = own[i] ? new(at + Vector3.Transform(plays[i].At - pin, round), Quaternion.Normalize(round * plays[i].Turn)) : plays[i];
     }
 
     private const float LookShare = .72f, LookMost = 1.15f, NeckShare = .45f;   // (the eyes do the rest; as far round as a head goes)

@@ -27,7 +27,7 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
     /// <summary>You're in it: whatever's to be done is at the top of the screen, and it doesn't light up under the mouse.</summary>
     internal override bool MineIs(RpItem item) => Seats.Mine.Length > 0 && Seats.Mine == Game.PoolKey(item);
     internal override bool Played(RpItem item) => Seats.Free(item) < GrabbySlappy.Seats.Places(item.P).Length;
-    internal override (string Name, Action Does)? First(RpItem item, int free) => Seats.Mine == Game.PoolKey(item) ? ("Get up", Seats.GetUp) : Seats.Free(item) == 0 ? null : (item.P.Rig.Wet > 0 ? "Get in" : "Sit down", () => Seats.Click(item));
+    internal override (string Name, Action Does)? First(RpItem item, int free) => Seats.Mine == Game.PoolKey(item) ? ("Get up", Seats.GetUp) : SeatShare.Full(Seats, item) ? null : (item.P.Rig.Wet > 0 ? "Get in" : "Sit down", () => Seats.Click(item));
     internal override void Menu(RpItem item, nint me) {
         var wet = item.P.Rig.Wet > 0;
         // (as big as they like, who's in it goes along)
@@ -37,7 +37,7 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
             ImGui.Separator();
         }
         Seats.Laps.Menu(item);
-        if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable(wet ? "Get in" : "Sit down")) Seats.Click(item); return; }
+        if(Seats.Mine != Game.PoolKey(item)) { if(!SeatShare.Full(Seats, item) && ImGui.Selectable(wet ? "Get in" : "Sit down")) Seats.Click(item); return; }
         if(ImGui.Selectable(wet ? "Get out" : "Get up")) Seats.GetUp();
         Games.Around.Poses.Menu();
     }

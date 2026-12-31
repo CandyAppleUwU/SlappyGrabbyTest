@@ -144,7 +144,7 @@ internal sealed class SaunaProps(GameParts its, GameHub Games) : TableGame {
     internal override void Owners(HashSet<nint> into) => Saunas.Owners(into);
     internal override bool Holds(nint who, int side) => Saunas.Holds(who, side);
     internal override bool Aim(nint who, int side, in RpArmView arm, out LaidHand? to) { to = Saunas.Aim(who, side, arm); return true; }
-    internal override (string Name, Action Does)? First(RpItem item, int free) => Seats.Mine == Game.PoolKey(item) ? ("Get up", Seats.GetUp) : Seats.Free(item) == 0 ? null : ("Sit down", () => Seats.Click(item));
+    internal override (string Name, Action Does)? First(RpItem item, int free) => Seats.Mine == Game.PoolKey(item) ? ("Get up", Seats.GetUp) : SeatShare.Full(Seats, item) ? null : ("Sit down", () => Seats.Click(item));
     internal override void Menu(RpItem item, nint me) {
         if(!GameList.NotYours(item)) {
             var now = SaunaLook.Of(item.P.Pose); var set = now; var lit = item.P.Lit; if(ImGui.Checkbox("Stove on", ref lit) && its.Owners.RpAdopt(item)) its.Props.Scene?.SetLit(me, item.P.Id, lit);
@@ -156,7 +156,7 @@ internal sealed class SaunaProps(GameParts its, GameHub Games) : TableGame {
         for(var i = 0; i < Walls.Length; i++) { if(i > 0) ImGui.SameLine(); if(ImGui.RadioButton(Walls[i], walls == i)) { its.Config.RpSaunaWalls = i; its.Save(); } } ImGui.Separator();
         if(GrabbySlappy.Saunas.Ladled(its) && ImGui.Selectable("Water on the stones")) Games.Around.Acts.Do(item, GardenAct.Ladle);
         Seats.Laps.Menu(item);
-        if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable("Sit down")) Seats.Click(item); return; }
+        if(Seats.Mine != Game.PoolKey(item)) { if(!SeatShare.Full(Seats, item) && ImGui.Selectable("Sit down")) Seats.Click(item); return; }
         if(ImGui.Selectable("Get up")) Seats.GetUp(); Games.Around.Poses.Menu();
     }
 }

@@ -14,12 +14,20 @@ internal sealed unsafe class SeatEmotes(Func<double> clock) {
     private readonly ConcurrentDictionary<nint, EmoteLoop> begun = ByAddress.Shared<EmoteLoop>();
     private readonly ConcurrentDictionary<nint, bool> changes = ByAddress.Shared<bool>();
     private const uint ChangePose = 90;                     // (the emote's number, /cpose)
-    private volatile IReadOnlyDictionary<uint, EmoteLoop>? whole;
+    private volatile IReadOnlyDictionary<uint, EmoteLoop>? whole; private IReadOnlyDictionary<byte, EmoteLoop>? going;
 
     /// <summary>They're held in that now: their way of sitting, or an emote. 0: in none.</summary>
     internal void Holds(nint who, ushort loop) { if(loop != 0) held[who] = loop; else if(!held.IsEmpty) held.TryRemove(who, out _); }
     /// <summary>The emote with all of them they've begun since that was last asked. Null: none.</summary>
     internal EmoteLoop? Began(nint who) => !begun.IsEmpty && begun.TryRemove(who, out var one) ? one : null;
+
+    /// <summary>(Every frame) A dance, or another that goes on till they stop: the game begins those by itself, never by the call above, and says so by the state they're in. was: the one it had them in when last asked.
+    /// It's their base animation from then on, in place of loop. Null: nothing new.</summary>
+    internal EmoteLoop? Went(nint who, ushort loop, ref byte was) {
+        var now = HeldLoop.LoopOf(who); if(now == was) return null; if(now == 0 || going == null || !going.TryGetValue(now, out var one)) { was = now; return null; }
+        if(!HeldLoop.Instead(who, loop, one.Plays)) return null;   // (not held in anything yet: asked again)
+        was = now; if(LoggingOn) Log.Warning($"[seats] one that goes on: {now}, plays {one.Plays}"); return one;
+    }
 
     /// <summary>They've asked the game for another pose since that was last asked.</summary>
     internal bool AnyChanges => !changes.IsEmpty;
@@ -28,7 +36,7 @@ internal sealed unsafe class SeatEmotes(Func<double> clock) {
     /// <summary>(Every frame) Looks for emotes for as long as somebody's held.</summary>
     internal void Step() {
         if(held.IsEmpty) { if(hook.IsOn) hook.Rest(); return; }
-        whole ??= EmoteLoop.All();
+        whole ??= EmoteLoop.All(); going ??= EmoteLoop.Going(whole);
         var now = clock(); if(hook.Settled(now)) return;
         hook.Ready(now, static () => EmoteController.Addresses.PlayEmote.Value is var at and not 0 ? at : throw new InvalidOperationException("the game's function isn't known"), Detour);
     }

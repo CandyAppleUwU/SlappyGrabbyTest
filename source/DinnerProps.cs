@@ -49,14 +49,14 @@ internal sealed class DinnerProps(GameParts its, GameHub Games) : TableGame {
     internal override bool Stirs(RpItem item) { foreach(var s in Seats.Sitting.Values) if(s.Item == item.P.Id && s.W is > 0 and < 1) return true; return false; }
     internal override bool MineIs(RpItem item) => Seats.Mine.Length > 0 && Seats.Mine == Game.PoolKey(item);
     internal override bool Played(RpItem item) => Seats.Free(item) < Seats.Places(item.P).Length;
-    internal override (string Name, Action Does)? First(RpItem item, int free) => Seats.Mine == Game.PoolKey(item) ? ("Get up", Seats.GetUp) : Seats.Free(item) == 0 ? null : ("Sit down", () => Seats.Click(item));
+    internal override (string Name, Action Does)? First(RpItem item, int free) => Seats.Mine == Game.PoolKey(item) ? ("Get up", Seats.GetUp) : SeatShare.Full(Seats, item) ? null : ("Sit down", () => Seats.Click(item));
     internal override void Menu(RpItem item, nint me) {
         if(!GameList.NotYours(item)) {
             var pose = item.P.Pose; var size = DinnerLaid.Size(pose); var laid = DinnerLaid.Laid(pose); var set = pose;
             ImGui.BeginDisabled(Played(item)); for(var i = 0; i < Sizes.Length; i++) { if(i > 0) ImGui.SameLine(); if(ImGui.RadioButton(Sizes[i], size == i)) set = DinnerLaid.Pose(i, laid); } ImGui.SameLine(); ImGui.TextUnformatted("seats"); ImGui.EndDisabled();
             if(ImGui.Checkbox("Lay the table", ref laid)) set = DinnerLaid.Pose(size, laid); if(set != pose) TubLook.Set(its, item, me, set); ImGui.Separator();
         }
-        if(Seats.Mine != Game.PoolKey(item)) { if(Seats.Free(item) > 0 && ImGui.Selectable("Sit down")) Seats.Click(item); return; }
+        if(Seats.Mine != Game.PoolKey(item)) { if(!SeatShare.Full(Seats, item) && ImGui.Selectable("Sit down")) Seats.Click(item); return; }
         if(ImGui.Selectable("Get up")) Seats.GetUp(); Games.Around.Poses.Menu();
     }
     internal override Part[] Parts(RpItem item) {

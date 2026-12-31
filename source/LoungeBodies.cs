@@ -16,7 +16,7 @@ internal sealed class LoungeBodies(GameParts parts, GameHub games) : Game(parts,
         if(WholeBody.RestOf(who) is not { } rest || !Root(who, out var rootAt, out var rootTurn, out var scale) || WholeBody.StanceOf(who, rest) is not { Good: true } b) return false;
         var p = item.P; var g = p.Rig.Garden!; var size = MathF.Max(scale.Y, .05f); var n = rest.Rest.Length; if(to.Length < n) (to, now, edge, mid) = (new RaceBone[n + 32], new RaceBone[n + 32], new RaceBone[n + 32], new RaceBone[n + 32]);
         // (a ring's as big as whoever's in it asks for: a small one would fall through)
-        if(g.Carries == "ring") p.Size += (Ringed(s.Made ??= p.Size, Math.Clamp(size * b.LegLong / .81f, .45f, 1.7f)) - p.Size) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 5));
+        if(g.Carries == "ring" && Games.Around.Seats.At(s.Key, s.Seat) == who) p.Size += (Ringed(s.Made ??= p.Size, Math.Clamp(size * b.LegLong / .81f, .45f, 1.7f)) - p.Size) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 5));
         var on = s.Seat == 1 && g.On2.Length > 0 ? g.On2 : g.On; var k = p.Size / size; var life = new LieLife(Pools.Tide, (int)(who >> 4)); var way = Way(who); var asleep = PassedOut.Is(who); if(asleep) way = 0;
         float x = 0, y = 0, high;
         if(g.Recline > 0) { var at = p.Rig.Sits[0]; (x, y) = (at[0], at[1]); high = at[2] * k; WaterPoses.Lounges(b, new(high, g.Recline, 0, way, 0), life); }
@@ -39,7 +39,11 @@ internal sealed class LoungeBodies(GameParts parts, GameHub games) : Game(parts,
             WaterPoses.OnEdge(b, new Vector3((place.At.X - x) * k, high, -(place.At.Y - y) * k), place.Turned, floor); b.To(edge); Own(edge);
             BoneBlend.Between(rest.Parents, b.Own, now, edge, mid, sat); BoneBlend.Between(rest.Parents, b.Own, mid, to, edge, lies); Array.Copy(edge, to, n);
         }
-        if(WholeBody.SitOf(who, rest) is { Good: true } sit) s.Moves.Look(sit, to, asleep || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size, Math.Clamp(lastDt, 0, .1f));
+        if(WholeBody.SitOf(who, rest) is { Good: true } sit) {
+            // (an emote: up for it, on the thing as it floats. Lying down isn't one)
+            var dt = Math.Clamp(lastDt, 0, .1f); var does = s.Run != null && !asleep; s.Moves.Look(sit, to, asleep || does || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size, dt);
+            if((does || s.Moves.Free.Goes) && wholeBody.Reads(who, rest, now)) { var on_ = off + Vector3.Transform(new Vector3(0, high, 0), spin); var ahead = Vector3.Transform(Vector3.UnitZ, spin); s.Moves.Free.Sees(sit, now, n, who, does, does, dt); s.Moves.Free.Lays(sit, rest.Parents, b.Own, to, on_, on_, MathF.Atan2(ahead.X, ahead.Z)); }
+        }
         s.Place = null; if(wholeBody.Put(who, rest, to, b.Own, 1) is not { } touched) return false;
         its.Crouching.NotePosed(who, touched); return true;
     }

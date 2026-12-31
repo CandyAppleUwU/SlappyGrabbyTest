@@ -18,9 +18,12 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal ushort Anim { get; set; }
         internal bool Laid { get; set; } = true;                          // (their arms along its arms, its rim; else as the game has them)
         internal SeatWay Way { get; set; } internal SeatNudge By { get; set; }
+        /// <summary>Nothing of them's held: they've asked for that, or they're in an emote.</summary>
+        internal bool Loose => Free || Run != null;
         internal bool Free { get; set; }                                  // (an emote has their legs too: up on their feet for it)
         internal Vector3? Looks { get; set; }                             // (whom they've picked: where that one's head is, the world's)
         internal bool Emotes { get; set; }                                // (the game has them do something else than sit)
+        internal byte Going;                                              // (the going-on emote the game had them in)
         internal EmoteRun? Run { get; set; } internal double EmoteEnd { get; set; } = -9;   // (the one that goes on, when the last one was over)
         internal SeatMotion Moves { get; } = new();
         /// <summary>Where they are on it now, on the way to where they go; how much of their arms lies on it.</summary>
@@ -69,14 +72,14 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         if(SelfActor() is not { } me) return;
         if(!CanSit(me.Address) || Games.Around.Rides.Mine.Length > 0) { rpSaid = Games.Around.Rides.Mine.Length > 0 ? "Get off first." : "You can't sit down now."; return; }
         if(lap >= 0) { (wish, wishSeat, wishWay, wishTill) = (key, lap, SeatWay.Lap, RpClock + Walk(item.P)); return; }
-        var best = Nearest(item, me.Position);
-        if(best < 0) { rpSaid = SeatLaps.On(item.P) ? "There's no room left. Right-click it to sit on somebody's lap." : "There's no room left."; return; }
+        if(SeatShare.Full(this, item)) { rpSaid = "There's no room left."; return; }
+        var best = Nearest(item, me.Position); if(best < 0) best = Nearest(item, me.Position, true);   // (beside whoever's there)
         (wish, wishSeat, wishWay, wishTill) = (key, best, SeatWay.In, RpClock + Walk(item.P));
     }
     // (seconds there are to get there: round a room to its door takes longer)
     private static double Walk(Prop p) => p.Rig.Garden is { Room.Length: 4 } ? 13 : 8;
     /// <summary>The free place on it that's nearest to there. Under 0: there's none.</summary>
-    private int Nearest(RpItem item, Vector3 to) { var key = PoolKey(item); var best = -1; var near = float.MaxValue; for(var i = 0; i < Places(item.P).Length; i++) if(At(key, i) == 0 && Flat(SpotOf(item.P, i) - to) is var d && d < near) (best, near) = (i, d); return best; }
+    private int Nearest(RpItem item, Vector3 to, bool any = false) { var key = PoolKey(item); var best = -1; var near = float.MaxValue; for(var i = 0; i < Places(item.P).Length; i++) if((any || At(key, i) == 0) && Flat(SpotOf(item.P, i) - to) is var d && d < near) (best, near) = (i, d); return best; }
     /// <summary>Over to a place nearer to there, if one's free. False: you're as near as it gets.</summary>
     internal bool Nearer(RpItem item, Vector3 to) { if(Mine != PoolKey(item) || Nearest(item, to) is var at && (at < 0 || Flat(SpotOf(item.P, at) - to) > Flat(SpotOf(item.P, mySeat) - to) - .15f)) return false; (mySeat, myWay, satAt) = (at, SeatWay.In, RpClock); return true; }
     /// <summary>Your place on it is that near to there.</summary>
@@ -132,9 +135,9 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         if(wish.Length > 0) {
             if(now > wishTill || Find(wish) is not { } want) wish = string.Empty;
             // (somebody was quicker: the next one)
-            else if(wishWay != SeatWay.Lap && At(wish, wishSeat) is not 0 and var other && other != me.Address) { wishSeat = Nearest(want, me.Position); if(wishSeat < 0) (wish, wishSeat) = (string.Empty, 0); }
+            else if(wishWay != SeatWay.Lap && At(wish, wishSeat) is not 0 and var other && other != me.Address && Nearest(want, me.Position) is >= 0 and var free) wishSeat = free;
             // (as near as it lets you: a tub's side can be in the way)
-            else if(Flat(StandsAt(want.P, wishSeat, me.Position) - me.Position) is var off && (off <= .36f && !Turns(want, me) || off < 1.5f && now > wishTill - 5)) { (Mine, mySeat, myWay, satAt, satFrom) = (wish, wishSeat, wishWay, now, me.Position); (myNudge, shoes, wish) = (default, null, string.Empty); }
+            else if(Flat(StandsAt(want.P, wishSeat, me.Position) - me.Position) is var off && (off <= .36f && !Turns(want, me) || off < 1.5f && now > wishTill - 5)) { (Mine, mySeat, myWay, satAt, satFrom) = (wish, wishSeat, wishWay, now, me.Position); (myNudge, shoes, wish) = (wishWay == SeatWay.Lap ? default : SeatShare.Beside(this, Mine, mySeat, me.Address), null, string.Empty); }
         }
         // (walked off: up)
         if(Mine.Length > 0 && now - satAt > .5 && Flat(me.Position - satFrom) > .45f) Mine = wish = string.Empty;
@@ -158,7 +161,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             if(!ObjectAlive(who) || Find(key) is not { } item || seat >= Places(item.P).Length || !Root(who, out var at, out _, out _) || Flat(SpotOf(item.P, seat) - at) > 2 + item.P.Size * 1.5f) return;
             var host = At(key, seat); if(way == SeatWay.Lap && (host == 0 || host == who || LalaOnly(host) || LalaOnly(who))) way = SeatWay.In;
             if(way == SeatWay.Lap ? !SeatLaps.On(item.P) : !(item.P.Rig.Wet > 0)) way = SeatWay.In;
-            if(way != SeatWay.Lap && host != 0 && host != who) return;
+            if(way != SeatWay.Lap && host != 0 && host != who && SeatShare.On(this, key, seat, who) >= SeatShare.Most) return;
             if(!Sitting.TryGetValue(who, out var s) || s.Key != key) { if(s != null) Still(who, s); Sitting[who] = s = new(key, seat) { Item = item.P.Id }; }
             (s.Known, s.Seat, s.Laid, s.Way, s.By, s.Free) = (true, seat, arms, way, by, free);
         }
@@ -178,7 +181,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     private static nint TargetedBy(nint who) { foreach(var one in Objects) if(one.Address == who) return one.TargetObject?.Address ?? 0; return 0; }
     /// <summary>They sit by the game's own animation, as at a card table: that one (0: up), or an emote for as long as it goes on.</summary>
     internal void Moves(nint who, Sitter s, ushort sits) {
-        var now = RpClock; if(Emotes.Began(who) is { } begins) (s.Run, s.Anim) = (new(begins, now), begins.Plays);
+        var now = RpClock; if((Emotes.Began(who) ?? (s.Wants ? Emotes.Went(who, s.Anim, ref s.Going) : null)) is { } begins) (s.Run, s.Anim) = (new(begins, now), begins.Plays);
         // (an emote, as long as it goes on: then they're back in the way they sit. The game goes from one to the other softly, so it's over a moment later)
         if(s.Run is { } run) {
             var (at, inLoop) = HeldLoop.Gets(who); if(s.Wants && run.GoesOn(now, at, inLoop) && HeldLoop.Keeps(who, run.Does.Plays)) { Emotes.Holds(who, s.Anim); s.Emotes = true; return; }

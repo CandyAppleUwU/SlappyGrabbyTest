@@ -6,6 +6,13 @@ namespace GrabbySlappy;
 
 /// <summary>What an emote plays with all of the body, and whether it goes on till they do something else (a dance) or is over by itself (a wave).</summary>
 internal readonly record struct EmoteLoop(ushort Plays, bool GoesOn) {
+    /// <summary>Those that go on, by their row of EmoteMode: what the game says somebody's in.</summary>
+    internal static IReadOnlyDictionary<byte, EmoteLoop> Going(IReadOnlyDictionary<uint, EmoteLoop> all) {
+        var going = new Dictionary<byte, EmoteLoop>();
+        try { foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.EmoteMode>()) if(row.RowId is > 0 and <= byte.MaxValue && all.TryGetValue(row.StartEmote.RowId, out var one) && one.GoesOn) going[(byte)row.RowId] = one; }
+        catch(Exception ex) { Log.Warning(ex, "[seats] the going-on emotes couldn't be read"); }
+        return going;
+    }
     /// <summary>Every one that moves all of them. Not the ways of sitting and lying down: those they have already.</summary>
     internal static IReadOnlyDictionary<uint, EmoteLoop> All() {
         var all = new Dictionary<uint, EmoteLoop>();
