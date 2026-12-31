@@ -36,6 +36,8 @@ public sealed class WholeStance {
         middle = (rest[its.Thigh[0]].At + rest[its.Thigh[1]].At) / 2; Shoulders = rest[its.Upper[0]].At.Y - middle.Y; Chin = rest[its.Head].At.Y - middle.Y; Broad = MathF.Abs(rest[its.Upper[0]].At.X - rest[its.Upper[1]].At.X) / 2;
         foreach(var b in new[] { its.Hara, its.Kosi, its.Waist, its.Spine, its.Chest, its.Neck, its.Head }) if(b >= 0) Own[b] = true;
         foreach(var two in new[] { its.Thigh, its.Shin, its.Foot, its.Collar, its.Upper, its.Fore, its.Hand }) foreach(var b in two) if(b >= 0) Own[b] = true;
+        // (the second half of a knee, the toes: the game bends those as well, and whatever it plays under this would go on in them, the shin one way and the foot another)
+        for(var i = 0; i < n; i++) if(names[i].StartsWith("j_asi_c_", StringComparison.Ordinal) || names[i].StartsWith("j_asi_e_", StringComparison.Ordinal)) Own[i] = true;
         for(var i = 0; i < n; i++) if(names[i].StartsWith("j_sk_", StringComparison.Ordinal) && names[i].Length > 8 && names[i][7] == 'a' && names[i][5] is 'f' or 's') { skirts.Add((i, names[i].EndsWith("_l", StringComparison.Ordinal) ? 0 : 1, names[i][5] == 'f' ? .86f : .60f)); Own[i] = true; }
         Good = true;
     }
@@ -72,8 +74,14 @@ public sealed class WholeStance {
     public void Leg(int side, Vector3 ankle, Vector3 knee, Quaternion foot) {
         int a = its.Thigh[side], b = its.Shin[side], c = its.Foot[side]; var hip = at[a]; var (joint, end) = Bent(hip, ankle, its.UpperLeg, its.LowerLeg, knee, .998f);
         var pelvis = turn[its.Kosi]; var up = Along(Vector3.Transform(rest[b].At - rest[a].At, pelvis), joint - hip, pelvis, knee); var low = Along(Vector3.Transform(rest[c].At - rest[b].At, up), end - joint, up, knee);
-        Set(a, up); Set(b, low); Set(c, foot); foreach(var (bone, s, of) in skirts) if(s == side) Set(bone, Quaternion.Slerp(pelvis, up, of)); Run();
+        Set(a, up); Set(b, low); Set(c, Within(low, foot)); foreach(var (bone, s, of) in skirts) if(s == side) Set(bone, Quaternion.Slerp(pelvis, up, of)); Run();
     }
+    /// <summary>A foot no further up to the shin, nor down from it, than an ankle goes.</summary>
+    private static Quaternion Within(Quaternion shin, Quaternion foot) {
+        var rel = Quaternion.Normalize(Quaternion.Inverse(shin) * foot); if(rel.W < 0) rel = -rel; var bent = 2 * MathF.Atan2(rel.X, rel.W) * 180 / MathF.PI; var may = Math.Clamp(bent, AnkleUp, AnkleDown);
+        return may == bent ? foot : Quaternion.Normalize(shin * X(may - bent) * rel);
+    }
+    private const float AnkleUp = -24, AnkleDown = 58;      // (degrees)
     /// <summary>The foot on from the shin as when they stand, pointed by so much (degrees).</summary>
     public Quaternion FootOn(int side, float points) => turn[its.Shin[side]] * X(points);
     public void Foot(int side, float points) { Set(its.Foot[side], FootOn(side, points)); Run(); }

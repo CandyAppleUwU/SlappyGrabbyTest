@@ -27,8 +27,6 @@ internal sealed class WaterFx(GameParts its) {
             its.Effects.Puff(new SmokeAir.Puff { At = at + out_ * (wide * Some(.05f, .28f)) + Vector3.UnitY * .03f, Go = out_ * Some(.15f, .75f) + Vector3.UnitY * Some(.5f, 1.7f) * (.4f + .8f * hard), Life = Some(.35f, .85f), From = .06f * wide, To = Some(.16f, .34f) * wide * (.6f + .6f * hard), Thick = Some(.16f, .34f), Grow = .7f, Turn = Some(-3, 3), Spin = Some(-.6f, .6f), Own = Some(0, 60), Stretch = Some(1, 1.4f), Light = 1.25f, Rise = -3.2f, Drag = 1.6f, Tile = 8 + Random.Shared.Next(4) });
         }
     }
-    /// <summary>Somebody comes up out of it.</summary>
-    internal void Leaves(Vector3 at, float size) { if(Seen(at)) Theirs.Show("water_out1f", at, Some(-3, 3), .8f * size); }
     /// <summary>Rings on it, round somebody who swims that way.</summary>
     internal void Rings(Vector3 at, float yaw, float size) { if(Seen(at)) Theirs.Show("foot_swim0f", at, yaw, .55f * size, 2.5f); }
     /// <summary>A handful thrown that way.</summary>

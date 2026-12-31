@@ -51,23 +51,16 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
         parts[2] = new(Slid(0, 2, .0008f * MathF.Sin(t * 1.10f) - .0010f), square ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t * .035f), Vector3.One);
         parts[3] = new(Slid(3, 5, .0008f * MathF.Sin(t * 1.63f + 1) + .0010f), square ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -t * .052f), Vector3.One);
         // a cushion under whoever's too small to look out of it, as high as they need it; the table, if it's wanted
-        var rig = item.P.Rig; var tub = TubShape.Of(rig); var seats = rig.Garden is { Foam.Length: 0 } ? 0 : rig.Sits.Length; var tablePart = rig.Garden == null ? FirstCushion + seats : 14; var look = TubLook.Of(item.P.Pose);
+        var rig = item.P.Rig; var tub = TubShape.Of(rig); var seats = rig.Garden is { Foam.Length: 0 } ? 0 : rig.Sits.Length; var tablePart = rig.Garden is { Tub.Length: 5 } ? 14 : FirstCushion + seats;   // (right after the cushions; the square one's a few further on)
+        var look = TubLook.Of(item.P.Pose);
         for(var i = 0; i < seats; i++) parts[FirstCushion + i] = Away;
         foreach(var (_, s) in Seats.Sitting) if(s.Item == item.P.Id && s.Seat < seats && s.Way != SeatWay.Lap && s.Place is { Boost: > .004f } on) {
             var high = on.Boost * SmoothStep(s.W) / CushionHigh; var seat = rig.Sits[s.Seat]; var broad = Math.Clamp(on.Big * 1.1f, .3f, 1); var out_ = MathF.Sqrt(on.Spot.X * on.Spot.X + on.Spot.Y * on.Spot.Y) - .025f - (tub.Edge * tub.Far(seat[3]) - CushionIn) * broad; var (sin, cos) = MathF.SinCos(seat[3]);
             parts[FirstCushion + s.Seat] = new(new(out_ * cos, out_ * sin, seat[2] * (1 - high)), Quaternion.Identity, new(broad, broad, high));
         }
         if(seats > 0 && !look.Table) parts[tablePart] = Away;
-        // the foam: the sheet along its side goes slowly to and fro, the one in the middle round; more of it stands higher
-        var (ring, middle) = rig.Garden is { Foam.Length: 2 } g ? (g.Foam[0], g.Foam[1]) : (11, 12);
-        if(seats > 0) {
-            var much = Games.Around.Foam.Of(item); if(much <= .01f) { parts[ring] = Away; parts[middle] = Away; }
-            else {
-                Vector3 Deep(float s) => new(0, 0, rig.Wet * (1 - s) - .012f * (1 - MathF.Min(much, 1)));
-                float edge = (.25f + .75f * MathF.Min(much, 1)) * (1 + .25f * MathF.Max(0, much - 1)), mid = Math.Clamp(much * 1.3f - .45f, .001f, 1.35f);
-                parts[ring] = new(Deep(edge), tub.Square > 0 ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .10f * MathF.Sin(t * .11f)), new(1, 1, edge)); parts[middle] = new(Deep(mid), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, square ? .12f * MathF.Sin(t * .07f) : t * .012f), new(1, 1, mid));
-            }
-        }
+        // (it was made with foam on it: none of that's shown)
+        if(rig.Garden is { Foam.Length: 2 } g) { parts[g.Foam[0]] = Away; parts[g.Foam[1]] = Away; }
         return parts;
     }
 }

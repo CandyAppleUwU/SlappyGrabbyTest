@@ -25,7 +25,6 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal SwimBodies SwimBodies => swimBodies ??= new(its, games, Pools, Swimmers); private SwimBodies? swimBodies;
     internal Saunas Saunas => saunas ??= new(its, games, Water); private Saunas? saunas;
     internal Campfires Campfires => campfires ??= new(its, games, Water); private Campfires? campfires;
-    internal TubFoam Foam { get; } = new(its);
     internal StringLights Strings { get; } = new(its);
     internal WetSkin Skin { get; } = new(its, games);
     internal GardenActs Acts { get; } = new(its, games);
@@ -42,7 +41,7 @@ internal sealed class Around(GameParts its, GameHub games) {
         var (rides, sits, cuffed) = (Rides.Any, Seats.Any, Cuffs.Any); foreach(var pair in its.Pairs.All) { var said = pair.Games.Around; rides |= said.Ride != null; sits |= said.Seat != null; cuffed |= said.Cuffs != null; }
         Pools.Step(dt); if(Pools.Any || Swimmers.Any) { Swimmers.Hears(); Swimmers.Step(dt); }
         if(rides) Rides.Step(dt); if(sits) Seats.Step(dt); Seats.Tops(); DinnerProps.Tops(its.Props); Trays.Step(); Grills.Step(dt); Laptops.Step(dt); Balloons.Step(); if(cuffed) Cuffs.Step();
-        Acts.Step(); Saunas.Step(dt); Campfires.Step(dt); foreach(var item in its.Props.All) if(item.P.Rig.Wet > 0 && item.P.Rig.Kind == "seat") Foam.Step(item, dt); Skin.Step(dt); View.Step(dt);
+        Acts.Step(); Saunas.Step(dt); Campfires.Step(dt); Skin.Step(dt); View.Step(dt);
     }
     /// <summary>(The game's frame)</summary>
     internal void Tick() => Water.Theirs.Step();
@@ -53,7 +52,7 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal bool HasYou => Rides.Mine.Length + Seats.Mine.Length > 0;
     /// <summary>Something of it goes on, whatever became of what it's at.</summary>
     internal bool On => Trays.Any || Laptops.Any || Rides.Riders.Count + Seats.Sitting.Count > 0 || Rides.Mine.Length + Seats.Mine.Length > 0 || Pools.Any || Swimmers.Any || Saunas.Any || Campfires.Any || Skin.Any || Strings.Any;
-    internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); SwimBodies.Off(); Swimmers.Off(); Water.Theirs.Off(); Pools.Off(); Saunas.Off(); Campfires.Off(); Foam.Clear(); Skin.Off(); Acts.Off(); View.Off(); }
+    internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); SwimBodies.Off(); Swimmers.Off(); Water.Theirs.Off(); Pools.Off(); Saunas.Off(); Campfires.Off(); Skin.Off(); Acts.Off(); View.Off(); }
     /// <summary>(The bone update, once what's held is where it is) one that goes along with something: put where that has it. False: it stands by itself.</summary>
     internal bool Carried(RpItem item) => Trays.Carried(item) || Cuffs.Carried(item) || Pools.Floats(item);
 

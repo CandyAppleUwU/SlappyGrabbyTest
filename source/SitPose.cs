@@ -85,12 +85,12 @@ public sealed class SitPose {
 
     /// <summary>What an emote does with their hips, legs and feet (stands: as the game has it, on their feet), on somebody who's sat: each as far from the way it is there as it's from standing straight. So much of it.</summary>
     public void Loose(RaceBone[] to, RaceBone[] stands, float faces, float much, float floor) {
-        // (the hips: tipped and turned on what they sit on, a little to a side, a little up)
-        var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var tips = Within(Quaternion.Normalize(stands[kosi].Turn * Quaternion.Inverse(rest[kosi].Turn)), 20, much); var hips = (to[thigh[0]].At + to[thigh[1]].At) / 2;
-        var sway = ((stands[thigh[0]].At + stands[thigh[1]].At) - (rest[thigh[0]].At + rest[thigh[1]].At)) / 2; sway = new(Math.Clamp(sway.X, -.07f, .07f), Math.Clamp(sway.Y, 0, .05f), Math.Clamp(sway.Z, -.05f, .05f));
+        // (the hips as they go in it: tipped, turned, to a side, up off the seat. Never down through that)
+        var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var tips = Within(Quaternion.Normalize(stands[kosi].Turn * Quaternion.Inverse(rest[kosi].Turn)), 70, much); var hips = (to[thigh[0]].At + to[thigh[1]].At) / 2;
+        var sway = ((stands[thigh[0]].At + stands[thigh[1]].At) - (rest[thigh[0]].At + rest[thigh[1]].At)) / 2; sway = new(Soft(sway.X, .34f), MathF.Max(0, Soft(sway.Y, .30f)), Soft(sway.Z, .26f));
         Moves(to, root, hips, Quaternion.Normalize(round * tips * Quaternion.Inverse(round)), Vector3.Transform(sway, round) * (much * upperLeg / .42f));
         for(var s = 0; s < 2; s++) {
-            Joint(thigh[s], 36); Joint(shin[s], 42); Joint(foot[s], 34);
+            Joint(thigh[s], 70); Joint(shin[s], 70); Joint(foot[s], 40);
             // (not through what's under them)
             if(to[foot[s]].At.Y < floor + ankle) { var knee = to[shin[s]].At - Vector3.Lerp(to[thigh[s]].At, to[foot[s]].At, .5f); if(knee.LengthSquared() < 1e-4f) knee = Vector3.Transform(Vector3.UnitZ, round); Limb(to, thigh[s], shin[s], foot[s], to[foot[s]].At with { Y = floor + ankle }, knee, true); }
         }
@@ -99,9 +99,12 @@ public sealed class SitPose {
             var by = Within(Quaternion.Normalize(Quaternion.Inverse(made) * does), most, much); Moves(to, i, to[i].At, Quaternion.Normalize(to[i].Turn * by * Quaternion.Inverse(to[i].Turn)), default);
         }
     }
+    private static float Soft(float by, float most) => most * MathF.Tanh(by / most);
     /// <summary>So much of a turn, never further than that (degrees): softly up to it.</summary>
     private static Quaternion Within(Quaternion by, float most, float much) {
         if(by.W < 0) by = -by; var half = MathF.Acos(Math.Clamp(by.W, -1, 1)); if(half < 1e-4f) return Quaternion.Identity; var angle = 2 * half * 180 / MathF.PI; var to = most * MathF.Tanh(angle / most) * much;
+        // (right round, as in a spin: back to nothing at the far side of it, or they'd snap from one way to the other there)
+        if(angle > 110) { var t = Math.Clamp((angle - 110) / 70, 0, 1); to *= 1 - t * t * (3 - 2 * t); }
         return Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(by.X, by.Y, by.Z)), to * MathF.PI / 180);
     }
 

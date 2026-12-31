@@ -108,7 +108,7 @@ internal sealed class Swimmers(GameParts parts, GameHub games, Pools pools, Wate
                 // (somebody it's put up around, or who's first seen in it, is just in it)
                 if(pools.Of(s.Pool) is { } side && (!into || known)) {
                     var own = side.In(at); var edge = side.Shape.Side(new(own.X, own.Y)); var out_ = side.Out(new(edge.At + edge.In * ((into ? -.62f : .55f) / side.Size), 0));
-                    var how = into && now - lastDid(who) < 6 ? said.Does : SwimDoes.Climb; if(how == SwimDoes.Splash) how = SwimDoes.Climb; (s.HopAt, s.Hop, s.From, s.Hit) = (now, how, out_ with { Y = at.Y }, false); if(!into) fx.Leaves(at with { Y = side.Water }, size);
+                    var how = into && now - lastDid(who) < 6 ? said.Does : SwimDoes.Climb; if(how == SwimDoes.Splash) how = SwimDoes.Climb; (s.HopAt, s.Hop, s.From, s.Hit) = (now, how, out_ with { Y = at.Y }, false);
                 }
             }
             if(pool is not { } p) return; var water = p.Water;

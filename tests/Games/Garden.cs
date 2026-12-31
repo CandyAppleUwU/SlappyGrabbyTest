@@ -11,11 +11,18 @@ internal static unsafe partial class Program {
     private static bool Swimming(nint who) { foreach(System.Collections.DictionaryEntry s in (System.Collections.IDictionary)((Open)Party.Swimmers.All).It!) if((nint)s.Key == who) return (bool)s.Value!.GetType().GetProperty("In", Headless.Any)!.GetValue(s.Value)!; return false; }
     private static bool Heads(object pool, out float over) { over = Drawn("j_kao").Y - (float)Party.Swimmers.Water(me); return over > 0; }
 
-    private static readonly (string A, string B)[] Limbs = [("j_asi_a_l", "j_asi_b_l"), ("j_asi_b_l", "j_asi_c_l"), ("j_asi_c_l", "j_asi_d_l"), ("j_asi_a_r", "j_asi_b_r"), ("j_asi_b_r", "j_asi_d_r"), ("j_ude_a_l", "j_ude_b_l"), ("j_ude_b_l", "j_te_l"), ("j_kosi", "j_sebo_c")];
+    /// <summary>The game's own steps going on under it: a knee that bends, and the bone under that, the foot, its toes.</summary>
+    private static void Steps() {
+        var t = (float)(Now % 1000) * 6; foreach(var (name, by) in new[] { ("j_asi_a_l", -.5f + .4f * MathF.Sin(t)), ("j_asi_b_l", .5f + .4f * MathF.Sin(t + 1)), ("j_asi_c_l", .45f + .35f * MathF.Sin(t + 2)), ("j_asi_d_l", .3f * MathF.Sin(t)), ("j_asi_a_r", -.5f - .4f * MathF.Sin(t)), ("j_asi_b_r", .5f - .4f * MathF.Sin(t + 1)), ("j_asi_c_r", .45f - .35f * MathF.Sin(t + 2)), ("j_asi_d_r", -.3f * MathF.Sin(t)) }) {
+            var bone = Bone(name); var under = new bool[myPose->ModelPose.Length]; var at = myPose->ModelPose[bone].Translation; var pin = new Vector3(at.X, at.Y, at.Z); var q = Quaternion.CreateFromAxisAngle(Vector3.UnitX, by);
+            for(var i = 0; i < under.Length; i++) { under[i] = i == bone || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = pin + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - pin, q); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); var had = new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W); var n = Quaternion.Normalize(q * had); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (n.X, n.Y, n.Z, n.W); }
+        }
+    }
+    private static readonly (string A, string B)[] Limbs = [("j_asi_a_l", "j_asi_b_l"), ("j_asi_b_l", "j_asi_c_l"), ("j_asi_c_l", "j_asi_d_l"), ("j_asi_a_r", "j_asi_b_r"), ("j_asi_b_r", "j_asi_c_r"), ("j_ude_a_l", "j_ude_b_l"), ("j_ude_b_l", "j_te_l"), ("j_asi_c_r", "j_asi_d_r"), ("j_asi_d_l", "j_asi_e_l"), ("j_asi_d_r", "j_asi_e_r"), ("j_kosi", "j_sebo_c")];
     private static float[]? made_;
     /// <summary>How much longer or shorter one of them is than it's made (metres, the world's).</summary>
     private static float Torn() {
-        float As((string A, string B) l) => Vector3.Distance(Drawn(l.A), Drawn(l.B)); if(made_ == null) return 0; var tall = mySkeleton->Transform.Scale.Y; var worst = 0f; for(var i = 0; i < Limbs.Length; i++) worst = MathF.Max(worst, MathF.Abs(As(Limbs[i]) - made_[i] * tall)); return worst;
+        float As((string A, string B) l) => Vector3.Distance(Drawn(l.A), Drawn(l.B)); if(made_ == null) return 0; var tall = mySkeleton->Transform.Scale.Y; var worst = 0f; for(var i = 0; i < Limbs.Length; i++) { var off = MathF.Abs(As(Limbs[i]) - made_[i] * tall); if(looks && off > .006f) Console.WriteLine($"        {Limbs[i].A} to {Limbs[i].B} off by {off * 1000:0} mm"); worst = MathF.Max(worst, off); } return worst;
     }
 
     /// <summary>In by itself or by a jump, swimming, stood, on their back, on its side, out: told of, a head that stays over the water, nothing that jumps from one frame to the next.</summary>
@@ -24,10 +31,10 @@ internal static unsafe partial class Program {
         foreach(var type in Pools_) {
             mySkeleton->Transform.Scale = new Vector3(tall); stands = Stood; var name = $"{type}, {tall:0.00} tall"; var item = Up(type, Stood + new Vector3(0, 0, 4.2f)); Frames(5); Check((bool)Party.Pools.Any, name + ": isn't there"); Check(Party.Swimmers.You == null, name + ": in it from outside");
             foreach(var how in new[] { "Climb", "Bomb", "Dive" }) {
-                stands = Stood; Frames(20); Party.Swimmers.GetIn(item, Enum.Parse(does, how), false); Check(Till(9, () => Party.Swimmers.You != null), $"{name}, {how}: over to it and in"); var jump = 0f; var had = Drawn("j_kosi"); var by = Vector3.Zero; var top = -9f; var still = 0; var torn = 0f;
+                stands = Stood; Frames(20); sways = Steps; Party.Swimmers.GetIn(item, Enum.Parse(does, how), false); Check(Till(9, () => Party.Swimmers.You != null), $"{name}, {how}: over to it and in"); var jump = 0f; var had = Drawn("j_kosi"); var by = Vector3.Zero; var top = -9f; var still = 0; var torn = 0f;
                 for(var i = 0; i < 100; i++) { Frame(); torn = MathF.Max(torn, Torn()); if((float)h.Get("lastDt")! > .03f) still = 0; var at = Drawn("j_kosi"); var moved = (at - had) / (60 * (float)h.Get("lastDt")!); if(i > 1 && still++ > 1) { if(looks && (moved - by).Length() > .05f) Console.WriteLine($"       {how} frame {i}: {(moved - by) * 1000:0} mm, dt {(float)h.Get("lastDt")! * 1000:0.0}, hop {(float)Party.Swimmers.You.Hops(Now):0.00}, W {(float)Party.Swimmers.You.W:0.00}, {Party.Swimmers.You.Shown}"); jump = MathF.Max(jump, (moved - by).Length()); } (had, by) = (at, moved); top = MathF.Max(top, MathF.Min(Drawn("j_asi_d_l").Y, Drawn("j_asi_d_r").Y) - Stood.Y); }
                 if(looks) Console.WriteLine($"     {name}, {how}: a jerk of {jump * 1000:0} mm, the feet up to {top:0.00} m"); Check(jump < .10f, $"{name}, {how}: they jump about", jump); Check(torn < .012f * tall, $"{name}, {how}: a limb that grows or shrinks", torn); Check(Finite(), $"{name}, {how}: a body that's nowhere"); Check(Heads((object)item, out float over), $"{name}, {how}: the head's under water after", over);
-                if(how != "Climb") Check(Told("swim", d => d[2].GetInt32() == (how == "Bomb" ? 1 : 2)), $"{name}, {how}: told of it", Said()); if(how == "Dive") break; Party.Swimmers.GetOut(); Check(Till(9, () => Party.Swimmers.You == null), $"{name}: out again"); Frames(70);
+                sways = null; if(looks) Console.WriteLine($"     {name}, {how}: a limb off by {torn * 1000:0} mm"); if(how != "Climb") Check(Told("swim", d => d[2].GetInt32() == (how == "Bomb" ? 1 : 2)), $"{name}, {how}: told of it", Said()); if(how == "Dive") break; Party.Swimmers.GetOut(); Check(Till(9, () => Party.Swimmers.You == null), $"{name}: out again"); Frames(70);
             }
             // round it once, by their legs: all of them stay in it
             var out_ = -9f; var low = 9f; var jerk = 0f; var was = Vector3.Zero; var went = Vector3.Zero; var shown = new HashSet<string>(); var mid = (Vector3)item.P.Grip.At;
@@ -134,6 +141,24 @@ internal static unsafe partial class Program {
             Gone(item); Frames(3);
         }
         h.Setting("RpSizes", null); stands = Stood; Frames(3);
+    }
+    /// <summary>An emote that swings its hips, sat in a tub: with free legs they swing there too, off the seat and to a side, never down through it; else they stay. The table's there if it's asked for, foam never is.</summary>
+    private static void HipsAndTable() {
+        _ = Party; foreach(var type in new[] { "rp_hottub", "rp_jacuzzi" }) {
+            stands = Stood; var tub = Up(type, Stood + new Vector3(0, 0, 2.6f)); Frames(5); bool There(int part) { var parts = (System.Collections.IList)props.Games.Of(tub).Parts(tub).It!; return ((Vector3)Headless.Field(parts[part]!.GetType(), "Scale")!.GetValue(parts[part])!).X > .01f; }
+            var table = type == "rp_hottub" ? 10 : 14; int[] foam = [.. (int[])tub.P.Rig.Garden.Foam]; foreach(var pose in new[] { 0, 1, 4, 5 }) { scene.SetPose((long)me, tub.P.Id, pose); Frames(2); Check(There(table) == ((pose & 1) != 0), $"{type}, set {pose}: the table", There(table)); Check(!foam.Any(There), $"{type}, set {pose}: foam on it"); }
+            scene.SetPose((long)me, tub.P.Id, 0); Party.Seats.Click(tub); Check(Till(9, () => ((string)Party.Seats.Mine).Length > 0), type + ": in it"); Frames(90); var seat = Drawn("j_kosi");
+            (float Side, float Up, float Low, float Jump) Swung(bool free) {
+                Party.Seats.Legs = free; Frames(40); sways = Swings; float side = 0, up = 0, low = 0, jump = 0; Vector3 was = Drawn("j_kosi"), went = default; for(var i = 0; i < 180; i++) { Party.Seats.Sitting[me].Emotes = true; Frame(); var by = Drawn("j_kosi") - seat; side = MathF.Max(side, MathF.Abs(by.X)); up = MathF.Max(up, by.Y); low = MathF.Min(low, by.Y); var moved = Drawn("j_kosi") - was; if(i > 30) jump = MathF.Max(jump, (moved - went).Length()); (was, went) = (Drawn("j_kosi"), moved); }
+                sways = null; Frames(60); return (side, up, low, jump);
+            }
+            var locked = Swung(false); var loose = Swung(true); if(looks) Console.WriteLine($"     {type}: hips {locked.Side * 100:0} cm to a side locked, {loose.Side * 100:0} free, up {loose.Up * 100:0}, down {-loose.Low * 100:0}, a jerk of {loose.Jump * 1000:0} mm"); Check(locked.Side < .03f && locked.Up < .03f, type + ": locked hips move", locked); Check(loose.Side > .10f && loose.Up > .06f, type + ": free hips stay glued to it", loose); Check(loose.Low > -.06f, type + ": down through the seat", loose.Low); Check(loose.Jump < .03f, type + ": they jerk", loose.Jump);
+            Party.Seats.Legs = false; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(tub); Frames(3);
+        }
+    }
+    private static void Swings() {
+        var t = (float)(Now % 1000) * 5; var by = new Vector3(.18f * MathF.Sin(t), .06f + .06f * MathF.Sin(2 * t), .05f * MathF.Cos(t)); var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .35f * MathF.Sin(t)); var bone = Bone("j_kosi"); var under = new bool[myPose->ModelPose.Length]; var at = myPose->ModelPose[bone].Translation; var pin = new Vector3(at.X, at.Y, at.Z);
+        for(var i = 0; i < under.Length; i++) { under[i] = i == bone || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(!under[i]) continue; var b = myPose->ModelPose.Data + i; var p = pin + by + Vector3.Transform(new Vector3(b->Translation.X, b->Translation.Y, b->Translation.Z) - pin, q); var r = Quaternion.Normalize(q * new Quaternion(b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W)); (b->Translation.X, b->Translation.Y, b->Translation.Z) = (p.X, p.Y, p.Z); (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (r.X, r.Y, r.Z, r.W); }
     }
     /// <summary>A sauna's walls: there for whoever only stands in it, out of the way once they sit; always, or never, if that's what they've picked.</summary>
     private static void SaunaWalls() {
