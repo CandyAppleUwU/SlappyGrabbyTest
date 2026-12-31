@@ -55,8 +55,7 @@ internal sealed class WantedHold {
     public int Side, Zone;
     public string To = string.Empty;
     public bool FingerAnal, Against;   // (fingering the butthole; their two hands stroking against each other)
-    internal bool FingerCurl { get; set; }
-    public float Grip = float.NaN, Wheel, Elbow;
+    public float Grip = float.NaN, Wheel, Elbow; internal bool FingerCurl { get; set; }
     public int GripFrom;
     internal float Squeeze { get; set; }   // (a throat: how hard they'd squeeze it, 0 to 1 - "sq")
     public bool Stroking;
@@ -339,8 +338,7 @@ internal sealed class RemotePlayer {
         internal (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
         internal string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
         internal int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
-        internal ReleasePlan? Release { get; set; }
-        internal int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
+        internal ReleasePlan? Release { get; set; } internal int FloodStarts = -1;   // (how many push-outs they've started - -1 not heard yet)
     }
 
     internal struct LiquidsSide {
@@ -627,8 +625,7 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                 if(float.IsNaN(hold.Arm.ElbowGoal)) hold.Arm.ElbowTwist = w.Elbow;   // (a new hold: there at once; after, on its way - told 10 times a second)
                 hold.Arm.ElbowGoal = w.Elbow;
                 hold.Grip.GripFrom = w.GripFrom;
-                hold.Grip.StrokePose = w.FingerCurl ? StrokePose.FingerCurl : StrokePose.Standard;
-                hold.Grip.StrokeNudge = w.Nudge;
+                (hold.Grip.StrokePose, hold.Grip.StrokeNudge) = (w.FingerCurl ? StrokePose.FingerCurl : StrokePose.Standard, w.Nudge);
                 hold.Grip.FingerHigh = w.FingerHigh;
                 hold.Grip.PatTurn = w.PatTurn;
                 hold.Grip.PatMode = w.PatMode;

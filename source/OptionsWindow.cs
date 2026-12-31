@@ -851,8 +851,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
             var value = Math.Clamp(minutes, 1, max);
             ImGui.SetNextItemWidth(220 * Scale);
             if(ImGui.SliderInt(label, ref value, 1, max, "%d min", ImGuiSliderFlags.AlwaysClamp)) {
-                minutes = value;
-                changed = true;
+                (minutes, changed) = (value, true);
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Approximate lifetime. Fading starts halfway through. Larger drops last longer.");
         }
