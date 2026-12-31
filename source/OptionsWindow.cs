@@ -827,6 +827,11 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         ImGui.TextDisabled(actorSettings.EditingAnActor && !fluidPick.FluidYours(config) ? "Applies to this actor only (visible only to you)." : "Visible to your pairs within 8 m.");
         fluidPick.DrawFluidSpots(config);
         ImGui.Separator();
+        ImGui.TextUnformatted("Internal fluids");
+        changed |= UiToggle("Dynamic filling##liquids", ref mainConfig.DynamicFilling);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Track each spot separately. Hover Push out on the heart to release some or all. Changing modes clears your fill levels.");
+        changed |= ResetIcon(mainConfig, nameof(Settings.DynamicFilling));
+        ImGui.Separator();
         ImGui.TextUnformatted("Floor fluids");
         changed |= UiToggle("Fade floor fluids##liquids", ref mainConfig.FadeFloorFluids);
         if(ImGui.IsItemHovered()) PluginTip.Text("Gradually shrink fluids on the floor on your screen only. Marks on characters stay as they are.");
@@ -944,7 +949,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         if(ImGui.IsItemHovered()) PluginTip.Text("Closes an eye when cum lands on or near it.");
         changed |= ResetIcon(config, nameof(Settings.CumEyeClose));
         ImGui.SameLine();
-        ImGui.BeginDisabled(keptFluid.Count == 0);
+        ImGui.BeginDisabled(keptFluid.Count == 0 && !climaxes.Filled(0) && !climaxes.Filled(1));
         if(ImGui.Button("Clean up##cum")) keptFluid.AskCleanAll();
         ImGui.EndDisabled();
         ImGui.EndDisabled();
@@ -982,8 +987,31 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         changed |= ResetIcon(config, which == 1 ? nameof(Settings.ButtholeGapes) : nameof(Settings.PussyGapes));
         if(which == 1) {
             changed |= UiToggle("Belly fills up##bellyfills", ref config.BellyFills);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Swells with each climax inside. Push out to empty.");
+            if(ImGui.IsItemHovered()) PluginTip.Text(actorSettings.EditingAnActor
+                ? "Swells with each climax inside. Push out to empty."
+                : "Belly swelling follows the amount left in your anus. With Dynamic filling off under Liquids, it recedes over time as before.");
             changed |= ResetIcon(config, nameof(Settings.BellyFills));
+        } else if(!actorSettings.EditingAnActor) {
+            ImGui.BeginDisabled(!mainConfig.DynamicFilling);
+            changed |= UiToggle("Belly fills up##frontfill", ref mainConfig.FrontBellyFills);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Belly swelling follows the amount left in your pussy and decreases as fluid drains.");
+            changed |= ResetIcon(mainConfig, nameof(Settings.FrontBellyFills));
+            ImGui.EndDisabled();
+            if(!mainConfig.DynamicFilling) ImGui.TextDisabled("Enable Dynamic filling under Liquids to use this option.");
+        }
+        if(mainConfig.DynamicFilling && !actorSettings.EditingAnActor) {
+            ref var strengthScale = ref (which == 0 ? ref mainConfig.FrontFillStrength : ref mainConfig.RearFillStrength);
+            ImGui.BeginDisabled(!(which == 0 ? mainConfig.FrontBellyFills : config.BellyFills));
+            var value = strengthScale * 100;
+            ImGui.SetNextItemWidth(160 * Scale);
+            if(ImGui.SliderFloat($"Strength##fill{which}", ref value, 0, 100, "%.0f%%")) {
+                strengthScale = Math.Clamp(value / 100, 0, 1);
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Adjusts how much this spot contributes to belly swelling. Capacity and drain speed stay the same.");
+            if(which == 0) changed |= ResetIcon(mainConfig, nameof(Settings.FrontFillStrength));
+            else changed |= ResetIcon(mainConfig, nameof(Settings.RearFillStrength));
+            ImGui.EndDisabled();
         }
         return changed;
     }

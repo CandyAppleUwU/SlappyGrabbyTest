@@ -136,11 +136,12 @@ internal static class DpsReset {
             nameof(Settings.OralLickVolume), nameof(Settings.OralLickGap), nameof(Settings.OralRimGap),
         },
         [6] = new[] {
-            nameof(Settings.ButtholeOpens), nameof(Settings.ButtholeStrength), nameof(Settings.ButtholeGapes), nameof(Settings.BellyFills),
+            nameof(Settings.ButtholeOpens), nameof(Settings.ButtholeStrength), nameof(Settings.ButtholeGapes), nameof(Settings.BellyFills), "M:" + nameof(Settings.RearFillStrength),
             "M:" + nameof(Settings.HolesFit),
         },
         [7] = new[] {
             nameof(Settings.IHavePussy), nameof(Settings.PussyOpens), nameof(Settings.PussyStrength), nameof(Settings.PussyGapes),
+            "M:" + nameof(Settings.FrontBellyFills), "M:" + nameof(Settings.FrontFillStrength),
             "M:" + nameof(Settings.HolesFit),
         },
         [8] = new[] {
@@ -174,7 +175,7 @@ internal static class DpsReset {
             nameof(Settings.MilkDrips), nameof(Settings.MilkDripsDps), nameof(Settings.LactateOnClimax), nameof(Settings.PussyDrips),
             nameof(Settings.SquirtOnClimax), nameof(Settings.MilkThickness), nameof(Settings.SquirtThickness), nameof(Settings.MilkSpotSet),
             nameof(Settings.SquirtSpotSet),
-            "M:" + nameof(Settings.FadeFloorFluids), "M:" + nameof(Settings.FloorDropMinutes),
+            "M:" + nameof(Settings.DynamicFilling), "M:" + nameof(Settings.FadeFloorFluids), "M:" + nameof(Settings.FloorDropMinutes),
             "M:" + nameof(Settings.FloorRopeMinutes), "M:" + nameof(Settings.FloorPoolMinutes),
         },
         [11] = new[] {

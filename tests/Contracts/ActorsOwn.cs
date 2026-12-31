@@ -36,6 +36,8 @@ internal static class ActorsOwn {
         foreach(var on in new[] { "Enabled", "DpsOn", "KnotOn", "MoanOn", "FacesOn", "FaceDrool", "ReactOn", "ThroatOn", "LipsOffsetSet", "BellyFills" }) h[on] = true;
         (h["DangleParts"], h["LipsOffset"], h["FaceLipRest"], h["FaceTongueRest"]) = (0xffff, new Vector3(.01f, .02f, .03f), new Vector3(.01f, .02f, .03f), new Vector3(.02f, .01f, .03f));
         Headless.Set(h.Its("bellies"), "bellyFillWant", .5f);
+        // Exercise the dynamic level as well as the legacy belly target.
+        h.Call("flood.FillFrom", 1, (nint)0);
         var found = new SortedSet<string>(StringComparer.Ordinal);
         foreach(var voice in new[] { 1, 2 }) {
             h["MoanGender"] = voice;

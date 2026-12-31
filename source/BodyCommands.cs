@@ -22,14 +22,19 @@ internal sealed class BodyCommands(Settings config, PenisModes penisModes, Shaft
         if(SelfLalafell) Chat.Print("[Slappy & Grabby] Can't do that right now.");
         else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] \"Belly fills up\" is off (DPS window, Anus)");
         else {
-            bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);   // (full)
-            climaxes.SetHoleFilled(1, true);   // (the heart's Push out)
+            if(config.DynamicFilling) {
+                for(var i = 0; i < 5 && flood.Levels.Amount(1) < 500; i++) flood.Levels.Add(1, 2);
+            } else {
+                bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);
+                climaxes.SetHoleFilled(1, true);
+            }
             Chat.Print("[Slappy & Grabby] your belly's full - /slappy test pushout (or the heart's Push out) lets it out");
         }
     }
 
     internal void PushOut() {
-        if(!flood.FloodStart(1)) Chat.Print("[Slappy & Grabby] can't push out now - is your anus set up (Configure Holes)?");
+        var started = config.DynamicFilling && flood.Levels.Amount(1) > 0 ? flood.PushOut(1, -1) : flood.FloodStart(1);
+        if(!started) Chat.Print("[Slappy & Grabby] can't push out now - is your anus set up (Configure Holes)?");
         else climaxes.SetHoleFilled(1, false);
     }
 

@@ -114,3 +114,4 @@ RpCuffUp RpCuffOut RpCuffApart RpSitPose
 
 # Actor presets are looks for spawned actors, and the assignments to take back are Penumbra's state: neither is DPS settings.
 ActorPresets ActorAssignments
+DynamicFilling FrontBellyFills FrontFillStrength RearFillStrength

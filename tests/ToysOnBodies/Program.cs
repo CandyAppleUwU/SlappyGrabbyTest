@@ -409,6 +409,8 @@ internal static unsafe partial class Program {
         var (belly, jiggle) = (Step("belly"), Step("jiggle"));
         var buzz = RunOf(.8f);
         Headless.Set(buzz, "Shake", 1f);
+        // The reference frames use the original 45% fill and timed recovery.
+        h.Setting("DynamicFilling", false);
         h.Call("bellies.BellyFillAdd", h.Settings);
         for(var i = 0; i <= 120; i++) {
             NextFrame();
@@ -423,6 +425,11 @@ internal static unsafe partial class Program {
                 return new[] { q.X, q.Y, q.Z, q.W };
             }).Concat([scale.X, scale.Y, scale.Z]));
         }
+        h.Setting("DynamicFilling", true);
+        h.Call("flood.FillFrom", 1, (nint)0);
+        Check((float)h.Call("bellies.BellyFillSent", h.Settings)! == .3f, "one dynamic rear fill contributes 30% at full strength");
+        h.Call("flood.ResetFills");
+        Check((float)h.Call("bellies.BellyFillSent", h.Settings)! == 0f, "clearing levels removes the dynamic contribution");
     }
 
     // ---- one that fails, and a skin that's gone

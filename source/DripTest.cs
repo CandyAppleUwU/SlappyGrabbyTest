@@ -79,18 +79,19 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         return runs[who] = new Run();
     }
 
-    private void DripStartFor(nint actor, int spot) {
-        if(SelfActor() is not { } self) return;
+    internal bool DripStartFor(nint actor, int spot) {
+        if(SelfActor() is not { } self) return false;
         var me = self.Address;
         var who = actor == 0 ? me : actor;
-        if(actor != 0 && (Busy(who) || (who == me && dripLoop))) return;
-        if(RunFor(who, me) is not { } run) return;
+        if(actor != 0 && (Busy(who) || (who == me && dripLoop))) return false;
+        if(RunFor(who, me) is not { } run) return false;
         run.Yours = actor == 0;
         run.Spot = Math.Clamp(spot, 0, 1);
         if(run.Yours) dripSpot = run.Spot;
         run.Starts = 3;
         run.NextStart = clock.Elapsed.TotalSeconds;
         run.Until = run.NextStart + 15;
+        return true;
     }
 
     /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on each stand-in's bones.</summary>
@@ -255,6 +256,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
 
     internal void HoleDripSent(int hole, bool stringy) { holeDripCount++; holeDripHole = hole; holeDripStringy = stringy; }
 
+    internal int Outgoing => holeDripCount;
     internal string HoleDripState() => holeDripCount == 0 || SelfLalafell ? string.Empty :
         $",\"hd\":[{holeDripCount},{holeDripHole},{(holeDripStringy ? 1 : 0)}]";
 

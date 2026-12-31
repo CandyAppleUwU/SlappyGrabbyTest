@@ -10,9 +10,10 @@ namespace GrabbySlappy;
 /// What's too much for one message is left out here too, a level at a time, then by StateTrim.</summary>
 /// <param name="parts">Who writes, in order.</param>
 /// <param name="send">To the server.</param>
+/// <param name="events">One-shot words, acknowledged only after enqueue.</param>
 /// <param name="stamp">Goes with it, but is nothing new by itself: the moment it's sent.</param>
 /// <param name="pages">What's told a few at a time, in the room that's left (bytes): each is asked every time, and goes even with nothing else new.</param>
-internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<string> stamp, params Func<int, string>[] pages) {
+internal sealed class StateOut(StateOut.Part[] parts, Func<string, bool> send, FluidEvents events, Func<string> stamp, params Func<int, string>[] pages) {
     /// <summary>How much is left out, each with those before it: your props - how things of yours look too (your tip, your cum, plaps, being
     /// rocked, lips, how your leashes sit) - jiggle, mouth and holes too. In that order, and nothing more: only what a pair's plugin,
     /// 0.1.1885's too, has something of its own for or keeps as it was. All the rest means "off", "no" or "never" by not being there: an
@@ -25,11 +26,13 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
     /// <summary>One feature's words, each with its comma before it.</summary>
     /// <param name="Write">Adds them; handed how much is left out.</param>
     internal sealed record Part(string Name, Action<StringBuilder, int> Write) {
+        internal bool AfterEvents { get; init; }
         /// <param name="gone">Left out whole from there on.</param>
         internal Part(string name, Action<StringBuilder> write, int gone = Never) : this(name, (text, without) => { if(without < gone) write(text); }) { }
         internal Part(string name, Func<string> words, int gone = Never) : this(name, (text, without) => { if(without < gone) text.Append(words()); }) { }
     }
 
+    private readonly int afterEvents = Array.FindIndex(parts, p => p.AfterEvents);
     private readonly StringBuilder text = new(4096);
     private readonly (int From, int Length)[] at = new (int, int)[parts.Length];   // (each one's words in it)
     private readonly string[] last = Array.ConvertAll(parts, _ => string.Empty);   // (...as they last went out)
@@ -47,6 +50,7 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
     /// <summary>Nothing's been said yet: another connection, maybe another character.</summary>
     internal void Anew() {
         sent = string.Empty;
+        events.Forget();
         Array.Fill(last, string.Empty);
     }
 
@@ -79,39 +83,44 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
         // (put together to see if anything's new: some 30 times a second, not every frame. A hand that takes hold, lets go or slaps: at once)
         if(holding == held && Environment.TickCount64 - lookedAt is >= 0 and < 30) return false;
         (held, lookedAt) = (holding, Environment.TickCount64);
+        var extra = events.Pending();
         var without = 0;
         var built = Write(without);
         var size = Bytes(built);
         // (more than there's room for: some of it left out, before nothing goes at all)
-        while(size > MostBytes - Spared && without < FarYes) {
+        while(size > MostBytes - Spared - extra.Length && without < FarYes) {
             built = Write(++without);
             size = Bytes(built);
         }
         // (still: the longest of the rest, never what you refuse or let go of)
         List<string>? gone = null;
-        if(size > MostBytes - Spared) {
+        if(size > MostBytes - Spared - extra.Length) {
             without = FarYes + 1;
-            built = new StringBuilder(StateTrim.Fit(built.ToString(), MostBytes - Spared, gone = new()));
+            built = new StringBuilder(StateTrim.Fit(built.ToString(), MostBytes - Spared - extra.Length, gone = new()));
             size = Bytes(built);
         }
         if(without > leftOutSaid) Log.Warning($"[sync] too much at once: your props{(without < Looks ? "" : without < Moves ? " and how things of yours look" : without < FarYes ? ", how things of yours look and your jiggle" : ", how things of yours look, your jiggle and your yes to who's further off")} aren't sent for now{(gone == null ? "" : ", nor the longest of the rest: ")}{new OurText(gone == null ? "" : string.Join(", ", gone))}, the rest is");
         if(without == 0 || without > leftOutSaid) leftOutSaid = without;
         var with = stamp();
-        var room = MostBytes - size - with.Length;
+        var room = MostBytes - size - with.Length - extra.Length;
         var page = string.Empty;
         foreach(var next in pages) if(room >= page.Length) page += next(room - page.Length);
         // (the same as last sent - as good as every frame: told by looking, not made a string first)
-        if(page.Length == 0 && built.Equals(sent.AsSpan())) return false;
+        if(extra.Length == 0 && page.Length == 0 && built.Equals(sent.AsSpan())) return false;
         if(room < 0) {
             if(!tooMuchSaid) { tooMuchSaid = true; Log.Warning($"[sync] what you hold is too much to send ({size + with.Length} bytes) - not sent"); }
             return false;
         }
         tooMuchSaid = false;
+        var nextState = built.ToString();
+        // Keep the old wire order without treating removal of event words as a change.
+        var packet = extra.Length == 0 ? nextState : nextState.Insert(gone == null && afterEvents >= 0 ? at[afterEvents].From : nextState.Length - 1, extra);
+        if(!send("{\"t\":\"state\",\"d\":" + (page.Length + with.Length > 0 ? packet[..^1] + with + page + "}" : packet) + "}")) return false;
+        events.Sent();
         sentAt = DateTime.UtcNow;
-        sent = built.ToString();
+        sent = nextState;
         var whole = gone == null ? sent : text.ToString();
         for(var i = 0; i < parts.Length; i++) if(whole.AsSpan(at[i].From, at[i].Length) is var words && !words.SequenceEqual(last[i])) last[i] = words.ToString();
-        send("{\"t\":\"state\",\"d\":" + (page.Length + with.Length > 0 ? sent[..^1] + with + page + "}" : sent) + "}");
         return true;
     }
 

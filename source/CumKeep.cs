@@ -55,7 +55,12 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
 
     // (a clean-up: asked for from anywhere - a window, a command, IPC - and done by the next bone update)
     /// <summary>All of it, everywhere.</summary>
-    internal void AskCleanAll() => keptClearAsked = true;
+    internal event Action? CleanInside;
+    internal void AskCleanAll() {
+        CleanInside?.Invoke();
+        ClearScene();
+    }
+    internal void ClearScene() => keptClearAsked = true;
     /// <summary>What's on your own body, and your holes.</summary>
     internal void AskCleanSelf() => keptCleanSelfAsked = true;
     /// <summary>What's on an actor of yours: the heart's Clean up while it's controlled, GPose's over IPC.</summary>

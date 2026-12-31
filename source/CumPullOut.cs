@@ -39,7 +39,8 @@ internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, Hole
     /// <summary>(The bone update) your holes' use counted; full ones dripping; one pulled out of - the rope.</summary>
     internal unsafe void ApplyPullOut() {
         var now = clock.Elapsed.TotalSeconds;
-        var dt = (float)Math.Clamp(pullLastAt > 0 ? now - pullLastAt : 0, 0, 0.05);
+        var elapsed = pullLastAt > 0 ? Math.Max(0, now - pullLastAt) : 0;
+        var dt = (float)Math.Min(elapsed, .05);
         pullLastAt = now;
         drips.PlayRemoteHoleDrips();
         drips.StepFillDrips(now, flood.FloodOn, pullHole);   // (a hole just filled - yours, or one here with no plugin of its own: dripping)
@@ -72,6 +73,22 @@ internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, Hole
                 holeWasIn[h] = false;
                 Log.Trace("pullout", $"hole {h}: out (used {holeUsed[h]:0.0} s - {(HoleFull(h) ? "full: the rope" : "not full yet")})");
                 if(mainConfig.CumOn && HoleFull(h) && pullHole < 0) StartPullRope(me, h, holeGiver[h], now);
+            }
+            if(mainConfig.DynamicFilling && !Client.IsGPosing && !SelfLalafell) {
+                var levels = flood.Levels;
+                var inside = inNow[h] != 0;
+                levels.Age(h, elapsed, inside);
+                if(levels.Amount(h) > 0) {
+                    if(!mainConfig.CumOn || flood.FloodOn || levels.Active >= 0 || drips.DripTestBusy
+                        || strings.StringDripOn || pullHole == h || HoleIn(whose.Yours(), h) is not { Set: true }) continue;
+                    var excess = levels.Excess(h);
+                    if(excess > 0) flood.PushOut(h, excess, true);
+                    else if(levels.Due(h) && drips.DripStartFor(0, h)) {
+                        drips.HoleDripSent(h, false);
+                        levels.Dripped(h, pullRandom.NextDouble());
+                    }
+                    continue;
+                }
             }
             // (full: dripping - in use, and a while after)
             if(HoleFull(h) && now - holeLastIn[h] < 20 && now >= holeNextDrip[h] && !drips.DripTestBusy && !strings.StringDripOn && pullHole != h) {

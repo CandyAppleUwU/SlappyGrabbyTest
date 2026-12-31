@@ -382,6 +382,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal bool Replaying => autoReplaying || directReplaying;
     internal bool SaidHere => hereSaid.Said;
     internal void Send(string json) => sync?.Send(json);
+    internal bool TrySendState(string json) => sync?.TrySend(json) == true;
     /// <summary>The server passes quick little messages on, besides everybody's state (version 2 of it: a race with more than six of you).</summary>
     internal bool Quicker => sync?.Quicker == true;
     /// <summary>One of those, from a pair: their code, and what it says.</summary>
@@ -751,10 +752,13 @@ internal sealed class SyncClient : IDisposable {
 
     public void Start(SyncEndpoint endpoint, string key) => running = Background.Run("sync", _ => Loop(endpoint, key, cancel.Token));   // (ends with StopSync, unloading too: the pairs see you gone)
 
-    public void Send(string json) {
-        if(over || outbox.Count > 256) return;
+    public void Send(string json) => TrySend(json);
+
+    internal bool TrySend(string json) {
+        if(over || outbox.Count > 256) return false;
         outbox.Enqueue(json);
         wake.Release();
+        return true;
     }
 
     /// <summary>(The game's thread, as Start and Send.) What it runs on is let go of once it has said goodbye.</summary>

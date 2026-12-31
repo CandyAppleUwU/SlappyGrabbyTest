@@ -3,10 +3,20 @@ using System.Collections.Generic;
 
 namespace GrabbySlappy;
 
-// Come in your butthole: your belly swells with it - a bit more each time, up to full - and stays that way till you
-// push it out (the heart's Push out), going down slowly by itself otherwise. Uses the same bones as depth swelling
-// (Jiggle.cs). Sent along: the others see yours, you see theirs.
+/// <summary>Eases the combined fill level onto the belly bones used for depth swelling.</summary>
 internal sealed class Bellies(Action<nint, double, float> jiggleFill, Settings mainConfig, Pairs pairs) {
+    private bool dynamicMode = mainConfig.DynamicFilling;
+    internal bool ModeChanged() {
+        if(dynamicMode == mainConfig.DynamicFilling) return false;
+        dynamicMode = mainConfig.DynamicFilling;
+        return true;
+    }
+
+    internal FillLevels Levels { get; } = new();
+    private float Target(Settings c) => c.DynamicFilling
+        ? Levels.Shape(c.FrontBellyFills ? c.FrontFillStrength : 0, c.BellyFills ? c.RearFillStrength : 0)
+        : c.BellyFills ? bellyFillWant : 0;
+
     private const float BellyFillEach = 0.45f;      // (each time: this much of full)
     internal const float BellyFillMost = 0.22f;     // (full: this much wider forward)
     private const float BellyFillDrains = 900f;     // (s: full to empty by itself)
@@ -14,7 +24,7 @@ internal sealed class Bellies(Action<nint, double, float> jiggleFill, Settings m
     private readonly Dictionary<nint, float> bellyShown = ByAddress.Map<float>();   // (the bone update's: as it looks now, eased)
 
     /// <summary>What's sent of yours (in steps, not every little bit).</summary>
-    internal float BellyFillSent(Settings config) => config.BellyFills ? MathF.Round(bellyFillWant * 20f) / 20f : 0f;
+    internal float BellyFillSent(Settings config) => MathF.Round(Target(config) * 20f) / 20f;
 
     internal void BellyFillAdd(Settings config) {
         if(!config.BellyFills || SelfLalafell) return;
@@ -28,15 +38,16 @@ internal sealed class Bellies(Action<nint, double, float> jiggleFill, Settings m
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
         var me = SelfActor()?.Address ?? 0;
-        ApplyYou(me, mainConfig.BellyFills, dt, now);
+        ApplyYou(me, dt, now);
         foreach(var remote in pairs.All)
             if(remote.Owner != me) ApplyPair(remote.Owner, remote.Body.BellyFill, dt, now);
         Finish();
     }
 
-    private void ApplyYou(nint me, bool fills, float dt, double now) {
+    private void ApplyYou(nint me, float dt, double now) {
         if(bellyFillWant > 0f) bellyFillWant = MathF.Max(0f, bellyFillWant - dt / BellyFillDrains);
-        if(me != 0 && (bellyFillWant > 0f || bellyShown.ContainsKey(me))) BellyEase(me, fills ? bellyFillWant : 0f, dt, now);
+        var target = Target(mainConfig);
+        if(me != 0 && (target > 0f || bellyShown.ContainsKey(me))) BellyEase(me, target, dt, now);
     }
 
     private void ApplyPair(nint actor, float fill, float dt, double now) {

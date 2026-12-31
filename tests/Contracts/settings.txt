@@ -31,9 +31,9 @@ JiggleOn[3] JiggleStrength[3] BellyDepthFrom BellyDepthTo
 OralBob OralBobSpeed OralBobFrom OralBobTo MouthOpens MouthJaw ThroatOn ThroatStrength
 ThroatDepthFrom ThroatDepthTo
 [Section 6]
-ButtholeOpens ButtholeStrength ButtholeGapes BellyFills M:HolesFit
+ButtholeOpens ButtholeStrength ButtholeGapes BellyFills M:RearFillStrength M:HolesFit
 [Section 7]
-IHavePussy PussyOpens PussyStrength PussyGapes M:HolesFit
+IHavePussy PussyOpens PussyStrength PussyGapes M:FrontBellyFills M:FrontFillStrength M:HolesFit
 [Section 8]
 FacesOn FaceStrength FaceStyle FaceTongue FaceTongueLift FaceTongueSide FaceGiverStyle FaceGiverTongue
 FaceDrool FaceLipRest FaceTongueRest
@@ -64,7 +64,7 @@ MoanVoiceMale MoanVolume MoanRate M:MoanFar BjSucks BjSuckSound BjVolume BjGags
 BjGagSound BjGagVolume M:MouthFar RoomEcho
 [Section 18]
 MilkDrips MilkDripsDps LactateOnClimax PussyDrips SquirtOnClimax MilkThickness SquirtThickness MilkSpotSet
-SquirtSpotSet M:FadeFloorFluids M:FloorDropMinutes M:FloorRopeMinutes M:FloorPoolMinutes
+SquirtSpotSet M:DynamicFilling M:FadeFloorFluids M:FloorDropMinutes M:FloorRopeMinutes M:FloorPoolMinutes
 [Arrows]
 BallDroop BallDroopMost BallLower BallPhysics BallsShrink BellyDepthFrom BellyDepthTo BellyFills
 BjGagSound BjGagVolume BjGags BjSuckSound BjSucks BjVolume ButtholeGapes ButtholeOpens
@@ -73,19 +73,19 @@ CumEyeClose CumOn CumRopeThickMax CumRopeThickMin CumShowTip CumSplats CumSpread
 CumTipAlong CumTipAlongF CumTipPitch CumTipPitchF CumTipSide CumTipSideF CumTipUp CumTipUpF
 CumTipYaw CumTipYawF DangleStrength[0] DangleStrength[10] DangleStrength[1] DangleStrength[3] DangleStrength[4] DangleStrength[5]
 DangleStrength[6] DangleStrength[7] DangleStrength[8] DangleStrength[9] DangleStyle DripTipAlong DripTipSide DripTipUp
-FaceDrool FaceGiverStyle FaceGiverTongue FaceLipRest FaceStrength FaceStyle FaceTongue FaceTongueLift
-FaceTongueRest FaceTongueSide FacesOn FadeFloorFluids FloorDropMinutes FloorPoolMinutes FloorRopeMinutes HandTiming
-HeartHideWithUi HeartOpacity HeartScale HolesFit IHavePenis IHavePussy JiggleOn[0] JiggleOn[1]
-JiggleOn[2] JiggleOn[3] JigglePartStyle[0] JigglePartStyle[0] JigglePartStyle[1] JigglePartStyle[1] JigglePartStyle[2] JigglePartStyle[2]
-JiggleStrength[0] JiggleStrength[1] JiggleStrength[2] JiggleStrength[3] KnotAtCm KnotGiveCm KnotOn LactateOnClimax
-MilkDrips MilkDripsDps MilkThickness MoanFar MoanGender MoanOn MoanRate MoanVoice
-MoanVoiceMale MoanVolume MouthFar MouthJaw MouthOpens OralBob OralBobFrom OralBobSpeed
-OralBobTo OralLick OralLickGap OralLickLength OralLickSpeed OralLickVolume OralRimGap OralTongue
-PenisPermaSoft PenisPhysicsOn PenisRests PenisSoftAfterCums PenisSoftBend PenisSoftOut PenisSoftTransfer PenisSoftUp
-PenisSoftens PenisStaysHard PenisSwingDown PenisSwingSides PenisSwingUp PermaDangle PlapBoost PlapFar
-PlapOn PlapSound PussyDrips PussyGapes PussyOpens PussyStrength ReactOn ReactStrength
-RoomEcho SquirtOnClimax SquirtThickness ThroatDepthFrom ThroatDepthTo ThroatOn ThroatStrength TitsBob
-TitsCrouch TitsDepth TitsMirror TitsMove
+DynamicFilling FaceDrool FaceGiverStyle FaceGiverTongue FaceLipRest FaceStrength FaceStyle FaceTongue
+FaceTongueLift FaceTongueRest FaceTongueSide FacesOn FadeFloorFluids FloorDropMinutes FloorPoolMinutes FloorRopeMinutes
+FrontBellyFills FrontFillStrength HandTiming HeartHideWithUi HeartOpacity HeartScale HolesFit IHavePenis
+IHavePussy JiggleOn[0] JiggleOn[1] JiggleOn[2] JiggleOn[3] JigglePartStyle[0] JigglePartStyle[0] JigglePartStyle[1]
+JigglePartStyle[1] JigglePartStyle[2] JigglePartStyle[2] JiggleStrength[0] JiggleStrength[1] JiggleStrength[2] JiggleStrength[3] KnotAtCm
+KnotGiveCm KnotOn LactateOnClimax MilkDrips MilkDripsDps MilkThickness MoanFar MoanGender
+MoanOn MoanRate MoanVoice MoanVoiceMale MoanVolume MouthFar MouthJaw MouthOpens
+OralBob OralBobFrom OralBobSpeed OralBobTo OralLick OralLickGap OralLickLength OralLickSpeed
+OralLickVolume OralRimGap OralTongue PenisPermaSoft PenisPhysicsOn PenisRests PenisSoftAfterCums PenisSoftBend
+PenisSoftOut PenisSoftTransfer PenisSoftUp PenisSoftens PenisStaysHard PenisSwingDown PenisSwingSides PenisSwingUp
+PermaDangle PlapBoost PlapFar PlapOn PlapSound PussyDrips PussyGapes PussyOpens
+PussyStrength ReactOn ReactStrength RearFillStrength RoomEcho SquirtOnClimax SquirtThickness ThroatDepthFrom
+ThroatDepthTo ThroatOn ThroatStrength TitsBob TitsCrouch TitsDepth TitsMirror TitsMove
 [Hand]
 Amount FingerForward FingerHigh FingerLeft From Left PatForward PatLeft
 PatRoll PatSpeed PatStrength PatTilt PatTurn PatUp Speed Thick

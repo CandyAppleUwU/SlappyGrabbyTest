@@ -36,6 +36,49 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
     private readonly List<FloodPool> floodPools = new();
     private readonly Random floodRandom = new();
 
+    internal FillLevels Levels => bellies.Levels;
+    internal void FillFrom(int hole, nint source) => Levels.Add(hole, fluidLooks.FillAmount(source));
+    private sealed record Pending(nint Actor, int Hole, bool Extreme, ReleasePlan? Plan);
+    private volatile Pending? pending;
+    private ReleasePlan? plan;
+    private int sentDuration = -1;
+
+    internal void ResetFills() {
+        if(Levels.Active >= 0) PushOut(-1, 0);
+        Levels.Clear();
+    }
+
+    internal bool PushOut(int hole, float amount, bool overflow = false) {
+        if(hole is < -1 or > 1) return false;
+        if(amount == 0) {
+            if(Levels.Active < 0 || (hole >= 0 && Levels.Active != hole)) return false;
+            Levels.Stop();
+            sentDuration = 0;
+            return true;
+        }
+        if(!mainConfig.Enabled || !mainConfig.DynamicFilling || Client.IsGPosing || SelfLalafell || SelfActor() == null) return false;
+        if(hole == -1) hole = Levels.Active >= 0 ? Levels.Active : Levels.Amount(1) > 0 ? 1 : 0;
+        if(HoleIn(whose.Yours(), hole) is not { Set: true }) return false;
+        var extend = Levels.Active >= 0;
+        if(!Levels.Begin(hole, amount, overflow)) return false;
+        var duration = ReleasePlan.Duration(Levels.Left);
+        if(extend) {
+            var current = pending?.Plan ?? plan;
+            if(current != null) {
+                var elapsed = pending != null ? 0 : current.Elapsed(floodAt);
+                sentDuration = Math.Min(8000, duration + elapsed);
+                current.Change(floodSentCount, sentDuration);
+            }
+        } else {
+            floodSentCount++;
+            floodSentHole = hole;
+            floodSentExtreme = false;
+            sentDuration = duration;
+            SetPendingFlood(0, hole, false, new(floodSentCount, duration));
+        }
+        return true;
+    }
+
     internal bool FloodOn => floodHole >= 0;
 
     /// <summary>A flood out of a hole of yours (0 pussy, 1 anus) - false: that hole isn't set up (or it can't now).</summary>
@@ -44,6 +87,8 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
         if(SelfLalafell || SelfActor() is null) return false;
         hole = Math.Clamp(hole, 0, 1);
         if(HoleIn(whose.Yours(), hole) is not { Set: true }) return false;
+        Levels.Stop();
+        sentDuration = -1;
         SetPendingFlood(0, hole, extreme);
         if(hole == 1) bellies.BellyFillEmpty();   // (pushed out: the belly goes down)
         // (sent: your pairs' plugins show it too, out of your hole)
@@ -54,8 +99,8 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
     // (yours sent - and a pair's, shown here: out of their hole as they've set it up)
     private int floodSentCount, floodSentHole;
     private bool floodSentExtreme;
-    private nint floodActor, pendingFloodActor;   // (whose flood it is - 0 yours)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, int Hole, bool Extreme)> remoteFloods = new();
+    private nint floodActor;   // (whose flood it is - 0 yours)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, int Hole, bool Extreme, ReleasePlan? Plan)> remoteFloods = new();
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, int Hole)> gposeFloods = new();   // (actors' push-outs asked for with another's still to begin)
 
@@ -66,23 +111,37 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
 
     /// <summary>An actor's push-out waits behind any already asked for but not yet begun.</summary>
     internal void AskActorFlood(nint actor, int hole) {
-        if(floodRestart >= 0 || !gposeFloods.IsEmpty) gposeFloods.Enqueue((actor, hole));
+        if(pending != null || Levels.Active >= 0 || !gposeFloods.IsEmpty) gposeFloods.Enqueue((actor, hole));
         else SetPendingFlood(actor, hole, false);
     }
 
-    private void SetPendingFlood(nint actor, int hole, bool extreme) {
-        floodExtremeNext = extreme;
-        pendingFloodActor = actor;
-        floodRestart = hole;
+    private void SetPendingFlood(nint actor, int hole, bool extreme, ReleasePlan? release = null) {
+        pending = new(actor, hole, extreme, release);
     }
 
-    internal string FloodSyncState() => floodSentCount == 0 || SelfLalafell ? string.Empty :
-        $",\"fd\":[{floodSentCount},{floodSentHole},{(floodSentExtreme ? 1 : 0)}]";
+    internal (int Count, int Duration) Outgoing => (floodSentCount, sentDuration);
+
+    internal string FloodSyncState(bool start, int count, int duration) {
+        var result = start ? $",\"fd\":[{count},{floodSentHole},{(floodSentExtreme ? 1 : 0)}]" : string.Empty;
+        return duration < 0 ? result : result + $",\"fd2\":[{count},{duration}]";
+    }
 
     internal void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        var measured = 0;
+        var ms = -1;
+        if(d.TryGetProperty("fd2", out var extra) && extra.ValueKind == System.Text.Json.JsonValueKind.Array
+            && extra.GetArrayLength() == 2 && extra[0].NumInt32(out var id) && extra[1].NumInt32(out var duration)
+            && id > 0 && duration is >= 0 and <= 8000) {
+            measured = id;
+            ms = duration;
+            remote.Climax.Release?.Change(id, ms);
+        }
         if(d.TryGetProperty("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
            fd[0].NumInt32(out var count) && fd[1].NumInt32(out var hole) && fd[2].NumInt32(out var extreme)) {
-            if(remote.Climax.FloodStarts >= 0 && count > remote.Climax.FloodStarts && remoteFloods.Count < 4) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
+            if(remote.Climax.FloodStarts >= 0 && count > remote.Climax.FloodStarts && remoteFloods.Count < 4) {
+                remote.Climax.Release = measured == count && ms >= 0 ? new(count, ms) : null;
+                remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0, remote.Climax.Release));
+            }
             remote.Climax.FloodStarts = count;
         } else if(remote.Climax.FloodStarts < 0) remote.Climax.FloodStarts = 0;
     }
@@ -90,29 +149,29 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
     /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going, or another's: theirs after it's done).</summary>
     internal void UpdateRemoteFloods() {
         // (...and your actors', asked for together: one after the other)
-        while(!FloodOn && floodRestart < 0 && gposeFloods.TryDequeue(out var g)) {
+        while(!FloodOn && pending == null && gposeFloods.TryDequeue(out var g)) {
             if(!Presence.Has(g.Actor) || !whose.Yours().Enabled || holeSpots.For(g.Actor, g.Hole) is not { Set: true }) continue;
             SetPendingFlood(g.Actor, g.Hole, false);
         }
-        while(!FloodOn && floodRestart < 0 && remoteFloods.TryDequeue(out var f)) {
+        while(!FloodOn && pending == null && remoteFloods.TryDequeue(out var f)) {
             var who = f.Remote.Owner;
             if(who == 0 || !Presence.Has(who) || DrawnLalafell(who) || !whose.Yours().Enabled) continue;
             if(holeSpots.For(who, f.Hole) is not { Set: true }) continue;
-            SetPendingFlood(who, f.Hole, f.Extreme);
+            if(f.Plan?.Milliseconds != 0) SetPendingFlood(who, f.Hole, f.Extreme, f.Plan);
         }
     }
 
-    private volatile bool floodExtremeNext;
     private bool floodExtreme;
 
-    private volatile int floodRestart = -1;
 
     /// <summary>How hard it pours now (0..1): opening, a few gushes, running dry.</summary>
+    private double Opening => plan == null ? FloodOpenFor : 0;
+
     private float FloodFlow(double t) {
-        var pour = t - FloodOpenFor;
-        if(pour < 0 || pour > floodLength) return 0f;
-        var rise = (float)Math.Clamp(pour / 0.35, 0, 1);
-        var fall = (float)Math.Clamp((floodLength - pour) / (floodLength * 0.45), 0, 1);
+        var pour = t - Opening;
+        if(pour < 0 || pour >= floodLength) return 0f;
+        var rise = (float)Math.Clamp(pour / (plan != null ? .055 : .35), 0, 1);
+        var fall = (float)Math.Clamp((floodLength - pour) / (plan != null ? .085 : floodLength * 0.45), 0, 1);
         if(!floodExtreme) {
             // (a real amount: a push or two, then it seeps - never more than a trickle's worth)
             var push = 0.55f + 0.45f * MathF.Pow(MathF.Max(0f, MathF.Sin((float)pour * 2.4f)), 3);
@@ -128,13 +187,14 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(floodLastAt > 0 ? now - floodLastAt : 0, 0, 0.05);
         floodLastAt = now;
-        if(floodRestart >= 0) {
-            KeepFloodPools();   // (the last one's, still pouring: kept as theirs - before it's another's)
-            floodHole = floodRestart;
-            floodRestart = -1;
-            floodActor = pendingFloodActor;
+        if(pending is { } next) {
+            KeepFloodPools();
+            floodHole = next.Hole;
+            floodActor = next.Actor;
             floodAt = now;
-            floodExtreme = floodExtremeNext;
+            plan = next.Plan;
+            floodExtreme = next.Extreme;
+            pending = null;
             var amount = Math.Sqrt(Math.Clamp(fluidLooks.StyleOf(floodActor).Amount, 0.25f, 3f));   // (whose it is: their amount)
             floodLength = floodExtreme ? 3.2 + 1.6 * amount : 1.4 + 0.8 * amount;
             floodPoints.Clear();
@@ -150,9 +210,18 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
         var me = floodActor != 0 ? floodActor : self.Address;
         if(KeptLeftOut(me)) { EndFlood(); return; }   // (your GPose copy too)
         var t = now - floodAt;
-        var flow = FloodFlow(t);
+        if(plan != null) {
+            floodLength = plan.Seconds;
+            if(floodActor == 0 && floodDripped == 0) {
+                if(!mainConfig.DynamicFilling || Client.IsGPosing) Levels.Stop();
+                if(Levels.Active == floodHole) Levels.Advance(plan.Step(now));
+                if(Levels.Active < 0) floodLength = Math.Min(floodLength, t);
+                else floodLength = t + Levels.Left / 100;
+            }
+        }
+        var flow = floodDripped == 0 ? FloodFlow(t) : 0;
         // the hole: open while it pours (more the harder), closing as it runs dry
-        var open = t < FloodOpenFor ? (float)(t / FloodOpenFor) : MathF.Max(flow, t - FloodOpenFor < floodLength ? 0.55f : 0f);
+        var open = t < Opening ? (float)(t / Opening) : MathF.Max(flow, floodDripped == 0 && t - Opening < floodLength ? 0.55f : 0f);
         if(!floodExtreme) open = MathF.Min(open, 0.2f + flow);   // (a real amount: it only parts a little)
         if(open > 0.01f) openHoles.Note(me, floodHole, 0.02f * open, 1f, 1.6f);
         // where it comes out
@@ -192,7 +261,7 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
             } else if(p.At.Y < floodFloor - 1f) floodPoints.RemoveAt(i);
         }
         // run dry: the drips after it (the drip test's), then it's done
-        var pourDone = t > FloodOpenFor + floodLength;
+        var pourDone = t >= Opening + floodLength;
         if(pourDone && floodDripped == 0) { if(floodActor == 0) { drips.DripTestStart(floodHole); drips.HoleDripSent(floodHole, false); } floodDripped = now; }   // (the drips after: yours)
         if(pourDone && floodPoints.Count == 0 && now - floodDripped > 1.5) {
             KeepFloodPools();
@@ -245,6 +314,7 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
     }
 
     private void EndFlood() {
+        if(plan != null && floodActor == 0 && Levels.Active >= 0) PushOut(-1, 0);
         floodHole = -1;
         floodPoints.Clear();
         KeepFloodPools();
@@ -258,6 +328,8 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
     internal void CleanFlood() {
         floodPools.Clear();
         if(FloodOn) EndFlood();
+        pending = null;
+        Levels.Stop();
     }
 
     /// <summary>The stream onto its tubes (end to end, unbroken but where it paused), the pools onto their blobs.</summary>

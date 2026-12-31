@@ -70,7 +70,9 @@ internal static class Program {
             }
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
         Writers.Run(Check, now["wire-out"]);
-        Gates.Run(Check, Read(Path.Combine(References, "gates.txt")), Read(Path.Combine(References, "03bfa75", "ipc.txt")));
+        var gates = Read(Path.Combine(References, "gates.txt"));
+        foreach(var pair in Read(Path.Combine(References, "fill-gates.txt"))) gates.Add(pair.Key, pair.Value);
+        Gates.Run(Check, gates, Read(Path.Combine(References, "03bfa75", "ipc.txt")));
         if(promises) { SettingsNames.Run(Here, source, false, Check); QuickIds.Run(Here, Check); return failed; }
         Arrive.Run(Check);
         ConsentAnswers.Run(Check);

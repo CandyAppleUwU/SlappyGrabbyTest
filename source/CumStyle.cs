@@ -38,6 +38,8 @@ internal sealed partial class FluidLooks(ActorSettings whose) {
         Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
         config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, CumSolid, config.CumSplats);
 
+    internal float FillAmount(nint source) => whose.StyleOf(source)?.Climax.CumStyle?.Amount ?? 2f;
+
     /// <summary>Whose cum it is - its look (its own colour, its own Penumbra collection): yours, or theirs as they set it.</summary>
     internal string LookOf(nint from) {
         var style = StyleOf(from);

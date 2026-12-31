@@ -40,7 +40,48 @@ internal sealed class DpsDevWindow(ActorSettings actorSettings, Faces faces, Exp
     : Window("DPS dev###GrabbySlappyDpsDev", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
     private readonly DpsDevFluids fluids = new(actorSettings.Yours(), save);
     private string expressionName = "ahegao";
-    public override void OnClose() => faces.Demo.Stop();
+    public override void OnClose() {
+        faces.Demo.Stop();
+        flood.Levels.EndSimulation();
+    }
+
+    private void DrawFills() {
+        var levels = flood.Levels;
+        var config = actorSettings.Yours();
+        if(!ImGui.CollapsingHeader("Dynamic filling")) {
+            levels.EndSimulation();
+            return;
+        }
+        if(!config.Enabled || !config.DynamicFilling || !config.CumOn || Client.IsGPosing || SelfLalafell || SelfActor() == null) {
+            levels.EndSimulation();
+            ImGui.TextDisabled("Enable Cum and Dynamic filling on your character outside GPose.");
+            return;
+        }
+        ImGui.TextDisabled("Edits live levels. Drips and releases can sync to pairs.");
+        ImGui.TextDisabled("Closing clears simulated blocks only. No pull-out strand is simulated.");
+        for(var h = 0; h < 2; h++) {
+            ImGui.PushID(h);
+            var spot = h == 0 ? "Pussy" : "Anus";
+            var amount = levels.Amount(h);
+            ImGui.TextUnformatted($"{spot}   {amount:F1} / {FillLevels.Capacity(h)}   Overflow {levels.StoredOverflow(h):F1}   Spill {levels.PendingSpill(h):F1}");
+            if(HoleIn(config, h) is not { Set: true }) ImGui.TextDisabled("Set this spot in Configure Holes for drips and releases.");
+            if(ImGui.Button("+50")) levels.Add(h, 1);
+            ImGui.SameLine();
+            if(ImGui.Button("+100")) levels.Add(h, 2);
+            ImGui.SameLine();
+            if(ImGui.Button("Clear")) {
+                if(levels.Active == h) flood.PushOut(h, 0);
+                levels.ClearSpot(h);
+            }
+            ImGui.SameLine();
+            var blocked = levels.Simulated(h);
+            if(ImGui.Checkbox("Simulate block", ref blocked)) levels.Simulate(h, blocked);
+            var timing = levels.Active == h ? $"Releasing: {levels.Left:F1} left"
+                : amount <= 0 ? "Empty" : levels.Due(h) ? "Drip due" : $"Drip in {levels.DripSeconds(h):F1}s";
+            ImGui.TextDisabled($"Actual: {(levels.Inserted(h) ? "blocked" : "clear")}    {timing}");
+            ImGui.PopID();
+        }
+    }
 
     public override void Draw() {
         // (your face as posed now - by a posing tool - saved as an expression)
@@ -78,6 +119,7 @@ internal sealed class DpsDevWindow(ActorSettings actorSettings, Faces faces, Exp
             ImGui.SameLine();
             ImGui.TextDisabled($"{System.Math.Max(0, System.Math.Ceiling(faces.Demo.Left(clock.Elapsed.TotalSeconds)))}s left");
         }
+        DrawFills();
         // (drips out of a spot - on your screen only)
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Drip");

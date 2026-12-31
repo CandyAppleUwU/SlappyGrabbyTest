@@ -21,6 +21,8 @@ internal sealed partial class Ipc {
         // (asked again after a while: nothing till the next frame's worked it out)
         ipcGates.Add("Heart.State", hearts.Ask, 0, anyThread: true);
         ipcGates.Add<int, bool>("Heart.Press", hearts.Press, false);
+        ipcGates.Add<int, float, bool>("Heart.PushOut", hearts.PushOut, false);
+        ipcGates.Add<int, (float, float, bool)>("Heart.Fill", hearts.Fill, default);
         hearts.RegisterSplashes();
     }
 

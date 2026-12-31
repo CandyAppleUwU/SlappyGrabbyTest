@@ -173,7 +173,7 @@ internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet
             tj.GetArrayLength() >= 4 && tj[3].ValueKind == JsonValueKind.Number && tj[3].TryGetInt32(out var tjMirror) && tjMirror != 0) : null;
         remote.Body.Holes = null;
         remote.Body.Gapes = null;
-        remote.Body.BellyFill = d.TryGetProperty("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1f) : 0f;
+        remote.Body.BellyFill = d.TryGetProperty("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1.05f) : 0f;
         if(d.TryGetProperty("hg", out var gapes) && gapes.ValueKind == JsonValueKind.Array && gapes.GetArrayLength() == 2 &&
            gapes[0].ValueKind == JsonValueKind.Number && gapes[1].ValueKind == JsonValueKind.Number && gapes[0].TryGetInt32(out var pg) && gapes[1].TryGetInt32(out var bg))
             remote.Body.Gapes = (pg != 0, bg != 0);
@@ -557,7 +557,7 @@ internal sealed partial class Jiggles {
         // (forward as far as it's set; to the sides never past what 300% gives)
         var across = MathF.Min(amount * 0.6f, JiggleBellyAcross);
         // (full of it: more on top - and a little more to the sides)
-        var fill = Math.Clamp(run.Fill, 0f, 1f);
+        var fill = Math.Clamp(run.Fill, 0f, 1.05f);
         if(fill > 0f) { amount += fill * Bellies.BellyFillMost * (1f + run.Pulse * 0.1f); across += fill * Bellies.BellyFillMost * 0.45f; }
         if(amount < 1e-4f || !float.IsFinite(amount)) return;
         amount = MathF.Min(amount, 6f);

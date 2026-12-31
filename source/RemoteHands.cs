@@ -338,6 +338,7 @@ internal sealed class RemotePlayer {
         internal (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
         internal string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
         internal int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
+        internal ReleasePlan? Release { get; set; }
         internal int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
     }
 

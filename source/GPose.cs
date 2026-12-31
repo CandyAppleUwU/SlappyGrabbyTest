@@ -169,7 +169,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         if(posing != actorSettings.WasPosing) {
             if(posing) actorSettings.Enter();
             // (going in: the stand-ins showed up as nameless actors. Coming out: the fluid isn't where it was)
-            keptFluid.AskCleanAll();
+            keptFluid.ClearScene();
             drips.ForgetFills();
         }
         actorSettings.Update(posing);

@@ -142,7 +142,16 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private double soloAt;
     private readonly bool[] holeFilled = new bool[2];   // (someone came inside your pussy / anus: push out)
 
-    internal bool Filled(int hole) => holeFilled[hole];
+    internal void ResetFills() {
+        Array.Clear(holeFilled);
+        flood.ResetFills();
+        bellies.BellyFillEmpty();
+        var me = SelfActor()?.Address ?? 0;
+        drips.FillDripStop(me, 0);
+        drips.FillDripStop(me, 1);
+    }
+
+    internal bool Filled(int hole) => holeFilled[hole] || (config.DynamicFilling && bellies.Levels.Amount(hole) > 0);
     internal void SetHoleFilled(int hole, bool filled) => holeFilled[hole] = filled;
     internal bool ReceiverPending => receiverClimaxAsked;
 
@@ -188,7 +197,6 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
     internal void ClimaxSyncState(StringBuilder text) {
-        text.Append(flood.FloodSyncState()).Append(drips.HoleDripState());
         jets.FluidSyncState(text);
         text.Append(others.GrabTitsState()).Append(milkKey.MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
@@ -290,10 +298,18 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - DripTest.cs)
             var filledMe = false;
+            var marked = 0;
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { SetHoleFilled(which, true); drips.FillDripStart(me.Address, which); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
+                if(which > 1 || (marked & (1 << which)) != 0) continue;
+                marked |= 1 << which;
+                if(config.DynamicFilling) flood.FillFrom(which, actor);
+                else {
+                    SetHoleFilled(which, true);
+                    drips.FillDripStart(me.Address, which);
+                    if(which == 1) bellies.BellyFillAdd(config);
+                }
             }
             if(filledMe) others.StatCounts.Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
@@ -476,6 +492,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     /// <summary>Emit and simulate from the finished pose.</summary>
     internal void ApplyClimax() {
+        if(bellies.ModeChanged()) ResetFills();
         var (now, dt) = shots.BeginFrame();
         if(climaxRestart || now <= shots.Until) ForgetGoneFluid();
         if(climaxRestart) {

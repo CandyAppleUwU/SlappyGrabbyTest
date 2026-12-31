@@ -1138,6 +1138,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         armsAhead = new ArmsAhead(mainConfig, holds, holdPoses, pairs, ownActors, toybox, handPreview, handPoser, ghostPoser, arms, grabMesh, restingHands, lineUps);
         phoneInHand = new PhoneInHand(phoneBodies, phone, phonePoser, propHands);
         placeByGrab = new PlaceByGrab(props, placedProps, propDoings, propGhost, propFaces, grabbing, leanView, leanPicker, surfaceLook, overlay);
+        keptFluid.CleanInside += climaxes.ResetFills;
         fluidClean = new FluidClean(keptFluid, cumEyes, pullOutRope, shots, puddles, flood, drips, strings);
         crouchFrame = new CrouchFrame(mainConfig, keys, crouching, stances, standing, actorSettings, ownActors, holds, pairs, phoneMouse, phonePoser, gposeSession);
         kissFrame = new KissFrame(kissing, kissBones, oral, sequence, stances, dpsBender, mouthSounds, soundPlayer, crouchFrame, tits, phonePoser, scene, carryPoser, mouthHands,

@@ -1,6 +1,13 @@
 namespace GrabbySlappy;
 
 internal sealed partial class ClimaxHearts {
+    internal bool PushOut(int spot, float amount) => !Client.IsGPosing && config.Enabled && config.DynamicFilling
+        && HeartGposeActor() == 0 && flood.PushOut(spot, amount);
+
+    internal (float Amount, float Capacity, bool Draining) Fill(int spot) =>
+        spot is 0 or 1 && config.Enabled && config.DynamicFilling && !Client.IsGPosing && !SelfLalafell && SelfActor() != null
+            ? (flood.Levels.Amount(spot), FillLevels.Capacity(spot), flood.Levels.Active == spot) : default;
+
     /// <summary>The heart (0), its Cum (1), Clean up (2) or Push out (3) pressed - done as the next frame's drawn: who's in
     /// whom is looked at anew there, one of the last frame may be gone by now.</summary>
     internal bool Press(int what) {

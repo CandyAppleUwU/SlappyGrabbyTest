@@ -1,0 +1,13 @@
+# Additional answers for the two measured filling gates.
+another thread | GrabbySlappy.Heart.Fill = (Item1=0, Item2=0, Item3=false)
+another thread | GrabbySlappy.Heart.PushOut = false
+another thread, GPose | GrabbySlappy.Heart.Fill = (Item1=0, Item2=0, Item3=false)
+another thread, GPose | GrabbySlappy.Heart.PushOut = false
+game's thread | GrabbySlappy.Heart.Fill = (Item1=0, Item2=500, Item3=false)
+game's thread | GrabbySlappy.Heart.PushOut = false
+game's thread, GPose | GrabbySlappy.Heart.Fill = (Item1=0, Item2=0, Item3=false)
+game's thread, GPose | GrabbySlappy.Heart.PushOut = false
+which thread fails | GrabbySlappy.Heart.Fill = (Item1=0, Item2=0, Item3=false)
+which thread fails | GrabbySlappy.Heart.PushOut = false
+who's there fails | GrabbySlappy.Heart.Fill = (Item1=0, Item2=0, Item3=false)
+who's there fails | GrabbySlappy.Heart.PushOut = false

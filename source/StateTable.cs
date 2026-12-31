@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         new("idle face", () => IdleFaceState(mainConfig, phone.IsOut, heldFaces.Mine != 0)),
         new("DPS speed", () => dpsSpeeds.State(config)),
         new("rates", dpsRates.RateState),
-        new("climax", climaxes.ClimaxSyncState),
+        new("climax", climaxes.ClimaxSyncState) { AfterEvents = true },
         new("cum style", text => FluidLooks.State(text, config), StateOut.Looks),
         new("penis mode", penisModes.PenisModeState),
         new("soft", text => shafts.PenisSoftState(text, config)),
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         new("games", () => games.Say()),
         new("resting bend", shafts.RestingBendState, StateOut.Looks),
         new("choke", chokes.State),
-    ], json => serverLink.Send(json), () => pairEmotes.DuoStamp() + animationSync.AnimStamp(), keptFluidSync.KeptSyncState, propWords.RpTellSome);
+    ], json => serverLink.TrySendState(json), new FluidEvents(flood, drips), () => pairEmotes.DuoStamp() + animationSync.AnimStamp(), keptFluidSync.KeptSyncState, propWords.RpTellSome);
 
     private StateIn MakeStateIn() => new([
         // (what they agree to, what they refuse and their letting go: before anything else)
