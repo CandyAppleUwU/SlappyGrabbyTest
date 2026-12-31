@@ -92,6 +92,7 @@
   FireSound
   FireStyle
   FirstRuns
+  FloorFade
   FrameSteps
   FrameTime
   GameHook

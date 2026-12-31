@@ -46,20 +46,25 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
     private const float PuddleFullAfter = 3600f;   // (seconds dripped into: at its widest)
     private double dripPoolsLastAt;   // (its widest: the blob model's radius times this - about 18 cm across each way)
 
+    private static bool SameSpot(Vector3 a, Vector3 b) =>
+        Vector2.DistanceSquared(new(a.X, a.Z), new(b.X, b.Z)) <= 0.35f * 0.35f && MathF.Abs(a.Y - b.Y) <= 0.2f;
+
     /// <summary>A drop landed here (from hole 0 pussy, 1 anus): into the puddle under it - grown by this much.
     /// <paramref name="from"/>: whose (0: yours) - in their look.</summary>
     internal void DripIntoPool(int hole, Vector3 at, float amount, nint from = 0) {
         if(!CumOn) return;
         var now = clock.Elapsed.TotalSeconds;
-        if(!dripPools.TryGetValue(hole, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f ||
-           MathF.Abs(pool.Centre.Y - at.Y) > 0.2f || !KeptStillHas(pool)) {
+        if(!dripPools.TryGetValue(hole, out var pool) || !SameSpot(pool.Centre, at) || !KeptStillHas(pool)) {
             pool = new DripPool { Centre = at, LastAt = now };
             pool.Blob = new KeptBlob { Pool = true, Centre = at, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(dripRandom.NextDouble() * Math.PI * 2)), Stretch = new Vector3(0.0001f) };
             if(from != 0) { pool.Blob.Look = fluidLooks.LookOf(from); pool.Blob.Shooter = from; pool.Blob.Where = at; }
             pool.Key = kept.KeepOnFloor(pool.Blob);
             dripPools[hole] = pool;
+            // The first drop may land before the first puddle report arrives.
+            if(from != 0) PuddleLaid(hole, pool);
         }
         pool.Volume += amount;
+        if(pool.Blob.Fade.Fading) pool.Blob.Fade = new(now, pool.Blob.Fade.Scale(now), 1);
         pool.Blob.Updated = now;
         // (the time since the last drop counts - a gap of a few seconds between drops is still dripping)
         pool.DripFor += (float)Math.Min(now - pool.LastAt, 3.0);
@@ -153,15 +158,15 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
                 // (far from them - they may have walked on a little since: none of theirs. Far from you: nothing to see)
                 if(Vector3.Distance(theyAt, at) > ForeignGone || Vector3.Distance(meAt, at) > ForeignGone) continue;
                 var key = RemotePoolKey(remote.Owner, hole);
-                var fresh = !dripPools.TryGetValue(key, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f || !KeptStillHas(pool);
-                if(fresh && sweptHere(at)) continue;   // (swept up here: not put back as it was)
+                var fresh = !dripPools.TryGetValue(key, out var pool) || !SameSpot(pool.Centre, at) || !KeptStillHas(pool);
+                if(fresh && (sweptHere(at) || AlreadyFaded(key, at, width))) continue;   // (swept up here: not put back as it was)
                 if(!fresh && pool!.Wants >= width - 0.5f) continue;
                 DripIntoPool(key, at, 0f, remote.Owner);
                 if(!dripPools.TryGetValue(key, out pool)) continue;
                 pool.Wants = MathF.Max(pool.Wants, width);
                 pool.DripFor = MathF.Max(pool.DripFor, PuddleFullAfter * width / MathF.Max(CumPuddleMost, 1f));
                 // (new here: as big as it is at once - not spreading out from nothing)
-                if(fresh) { pool.Width = pool.Wants; pool.Blob.Centre = pool.Centre = at; PuddleLaid(key, pool); }
+                if(fresh) { pool.Width = pool.Wants; pool.Blob.Centre = pool.Centre = at; }
             }
         }
     }
@@ -169,6 +174,14 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
     // (theirs laid here, by hole: the last ones stay - one sent somewhere else each time would push out all else that's kept)
     private const int PuddlesOfTheirs = 24;
     private readonly Newest<int, Queue<DripPool>> puddlesLaid = new(64);
+    // A pair may keep sending a stationary puddle after it faded here. Only growth or a new spot brings it back.
+    private bool AlreadyFaded(int key, Vector3 at, float width) {
+        var laid = puddlesLaid.Get(key, static _ => new());
+        DripPool? last = null;
+        foreach(var p in laid) last = p;
+        return last != null && last.Blob.Fade.Gone && last.Wants >= width - 0.5f && SameSpot(last.Centre, at);
+    }
+
     private void PuddleLaid(int key, DripPool pool) {
         var laid = puddlesLaid.Get(key, static _ => new());
         laid.Enqueue(pool);

@@ -63,6 +63,7 @@ internal static class FloorCases {
     }
 
     private static void Run() {
+        Fading();
         StableSplats();
         ForeignBatches();
         var store = new KeptStore();
@@ -122,5 +123,53 @@ internal static class FloorCases {
         store.Add("b7", 7, default, mine);
         for(var i = 0; i < KeptStore.KeptBlobsMost; i++) store.Add(key, 0, default, Drop(0));
         Check("floor spam leaves a protected mark alone", store.Count == KeptStore.KeptBlobsMost && store.Has("b7", mine));
+    }
+
+    private static void Fading() {
+        var store = new KeptStore();
+        var b = Drop(0, 0, 2);
+        var rope = new KeptStrand();
+        var body = new KeptBlob { OnSkin = true };
+        var foreign = new KeptBlob { Foreign = true };
+        store.Add("f0,0", 0, default, b);
+        store.Add("f0,0", 0, default, rope);
+        store.Add("f0,0", 0, default, foreign);
+        store.Add("b1", 1, default, body);
+        void Step(double t, bool enabled = true) => store.FadeFloor(t, enabled, 1, 2, 3);
+        foreach(var (size, pool, max) in new (float?, bool, int)[] { (2, false, 30), (null, false, 40), (10, true, 60) }) {
+            double Life(int minutes) => FloorFade.Lifetime(1, size, pool, minutes);
+            Check($"floor timer clamps to 1 through {max} minutes", Life(0) == Life(1) && Life(120) == Life(max) && Life(max - 1) < Life(max));
+        }
+        var life = FloorFade.Lifetime(b.Nth, b.Stretch.X, false, 1);
+        Step(life * .4);
+        Check("no change in the first half", b.Fade == default);
+        var now = life * .8;
+        Step(now - 1);
+        Step(now);
+        var width = b.Stretch.X * b.Fade.Scale(now);
+        Check("only a drop is shrinking", b.Fade.Fading && width > 0 && width < 2 && rope.Fade == default);
+        Check("a new drop restores only the remaining area", FloorDrops.Merge(store, Drop(0), now) &&
+            MathF.Abs(b.Stretch.X * b.Stretch.Z - width * width - 1) < .0001 &&
+            MathF.Abs(b.Stretch.X * b.Fade.Scale(now) - width) < .0001 && b.Fade.Scale(now + 1) == 1);
+        Step(now + 70);
+        Check("the new pool uses the longer timer", b.Pool && b.Fade == default && store.Has("f0,0", b));
+        Step(now + 150);
+        Check("old rope gone and the fading pool is low", !store.Has("f0,0", rope) && b.Fade.Fading && KeptStore.Priority(b, now + 150) == 0);
+        Step(now + 150, false);
+        Check("off restores an existing pool", b.Fade == default);
+        Step(now + 500);
+        Check("only local floor marks expire", b.Fade.Gone && store.Count == 2 && store.Has("b1", body) && store.Has("f0,0", foreign));
+
+        var h = Headless.Start();
+        var owner = Headless.Someone("Other", 1, default).Address;
+        var key = (int)h.Call("puddles.RemotePoolKey", owner, 0)!;
+        // The local simulation can land first, before the pair sends a width.
+        h.Call("puddles.DripIntoPool", key, Vector3.Zero, 1f, owner);
+        h.Call("keptFluid.store.FadeFloor", 100000d, true, 1, 1, 1);
+        bool Hidden(float x, float size, float y = 0) => (bool)h.Call("puddles.AlreadyFaded", key, new Vector3(x, y, 0), size)!;
+        Check("a drip-first pool ignores a stale report", Hidden(0, 2));
+        Check("a moved or larger puddle can return", !Hidden(1, 2) && !Hidden(0, 2, .21f) && !Hidden(0, 3));
+        h.Call("puddles.DripIntoPool", key, Vector3.Zero, 0f, owner);
+        Check("a newly reported pool is tracked again", !Hidden(0, 2));
     }
 }

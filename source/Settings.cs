@@ -403,6 +403,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool CumSplats = true;                     // (...how it looks: smooth blobs and ropes - or gobs with fingers, thrown-off droplets, uneven ropes)
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
     public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
+    public bool FadeFloorFluids = true;           // local only, nominal lifetimes below in minutes
+    public int FloorDropMinutes = FloorFade.DropMinutes, FloorRopeMinutes = FloorFade.RopeMinutes, FloorPoolMinutes = FloorFade.PoolMinutes;
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
     public float CumAmount = 2f;                 // (...how much: blobs, strands and thickness - 1 as it was)
     public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)

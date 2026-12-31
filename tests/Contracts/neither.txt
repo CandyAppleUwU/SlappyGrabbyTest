@@ -16,6 +16,7 @@ SndSquelchFar SndThrobFar Sounds RpSounds SoundLeash SoundSlaps SoundKiss
 SoundDps SoundChainMoving SoundLeashVolume SoundDpsOthers SoundVolume SoundDistance
 
 # The DPS switches, physics and test setup apply outside a preset too.
+FadeFloorFluids FloorDropMinutes FloorRopeMinutes FloorPoolMinutes
 DpsRestHands DangleNpcs DpsOn ClimaxSound CumOn CumSurfaceOffset DripSolid PenisBendMost
 PenisCollides HolesFit DpsPropOffsets DpsToyHole DpsShowSpots
 

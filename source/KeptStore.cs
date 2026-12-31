@@ -52,7 +52,7 @@ internal sealed class KeptStore {
     }
 
     internal static int Priority(KeptPiece piece, double now) {
-        if(piece.Foreign) return 0;
+        if(piece.Foreign || piece.Fade.Fading) return 0;
         if(piece.InSnapshot) return 2;
         var rank = piece.OnSelf ? 2 : !piece.Floor || piece is KeptBlob { Pool: true } ? 1 : 0;
         var age = now - piece.Updated;
@@ -95,6 +95,26 @@ internal sealed class KeptStore {
             any = true;
         }
         return any;
+    }
+
+    private double nextFade;
+    private bool fading;
+
+    internal void FadeFloor(double now, bool enabled, int drops, int ropes, int pools) {
+        if(enabled == fading && (!enabled || now < nextFade)) return;
+        fading = enabled;
+        nextFade = now + 1;
+        for(var i = order.Count - 1; i >= 0; i--) {
+            var p = order[i].Piece;
+            if(!p.Floor || p.Foreign) continue;
+            if(!enabled) { p.Fade = default; continue; }
+            var blob = p as KeptBlob;
+            var pool = blob?.Pool == true;
+            var minutes = blob == null ? ropes : pool ? pools : drops;
+            var life = FloorFade.Lifetime(p.Nth, blob?.Stretch.X, pool, minutes);
+            p.Fade = p.Fade.Sample(now, now - p.Updated, life, blob == null, pool);
+            if(p.Fade.Gone) TakeAt(i);
+        }
     }
 
     /// <summary>Those whose time's up gone - and those with a time, further from you than that.</summary>

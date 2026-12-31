@@ -42,18 +42,19 @@ internal static class FloorDrops {
                     if(!b.FloorShot || b.Shooter != drop.Shooter || b.Look != drop.Look || b.Foreign != drop.Foreign || b.ExpireAt <= now) continue;
                     var delta = at - b.Centre;
                     var d = delta.X * delta.X + delta.Z * delta.Z;
-                    var bound = Gap + incoming + MetresPerRadius * MathF.Max(b.Stretch.X, b.Stretch.Z);
+                    var remaining = b.Fade.Fading ? b.Fade.Scale(now) : 1f;
+                    var bound = Gap + incoming + MetresPerRadius * MathF.Max(b.Stretch.X, b.Stretch.Z) * remaining;
                     if(d >= nearest || d > bound * bound) continue;
                     var distance = MathF.Sqrt(d);
                     if(MathF.Abs(delta.Y) > Math.Clamp(distance * (20f / 35f), 0.01f, 0.04f)) continue;
                     if(distance > Gap) {
                         var direction = new Vector3(delta.X, 0, delta.Z) / distance;
-                        if(distance > Gap + Radius(b, direction) + Radius(drop, direction)) continue;
+                        if(distance > Gap + Radius(b, direction) * remaining + Radius(drop, direction)) continue;
                     }
                     // Preserve the old ellipse's aspect and turn. Its area is proportional to X times Z.
                     var area = b.Stretch.X * b.Stretch.Z;
                     if(area <= 0) continue;
-                    var grow = MathF.Sqrt(1f + drop.Stretch.X * drop.Stretch.Z / area);
+                    var grow = MathF.Sqrt(remaining * remaining + drop.Stretch.X * drop.Stretch.Z / area);
                     if(b.Stretch.X * grow > MaxWidth) continue;
                     best = b;
                     cell = key;
@@ -64,6 +65,8 @@ internal static class FloorDrops {
         }
         if(best == null) return false;
         var old = best.Centre;
+        if(best.Fade.From != best.Fade.To)
+            best.Fade = new(now, best.Fade.Scale(now) / scale, 1);
         best.Stretch *= new Vector3(scale, 1, scale);
         best.Centre = Vector3.Lerp(old, at with { Y = old.Y }, 0.04f);
         best.Where = best.Centre;

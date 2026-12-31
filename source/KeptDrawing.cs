@@ -455,8 +455,8 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
             where.Add(strands[i].Body != 0 && Root(strands[i].Body, out var bodyAt, out _, out _) ? bodyAt : strands[i].S.P[0].At);
         var (spot, size) = KeptSpread(where);
         if(!KeptStandIn(me, slot, look, spot, size, now, out var stand)) return;
-        DrawKeptBlobs(stand, spot, blobs, blobFirst);
-        DrawKeptStrands(stand, spot, strands, strandFirst);
+        DrawKeptBlobs(stand, spot, blobs, blobFirst, now);
+        DrawKeptStrands(stand, spot, strands, strandFirst, now);
     }
 
     /// <summary>A kept stand-in got ready: made visible, faded in to the Solid setting, put at its spot.</summary>
@@ -467,7 +467,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
         return there;
     }
 
-    private void DrawKeptBlobs(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> near, int first) {
+    private void DrawKeptBlobs(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> near, int first, double now) {
         Span<int> byBone = stackalloc int[ShotPerStandIn];
         BlobSlot.Assign(near, first, byBone, static x => x.B.Slot);
         for(var k = 0; k < ShotPerStandIn; k++) {
@@ -477,7 +477,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
             if(i >= 0) {
                 var (_, b, body, _) = near[i];
                 if(b.FloorShot) b.Slot = new(first, k);
-                if(!b.OnSkin) { centre = b.Centre; turn = b.Turn; stretch = b.Stretch; }
+                if(!b.OnSkin) { centre = b.Centre; turn = b.Turn; stretch = b.Stretch * b.Fade.Scale(now); }
                 else if(Skin(body) is { } cloud && (cloud.Read == b.Read || KeptRemapBlob(b, cloud, body)) &&
                         needs.SkinSpotNow(body, b.Vertex, b.Around, out var skinAt, out var skinNormal, out var bodyTurn, b.Own))
                     KeptSkinBlobBone(b, body, skinAt, skinNormal, bodyTurn, out centre, out turn, out stretch);
@@ -517,7 +517,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
     }
 
 
-    private void DrawKeptStrands(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptStrand S, nint Body, float Far)> near, int first) {
+    private void DrawKeptStrands(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptStrand S, nint Body, float Far)> near, int first, double now) {
         using var lentPoints = Spare.Array(StrandPoints, out Vector3[] points);
         using var lentNormals = Spare.Array(StrandPoints, out Vector3[] normals);
         using var lentFrom = Spare.Array(StrandPoints, out Vector3[] from0);
@@ -577,6 +577,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
                     }
                 KeptStrandSwing(s, rootTurn, from0, points, normals);
             }
+            var fade = ok && s!.Floor ? s.Fade.Scale(now) : 1;
             for(var k = 0; k < StrandPoints; k++) {
                 var bone = tube * 5 + k;
                 if(!ok) { PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, spot, Quaternion.Identity, 0.0001f, k); continue; }
@@ -590,7 +591,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
                 up = Vector3.Normalize(up);
                 var across = Vector3.Cross(up, along);
                 var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                var grow = k <= last ? MathF.Max(s.P[n].Width, 0.0001f) : 0.0001f;
+                var grow = k <= last ? MathF.Max(s.P[n].Width * fade, 0.0001f) : 0.0001f;
                 PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, points[n], turn, grow, k);
             }
         }

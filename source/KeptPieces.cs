@@ -6,6 +6,7 @@ namespace GrabbySlappy;
 
 /// <summary>A blob or a strand.</summary>
 internal abstract class KeptPiece {
+    internal FloorFade Fade { get; set; }
     internal double Updated { get; set; }
     internal bool Floor { get; set; }
     internal bool Foreign { get; set; }

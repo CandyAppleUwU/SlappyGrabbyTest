@@ -224,6 +224,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         var now = clock.Elapsed.TotalSeconds;
         // (someone's not with you: gone when its time's up - or your character's walked away from it)
         if(Root(self.Address, out var meAt, out _, out _)) store.TakeExpired(meAt, ForeignGone, now);
+        store.FadeFloor(now, mainConfig.FadeFloorFluids, mainConfig.FloorDropMinutes, mainConfig.FloorRopeMinutes, mainConfig.FloorPoolMinutes);
         needs.UpdateSweeping(now);   // (the /sweep emote: the floor round whoever does it - SweepCum.cs)
         keptCount = store.Count;
         CleanSome(self.Address);

@@ -174,6 +174,8 @@ internal static class DpsReset {
             nameof(Settings.MilkDrips), nameof(Settings.MilkDripsDps), nameof(Settings.LactateOnClimax), nameof(Settings.PussyDrips),
             nameof(Settings.SquirtOnClimax), nameof(Settings.MilkThickness), nameof(Settings.SquirtThickness), nameof(Settings.MilkSpotSet),
             nameof(Settings.SquirtSpotSet),
+            "M:" + nameof(Settings.FadeFloorFluids), "M:" + nameof(Settings.FloorDropMinutes),
+            "M:" + nameof(Settings.FloorRopeMinutes), "M:" + nameof(Settings.FloorPoolMinutes),
         },
         [11] = new[] {
             nameof(Settings.PermaDangle), nameof(Settings.DangleStyle), nameof(Settings.DangleParts), nameof(Settings.DangleStrength),

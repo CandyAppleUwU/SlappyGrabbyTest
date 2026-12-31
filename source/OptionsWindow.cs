@@ -826,6 +826,32 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         changed |= ResetIcon(config, nameof(Settings.SquirtOnClimax));
         ImGui.TextDisabled(actorSettings.EditingAnActor && !fluidPick.FluidYours(config) ? "Applies to this actor only (visible only to you)." : "Visible to your pairs within 8 m.");
         fluidPick.DrawFluidSpots(config);
+        ImGui.Separator();
+        ImGui.TextUnformatted("Floor fluids");
+        changed |= UiToggle("Fade floor fluids##liquids", ref mainConfig.FadeFloorFluids);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Gradually shrink fluids on the floor on your screen only. Marks on characters stay as they are.");
+        changed |= ResetIcon(mainConfig, nameof(Settings.FadeFloorFluids));
+        if(mainConfig.FadeFloorFluids) {
+            ImGui.Indent();
+            Duration("Droplets##floor", ref mainConfig.FloorDropMinutes, FloorFade.DropMinutes);
+            changed |= ResetIcon(mainConfig, nameof(Settings.FloorDropMinutes));
+            Duration("Ropes##floor", ref mainConfig.FloorRopeMinutes, FloorFade.RopeMinutes);
+            changed |= ResetIcon(mainConfig, nameof(Settings.FloorRopeMinutes));
+            Duration("Puddles##floor", ref mainConfig.FloorPoolMinutes, FloorFade.PoolMinutes);
+            changed |= ResetIcon(mainConfig, nameof(Settings.FloorPoolMinutes));
+            ImGui.Unindent();
+        }
+
+        void Duration(string label, ref int minutes, int defaultMinutes) {
+            var max = defaultMinutes * 2;
+            var value = Math.Clamp(minutes, 1, max);
+            ImGui.SetNextItemWidth(220 * Scale);
+            if(ImGui.SliderInt(label, ref value, 1, max, "%d min", ImGuiSliderFlags.AlwaysClamp)) {
+                minutes = value;
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Approximate lifetime. Fading starts halfway through. Larger drops last longer.");
+        }
         return changed;
     }
 

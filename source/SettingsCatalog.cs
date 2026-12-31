@@ -239,7 +239,7 @@ internal sealed partial class OptionsWindow {
         Detail(8,"Facial expressions","face reactions"),
         Detail(10,"Knot","lock","Experimental. Behavior may change."),
         Detail(14,"Climax","heart sequence"),
-        Detail(18,"Liquids","milk squirt"),
+        Detail(18,"Liquids","milk squirt floor fade droplets ropes puddles"),
         Detail(12,"Cum","drip test"),
         Detail(13,"Penis","shaft cage chastity soft customize+ spacing resting bend curve"),
         Detail(11,"Dangling limbs","dangle"),

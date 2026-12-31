@@ -22,6 +22,7 @@
 		<Compile Include="..\..\source\Newest.cs" Link="Newest.cs"/>
 		<Compile Include="..\..\source\BlobSlot.cs" Link="BlobSlot.cs"/>
 		<Compile Include="..\..\source\FloorDrops.cs" Link="FloorDrops.cs"/>
+		<Compile Include="..\..\source\FloorFade.cs" Link="FloorFade.cs"/>
 		<Compile Include="..\..\source\KeptStore.cs" Link="KeptStore.cs"/>
 		<Compile Include="..\..\source\KeptPieces.cs" Link="KeptPieces.cs"/>
 		<Compile Include="..\..\source\FrameTime.cs" Link="FrameTime.cs"/>
