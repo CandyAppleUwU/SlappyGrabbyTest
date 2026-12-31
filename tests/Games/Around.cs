@@ -265,4 +265,23 @@ internal static unsafe partial class Program {
         // (turned off in the middle of it)
         var chair = Up("rp_hottub", Stood + new Vector3(0, 0, 2)); Party.Seats.Click(chair); Till(9, () => ((string)Party.Seats.Mine).Length > 0); Frames(30); h.Call("games.Off"); Check(!(bool)Party.On, "turned off: nobody's at anything"); Frames(5); Gone(chair); stands = Stood; Frames(5);
     }
+
+    /// <summary>Everything to drink out of, in either hand, held each way it can be: it's there, in that hand, with a shape for the hand, gone on from the one way to the other.</summary>
+    private static void HeldByTheTop() {
+        _ = Party; stands = Stood; var held = Open.Of(h.Get("propHands")!); var of = Headless.Dll.GetType("SlappyProps.TopHold", true)!.GetMethod("Of", Headless.Any)!; var doings = Open.Of(h.Get("propDoings")!); var seen = 0; var worst = 0f;
+        foreach(string type in ((IDictionary)((Open)Open.Of(h.Get("propPack")!).Rigs).It!).Keys) {
+            var rig = ((IDictionary)((Open)Open.Of(h.Get("propPack")!).Rigs).It!)[type]!; if((string)Open.Of(rig).Kind != "drink" || of.Invoke(null, [type, rig]) is null) continue; seen++;
+            foreach(var side in seen % 2 == 0 ? new[] { 0 } : new[] { 1 }) {
+                var one = props.Equip(me, side, type, 1f); if(one is null) { Check(false, type + ": not to be had"); continue; } Frames(18);
+                foreach(var pose in new[] { 0, 1, 2, 0 }) {
+                    doings.RpPoseSet(((Open)one.P).It, pose); Frames(12); var at = held.RpAtHand(((Open)one).It); var hand = Drawn(side == 0 ? "j_te_l" : "j_te_r"); var off = Vector3.Distance((Vector3)one.At, hand); worst = MathF.Max(worst, off);
+                    Check((bool)at && (bool)one.Shown && off < .3f && float.IsFinite(off), $"{type}, {(side == 0 ? "left" : "right")} hand, way {pose}: not there", (at, one.Shown, one.There, off, one.P.Grasp));
+                }
+                // (drunk from as it's held by its top: there all the way up and back)
+                if(seen is 2 or 9) { doings.RpPoseSet(((Open)one.P).It, 1); Frames(24); doings.RpUseIt(one, Enum.Parse(Headless.Dll.GetType("SlappyProps.Use", true)!, "Sip"), side); var gone = 0; for(var i = 0; i < 200; i++) { Frame(); if(!(bool)held.RpAtHand(((Open)one).It)) gone++; } Check(gone == 0, type + ": gone while it's drunk from", gone); }
+                Gone(one); Frames(3);
+            }
+        }
+        Check(seen > 10, "nothing tried", seen); if(looks) Console.WriteLine($"     {seen} kinds, the furthest {worst * 100:0} cm from its hand");
+    }
 }

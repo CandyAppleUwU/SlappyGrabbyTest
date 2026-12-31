@@ -13,11 +13,11 @@ internal sealed partial class PropHands {
     /// <summary>The arm for it: through a straw it's held lower.</summary>
     internal static PropArms.Row RpArmRow(Prop p) {
         if(p.Grasp > 0) return PropArms.All[p.Type] with { Held = RpTopArms[p.Grasp - 1] };
-        var type = RpArmType(p);
+        var type = RpRowOf(p);
         return p.ByStraw && PropArms.All.TryGetValue(type + ".straw", out var by) ? by : PropArms.All[type];
     }
-    /// <summary>Whose arm it has: gripped round its body, one with a handle is held as a glass of its kind is.</summary>
-    private static string RpArmType(Prop p) => p.Grasp > 0 ? p.Type : p.AsGripped == null ? RpKeptType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
+    /// <summary>Whose row of arms it has, not what its hold's called (RpArmType): gripped round its body, one with a handle is held as a glass of its kind is.</summary>
+    private static string RpRowOf(Prop p) => p.Grasp > 0 ? p.Type : p.AsGripped == null ? RpKeptType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
     // (out of the lips: had there as it was got hold of, the hand's round to how it's held on the way down. It stayed bent right back)
     private bool RpOutOfLips(Prop p) => p.Busy && !p.Mouth && p.HandWay == null && p.Rig.Kind is "flower" or "sweet" && props.Scene?.Doing(p.Id) is { Action: Use.TakeOut };
     internal static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(p.Grasp > 0 ? p.Type : RpKeptType(p)));
@@ -198,7 +198,7 @@ internal sealed partial class PropHands {
                     tipped += Math.Clamp((to - tipped) * (1 - MathF.Exp(-dt / .06f)), -3.2f * dt, 3.2f * dt);
                     // (another arm for each way over: a full glass has the elbow lower, and one arm for all of them swung it off to the side)
                     Span<float> had = stackalloc float[HandPlace.Joints];
-                    if(!straw && DrinkArms.Of(RpArmType(p), tipped, had, out var its)) {
+                    if(!straw && DrinkArms.Of(RpRowOf(p), tipped, had, out var its)) {
                         Motion.AtLips(had);
                         (up, side) = (new(0, MathF.Cos(tipped), -MathF.Sin(tipped)), its);
                     }
