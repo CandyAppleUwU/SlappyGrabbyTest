@@ -15,7 +15,7 @@ internal sealed unsafe class SeatGaze(Func<double> clock) {
 
     private delegate byte WaysDelegate(nint part);
     private readonly GameHook<WaysDelegate> hook = new("which way somebody looks");
-    private nint said;                                      // (in the log, for whom last)
+    private double said;                                    // (when it's in the log again)
     private readonly ConcurrentDictionary<nint, (Vector3 Way, double Till)> aims = ByAddress.Shared<(Vector3, double)>();
 
     /// <summary>(The bone update) That way, in their own room. Null: as the game has it.</summary>
@@ -39,7 +39,7 @@ internal sealed unsafe class SeatGaze(Func<double> clock) {
         var gaze = *(nint*)(part + Whose); if(gaze == 0 || part < gaze + First || part >= gaze + First + Each * Parts || (part - gaze - First) % Each != 0) return false;
         var who = *(nint*)(gaze + 0x10); if(who == 0 || !aims.TryGetValue(who, out var aim) || aim.Till < clock() || *(uint*)(part + On) != Somebody) return false;
         var one = CharacterAt(who); if(one == null || gaze != (nint)(&one->LookAt.Controller)) return false;
-        if(LoggingOn && said != who) { said = who; var was = *(Vector3*)(part + Direction); Log.Warning($"[seats] a look aimed anew: {MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(was), Vector3.Normalize(aim.Way)), -1, 1)) * 57.3f:0} deg from where the game had it, part {(part - gaze - First) / Each}"); }
+        if(LoggingOn && clock() > said) { said = clock() + 20; var was = *(Vector3*)(part + Direction); Log.Warning($"[seats] a look aimed anew: {MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(was), Vector3.Normalize(aim.Way)), -1, 1)) * 57.3f:0} deg from where the game had it, part {(part - gaze - First) / Each}"); }
         *(Vector3*)(part + Direction) = aim.Way; return true;
     }
     internal void Forget(nint who) => aims.TryRemove(who, out _);

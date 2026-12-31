@@ -15,8 +15,8 @@ internal static class PropBones {
         if(PlainModels.RpPutPlain(by, pose, skeleton, grip, turn, size)) { by.Show(true); return true; }
         if(!Know(kept, pose, parts.Length)) return false;
         by.Place(skeleton, rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip, 3f);
-        // (a race track reaches further than any leash: in sight as long as any of it is)
-        if(rig.Kind == "race" && rig.Box.Length == 6) {
+        // (a race track, a pool, a sauna reach further than what's held in a hand: in sight as long as any of it is)
+        if(rig.Box.Length == 6 && PropScene.Fixture(rig.Kind)) {
             Vector3 lo = new(rig.Box[0], rig.Box[1], rig.Box[2]), hi = new(rig.Box[3], rig.Box[4], rig.Box[5]);
             Sights.SightRound(by.Model, grip + Vector3.Transform((lo + hi) / 2 * size, turn), (hi - lo).Length() / 2 * size + .3f, out _);
         }

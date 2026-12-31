@@ -246,6 +246,24 @@ internal static unsafe partial class Program {
             sways = null; Party.Seats.Legs = false; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); stands = Stood; Frames(3);
         }
     }
+    private static Vector4 roundAt; private static bool roundOurs;
+    [System.Runtime.InteropServices.UnmanagedCallersOnly] private static nint Reaches_(nint model, nint into) { *(Vector4*)into = *(Vector4*)(model + 0x1E0); return into; }
+    [System.Runtime.InteropServices.UnmanagedCallersOnly] private static void Looked_(nint model) { var now = *(Vector4*)(model + 0x1E0); if(now != roundGames) (roundAt, roundOurs) = (now, true); }
+    private static Vector4 roundGames;
+    /// <summary>The game draws somebody if a round where they stand is in the picture: on something, in somebody's arms, that round's where they're drawn, all of them in it; and the game's own again before it looks at them itself.</summary>
+    private static void InSight() {
+        _ = Party; var its = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me; var model = (nint)its->DrawObject; var had = (*(nint*)model, *(nint*)(model + 0x80)); var table = (nint*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(0x400); if(had.Item1 != 0) for(var i = 0; i < 64; i++) table[i] = ((nint*)had.Item1)[i];
+        table[0x60 / 8] = (nint)(delegate* unmanaged<nint, nint, nint>)&Reaches_; table[0x30 / 8] = (nint)(delegate* unmanaged<nint, void>)&Looked_; *(nint*)model = (nint)table; *(nint*)(model + 0x80) = 1;
+        void Games() { roundGames = new(stands + Vector3.UnitY * .85f, 1.05f); *(Vector4*)(model + 0x1E0) = roundGames; roundOurs = false; } sways = Games; Frames(3); Check(!roundOurs, "somebody who only stands is looked for elsewhere", roundAt);
+        foreach(var type in new[] { "rp_float_mattress", "rp_hottub", "rp_camp_chair", "rp_ring", "rp_bike" }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, type == "rp_bike" ? 1 : 2.6f)); Frames(5); if(type == "rp_bike") { Party.Rides.Click(item); Till(6, () => (bool)Party.Rides.Rides_(me)); } else { Party.Seats.Click(item); Check(Till(14, () => ((string)Party.Seats.Mine).Length > 0), type + ": on it"); } Frames(150); var never = 0; var out_ = -9f; for(var i = 0; i < 60; i++) { Frame(); if(!roundOurs) never++; InIt(); }
+            if(looks) Console.WriteLine($"     {type}: looked for {Vector3.Distance(new(roundAt.X, roundAt.Y, roundAt.Z), new(roundGames.X, roundGames.Y, roundGames.Z)):0.00} m from where they stand, {roundAt.W:0.00} m round, {-out_ * 100:0} cm to spare"); Check(never == 0, type + ": looked for where they stand", never); Check(out_ < -.05f, type + ": a part of them's out of what's looked for", out_); Check(*(Vector4*)(model + 0x1E0) == roundGames, type + ": not the game's own again after", *(Vector4*)(model + 0x1E0));
+            if(type == "rp_bike") { Party.Rides.GetOff(); Till(4, () => !(bool)Party.Rides.Any); } else { Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); } Gone(item); stands = Stood; Frames(20); Check(!roundOurs, type + ": off it, and still looked for there", roundAt);
+            void InIt() { foreach(var bone in new[] { "j_kao", "j_te_l", "j_te_r", "j_asi_d_l", "j_asi_d_r", "j_kosi" }) out_ = MathF.Max(out_, Vector3.Distance(Drawn(bone), new(roundAt.X, roundAt.Y, roundAt.Z)) - roundAt.W); }
+        }
+        // (in somebody's arms: over there, up)
+        sways = () => { Games(); Shifted(new(1.6f, .5f, 0)); h.Call("scene.MarkCarried", (nint)me); }; Frames(3); var all = true; foreach(var bone in new[] { "j_kao", "j_te_l", "j_asi_d_r", "j_kosi" }) all &= Vector3.Distance(Drawn(bone), new(roundAt.X, roundAt.Y, roundAt.Z)) < roundAt.W - .05f; Check(roundOurs && all, "carried: a part of them's out of what's looked for", roundAt); sways = null; ((System.Collections.Generic.HashSet<nint>)h.Get("scene.carryPosed")!).Clear(); (*(nint*)model, *(nint*)(model + 0x80)) = had; Frames(3);
+    }
     /// <summary>Two of them on a mattress, a chair: beside each other; the one who was there first stays where they are.</summary>
     private static void SharedPlace() {
         _ = Party; foreach(var type in new[] { "rp_float_mattress", "rp_sun_lounger", "rp_camp_chair", "rp_ring" }) {

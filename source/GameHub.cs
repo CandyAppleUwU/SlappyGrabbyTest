@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 /// <summary>All the games, for one another and for the rest of the plugin: what each step of the frame does for them, what the cameras, the walking and the bodies ask, what pairs are told.</summary>
 internal sealed class GameHub : IEveryGame, IPlayersStand {
     private readonly GameParts its;
-    private readonly GameScreen screen;
+    private readonly GameScreen screen; private readonly MovedSights moved;
     internal PoolTables Pool { get; }
     internal CardTables Cards { get; }
     internal BoardTables Boards { get; }
@@ -27,7 +27,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
         its = parts;
         screen = new(parts.Config, parts.Phone);
         Owes = new(parts.Config, parts.Save, parts.Pairs, People = new(parts.Pairs));
-        (Pool, Cards, Boards, Races, Fire) = (new(parts, this), new(parts, this), new(parts, this), new(parts, this), new(parts, this)); Around = new(parts, this);
+        moved = new(parts.KissBones, parts.Scene); (Pool, Cards, Boards, Races, Fire) = (new(parts, this), new(parts, this), new(parts, this), new(parts, this), new(parts, this)); Around = new(parts, this);
     }
 
     private Settings config => its.Config;
@@ -73,13 +73,13 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     /// <summary>(Every game tick, before the game reads its keys)</summary>
     internal void Tick() { GameSeatKeys(); Races.Keys.RaceKeysTick(); Around.Tick(); }
     /// <summary>(First of all, in the bone update and the UI) whoever's been put somewhere else for the picture: where they stand.</summary>
-    internal void Raise() => Pool.Hide.PoolRaises();
+    internal void Raise() { Pool.Hide.PoolRaises(); moved.Back(); }
     /// <summary>(The bone update, before the hands) whoever's sat at a table.</summary>
     internal void Bodies() { Cards.Bodies.PoseSitters(); Around.Pose(); }
     /// <summary>(The bone update, before what nobody's posed isn't seen) nothing in the hands of whoever's in a kart, or in the way at a pool table.</summary>
     internal void HideHeld() { Pool.Hide.PoolHidesHeld(); Races.Riders.RaceHidesHeld(); }
     /// <summary>(The bone update, last of all) as small as a kart takes them; whoever's in the way at a pool table out of the picture.</summary>
-    internal void Shrink() { Races.Riders.RaceShrinks(); Pool.Hide.PoolLowers(); }
+    internal void Shrink() { moved.Round(); Races.Riders.RaceShrinks(); Pool.Hide.PoolLowers(); }
 
     /// <summary>(The UI, every frame) all of it that's on the screen.</summary>
     internal void Draw() { Races.Hud.DrawRaces(); Cards.Camera.CardCameraHeld(); Cards.Hud.DrawCards(); Boards.Hud.DrawBoards(); Pool.Camera.PoolCameraHeld(); Pool.Hide.PoolHides(); Pool.Place.PoolTheirs(); Pool.Hud.DrawPool(); Around.Hud.Draw(); }
@@ -106,7 +106,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
 
     /// <summary>(Unloaded, turned off, logged out) everybody up, every camera back, the bars there again.</summary>
     internal void Off() {
-        foreach(var end in new Action[] { Pool.Camera.PoolCameraBack, Races.Camera.RaceCameraBack, Pool.Hide.PoolRaises, Pool.Place.PoolTheirsBack, Cards.Bodies.CardsOff, screen.Back, Fire.RpFireClear, Around.Off }) try { end(); } catch(Exception ex) { Log.Warning(ex, "[games] one of them couldn't be let go of"); }
+        foreach(var end in new Action[] { Pool.Camera.PoolCameraBack, Races.Camera.RaceCameraBack, Raise, Pool.Place.PoolTheirsBack, Cards.Bodies.CardsOff, screen.Back, Fire.RpFireClear, Around.Off }) try { end(); } catch(Exception ex) { Log.Warning(ex, "[games] one of them couldn't be let go of"); }
     }
 
     // ---- pairs

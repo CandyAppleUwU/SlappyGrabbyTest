@@ -1083,6 +1083,7 @@
   WatchPoses
   WaterPoses
   WeaponFollow
+  MovedSights
   Wearables
   HeldLoop
   EmoteLoop

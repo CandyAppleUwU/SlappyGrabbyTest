@@ -857,7 +857,10 @@ internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouchi
 internal sealed class KissBones(Settings config, ActorSettings actors, Action<nint, HashSet<int>> noteLowered) {
     private readonly HashSet<nint> kissDone = new();   // (whose bones a kiss - or its legs - changed this frame)
     internal IReadOnlySet<nint> Moved => kissDone;
-    internal void MarkDone(nint who) => kissDone.Add(who);
+    internal void MarkDone(nint who) { kissDone.Add(who); posed.Add(who); }
+    private readonly HashSet<nint> posed = ByAddress.Set();      // (the same till the end of the frame: who's drawn somewhere else than they stand, maybe)
+    /// <summary>(The bone update, last of all) everybody whose body's been put somewhere this frame, once.</summary>
+    internal void PosedTo(HashSet<nint> into) { into.UnionWith(posed); posed.Clear(); }
 
     /// <summary>The bones as a kiss leaves them, noted for each one posed: what Customize+ &amp; co do to them after is
     /// measured against this next frame (Hands.cs) - left at what the hands noted earlier in the frame, all a kiss moved
