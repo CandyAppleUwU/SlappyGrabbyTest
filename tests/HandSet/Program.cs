@@ -47,6 +47,7 @@ internal static unsafe class Program {
     // (Dalamud's own dlls are only found from there on)
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(bool write) {
+        if(Environment.GetEnvironmentVariable("ONLY") == "sat") { SatElsewhere(); return failed; }
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
         var startFrames = new Dictionary<string, int>();
         Around();
@@ -92,6 +93,7 @@ internal static unsafe class Program {
         GhostKeepsOff();
         ArmRedrawn();
         AfterAMouth();
+        SatElsewhere();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
@@ -316,6 +318,44 @@ internal static unsafe class Program {
         var (fresh, kept) = (Turn(me), Turn(other));
         Check("taking the phone out during a kiss leaves my head and back alone while theirs ease away",
             fresh == (0f, 0f) && kept.Head is > 0 and < 1 && kept.Back == kept.Head, (fresh, kept));
+    }
+
+    /// <summary>Both hands on your own breasts, your body put on a seat away from where you stand and turned round from that: the arms go as they do anywhere, and stay so in every frame of quick changes of place.</summary>
+    private static void SatElsewhere() {
+        Around();
+        (float Side, float Ahead, float Turn)[] places = [(0, 0, 0), (1, .2f, 0), (-1, .2f, 0), (.9f, .5f, MathF.PI), (-.9f, .5f, MathF.PI), (.4f, -.6f, MathF.PI / 2), (-.4f, -.6f, -MathF.PI / 2), (-3, -3, 3)];
+        string[] arm = ["j_ude_b_l", "j_te_l", "j_ude_b_r", "j_te_r"];
+        // (from one place to the next in a dozen frames, a few on each. What comes back: the arms off the body at the end, and the most they were ever away from how they lay on the first)
+        (Vector3[] Arms, float Most, int When) Sat(IEnumerable<((float Side, float Ahead, float Turn) At, int Frames)> way) {
+            Begin(false); var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2); var holds = new object[2]; var me = people[0].Address; (Vector3 At, float Turn)? now = null; Vector3[] arms = [], lay = []; var (most, when, frame) = (0f, 0, 0);
+            for(var side = 0; side < 2; side++) set.SetValue(holds[side] = Hold(side, "Breasts", ("Actor", me)), side);
+            foreach(var (at, frames) in way) {
+                var goes = (At: new Vector3(at.Side, 0, at.Ahead), at.Turn); var from = now ?? goes;
+                for(var i = 1; i <= frames; i++) {
+                    var k = MathF.Min(1, i / 12f); var had = now ?? goes; var is_ = (At: Vector3.Lerp(from.At, goes.At, k), Turn: from.Turn + MathF.IEEERemainder(goes.Turn - from.Turn, MathF.Tau) * k); now = is_; frame++; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, is_.Turn);
+                    Vector3 On(Vector3 body) => is_.At + Vector3.Transform(body, turn);
+                    Rest(); for(var b = 0; b < rig.Length; b++) { ref var m = ref model[0][b]; var p = On(new(m.Translation.X, m.Translation.Y, m.Translation.Z)); var q = turn * new Quaternion(m.Rotation.X, m.Rotation.Y, m.Rotation.Z, m.Rotation.W); (m.Translation.X, m.Translation.Y, m.Translation.Z) = (p.X, p.Y, p.Z); (m.Rotation.X, m.Rotation.Y, m.Rotation.Z, m.Rotation.W) = (q.X, q.Y, q.Z, q.W); }
+                    Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]); h.Call("BoneUpdate"); h["lastDt"] = h["lastDtReal"] = 1 / 60f; h["inBoneUpdate"] = true;
+                    for(var side = 0; side < 2; side++) { Headless.Set(holds[side], "SurfaceWorld", World(On(new(side == 0 ? .09f : -.09f, 1.2f, .14f)))); Headless.Set(holds[side], "OutwardWorld", Way(Vector3.Transform(new(side == 0 ? .2f : -.2f, 0, 1), turn))); Headless.Set(holds[side], "UpWorld", Way(Vector3.UnitY)); }
+                    if(Environment.GetEnvironmentVariable("LEFT_BEHIND") == null) {   // (what a seat does)
+                        h.Call("kissBones.PutWhole", me);
+                        h.Call("games.its.Along.Moved", set, Quaternion.CreateFromAxisAngle(Vector3.UnitY, is_.Turn - had.Turn), Vector3.Distance(had.At, is_.At));
+                    }
+                    h.Call("handPoser.ApplyHandSet", me, set, true, new List<nint>(), false, false, false); h["inBoneUpdate"] = false;
+                    arms = [.. arm.Select(name => { var p = model[0][Array.FindIndex(rig, b => b.Name == name)].Translation; return Vector3.Transform(new Vector3(p.X, p.Y, p.Z) - is_.At, Quaternion.Inverse(turn)); })];
+                    if(frame == 60) lay = arms; else if(frame > 60 && arms.Zip(lay, Vector3.Distance).Max() is var off && off > most) (most, when) = (off, frame);
+                }
+            }
+            return (arms, most, when);
+        }
+        var usual = Sat([(places[0], 90)]).Arms;
+        Check("both elbows are out to their own side to begin with", usual[0].X > .1f && usual[2].X < -.1f, string.Join(" ", usual));
+        foreach(var at in places) { var there = Sat([(at, 90)]).Arms; var off = there.Zip(usual, Vector3.Distance).Max(); Check($"hands on yourself, sat {at.Side} m to the side, {at.Ahead} m ahead, turned {at.Turn * 57.3f:0}: the arms as ever", off < .01f, (off, string.Join(" ", there))); }
+        foreach(var each in new[] { 5, 14, 40 }) {
+            var quick = Sat([(places[0], 60), .. Enumerable.Range(0, 36).Select(i => (places[1 + i * 5 % 7], each)), (places[0], 90)]); var left = quick.Arms.Zip(usual, Vector3.Distance).Max();
+            Check($"...in every frame of 36 changes of place, one every {each} frames", quick.Most < .01f, (quick.Most, quick.When)); Check("...and after them", left < .01f, (left, string.Join(" ", quick.Arms)));
+        }
+        Rest();
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>

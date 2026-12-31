@@ -83,6 +83,7 @@ internal sealed class WholeBody(KissBones bones, StandingBody standing) {
             (b->Rotation.X, b->Rotation.Y, b->Rotation.Z, b->Rotation.W) = (next[i].Turn.X, next[i].Turn.Y, next[i].Turn.Z, next[i].Turn.W);
         }
         // (told what was moved, and the face, the hair, the ears along: they hang on the head as skeletons of their own)
+        if(touched.Count > 0) bones.PutWhole(who);
         if(touched.Count > 0) bones.KissDone(who, HandBody(who), pose, n, before, touched);
         return touched;
     }

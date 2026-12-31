@@ -418,7 +418,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), (who, face) => drool!.OnFace(who, face));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => ownActors!.Shown, who => pairs.For(who)?.Crouching.Crouch ?? 0f),
             (who, level, first) => stances!.LegsByHand(who, level, first), () => clock.Elapsed.TotalSeconds);
-        phoneBodies = new PhoneBodies(scene, crouching, who => kissing!.InPose(who));
+        phoneBodies = new PhoneBodies(scene, crouching, who => kissing!.InPose(who), who => kissBones!.Whole(who));
         MouthHands? mouthHands = null;   // (the lean asks them: made further down)
         unsafe {
             cages = new Cages(() => mainConfig.Cages, pairs, who => actorSettings.SceneMode && actorSettings.Own(who) is { } own ? own : null, actorSettings.Of, HipFrame);

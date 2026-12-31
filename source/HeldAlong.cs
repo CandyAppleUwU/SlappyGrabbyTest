@@ -21,7 +21,7 @@ internal sealed class HeldAlong(Holds holds, Pairs pairs) {
         internal void Way(ref Vector3 way) => way = Vector3.Transform(way, Turn);
     }
 
-    private static void Along(nint who, nint owner, HandSlots set, in Shift by) {
+    private void Along(nint who, nint owner, HandSlots set, in Shift by) {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
             // (whoever's held: the spots the hand's bound for)
@@ -30,8 +30,17 @@ internal sealed class HeldAlong(Holds holds, Pairs pairs) {
                 by.Spot(ref hold.Grip.GripPointWorld); by.Way(ref hold.Grip.ShaftDirWorld); by.Way(ref hold.Grip.RestDirWorld); by.Spot(ref hold.Grip.ChainBase); by.Spot(ref hold.Grip.ChainTip); by.Spot(ref hold.Grip.FingerReachWorld);
                 by.Spot(ref hold.Arm.TargetWorld); by.Way(ref hold.Spot.SpotLag); by.Way(ref hold.Spot.SpotLagSpeed); by.Way(ref hold.Spot.FacingFrom); by.Way(ref hold.Spot.AnchorFacing);
             }
-            // (whose hand it is: the way it's turned, eased from frame to frame in the room they stand in, not on the body)
-            if(owner == who) { by.Way(ref hold.Arm.SmoothFace); by.Way(ref hold.Arm.SmoothFingers); by.Way(ref hold.Arm.Pole); by.Way(ref hold.Spot.RoundWayWas); }
+        }
+        if(owner == who) Moved(set, by.Turn, Vector3.Distance(by.From, by.To));
+    }
+
+    /// <summary>Whose hands these are, they've been moved so far and turned so much: which way a hand's turned, and where its arm is, is kept from frame to frame in the room they stand in, not on their body.</summary>
+    internal void Moved(HandSlots set, Quaternion turn, float far) {
+        if(!(far > Least || turn.W < 1 - 1e-7f)) return;
+        for(var side = 0; side < 2; side++) {
+            if(set[side] is not { } hold) continue;
+            hold.Arm.SmoothFace = Vector3.Transform(hold.Arm.SmoothFace, turn); hold.Arm.SmoothFingers = Vector3.Transform(hold.Arm.SmoothFingers, turn);
+            hold.Arm.Pole = Vector3.Transform(hold.Arm.Pole, turn); hold.Spot.RoundWayWas = Vector3.Transform(hold.Spot.RoundWayWas, turn); hold.Arm.Put.Moved(turn);
         }
     }
 

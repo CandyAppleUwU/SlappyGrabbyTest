@@ -24,6 +24,9 @@ internal sealed partial class Arms {
         /// <summary>A fresh placement, eased from the collar alone. The elbow and wrist find their own way.</summary>
         public void EaseCollarFrom(in PutPalm before) => collar = before.collar;
 
+        /// <summary>The body's been put somewhere else, turned round so much: where the arm was shown is nowhere on it now. Going on from there it got stuck on its way, the elbow up before the chest for good.</summary>
+        internal void Moved(Quaternion turn) => (history, collar, nextCollar) = (default, turn * collar * Quaternion.Conjugate(turn), turn * nextCollar * Quaternion.Conjugate(turn));
+
         /// <summary>A measurement coming in late is for the next hold. A redraw needs new bone numbers straight away.</summary>
         internal ObstacleBody Thickness(nint who, Rig.ArmPair pair, bool own) {
             ref var kept = ref (own ? ref mine : ref theirs);

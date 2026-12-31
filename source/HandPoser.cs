@@ -131,6 +131,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
         var phase = perf.Time("set: 0 start, legs, body");
         if(!TakeSet(pose, actor, hands, local, afterKiss, cheap, plainOnly, previewMesh, dt, out var set)) { PhaseEnd(ref phase); return; }
         var (body, touched) = (set.Body, set.Touched);
+        if(!plainOnly) phoneBodies.HandFrameOf(actor);
         PrepareBody(set, legs && !ArmAlone(hands));
         PhaseEnd(ref phase);
         var leftLast = LeftLast(set);
@@ -509,7 +510,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
         // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
         // animation had it - near straight, that can be forward, and the arm looks broken)
         if(def.Kind == ZoneKind.Hand && hold.Joined.MeetElbow is { } posedElbow) solve.ElbowWay = posedElbow;
-        else if(def.Kind == ZoneKind.Hand) solve.ElbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
+        else if(def.Kind == ZoneKind.Hand) solve.ElbowWay = Vector3.Transform((side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f, phoneBodies.HandsBodyTurn);
     }
 
     /// <summary>One view of the bodies and the chest for all the turns tried and the arm shown.</summary>

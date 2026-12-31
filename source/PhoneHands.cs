@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // Hands on a body a phone has turned. The hands are posed before the phones - so a hand on your own hips, chest or head
 // was put where they'd be without the turn, and whoever held you had their hand there too. Those are put off till the
 // body's turned (as the kiss does with hands held), and what's picked with the mouse goes by the body as it's drawn.
-internal sealed partial class PhoneBodies(Scene scene, Crouching crouching, Func<nint, bool> kissed) {
+internal sealed partial class PhoneBodies(Scene scene, Crouching crouching, Func<nint, bool> kissed, Func<nint, bool> whole) {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> phoneTurnedAt = ByAddress.Shared<int>();   // (who a phone turned, and the frame it last did)
 
     // (the body turned by a phone, as its hands are posed after it: how far round the chest is, and the middle it's turned
@@ -19,6 +19,14 @@ internal sealed partial class PhoneBodies(Scene scene, Crouching crouching, Func
     internal Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(HandsBodyTurn));   // (a way, off the chest)
     internal Vector3 InBodyFrame(Vector3 at) => OffBody(at - handsBodyMid);                                  // (a place, from its middle)
     internal void HandFrame(Quaternion turn, Vector3 mid) => (HandsBodyTurn, handsBodyMid) = (turn, mid);
+    /// <summary>...and of somebody put on a seat, away from where they stand and turned round from that: by how their body is. (By where they stand, a hand on their
+    /// own chest reached across them as soon as they sat to one side of there, and its elbow went over to the other.) False: they are where they stand.</summary>
+    internal bool HandFrameOf(nint actor) {
+        HandFrame(Quaternion.Identity, default);
+        if(!whole(actor) || !BodyFrameNow(actor, out var left, out var up, out var forward) || !ModelPoint(actor, HandBody(actor), "j_sebo_c", out var chest)) return false;
+        HandFrame(Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(left.X, left.Y, left.Z, 0, up.X, up.Y, up.Z, 0, forward.X, forward.Y, forward.Z, 0, 0, 0, 0, 1))), chest);
+        return true;
+    }
 
     internal bool AnyTurned => !phoneTurnedAt.IsEmpty;
     internal void NotePhoneTurn(nint who) => phoneTurnedAt[who] = renderFrame;
@@ -78,7 +86,7 @@ internal sealed partial class PhonePoser {
                 if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = *bone };
             }
         skinNow.Forget(actor);
-        if(chestTurn is { } twist && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
+        if(!phoneBodies.HandFrameOf(actor) && chestTurn is { } twist && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
             phoneBodies.HandFrame(Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist), chestAt with { Y = 0 });
         }
         using var lent = Spare.List(out List<nint> followed);
