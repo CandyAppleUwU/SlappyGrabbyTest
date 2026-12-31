@@ -125,7 +125,20 @@ Props | prop:rp_nuggets | Chicken nuggets
 Props | prop:rp_bike | Bicycle
 Props | prop:rp_skateboard | Skateboard
 Props | prop:rp_scooter | E-scooter
+Props | prop:rp_pool_oval | Oval pool
 Props | prop:rp_hottub | Hot tub
+Props | prop:rp_jacuzzi | Jacuzzi
+Props | prop:rp_sauna | Sauna
+Props | prop:rp_ring | Swim ring
+Props | prop:rp_float_donut | Donut ring
+Props | prop:rp_float_duck | Duck ring
+Props | prop:rp_float_flamingo | Flamingo ring
+Props | prop:rp_float_mattress | Air mattress
+Props | prop:rp_float_lounger | Floating lounger
+Props | prop:rp_float_island | Island for two
+Props | prop:rp_float_tray | Floating tray
+Props | prop:rp_sun_lounger | Sun lounger
+Props | prop:rp_parasol | Parasol
 Props | prop:rp_snowball | Snowball
 Props | prop:rp_tennisball | Tennis ball
 Props | prop:rp_candle | Candle

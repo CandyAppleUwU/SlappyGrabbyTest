@@ -112,8 +112,8 @@ public static class WaterPoses {
             // (a knee that's up leans in and out, its foot is drawn up and let go of; one that's down is bent a little at times, its foot falls out, wags)
             if(bent) { var ankle = new Vector3(hip.X + x * .02f, on.High + b.Ankle, hip.Z + ((way == 2 ? .60f : .66f) + .045f * life.Shifts(6 + s, 12, 1.9f)) * leg); b.Leg(s, ankle, new(x * ((way == 2 ? .10f : .22f) + .26f * life.Shifts(8 + s, 7.5f, 1.8f)), 1, .1f), WholeStance.X(6 + MathF.Max(0, 9 * life.Wags(20 + s)))); }
             else {
-                var draws = MathF.Max(0, life.Shifts(10 + s, 14, 2.4f)); var ankle = new Vector3(hip.X + x * (.065f + .030f * life.Shifts(12 + s, 10, 1.7f)) * leg, heel, 0); var long_ = (.988f - .055f * draws) * leg; ankle.Z = hip.Z + MathF.Sqrt(MathF.Max(0, long_ * long_ - MathF.Pow(hip.Y - heel, 2)));
-                b.Leg(s, ankle, new(x * (.45f + .30f * life.Shifts(14 + s, 8, 1.6f)), 1, .1f), Quaternion.Identity); b.Foot(s, 30 + 8 * life.Shifts(16 + s, 5.5f, .9f) + 9 * life.Wags(20 + s));
+                var draws = MathF.Max(0, life.Shifts(10 + s, 14, 2.4f)); var ankle = new Vector3(hip.X + x * (.070f + .044f * life.Shifts(12 + s, 10, 1.7f)) * leg, heel, 0); var long_ = (.988f - .055f * draws) * leg; ankle.Z = hip.Z + MathF.Sqrt(MathF.Max(0, long_ * long_ - MathF.Pow(hip.Y - heel, 2)));
+                b.Leg(s, ankle, new(x * (.48f + .42f * life.Shifts(14 + s, 8, 1.6f)), 1, .1f), Quaternion.Identity); b.Foot(s, 30 + 8 * life.Shifts(16 + s, 5.5f, .9f) + 9 * life.Wags(20 + s));
             }
             if(way == 1) {   // (both hands behind the head)
                 var behind = b.HeadAt + Vector3.Transform(new Vector3(x * .055f, .045f, -.075f) * b.ArmLong / .55f, back); var opens = .10f * breath + .12f * life.Shifts(18 + s, 9.5f, 1.8f); b.Arm(s, behind, Vector3.Transform(new(x, .35f, .22f - opens), back), Vector3.Transform(new(-x, .25f, -.1f), back), Vector3.Transform(new(0, .1f, 1), back));
@@ -146,9 +146,9 @@ public static class WaterPoses {
         b.At(new(0, hips.Y, hips.X), WholeStance.X(-lean * .86f) * WholeStance.Y(2 * life.Shifts(2, 12, 2.2f))).Back(back, WholeStance.X(-lean + (way == 1 ? 22 : 34) + 5 * life.Shifts(3, 8, 1.4f)) * WholeStance.Y(18 * life.Shifts(4, 6.5f, 1.2f)) * WholeStance.Z(5 * life.Shifts(5, 9, 1.5f))).Shrugs(back, 1 + 4 * breath);
         for(var s = 0; s < 2; s++) {
             // (the calf down along the round of it: never nearer to its middle than that and half a calf; it swings up off that now and then)
-            var x = WholeStance.Way(s); var side = MathF.Max((.115f + .030f * life.Shifts(8 + s, 8, 1.7f)) * leg, apart); var knee = new Vector2(round - .01f, knees); var d = core - knee; var along = MathF.Atan2(d.Y, d.X) + MathF.Asin(Math.Clamp((tube + .050f * leg / .81f) / d.Length(), 0, 1));
+            var x = WholeStance.Way(s); var side = MathF.Max((.125f + .045f * life.Shifts(8 + s, 8, 1.7f)) * leg, apart + (.018f + .018f * life.Shifts(8 + s, 8, 1.7f)) * leg); var knee = new Vector2(round - .01f, knees); var d = core - knee; var along = MathF.Atan2(d.Y, d.X) + MathF.Asin(Math.Clamp((tube + .050f * leg / .81f) / d.Length(), 0, 1));
             along += .05f + .09f * MathF.Max(0, life.Shifts(6 + s, 9, 2)) + .16f * MathF.Max(0, life.Wags(20 + s)); var (sin, cos) = MathF.SinCos(along); var ankle = new Vector3(x * (side + .02f * leg), knee.Y + sin * b.Shin, knee.X + cos * b.Shin);
-            b.Leg(s, ankle, new(x * .10f, 1, -.1f), Quaternion.Identity); b.Foot(s, 26 + 8 * life.Shifts(12 + s, 5.5f, .9f) + 7 * life.Wags(20 + s));
+            b.Leg(s, ankle, new(x * (.14f + .26f * life.Shifts(14 + s, 7.5f, 1.7f)), 1, -.1f), Quaternion.Identity); b.Foot(s, 26 + 8 * life.Shifts(12 + s, 5.5f, .9f) + 7 * life.Wags(20 + s));
             if(way == 1) { Behind(b, s, back, breath, life); continue; }
             // (an arm out along the top of it, bent a little; the other way one hand lies on their thigh)
             if(way == 2 && s == 0) { var hip = b.Hip(s); var lies = Vector3.Lerp(hip, new Vector3(x * side, knee.Y, knee.X), .60f) + new Vector3(-x * .015f, .092f, 0) * leg / .81f; b.Arm(s, lies, new(x * .9f, .2f, -.7f), new(-x * .20f, -.10f, 1), -Vector3.UnitY); continue; }

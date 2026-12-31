@@ -22,7 +22,8 @@ internal sealed unsafe class SeatEmotes(Func<double> clock) {
     internal EmoteLoop? Began(nint who) => !begun.IsEmpty && begun.TryRemove(who, out var one) ? one : null;
 
     /// <summary>They've asked the game for another pose since that was last asked.</summary>
-    internal bool Changes(nint who) => !changes.IsEmpty && changes.TryRemove(who, out _);
+    internal bool AnyChanges => !changes.IsEmpty;
+    internal bool Changes(nint who) => changes.TryRemove(who, out _);
 
     /// <summary>(Every frame) Looks for emotes for as long as somebody's held.</summary>
     internal void Step() {

@@ -96,7 +96,8 @@ internal static unsafe partial class Program {
             Party.Seats.Legs = false; Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(item); Frames(5);
         }
         // (all eight at once: in a bigger one, an oval has no corners for them)
-        stands = Stood; pool.P.Size = 1.3f; scene.Put((long)pool.P.Id, (Vector3)pool.P.PutAt, (float)pool.P.PutYaw); Frames(5); var all = new List<dynamic>(); foreach(var (type, i) in types.Select((t, i) => (t, i))) all.Add(Up(type, mid + new Vector3((i % 4 - 1.5f) * .5f, 0, (i / 4 - .5f) * .5f))); var past = -9f; var hop = 0f; Frames(240);
+        stands = Stood; pool.P.Size = 1.3f; scene.Put((long)pool.P.Id, (Vector3)pool.P.PutAt, (float)pool.P.PutYaw); Frames(5); var all = new List<dynamic>(); foreach(var (type, i) in types.Select((t, i) => (t, i))) all.Add(Up(type, mid + new Vector3((i % 4 - 1.5f) * .5f, 0, (i / 4 - .5f) * .5f))); var past = -9f; var hop = 0f; Frames(600);   // (put down on top of each other: apart first)
+       
         for(var i = 0; i < 240; i++) { var before = all.Select(o => (Vector3)o.P.Grip.At).ToArray(); Frame(); for(var k = 0; k < all.Count; k++) { var far = Vector3.Distance(before[k], (Vector3)all[k].P.Grip.At); if(looks && far > .012f) Console.WriteLine($"     {types[k]} {far * 1000:0} mm at frame {i}: {before[k] - mid:0.00} to {(Vector3)all[k].P.Grip.At - mid:0.00}"); hop = MathF.Max(hop, far); var own = InPool(pool, (Vector3)all[k].P.Grip.At); past = MathF.Max(past, (float)shape.Off(new Vector2(own.X, own.Y), 0f)); } }
         var near = 9f; for(var a = 0; a < all.Count; a++) for(var b = a + 1; b < all.Count; b++) near = MathF.Min(near, Vector3.Distance((Vector3)all[a].P.Grip.At, (Vector3)all[b].P.Grip.At)); if(looks) Console.WriteLine($"     eight of them: {near:0.00} m apart at least, {past:0.00} past the edge, {hop * 1000:0.0} mm a frame");
         Check(past < -.10f, "one floats through the side", past); Check(near > .30f, "they float through each other", near); Check(hop < .02f, "they hop about", hop); foreach(var one in all) Gone(one); Gone(pool); Frames(5);
@@ -176,6 +177,14 @@ internal static unsafe partial class Program {
             var held = Moved(false); var free = Moved(true); if(looks) Console.WriteLine($"     {type}: held, hips move {held.Hips * 100:0} cm and a foot {held.Foot * 100:0}; free, {free.Hips * 100:0}, {free.Foot * 100:0}, a hand {free.Hand * 100:0}; off what's played by {free.Off * 1000:0} mm, a jerk of {free.Jump * 1000:0} mm, {free.Far * 100:0} cm from the seat"); Check(held.Hips < .06f, type + ": held hips move", held.Hips); Check(free.Hips > .20f && free.Foot > .20f && free.Hand > .10f, type + ": something's held", free); Check(free.Off < .004f, type + ": not as it's played", free.Off); Check(free.Jump < .02f, type + ": they jerk", free.Jump); Check(free.Far < .45f, type + ": not on the seat", free.Far);
             Check((bool)Party.SitsOtherwise(), type + ": /slappy cpose does nothing");
             sways = null; Party.Seats.Legs = false; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(item); Frames(3); Check(!(bool)Party.SitsOtherwise(), "/slappy cpose on nothing");
+        }
+    }
+    /// <summary>Arms along a tub's rim while the chest breathes: each hand goes along as softly as that does, never a hop.</summary>
+    private static void RimArms() {
+        _ = Party; foreach(var type in new[] { "rp_hottub", "rp_jacuzzi" }) {
+            stands = Stood; var tub = Up(type, Stood + new Vector3(0, 0, 2.6f)); Frames(3); sways = () => Bent(.05f * MathF.Sin((float)(Now % 1000) * 1.1f)); Party.Seats.Click(tub); Check(Till(9, () => ((string)Party.Seats.Mine).Length > 0), type + ": in it"); Party.Seats.Arms = true; Frames(180); float hop = 0, goes = 0; var names = new[] { "j_te_l", "j_te_r" }; Vector3[] was = [.. names.Select(Drawn)], went = new Vector3[2], first = [.. was];
+            for(var i = 0; i < 420; i++) { Frame(); for(var k = 0; k < 2; k++) { var p = Drawn(names[k]); var by = p - was[k]; if(i > 1) hop = MathF.Max(hop, (by - went[k]).Length()); goes = MathF.Max(goes, Vector3.Distance(p, first[k])); (was[k], went[k]) = (p, by); } }
+            if(looks) Console.WriteLine($"     {type}: the hands go {goes * 1000:0} mm with a breath, {hop * 1000:0.00} mm of a hop at most"); Check(goes > .004f, type + ": they don't go along at all", goes); Check(hop < .0015f, type + ": a hand hops", hop); sways = null; Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(tub); Frames(3);
         }
     }
     private static readonly Dictionary<string, Vector3> played = [];

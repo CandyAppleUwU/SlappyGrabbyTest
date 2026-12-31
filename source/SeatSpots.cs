@@ -69,9 +69,10 @@ internal static class SeatSpots {
         Vector3 On(float by, float over) { var way = round - left * by; var (sin, cos) = MathF.SinCos(way); var r = OnRim(tub, way, k); return new(r * cos, r * sin, top + over); }
         // (from right beside the shoulder on)
         var elbow = MathF.IEEERemainder((round - MathF.Atan2(shoulder.Y, shoulder.X)) * left, MathF.Tau); if(MathF.Abs(elbow) > 1.2f || Vector3.Distance(On(elbow, thick), shoulder) > upper * 1.2f) return null;
-        while(elbow < 1.3f && Vector3.Distance(On(elbow, thick), shoulder) < upper * .985f) elbow += .01f;
+        // (from step to step, and then as far on between the last two as it still goes: only the steps, and a chest that breathes had the hand hop along the rim, a centimetre at a time)
+        float Arm(float by) => Vector3.Distance(On(by, thick), shoulder) - upper * .985f; float before = Arm(elbow), here = before; while(elbow < 1.3f && here < 0) { elbow += .01f; before = here; here = Arm(elbow); } if(before < 0 && here > 0) elbow -= .01f * here / (here - before);
         var joint = On(elbow, thick); var hand = elbow; Vector3 Along(float by) { var (sin, cos) = MathF.SinCos(round - left * by); return Vector3.Normalize(Vector3.Normalize(On(by + .03f, 0) - On(by, 0)) + new Vector3(cos, sin, 0) * .08f); }
-        while(hand < 2.2f && Vector3.Distance(On(hand, palm * .30f) - Along(hand) * palm * .55f, joint) < lower * .985f) hand += .01f;
+        float Fore(float by) => Vector3.Distance(On(by, palm * .30f) - Along(by) * palm * .55f, joint) - lower * .985f; before = here = Fore(hand); while(hand < 2.2f && here < 0) { hand += .01f; before = here; here = Fore(hand); } if(before < 0 && here > 0) hand -= .01f * here / (here - before);
         return (joint, On(hand, 0), Along(hand));
     }
 }
