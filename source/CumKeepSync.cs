@@ -54,6 +54,7 @@ internal sealed class KeptFluidSync {
         keptFluid.Clearing += KeptSyncCleared;
         keptFluid.WipingSelf += KeptSyncWiped;
         keptFluid.BeforeDraw += KeptSyncFrame;
+        keptOwners.NewId += KeptSyncNewId;
     }
 
     private bool CumOn => config.CumOn;
@@ -288,11 +289,10 @@ internal sealed class KeptFluidSync {
     private static double KeptSyncSlack(KeptSyncSet set) => 2 + KeptSyncPageEvery * Math.Max(set.Pages.Length, 1);
 
     /// <summary>(The bone update) all the kept cum about to go - theirs on again after. A Clean up (not cum off, the plugin
-    /// off, a new zone, GPose or a clean in it): only what's come on them since.</summary>
-    private void KeptSyncCleared(bool asked) {
+    /// off, a new zone, GPose or a clean in it): only what's come on them since - on a loading screen: since they were last seen.</summary>
+    private void KeptSyncCleared(bool asked, bool elsewhere) {
         KeptSyncWiped();
-        var cleanedUp = asked && CumOn && config.Enabled && !Client.IsGPosing && Client.TerritoryType == keptFluid.Territory &&
-            !KeptSyncGposeJust(clock.Elapsed.TotalSeconds);
+        var cleanedUp = asked && CumOn && config.Enabled && !Client.IsGPosing && !KeptSyncGposeJust(clock.Elapsed.TotalSeconds);
         foreach(var h in keptSyncHeld.Values) h.On = h.EmptyDone = false;
         if(!cleanedUp) return;
         var now = clock.Elapsed.TotalSeconds;
@@ -300,10 +300,11 @@ internal sealed class KeptFluidSync {
             keptSyncTouchedAt.Remove(owner);
             if(KeptSyncComing(owner, h.Actor, now)) h.StrandsTill = now + KeptSyncStrandLate;   // (cleaned again meanwhile: still till then)
             KeptSyncWipe(h, now);
+            if(elsewhere) h.WipedAt = h.StrandsTill = -1;   // (they may be there already, with something new on them)
         }
         // (here, and their first set still on its way: what's in that was cleaned off as well)
         foreach(var (owner, actor, _) in keptSyncHere) {
-            if(owner == 0 || actor == 0 || keptSyncHeld.ContainsKey(owner)) continue;
+            if(elsewhere || owner == 0 || actor == 0 || keptSyncHeld.ContainsKey(owner)) continue;
             keptSyncTouchedAt.Remove(owner);
             if(!keptSyncLeft.TryGetValue(owner, out var h)) keptSyncLeft[owner] = h = new KeptSyncHeld();
             h.WipedAt = now;
@@ -311,6 +312,12 @@ internal sealed class KeptFluidSync {
             (h.Wiped ??= new()).UnionWith(h.Seen);
             h.Seen.Clear();
         }
+    }
+
+    /// <summary>A pair in another world: what's been cleaned off them stays off. Not by when: something may have landed on them there since.</summary>
+    private void KeptSyncNewId(uint was, uint now) {
+        KeptOwners.Along(was, now, keptSyncLeft, keptSyncHeld, keptSyncTouchedAt);
+        if(keptSyncLeft.TryGetValue(now, out var h)) h.WipedAt = h.StrandsTill = -1;
     }
 
     private const double KeptSyncStrandLate = 7;   // (s: a strand's kept that long after it came out at the latest, half of that at the soonest - StepStrands)
@@ -525,9 +532,9 @@ internal sealed class KeptFluidSync {
 
     /// <summary>What's on your own body as it's drawn now - only what's shown (on this reading, not hidden under something
     /// worn), the newest first if it's more than a set takes - written out in pages. Null: not now (your body being read,
-    /// just read again and its pieces being put back on it; GPose).</summary>
+    /// just read again and its pieces being put back on it; GPose; on your way to another zone with it).</summary>
     private KeptSyncOut? KeptSyncWrite(double now) {
-        if(Client.IsGPosing || Objects.LocalPlayer is not { } self) return null;   // (GPose: what went before it stays with your pairs)
+        if(Client.IsGPosing || keptFluid.Arriving || Objects.LocalPlayer is not { } self) return null;   // (GPose: what went before it stays with your pairs)
         var me = self.Address;
         var g = keptFluid.PiecesOn(keptOwners.KeptOwnerOf(me));
         var cloud = Skin(me);
@@ -841,7 +848,7 @@ internal sealed class KeptFluidSync {
         foreach(var uid in pairRoster.Codes) {
             if(!pairRoster.OwnerOf(uid, out var owner) || !ObjectAlive(owner)) continue;
             var says = keptSyncIn.TryGetValue(uid, out var k) ? k.Theirs : 0;
-            owners.Add((keptOwners.KeptOwnerOf(owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
+            owners.Add((keptOwners.OfPair(uid, owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
         }
         var was = keptSyncHere;
         if(owners.Count != was.Length || !owners.TrueForAll(o => Array.IndexOf(was, o) >= 0)) keptSyncHere = owners.ToArray();

@@ -40,21 +40,24 @@ internal sealed class Headless {
     public static void Load(string dll) {
         dll = Path.GetFullPath(dll);
         var folders = new[] { Path.GetDirectoryName(dll)!, Meta("Dalamud") };
-        AssemblyLoadContext.Default.Resolving += (context, name) =>
+        // (a second screen beside this one has everything of its own: tests/Fluids/OtherScreen.cs)
+        var here = AssemblyLoadContext.GetLoadContext(typeof(Headless).Assembly)!;
+        here.Resolving += (context, name) =>
             folders.Select(f => Path.Combine(f, name.Name + ".dll")).FirstOrDefault(File.Exists) is { } file ? context.LoadFromAssemblyPath(file) : null;
-        AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, name) => {
+        here.ResolvingUnmanagedDll += (_, name) => {
             foreach(var f in folders)
                 foreach(var file in new[] { name, name + ".dll" })
                     if(File.Exists(Path.Combine(f, file)) && NativeLibrary.TryLoad(Path.Combine(f, file), out var handle)) return handle;
             return 0;
         };
-        Dll = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
+        Dll = here.LoadFromAssemblyPath(dll);
         PluginType = Dll.GetType("GrabbySlappy.Plugin", true)!;
         SettingsType = Dll.GetType("GrabbySlappy.Settings", true)!;
         // (what a run before left: cut off, or something still written while it ended)
         foreach(var old in Directory.GetDirectories(Path.GetTempPath(), Folders + "*"))
             try { if(!int.TryParse(Path.GetFileName(old)[Folders.Length..], out var id) || !System.Diagnostics.Process.GetProcesses().Any(p => p.Id == id)) Directory.Delete(old, true); } catch(Exception) { }
         folder = Path.Combine(Path.GetTempPath(), Folders + Environment.ProcessId);
+        if(here != AssemblyLoadContext.Default) folder = Path.Combine(folder, here.Name!);
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { StopNote(); try { Directory.Delete(folder, true); } catch(Exception) { } };
     }
 

@@ -497,7 +497,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 model => plainModels!.RpBakeLoaded(model), model => plainModels!.Released(model), (look, why) => plainModels!.RpBakeFails(look, why)));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, propModels, new() { SkinSpotNow = shotHits.SkinSpotNow, ShotLook = fluidLooks.CumShotLook, ShotUntil = () => shots!.Until });
-        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = (who, of) => fluidClean!.CleanFluids(who, of), UpdateSweeping = now => sweeps!.UpdateSweeping(now) });
+        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new CumZones(mainConfig, keptOwners, cumEyes), new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = (who, of) => fluidClean!.CleanFluids(who, of), UpdateSweeping = now => sweeps!.UpdateSweeping(now) });
         sweeps = new Sweeps(pairs.ByCode, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | flood!.SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, pairs.ByCode, keptFluid, fluidLooks, sweeps.SweptHere);
         plaps = new Plaps(whose, soundPlayer);

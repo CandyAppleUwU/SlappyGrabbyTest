@@ -42,7 +42,7 @@ internal static class SupportSettings {
         KnotGiveCm RoomEcho SfxAll SfxReverb SfxRoom SfxDamp SfxWidth SfxPreDelayMs SfxFarReverb SfxMuffle SfxFarCutoff SfxPan PlapOn PlapBoost
         PlapSound JiggleStyle ReactOn ReactStrength MouthOpens MouthJaw ThroatOn ThroatStrength DpsSectionOpen DpsSettingsOpen CumGlow
         CumThickness CumDistance CumRopeThickMin CumRopeThickMax CumDistanceMin CumDistanceMax HasPenis CumEyeClose DpsSpeed
-        ClimaxUi ClimaxSound HeartOpacity HeartScale CumSplats CumDroplets CumOn CumSurfaceOffset CumAmount CumSpread DripSolid CumShowTip
+        ClimaxUi ClimaxSound HeartOpacity HeartScale CumSplats CumDroplets CumOn CumThroughZones CumSurfaceOffset CumAmount CumSpread DripSolid CumShowTip
         DripTipAlong DripTipUp DripTipSide PenisTipSet PenisTipSetF CumTipPitch CumTipYaw CumTipPitchF CumTipYawF CumTipAlongF CumTipUpF CumTipSideF
         CumTipAlong CumTipUp CumTipSide DpsAutoOpen DpsHideWithPlappy HideSettingsOverview CharacterCollapsed CompactBottom SndFingerOn SndFingerVolume SndFingerFar
         SndStrokeOn SndTitsOn SndSquelchOn SndThrobOn SndHeartOn PlapFar MoanFar MouthFar SndStrokeFar SndTitsFar SndSquelchFar SndThrobFar

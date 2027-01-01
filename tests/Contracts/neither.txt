@@ -17,7 +17,7 @@ SoundDps SoundChainMoving SoundLeashVolume SoundDpsOthers SoundVolume SoundDista
 
 # The DPS switches, physics and test setup apply outside a preset too.
 FadeFloorFluids FloorDropMinutes FloorRopeMinutes FloorPoolMinutes
-DpsRestHands DangleNpcs DpsOn ClimaxSound CumOn CumSurfaceOffset DripSolid PenisBendMost
+DpsRestHands DangleNpcs DpsOn ClimaxSound CumOn CumThroughZones CumSurfaceOffset DripSolid PenisBendMost
 PenisCollides HolesFit DpsPropOffsets DpsToyHole DpsShowSpots
 
 # Windows, shortcuts and notifications are shared across setups.

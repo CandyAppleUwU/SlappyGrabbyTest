@@ -7,13 +7,14 @@ namespace GrabbySlappy;
 // The cum that stays (Cum settings: Stays): once a blob or a strand has settled - on the floor, or on someone's skin - it's
 // taken out of the climax's few pieces and kept as a few numbers: where it lies on the floor, or whose skin point it's on.
 // Kept in groups - one for each body it's on, one for each few metres of floor - and only the groups near the camera get a
-// stand-in to be drawn with (faded in); further off, the stand-in's let go and the numbers wait. Gone at a zone change,
-// with Clean up, or (the copy's) when the test copy's taken away. On your screen only - but what's on your own body goes
-// to your pairs, and what's on theirs is shown here as they sent it (CumKeepSync.cs).
+// stand-in to be drawn with (faded in); further off, the stand-in's let go and the numbers wait. Gone at a zone change
+// (what's on your own body may come along: CumZones.cs), with Clean up, or (the copy's) when the test copy's taken away.
+// On your screen only - but what's on your own body goes to your pairs, and what's on theirs is shown here as they sent it
+// (CumKeepSync.cs).
 
 /// <summary>What's kept, on whom and where: added as it settles, let go of when it's cleaned, too old or too much (KeptDrawing.cs: seen).</summary>
 /// <param name="mainConfig">Yours, always.</param>
-internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, KeptDrawing drawing, FluidLooks fluidLooks, KeptFluid.Needs needs) {
+internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, KeptDrawing drawing, FluidLooks fluidLooks, CumZones zones, KeptFluid.Needs needs) {
     internal sealed class Needs {
         /// <summary>The settings in use.</summary>
         internal required Func<Settings> Settings { get; init; }
@@ -26,7 +27,8 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
     }
 
     internal event Action<uint, KeptPiece>? Landed;
-    internal event Action<bool>? Clearing;
+    /// <summary>All of it's about to go: asked for? In another zone (or world)?</summary>
+    internal event Action<bool, bool>? Clearing;
     internal event Action? WipingSelf;
     internal event Action<double>? BeforeDraw;
 
@@ -43,6 +45,9 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
     /// <summary>The area it's all in.</summary>
     internal uint Territory => keptTerritory;
     private volatile bool keptClearAsked;
+
+    internal bool Arriving => zones.Coming;
+    internal void StaysBehind() => zones.StaysBehind();
 
     /// <summary>How many kept, as of the last bone update.</summary>
     internal int Count => keptCount;
@@ -247,10 +252,13 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         if(Root(self.Address, out var meAt, out _, out _)) store.TakeExpired(meAt, ForeignGone, now);
         store.FadeFloor(now, mainConfig.FadeFloorFluids, mainConfig.FloorDropMinutes, mainConfig.FloorRopeMinutes, mainConfig.FloorPoolMinutes);
         needs.UpdateSweeping(now);   // (the /sweep emote: the floor round whoever does it - SweepCum.cs)
+        zones.Arrives(store);
         keptCount = store.Count;
         CleanSome(self.Address);
         // (what's on a pair as they sent it put on them - after any cleans this frame; yours written out to send: CumKeepSync.cs)
+        keptOwners.TellNewIds();
         BeforeDraw?.Invoke(now);
+        zones.Note();
         if(store.Groups.Count == 0) {
             keptOwners.Want(store.Groups);
             drawing.DrawNothingKept(self.Address, now);
@@ -267,8 +275,10 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         var territory = Client.TerritoryType;
         if(cumWasOn && !CumOn) keptClearAsked = true;
         cumWasOn = CumOn;
-        if(!keptClearAsked && territory == keptTerritory && config.Enabled) return;
-        Clearing?.Invoke(keptClearAsked);   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
+        var elsewhere = territory != keptTerritory || zones.Elsewhere();
+        if(!keptClearAsked && !elsewhere && config.Enabled) return;
+        if(keptClearAsked || !config.Enabled) zones.StaysBehind(); else zones.Leaves(store);
+        Clearing?.Invoke(keptClearAsked, elsewhere);   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
         keptClearAsked = false;
         needs.CleanFluids(0, CleanOf.All);
         keptTerritory = territory;
@@ -283,6 +293,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         if(keptCleanSelfAsked) {
             WipingSelf?.Invoke();   // (what of yours was going out to your pairs: done with - CumKeepSync.cs)
             keptCleanSelfAsked = false;
+            zones.StaysBehind();
             needs.CleanFluids(me, CleanOf.Self);
         }
         while(keptCleanActorsAsked.TryDequeue(out var whom)) if(Presence.Has(whom)) needs.CleanFluids(whom, CleanOf.Actor);

@@ -518,6 +518,7 @@
   CumMatch
   CumStrand
   CumStyle
+  CumZones
   Dangles
   Dining
   DinnerLaid
@@ -1184,6 +1185,7 @@
   CrowdList
   CuffProps
   Cuffs
+  CumTicks
   DangleWindow
   DevDistance
   DevPanel

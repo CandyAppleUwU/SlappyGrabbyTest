@@ -157,6 +157,7 @@ internal static class DpsReset {
             nameof(Settings.CumColor), nameof(Settings.CumDroplets), nameof(Settings.CumSplats), nameof(Settings.CumThickness),
             nameof(Settings.CumRopeThickMin), nameof(Settings.CumRopeThickMax), nameof(Settings.CumAmount), nameof(Settings.CumDistanceMin),
             nameof(Settings.CumDistanceMax), nameof(Settings.CumSpread), nameof(Settings.CumEyeClose), "M:" + nameof(Settings.CumOn),
+            "M:" + nameof(Settings.CumThroughZones),
         },
         [13] = new[] {
             nameof(Settings.IHavePenis), nameof(Settings.PenisPhysicsOn), nameof(Settings.PenisRests), nameof(Settings.PenisSoftens),

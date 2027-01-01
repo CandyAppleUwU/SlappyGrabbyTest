@@ -5,8 +5,8 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 // Cum on an eye: a blob or a rope landing on (or right by) one of someone's eyes shuts that eye - only that one - with a
-// wince as it lands; near it, a squint. It stays shut as long as what's there stays (cleaned off or the zone changed: it
-// opens again); when it doesn't stay, it opens as it fades. The game's own blink lids, one side's half of them.
+// wince as it lands; near it, a squint. It stays shut as long as what's there stays (cleaned off, or left behind in a zone -
+// CumZones.cs: it opens again); when it doesn't stay, it opens as it fades. The game's own blink lids, one side's half of them.
 internal sealed class CumEyes(Func<Settings> settings) {
     internal event Action<nint>? Touched;
     internal event Action<nint, int>? EyeHit;
@@ -70,6 +70,19 @@ internal sealed class CumEyes(Func<Settings> settings) {
     internal void ClearCumEyes(nint only = 0) {
         if(only == 0) { foreach(var c in eyeCovers.Values) c.Until = 0; return; }
         if(eyeCovers.TryGetValue(only, out var mine)) mine.Until = 0;
+    }
+
+    /// <summary>In another zone with what shut them: as shut as before, or as they've been hit there since.</summary>
+    internal void StillShut(nint actor, in Eyes was) {
+        if(!eyeCovers.TryGetValue(actor, out var c) || c.Until <= 0) eyeCovers[actor] = c = new EyeCover();
+        Side(0, was.Left, was.LeftAt);
+        Side(1, was.Right, was.RightAt);
+        c.Until = double.MaxValue;
+
+        void Side(int side, float shut, double at) {
+            if(shut <= 0) return;
+            (c.Want[side], c.Shown[side], c.HitAt[side]) = (MathF.Max(c.Want[side], shut), MathF.Max(c.Shown[side], shut), Math.Max(c.HitAt[side], at));
+        }
     }
 
     /// <summary>A pair's eyes, as shut as theirs are by it on their own screen (as far as Cum on an eye lets them here).</summary>

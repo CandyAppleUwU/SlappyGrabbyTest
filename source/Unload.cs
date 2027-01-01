@@ -120,6 +120,7 @@ public sealed partial class Plugin {
         new("carried weapons", () => { carryFrame.Clear(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
         new("sequence", sequence.SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
+        new("cum on you", keptFluid.StaysBehind, TurnedOff),   // (on a loading screen: on again before the next bone update, it isn't seen there)
         new("heart", hearts.Clear, TurnedOff),   // (pressed over IPC and not done yet: not done once it's on again)
 
         // ---- what's remembered of who was there, and what's ours in the world

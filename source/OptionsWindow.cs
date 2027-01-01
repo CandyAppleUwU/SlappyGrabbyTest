@@ -943,9 +943,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
         if(ImGui.SliderInt("Spread##cum", ref spreadPercent, 0, 100, "%d%%")) { config.CumSpread = Math.Clamp(spreadPercent / 100f, 0f, 1f); changed = true; }
         if(ImGui.IsItemHovered()) PluginTip.Text("How scattered the shots are, with wider angles and snaking strands.");
         changed |= ResetIcon(config, nameof(Settings.CumSpread));
-        if(UiToggle("Eyes close when hit##cum", ref config.CumEyeClose)) changed = true;
-        if(ImGui.IsItemHovered()) PluginTip.Text("Closes an eye when cum lands on or near it.");
-        changed |= ResetIcon(config, nameof(Settings.CumEyeClose));
+        changed |= CumTicks.Draw(config, mainConfig);
         ImGui.SameLine();
         ImGui.BeginDisabled(keptFluid.Count == 0 && !climaxes.Filled(0) && !climaxes.Filled(1));
         if(ImGui.Button("Clean up##cum")) keptFluid.AskCleanAll();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -44,6 +45,31 @@ internal sealed class KeptOwners(Func<nint> testCopy) {
         // (a posed actor - GPose's, another plugin's: no game id of its own (all of them the same one) - by its place among
         // the objects)
         return id is 0 or 0xE0000000 ? KeptNoIdOwner | body->ObjectIndex : id;
+    }
+
+    /// <summary>Not a posed actor's, nor the test copy's.</summary>
+    internal static bool IsPlayers(uint owner) => owner is not 0 and < KeptNoIdOwner;
+
+    private readonly Dictionary<string, uint> pairWas = new();               // (UI: each pair's game id, as last seen)
+    private readonly ConcurrentQueue<(uint Was, uint Now)> newIds = new();   // (UI → bone update)
+    /// <summary>(The bone update) a pair has another game id now, in another world.</summary>
+    internal event Action<uint, uint>? NewId;
+
+    /// <summary>(UI, every frame) the owner a pair's body is kept by.</summary>
+    internal uint OfPair(string uid, nint body) {
+        var id = KeptOwnerOf(body);
+        if(!IsPlayers(id)) return id;
+        if(pairWas.TryGetValue(uid, out var was) && was != id) newIds.Enqueue((was, id));
+        return pairWas[uid] = id;
+    }
+
+    internal void TellNewIds() { while(newIds.TryDequeue(out var id)) NewId?.Invoke(id.Was, id.Now); }
+
+    /// <summary>What's known of a pair goes along to their new game id. What's there already (home again) is old.</summary>
+    internal static void Along<T>(uint was, uint now, Dictionary<uint, T> left, Dictionary<uint, T> held, Dictionary<uint, double> touched) where T : class {
+        if(!left.Remove(was, out var past) && !held.TryGetValue(was, out past)) return;
+        if(held.GetValueOrDefault(now) != past) { held.Remove(now); left[now] = past; }
+        if(touched.Remove(was, out var at)) touched.TryAdd(now, at);
     }
 
     /// <summary>A body that's the same one in any outfit: one with a game id of its own. A posed actor (GPose's, another
