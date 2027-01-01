@@ -417,7 +417,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool CumSplats = true;                     // (...how it looks: smooth blobs and ropes - or gobs with fingers, thrown-off droplets, uneven ropes)
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
     public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
-    public bool CumThroughZones;             // (what's on your own body comes along to another zone or world - CumZones.cs)
+    public bool CumThroughZones = true;             // (what's on your own body comes along to another zone or world - CumZones.cs)
     public bool DynamicFilling = true;          // local reservoirs, measured releases and drips
     public bool FrontBellyFills;
     public float FrontFillStrength = .5f, RearFillStrength = 1f; // local fractions of full swell

@@ -91,7 +91,7 @@ internal static class ZoneCases {
 
     private static void Gone() {
         Check("off: none of it, in another zone", two => { Covered(two); two.TheirsStays(false); two.Travel(131); return None(two); });
-        Check("off on a fresh plugin", _ => !(bool)Headless.PairValue(Headless.New("Settings"), "CumThroughZones")!);
+        Check("on on a fresh plugin", _ => (bool)Headless.PairValue(Headless.New("Settings"), "CumThroughZones")!);
         Check("turned off on the way", two => { Covered(two); two.Leave(131); two.TheirsStays(false); two.Wait(3); two.Arrive(); two.Meet(); return None(two); });
         Check("cleaned themselves on the loading screen", two => { Covered(two); two.Leave(131); two.Wait(1); two.TheyClean(); two.Wait(2); two.Arrive(); two.Meet(); return None(two); });
         Check("a clean up on the loading screen", two => { Covered(two); two.Leave(131); two.Wait(1); two.TheyCleanUp(); two.Wait(2); two.Arrive(); two.Meet(); return None(two); });
