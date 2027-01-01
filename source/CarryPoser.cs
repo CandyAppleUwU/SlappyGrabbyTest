@@ -289,7 +289,10 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     // ---- what dangles
     /// <summary>A bone that hangs loose: what its end is, how hard it's pulled back to the pose (higher: stiffer), how
     /// fast its swinging dies down, how far it may swing off the pose (degrees).</summary>
-    private readonly record struct DangleSpec(string Bone, string Tip, float Stiff, float Damp, float Most, float Fall = 0f, bool Kept = false);   // (Fall: pulled straight down this hard, whatever the pose - Kept: kept out of both bodies)
+    private readonly record struct DangleSpec(string Bone, string Tip, float Stiff, float Damp, float Most, float Fall = 0f, bool Kept = false) {   // (Fall: pulled straight down this hard, whatever the pose - Kept: kept out of both bodies)
+        /// <summary>It slows down toward the end of its swing (<see cref="Eased"/>). The rest stop there.</summary>
+        internal bool Leg { get; } = Bone.StartsWith("j_asi_", StringComparison.Ordinal);
+    }
 
     private static DangleSpec[] Both(string bone, string tip, float stiff, float damp, float most) =>
         new[] { new DangleSpec(bone + "_l", tip + "_l", stiff, damp, most), new DangleSpec(bone + "_r", tip + "_r", stiff, damp, most) };
@@ -305,35 +308,35 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         new("n_sippo_c", "n_sippo_d", 6f, 3f, 100f, 9f, true), new("n_sippo_d", "n_sippo_e", 6f, 3f, 100f, 9f, true),
     };
 
-    // (in CarryData's order)
+    // (in CarryData's order. The lower legs die down within a swing: with less, a run's steps, about as quick as they swing by themselves, threw them higher and higher)
     private static readonly DangleSpec[][] CarryDangles = {
         // bridal: the lower legs hang over the arm (the head rests on the carrier's arm: still)
-        Join(Both("j_asi_b", "j_asi_d", 85f, 5.5f, 14f), DangleTail),   // (stiff, and never far: they flopped about)
+        Join(Both("j_asi_b", "j_asi_d", 50f, 11f, 14f), DangleTail),   // (never far: they flopped about)
         // piggyback: the lower legs swing from the held thighs
-        Join(Both("j_asi_b", "j_asi_d", 45f, 3f, 30f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 45f, 9.5f, 30f), DangleTail),
         // lifted in front: legs wrapped round - they barely give
-        Join(Both("j_asi_b", "j_asi_d", 140f, 8f, 10f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 90f, 15f, 10f), DangleTail),
         // over the shoulder: arms and head hang down the back, the lower legs kick a little in front
-        Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_b", "j_asi_d", 70f, 4.5f, 18f), DangleTail),
+        Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_b", "j_asi_d", 50f, 10.5f, 18f), DangleTail),
         // under the arm: everything off the middle hangs - arms, head, the legs from the hips
-        Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_a", "j_asi_b", 55f, 3.5f, 22f), Both("j_asi_b", "j_asi_d", 34f, 2.5f, 35f), DangleTail),
+        Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_a", "j_asi_b", 55f, 3.5f, 22f), Both("j_asi_b", "j_asi_d", 34f, 7.5f, 35f), DangleTail),
         // by the legs, down the back: the whole body hangs from the knees - the back sways, arms and head hang
         Join(new[] { new DangleSpec("j_sebo_a", "j_kubi", 48f, 3.2f, 14f) }, Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, DangleTail),
         // dragged: flat on the ground - the legs trail a little wide of the pull as it turns, the head bobs
-        Join(Both("j_asi_a", "j_asi_b", 42f, 4f, 12f), Both("j_asi_b", "j_asi_d", 36f, 3.5f, 14f), new[] { new DangleSpec("j_kubi", "j_kao", 90f, 6f, 12f) }, DangleTail),
+        Join(Both("j_asi_a", "j_asi_b", 42f, 4f, 12f), Both("j_asi_b", "j_asi_d", 36f, 8f, 14f), new[] { new DangleSpec("j_kubi", "j_kao", 90f, 6f, 12f) }, DangleTail),
         // on the shoulders: the legs are held against the chest - only the tail hangs
         DangleTail,
         // under the left arm: as under the right
-        Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_a", "j_asi_b", 55f, 3.5f, 22f), Both("j_asi_b", "j_asi_d", 34f, 2.5f, 35f), DangleTail),
+        Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_a", "j_asi_b", 55f, 3.5f, 22f), Both("j_asi_b", "j_asi_d", 34f, 7.5f, 35f), DangleTail),
         // on the left arm, on the right arm: the lower legs swing a little over the front, the tail hangs
-        Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
-        Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 50f, 10f, 20f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 50f, 10f, 20f), DangleTail),
         // on the shoulders, hands free: only the tail hangs
         DangleTail,
         // held up high, hugging: the lower legs swing a little under them
-        Join(Both("j_asi_b", "j_asi_d", 80f, 5f, 16f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 55f, 11f, 16f), DangleTail),
         // one-handed: sat on the forearm - the lower legs swing over it
-        Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
+        Join(Both("j_asi_b", "j_asi_d", 50f, 10f, 20f), DangleTail),
         // upside down: held round the middle - only the tail hangs
         DangleTail,
     };
@@ -452,6 +455,14 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         // (only what the pose's own spot does differently from the body swings it - walking steadily, nothing trails. Out of the bodies, and not through the floor)
         LimpLimb.Hang(ref part, pivot, goal, goal, new(spec.Stiff, spec.Damp, new(0, -spec.Fall, 0), 2, WithGoal: true, MostCarried: 25f, KeepAlong: true), run.Dt,
             spec.Kept ? run.Bodies.AsSpan(0, run.BodyCount) : default, spec.Kept ? run.Floor : float.NaN);
+
+    /// <summary>How much of a leg's swing is shown: less and less of more, never quite as far as it may (degrees). Cut off there, it stood still for as long as its weight
+    /// was past it, and came back with a jerk: at every step of a run.</summary>
+    private static float Eased(Quaternion swing, float most) {
+        var angle = 2 * MathF.Acos(Math.Clamp(MathF.Abs(swing.W), 0, 1));
+        most *= MathF.PI / 180;
+        return angle < 1e-4f ? 1 : most * MathF.Tanh(angle / most) / angle;
+    }
 
     /// <summary>Every frame (render): the carriers and the carried, posed.</summary>
     private double carryLoggedAt;
@@ -1204,8 +1215,8 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
                 if(length > 0.02f && float.IsFinite(length)) {
                     var spec = CarryDangles[dangle.Kind][slot];
                     var hangs = DangleStep(ref dangle.Parts[slot], spec, pivot, goal, dangle);
-                    LimpLimb.Within(posed, Vector3.Transform(hangs - pivot, Quaternion.Inverse(dangle.RootTurn)), spec.Most * MathF.PI / 180, out var swing);
-                    if(swing != Quaternion.Identity) delta = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, swing, Math.Clamp(w, 0f, 1f)) * delta);
+                    LimpLimb.Within(posed, Vector3.Transform(hangs - pivot, Quaternion.Inverse(dangle.RootTurn)), spec.Leg ? MathF.PI : spec.Most * MathF.PI / 180, out var swing);
+                    if(swing != Quaternion.Identity) delta = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, swing, (spec.Leg ? Eased(swing, spec.Most) : 1) * Math.Clamp(w, 0f, 1f)) * delta);
                 }
             }
             if(!body.Put(i, delta, newAt)) continue;

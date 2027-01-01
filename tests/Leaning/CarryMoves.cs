@@ -81,6 +81,12 @@ internal static unsafe partial class Program {
             Check($"way {kind}: the head turns to whom they've picked", turned is > 20 and < 60, $"{turned:0} degrees");
         }
 
+        // (run with: the lower legs swing, and nothing stops them dead)
+        foreach(var kind in new[] { 0, 1, 2, 3, 4, 8, 9, 10, 12, 13 }) foreach(var side in new[] { "l", "r" }) {
+            var (swing, held, jerk) = Running(kind, side);
+            Check($"way {kind}, run with: the {(side == "l" ? "left" : "right")} leg swings smoothly", jerk < .85f && swing > 1 && (kind != 0 || held <= 3 && jerk < .5f), $"{swing:0.0} degrees, held {held} frames, jerk {jerk:0.00}");
+        }
+
         // (what they've set to dangle: let go of, and it hangs. Nothing else of them goes along with that)
         for(var kind = 0; kind < 15; kind++) foreach(var carrier in new[] { false, true }) {
             var dragged = kind == 6;
@@ -139,5 +145,41 @@ internal static unsafe partial class Program {
             Headless.Field(it.GetType(), "On")!.SetValue(it, (Vector3?)at);
         }
     }
+    /// <summary>Somebody runs with the other one in their arms: how the lower legs swing. Held: the most frames one's all but still far out, as if stopped there. Jerk: the
+    /// most its swing changes from one frame to the next (degrees).</summary>
+    private static (float Swing, int Held, float Jerk) Running(int kind, string side) {
+        NoGame();
+        var two = new Two(1, 1, .6f);
+        Headless.Around(Pal, Me);
+        var angles = new List<float>();
+        two.Go(480, t => {
+            // (a run: 1.35 strides a second, up and down twice in each, swaying and rolling once)
+            float at = t.Time, stride = at * MathF.Tau * 1.35f, up = .035f * MathF.Sin(2 * stride) + .010f * MathF.Sin(4 * stride + .6f);
+            t.Mine.Go(Here + new Vector3(.02f * MathF.Sin(stride), up, 6 * at), 0);
+            t.Mine.Stand();
+            t.Mine.Turn("j_sebo_a", Quaternion.CreateFromAxisAngle(Vector3.UnitY, .10f * MathF.Sin(stride)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .05f * MathF.Sin(stride + .4f)));
+            t.Theirs.Go(Here + new Vector3(0, 0, 6 * at + .6f), 0);
+            t.Theirs.Stand();
+            h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, 1f, .4f, 1f, false, Vector3.Zero, Quaternion.Identity, null });
+            h.Call("carryFrame.Apply");
+            // (the shin, seen from the thigh: one way out and the other)
+            Vector3 hip = t.Theirs.At("j_asi_a_" + side), knee = t.Theirs.At("j_asi_b_" + side), foot = t.Theirs.At("j_asi_d_" + side), across = Vector3.Normalize(t.Theirs.At("j_asi_a_l") - t.Theirs.At("j_asi_a_r"));
+            Vector3 thigh = Vector3.Normalize(knee - hip), shin = Vector3.Normalize(foot - knee);
+            angles.Add(MathF.Atan2(Vector3.Dot(Vector3.Cross(thigh, shin), across), Vector3.Dot(thigh, shin)) * 180 / MathF.PI);
+        });
+        h.Going("Carries", "no such field");
+        h.Call("scene.BeginCarryPose");
+        var run = angles.Skip(180).ToArray();
+        float low = run.Min(), high = run.Max(), jerk = 0;
+        int held = 0, now = 0;
+        for(var i = 2; i < run.Length; i++) {
+            jerk = MathF.Max(jerk, MathF.Abs(run[i] - 2 * run[i - 1] + run[i - 2]));
+            var far = MathF.Min(run[i] - low, high - run[i]) < .12f * (high - low);
+            now = far && MathF.Abs(run[i] - run[i - 1]) < .02f * (high - low) ? now + 1 : 0;
+            held = Math.Max(held, now);
+        }
+        return (high - low, held, jerk);
+    }
+
     private static (Quaternion, Quaternion) lookedLast = (Quaternion.Identity, Quaternion.Identity);
 }
