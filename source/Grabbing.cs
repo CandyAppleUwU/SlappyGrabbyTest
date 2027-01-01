@@ -242,6 +242,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
                 pickedHit = default;   // (not where the mouse is)
             }
             if(picked && permissions.TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
+            if(picked && pickedKind == ZoneKind.Penis && config.UseHands && handGrips.Flaccid(pickedActor)) pickedKind = ZoneKind.Skin;   // (no shaft to close a hand round: it lies on it)
             // Pull the lock the hair under the mouse hangs from. If it cannot be pulled, keep the surface available
             // for touch. A nearby lock's circle would otherwise steal the pick from the bangs.
             if(picked && Skin(pickedActor) is { } hairCloud && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
@@ -562,6 +563,8 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     /// <summary>Asked as it goes, not as it's clicked: fighting by now, them gone, or their Touch off for you since - not any more.</summary>
     private bool SlapAllowed(Target t) => permissions.GrabAllowed() && ObjectAlive(t.Actor) && !permissions.TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && permissions.HairRefused(t.Actor));
 
+    private bool OnFlaccid(Target t, int vertex) => t.Zone == ZoneDef.SkinZone && PenisZone >= 0 && vertex >= 0 && Skin(t.Actor) is { } cloud && vertex < cloud.Vertices.Count &&
+        cloud.Vertices[vertex].Kind == ZoneKind.Penis && handGrips.Flaccid(t.Actor);
     private int slapCounter;
     private readonly SlapQueue slaps = new();
     private const double SlapRollTime = .5;   // (a press younger than this (s): the other hand's button is a slap of its own, not its elbow)
@@ -581,6 +584,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
 
     /// <summary>A click: a slap - now, or as soon as that hand's last one has landed.</summary>
     private void SlapClicked(Target t, Target? pair, int side, int vertex, SurfaceHit hit, bool brief, double now) {
+        if(OnFlaccid(t, vertex) && handGrips.TargetFor(t.Actor, PenisZone, out var soft)) t = soft;   // (touched as skin, but a slap has it swing)
         if(!SlapAllowed(t)) return;
         var click = new SlapQueue.Click(t, pair, side, vertex, hit, brief, holds.ActingNow.Self?.Address ?? 0, now, hands[0], hands[1]);
         if(!slaps.Waits(click, SlapsSwinging, now)) SlapNow(click, now);

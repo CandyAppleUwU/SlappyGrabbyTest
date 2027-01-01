@@ -50,10 +50,32 @@ internal static class ShaftKept {
                 if(!Frames(3000, () => Radius() == 0 && h.Call("PenisShown", who) is false)) wrong.Add($"none drawn: {Radius()}, shown {h.Call("PenisShown", who)}");
                 if(Grabs()) wrong.Add("one that isn't drawn can be grabbed");
             }
+            Flaccid();
         } finally {
             h.Call("ForgetMeasurements");
             h.Call("ForgetSkins");
             Directory.Delete(root, true);
+        }
+        // (a skeleton with both lists of bones, the erect one's first: a hand on a flaccid one goes by the flaccid one's)
+        void Flaccid() {
+            (string, int, Vector3)[] both = [.. bones, .. "abcd".Select((letter, i) => ($"iv_funyachin_phy_{letter}", i == 0 ? -1 : bones.Length + i - 1, i == 0 ? Vector3.Zero : new Vector3(0, -.03f, 0)))];
+            using var drawn = new DrawnBody(who, [null, Worn("c0201e0003_top.mdl", thin, "iv_funyachin_phy_a")], both);
+            drawn.Stand();
+            static object Read(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
+            var skins = (System.Collections.IDictionary)Read(Headless.Field(Headless.Kind("SkinLibrary")!, "skins")!.GetValue(null)!, "there");
+            var zones = ((System.Collections.IEnumerable)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!).Cast<object>().ToArray();
+            var zone = Array.FindIndex(zones, z => $"{z.GetType().GetProperty("Kind")!.GetValue(z)}" == "Penis");
+            foreach(var (chain, way) in new[] { (0, Vector3.UnitZ), (1, -Vector3.UnitY) }) {
+                var cloud = Headless.New("SkinCloud", ("Done", true));
+                ((System.Collections.IList)Read(cloud, "Vertices")).Add(Headless.New("SkinVertex", ("Kind", "Penis"), ("Chain", chain), ("Weights", new[] { 1f }), ("Bones", new[] { 0 })));
+                skins[who] = cloud;
+                if(h.Call("handGrips.Flaccid", who) is not bool soft || soft != (chain == 1)) wrong.Add($"shaft {chain} read as the other one");
+                var hold = Headless.New("HandHold", ("Actor", who), ("Zone", zone));
+                h.Call("handGrips.ChainFor", hold);
+                if(Headless.HandValue(hold, "HasChain") is not true || Headless.HandValue(hold, "ShaftDirWorld") is not Vector3 along || Vector3.Distance(along, way) > .01f)
+                    wrong.Add($"a hand on shaft {chain} goes along {Headless.HandValue(hold, "ShaftDirWorld")}, not {way}");
+            }
+            skins.Remove(who);
         }
         check("a shaft drawn anew in the same clothes", wrong, "its radius all the way, measured once; none to grab where none's drawn");
     }

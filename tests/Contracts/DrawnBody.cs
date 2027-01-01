@@ -38,6 +38,24 @@ internal sealed unsafe class DrawnBody : IDisposable {
         return at;
     }
 
+    /// <summary>At the origin and in its rest pose: for what asks where its bones are in the world. (None of them turned at rest.)</summary>
+    public void Stand() {
+        (body->Skeleton->Transform.Rotation, body->Skeleton->Transform.Scale) = (System.Numerics.Quaternion.Identity, System.Numerics.Vector3.One);
+        var pose = (hkaPose*)body->Skeleton->PartialSkeletons->HavokPoses[0];
+        var rest = pose->Skeleton->ReferencePose.Data;
+        var n = pose->Skeleton->Bones.Length;
+        pose->ModelPose.Data = Room<hkQsTransformf>(n);
+        (pose->ModelPose.Length, pose->ModelInSync) = (n, 1);
+        for(var i = 0; i < n; i++) {
+            var at = rest[i];
+            if(pose->Skeleton->ParentIndices.Data[i] is >= 0 and var parent) {
+                var from = pose->ModelPose.Data[parent].Translation;
+                at.Translation.X += from.X; at.Translation.Y += from.Y; at.Translation.Z += from.Z;
+            }
+            pose->ModelPose.Data[i] = at;
+        }
+    }
+
     /// <param name="files">What's worn, from the head down. A shorter list: the last slots are empty.</param>
     /// <param name="bones">Its skeleton, each bone with its parent's number. None: no skeleton yet, so nothing to be read.</param>
     public DrawnBody(nint who, string?[] files, params (string Name, int Parent, Vector3 At)[] bones) {

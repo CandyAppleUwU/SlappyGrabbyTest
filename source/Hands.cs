@@ -1061,6 +1061,9 @@ internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestTo
         }
     }
 
+    /// <summary>No shaft to close a hand round: a flaccid one, or one in a cage. A hand's laid on it, as on any skin.</summary>
+    internal bool Flaccid(nint actor) => patHands.PatsOn(actor);
+
     /// <summary>A slap on the penis: from the side - the palm flat against the shaft, coming from your side of it.</summary>
     internal void SlapShaftSide(HandHold hold) {
         if(!hold.Slap || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis || !hold.Grip.HasChain) return;
@@ -1118,7 +1121,7 @@ internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestTo
         var chains = ZoneDef.All[hold.Zone].Chains;
         if(chains == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
         var body = BodyFor(hold.Actor);
-        foreach(var chain in chains) {
+        foreach(var chain in ShaftsSeen(chains, Flaccid(hold.Actor))) {
             var points = new List<Vector3>();
             foreach(var name in chain) {
                 if(!ModelPoint(hold.Actor, body, name, out var p)) break;
@@ -1162,7 +1165,7 @@ internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestTo
         hold.Grip.HasChain = true;
     }
 
-    /// <summary>The penis's base and tip (the chain that shows: erect if there is one), for the hand to wrap round.</summary>
+    /// <summary>The penis's base and tip (the chain that shows), for the hand to wrap round.</summary>
     private void ChainFor(HandHold hold) {
         hold.Grip.HasChain = false;
         if(testToy.ShaftOf(hold.Actor) is { } toy) { PropGrip(hold, toy); return; }
@@ -1170,12 +1173,11 @@ internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestTo
         var chains = ZoneDef.All[hold.Zone].Chains;
         if(chains == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
         var body = BodyFor(hold.Actor);
-        foreach(var chain in chains) {
+        foreach(var chain in ShaftsSeen(chains, Flaccid(hold.Actor))) {
             if(!ModelPoint(hold.Actor, body, chain[0], out var start) || !ModelPoint(hold.Actor, body, chain[^1], out var end)) continue;
             hold.Grip.ChainBase = at + Vector3.Transform(start * scale, turn);
             hold.Grip.ChainTip = at + Vector3.Transform(end * scale, turn);
-            hold.Grip.HasChain = Vector3.DistanceSquared(hold.Grip.ChainBase, hold.Grip.ChainTip) > 1e-6f;
-            if(!hold.Grip.HasChain) return;
+            if(!(hold.Grip.HasChain = Vector3.DistanceSquared(hold.Grip.ChainBase, hold.Grip.ChainTip) > 1e-6f)) return;
             hold.Grip.ShaftLength = Vector3.Distance(hold.Grip.ChainBase, hold.Grip.ChainTip);
             hold.Grip.ShaftDirWorld = Vector3.Normalize(hold.Grip.ChainTip - hold.Grip.ChainBase);
             hold.Grip.GripPointWorld = hold.Grip.ChainBase + hold.Grip.ShaftDirWorld * hold.Grip.ShaftLength * hold.Grip.GripT;

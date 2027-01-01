@@ -646,13 +646,13 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                 if(hold.Spot.ClickedRest is { } rest && hold.Spot.ClickedCloud == null && Skin(target) is { } cloud) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
                     var sideOfPart = GrabMath.SideOf(hold.Zone);
-                    var best = -1;
-                    var bestDistance = float.MaxValue;
+                    var (best, bestDistance) = (-1, float.MaxValue);
                     var lalaSkin = DrawnLalafell(target) || DrawnLalafell(owner);
                     // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold)
-                    var glides = hold.Arm.Told != null && !lalaSkin && !LalaGuard(target);
+                    // (...and a flaccid one is touched as skin, by any arm)
+                    var (glides, soft) = (hold.Arm.Told != null && !lalaSkin && !LalaGuard(target), !lalaSkin && !LalaGuard(target) && handGrips.Flaccid(target));
                     foreach(var v in cloud.Vertices) {
-                        if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
+                        if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind) || soft && v.Kind == ZoneKind.Penis) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
                         var dist = Vector3.DistanceSquared(v.WireRest, rest);

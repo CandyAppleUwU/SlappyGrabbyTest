@@ -32,6 +32,9 @@ internal static class ShaftBones {
         }
         return false;
     }
+    /// <summary>A shaft's bone lists, the one that's seen first: a skeleton has the erect one's as well where only a flaccid one's drawn.</summary>
+    internal static string[][] ShaftsSeen(string[][] chains, bool flaccid) => !flaccid || chains.Length < 2 ? chains : softFirst ??= [chains[1], chains[0]];
+    private static string[][]? softFirst;   // (there's one zone with such lists)
     private static readonly string[][] ShaftNames = ZoneDef.All.First(z => z.Kind == ZoneKind.Penis).Chains!;
 }
 

@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 /// <summary>Collects on-screen grabbable body-part and hair-lock circles for nearby eligible characters.</summary>
 internal sealed class GrabCircles(Settings config, Companions companions, LooseChains looseChains, Holds holds, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
-    Func<nint, bool> HairRefused, Func<nint> pressed, Func<nint, bool> Caged) {
+    Func<nint, bool> HairRefused, Func<nint> pressed, Func<nint, bool> Flaccid) {
     // a body on the bind pose of the example character: hip to knee is 0.356 m
     private const float ThighLength = 0.356f;
 
@@ -134,8 +134,8 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                 if(!heldZone.HasValue && pixels <= 0f) return;
                 into.Add(new Target(actor, z, world, screen, pixels, outward, spin, size, rootTurn, rootScale, slapWay, up, alongAt, lever, hairLock));
             }
-            // (bones alone are no shaft: only one that's drawn, or in a cage)
-            var shaft = !heldZone.HasValue && (ShaftToGrab(actor) || Caged(actor));
+            // (bones alone are no shaft: only one that's drawn. A flaccid one, or one in a cage, is nothing to close a hand round: it's touched as any skin - Grabbing.cs)
+            var (shaft, flaccid) = (!heldZone.HasValue && ShaftToGrab(actor), Flaccid(actor));
             for(var z = 0; z < ZoneDef.All.Length; z++) {
                 var zone = ZoneDef.All[z];
                 if(heldZone.HasValue ? z != heldZone.Value : !config.ZoneOn(zone.Kind)) continue;
@@ -149,8 +149,8 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                     continue;
                 }
                 if(zone.Chains != null) {
-                    // one circle, near the tip of the first chain the skeleton has (the erect one; the flaccid one if
-                    // there's no erect one) - the other chain's bones sit somewhere you can't see; grabbing bends both
+                    // one circle, near the tip of the chain that's seen (the erect one, else the flaccid one) - the other
+                    // chain's bones sit somewhere you can't see; grabbing bends both
                     var loose = zone.Kind is ZoneKind.Ears or ZoneKind.Tail;   // (ears in the face's skeleton; the tail's in the body's)
                     if(loose) {
                         // an ear / the tail: a circle on each of its bones (near each one's end), so it can be taken
@@ -171,8 +171,8 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                         SayLooseCircles(zone, line.Count - 1);
                         continue;
                     }
-                    if(!heldZone.HasValue && !shaft) continue;
-                    foreach(var chain in zone.Chains) {
+                    if(!heldZone.HasValue && (!shaft || flaccid && config.UseHands)) continue;
+                    foreach(var chain in ShaftsSeen(zone.Chains, flaccid)) {
                         Vector3 chainBase, chainTip;
                         if(!ModelPoint(actor, body, chain[0], out chainBase) || !ModelPoint(actor, body, chain[^1], out chainTip)) continue;
                         var along = SafeNormal(chainTip - chainBase, forward);

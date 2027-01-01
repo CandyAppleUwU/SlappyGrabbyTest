@@ -24,6 +24,7 @@ internal sealed unsafe class PreviewContact : Replay {
         var skin = Touch("Skin", fps, .33f);
         var cheek = Touch("Butt", fps, .33f);
         Touch("Skin", fps, .33f, paired: true);
+        Touch("Skin", fps, .33f, of: "Penis");   // (a soft one: a hand laid on it, as on any skin)
         var far = Touch("Butt", fps, 1.8f, blocked: true);
         var rounded = Touch("Butt", fps, .33f, rounded: true);
         return $"preview to settled palm in mm, skin {skin}, cheek {cheek}, far cheek {far}, rounded cheek {rounded}; on your other arm: {OtherArm()}; {Shake(fps)}";
@@ -93,7 +94,7 @@ internal sealed unsafe class PreviewContact : Replay {
         return $"the other arm comes {came * 100:0} cm, its ghost {off * 1000:0.0} mm off";
     }
 
-    private static string Touch(string kind, int fps, float distance, bool blocked = false, bool paired = false, bool rounded = false, int every = 0, (float Far, float Often) shake = default) {
+    private static string Touch(string kind, int fps, float distance, bool blocked = false, bool paired = false, bool rounded = false, int every = 0, (float Far, float Often) shake = default, string? of = null) {
         var offset = new Vector3(0, 0, distance);
         var who = Headless.Someone("Testa Hand", 0, default);
         var on = Headless.Someone("Testb Hand", 1, offset);
@@ -111,7 +112,7 @@ internal sealed unsafe class PreviewContact : Replay {
         h.Call("armsAhead.PreparePlacedArms");
         h.Call("armsAhead.PrepareArmContact", on.Address);
 
-        var surface = Patch(kind, rounded);
+        var surface = Patch(of ?? kind, rounded);
         var keeper = Headless.Field(Headless.Kind("SkinLibrary")!, "skins")!.GetValue(null)!;
         var clouds = (IDictionary)Read(keeper, "there");
         var arms = h.Get("arms")!;
