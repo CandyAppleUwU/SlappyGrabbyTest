@@ -74,6 +74,9 @@ internal sealed class RpTipsy {
         return (at < 1.7f ? lean : MathF.Exp(-back * 3.4f) * MathF.Cos(back * 5.2f) * (1 - Ease((back - 1.6f) / .7f)), way);
     }
 
+    /// <summary>Somebody who sits: their hips stay where they are, so it's the waist that goes over to where those would have gone.</summary>
+    internal static Sway Sat(in Sway sway, float much) => sway with { Waist = sway.Waist + new Vector3(sway.Hips.Z, 0, -sway.Hips.X) * (170 * much) };
+
     /// <param name="still">0 to 1: standing or sitting still. Walking keeps the lean and the head, not the hips.</param>
     internal static Sway Body(double t, uint seed, float drunk, float high, float still = 1) {
         // (past "Wasted", 1 to 2: all of it bigger. What's shut or hangs has its limits)

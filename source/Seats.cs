@@ -19,6 +19,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal ushort Anim { get; set; }
         internal bool Laid { get; set; } = true;                          // (their arms along its arms, its rim; else as the game has them)
         internal SeatWay Way { get; set; } internal SeatNudge By { get; set; }
+        internal bool Ground { get; set; } internal float Grounds { get; set; }   // (they sit as on the ground, up on it: how far over to that they are)
+        internal float Slumped { get; set; }                              // (out cold: how far bent over they are)
         /// <summary>Nothing of them's held: they've asked for that, or they're in an emote.</summary>
         internal bool Loose => Free || Run != null;
         internal bool Free { get; set; }                                  // (an emote has their legs too: up on their feet for it)
@@ -109,8 +111,14 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     internal bool Arms { get => myArms; set => myArms = value; }
     /// <summary>An emote moves all of you, not what's over your hips alone.</summary>
     internal bool Legs { get => myLegs; set => myLegs = value; }
-    /// <summary>(Passed out in the water: they stay sat in it, asleep)</summary>
-    internal bool Stays(nint who) => Sitting.Count > 0 && Sitting.TryGetValue(who, out var s) && s.W > .5f && Find(s.Key) is { P.Rig.Wet: > 0 };
+    /// <summary>(Passed out: they stay on it, asleep) How that has them. In the water, at a table, with somebody on a lap only their head goes down.</summary>
+    internal OutSeat Asleep(nint who) {
+        if(Sitting.Count == 0 || !Sitting.TryGetValue(who, out var s) || s.W <= .5f || Find(s.Key) is not { } on) return OutSeat.None;
+        if(on.P.Rig.Garden is { Lounges: true }) return OutSeat.Lies; if(on.P.Rig.Wet > 0 || on.P.Rig.Kind == "dining" || s.Way == SeatWay.Lap) return OutSeat.Nods;
+        foreach(var (_, other) in Sitting) if(other.Way == SeatWay.Lap && other.Key == s.Key && other.Seat == s.Seat) return OutSeat.Nods;
+        return OutSeat.Slumps;
+    }
+    internal bool Stays(nint who) => Asleep(who) != OutSeat.None;
     internal bool CanSit(nint who) => ObjectAlive(who) && (!PassedOut.Is(who) || Stays(who)) && !its.Scene.InCarryPose(who) && !Mounted(who) && !its.Leashes.LeashedBy(who) && !SeatedByGame(who) && !its.Fight.Down;
     private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
@@ -156,7 +164,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             s.Wants = s.Known && item != null && CanSit(who); var had = s.W; s.W = Math.Clamp(s.W + (s.Wants ? 1 : -1.3f) * dt / (item?.P.Rig.Garden is { Lounges: true } ? Lies : .75f), 0, 1);
             if(had < .55f && s.W >= .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_in", SpotOf(item.P, s.Seat), .45f, 14, who);
             if(had >= .55f && s.W < .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_out", SpotOf(item.P, s.Seat), .40f, 14, who);
-            if(!s.Bodiless || !s.Wants) Moves(who, s, !s.Wants || s.W <= 0 ? (ushort)0 : item?.P.Rig.Garden is { Lounges: true } ? LedAnimation.Idle : Games.Around.Poses.For(who, false)); if(s.W > 0 && ObjectAlive(who)) s.Looks = Picked(who, me.Address); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
+            if(!s.Bodiless || !s.Wants) Moves(who, s, !s.Wants || s.W <= 0 ? (ushort)0 : item?.P.Rig.Garden is { Lounges: true } ? LedAnimation.Idle : Sits(who, s)); if(s.W > 0 && ObjectAlive(who)) s.Looks = Picked(who, me.Address); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
         }
         if(gone != null) foreach(var who in gone) { Sitting.Remove(who); Emotes.Forget(who); Gaze.Forget(who); }
         Emotes.Step(); Gaze.Step();
@@ -174,6 +182,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             (s.Known, s.Bodiless, s.Seat, s.Laid, s.Way, s.By, s.Free) = (true, false, seat, arms, way, by, free);
         }
     }
+    /// <summary>The animation they sit by: on a lap as on a chair, whatever they've picked.</summary>
+    private ushort Sits(nint who, Sitter s) { var (plays, ground) = Games.Around.Poses.On(who); s.Ground = ground && s.Way != SeatWay.Lap; return ground == s.Ground ? plays : Games.Around.Poses.For(who, false); }
     /// <summary>All you've moved yourself by: here, and with a heels plugin since you sat down. (What it had for the shoes is no more than that: nobody sits higher for it)</summary>
     private SeatNudge Moved(nint me) {
         var off = BodyState.Off(me); if(RpClock - satAt < 1.2) { shoes = off; return myNudge; }

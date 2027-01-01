@@ -351,7 +351,7 @@ public sealed partial class PropScene
     {
         Reason="";
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Side==null||p.Busy||p.Rig.Kind!="smoke"||!items.TryGetValue(tray,out var t)||t.Rig.Kind!="ashtray"||!t.Placed)return Reject("Nothing to rest it in");
-        if(jobs.Any(q=>q.P.Owner==actor))return Reject("Finish the current gesture first");
+        if(jobs.Any(q=>q.P.Owner==actor&&!OneHanded.Together(Use.RestOn,p,false,q.R.Action,q.P,q.T!=null)))return Reject("Finish the current gesture first");
         int notch=FreeNotch(t);if(notch<0)return Reject("There's no room in that one");
         p.On=t;p.Notch=notch;p.Busy=true;jobs.Add(new Job{P=p,T=null,R=new(actor,id,Use.RestOn,tray),Serial=++serial,Start=clock,Initial=p.Fill});return true;
     }

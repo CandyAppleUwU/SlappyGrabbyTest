@@ -46,12 +46,15 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         if(had is { } from && s.W >= 1) its.Along.Goes(who, On(from.Spot), On(at.Spot), Round(from, at));
         var faces = Way(at.Ahead); var floor = In(On(new(at.Spot.X, at.Spot.Y, at.Floor))).Y;
         if(!tub) floor += BodyState.Lift(who) / size;   // (high shoes: their foot is that much further up. In the water nobody's asked for theirs)
-        sit.Lay(now, to, In(On(at.Spot)), MathF.Atan2(faces.X, faces.Z), floor, null, null);
+        s.Grounds = Math.Clamp(s.Grounds + (s.Ground ? 1 : -1) * dt / .35f, 0, 1); var yaw = MathF.Atan2(faces.X, faces.Z);
+        if(s.Grounds < 1) sit.Lay(now, to, In(On(at.Spot)), yaw, floor, null, null);
+        if(s.Grounds >= 1) sit.Grounds(now, to, In(On(at.Spot)), yaw);
+        else if(s.Grounds > 0) { sit.Grounds(now, bare, In(On(at.Spot)), yaw); var w = SmoothStep(s.Grounds); for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(to[i].At, bare[i].At, w), RaceSeat.Mid(to[i].Turn, bare[i].Turn, w)); }
         if(tub && s.Way == SeatWay.In) { var mid = (Seat(sit.Shoulder(to, 0)) + Seat(sit.Shoulder(to, 1))) / 2; sit.LeansBack(to, MathF.Atan2(faces.X, faces.Z), SeatSpots.Leans(new Vector2(mid.X, mid.Y).Length(), size / p.Size, sit.Torso * size / p.Size, TubShape.Of(p.Rig) is var tubs ? tubs.Edge * tubs.Far(MathF.Atan2(mid.Y, mid.X)) : 0) * (1 - s.Moves.Emotes)); }
         if(!tub && Games.Around.Saunas.Stoops(who) is > 0 and var stoop) sit.LeansBack(to, MathF.Atan2(faces.X, faces.Z), -stoop);
 
         // their arms on it, unless they've something else to do
-        s.ArmsOn = Math.Clamp(s.ArmsOn + (s.Laid && s.Way != SeatWay.Lap && !emotes && !loose ? 1 : -1) * dt / .4f, 0, 1);
+        s.ArmsOn = Math.Clamp(s.ArmsOn + (s.Laid && s.Way != SeatWay.Lap && !emotes && !loose && s.Slumped <= 0 ? 1 : -1) * dt / .4f, 0, 1);
         if(s.ArmsOn > 0) {
             for(var side = 0; side < 2; side++) {
                 // (out of its reach, sunk down into the water: off it from where it was, not all at once - and back on it)
@@ -60,6 +63,12 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
                 var w = SmoothStep(s.ArmsOn) * SmoothStep(arm.On); if(w < 1) Array.Copy(to, bare, n); sit.Arm(to, side, arm.Last);
                 if(w < 1) for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w));
             }
+        }
+        // out cold: over their knees, slowly at first, the arms hanging
+        s.Slumped = Math.Clamp(s.Slumped + (asleep && Games.Around.Seats.Asleep(who) == OutSeat.Slumps ? 1 / 1.5f : -1 / .9f) * dt, 0, 1);
+        if(s.Slumped > 0) {
+            var w = SmoothStep(s.Slumped); sit.Slumps(to, yaw, .95f * w, ((who >> 4 & 1) == 0 ? .22f : -.22f) * w);
+            for(var side = 0; side < 2; side++) if(Free(who, side)) { Array.Copy(to, bare, n); sit.Arm(to, side, sit.Hangs(to, side, yaw, floor)); for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w)); }
         }
         s.Moves.Free.Lays(sit, rest.Parents, sit.Own, to, In(On(at.Spot)), In(On(Stands(p, at, s, size / p.Size))), MathF.Atan2(faces.X, faces.Z));
         Games.Around.Seats.Gaze.Aims(who, rootTurn, s.Moves.Aims(sit, loose ? s.Moves.Free.Plays : now, to, asleep || s.Looks is not { } look ? null : In(look)));

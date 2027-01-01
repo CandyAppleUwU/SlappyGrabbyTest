@@ -50,7 +50,7 @@ public sealed partial class PropScene
     {
         Reason="";
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||!BurnsDown(p)||p.Side==null||p.Pack!=null||p.Busy||!Finite(speed)||!Finite(spin)||speed.Length()>12||spin.Length()>60)return Reject("Nothing to toss");
-        if(jobs.Exists(j=>j.P.Owner==actor))return Reject("Finish the current gesture first");
+        if(jobs.Exists(j=>j.P.Owner==actor&&!OneHanded.Together(Use.Toss,p,false,j.R.Action,j.P,j.T!=null)))return Reject("Finish the current gesture first");
         p.Busy=true;p.TossSaid=(speed,spin,Math.Clamp(stays,1,60));
         jobs.Add(new Job{P=p,R=new(actor,id,Use.Toss),Serial=++serial,Start=clock,Initial=p.Fill});return true;
     }

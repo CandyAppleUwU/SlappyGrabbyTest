@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 /// <summary>The ways the game has of sitting on a chair or on the floor: which each of them sits by, at whatever of ours.</summary>
 internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, games) {
-    private const int Most = 9;
+    private const int Most = 9, Ways = 19;             // (of one sort; all of them that are told apart)
     private ushort[]? chair, floor;
 
     private ushort[] Of(bool ground) {
@@ -25,21 +25,26 @@ internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, gam
         var all = Of(ground); if(all.Length == 0) return 0;
         return all[Which(who) % all.Length];
     }
+    /// <summary>The same on a seat of ours: the ways to sit on the ground come after those for a chair, and are done up there as they are.</summary>
+    internal (ushort Plays, bool Ground) On(nint who) { var after = Which(who) - Of(false).Length; return after >= 0 && after < Of(true).Length ? (Of(true)[after], true) : (For(who, false), false); }
     private int Which(nint who) {
-        if(SelfActor()?.Address == who) return Math.Clamp(config.RpSitPose, 0, Most);
+        if(SelfActor()?.Address == who) return Math.Clamp(config.RpSitPose, 0, Ways);
         foreach(var pair in pairs.All) if(pair.Owner == who) return pair.Games.Around.SitPose;
         return 0;
     }
-    /// <summary>The next of them.</summary>
-    internal void Next(bool ground = false) { config.RpSitPose = (config.RpSitPose + 1) % Math.Max(1, Of(ground).Length); Save(); }
+    /// <summary>The next of them. (On a seat of ours those on the ground too)</summary>
+    internal void Next() { config.RpSitPose = (config.RpSitPose + 1) % Math.Max(1, All); Save(); }
+    private int All => Many + (Games.Around.Seats.Yours is { P.Rig.Garden: not { Lounges: true } } ? Grounds : 0);
     /// <summary>How many there are on a chair, which one's yours; that one from now on.</summary>
     internal int Many => Of(false).Length;
-    internal int Mine { get => Many is > 0 and var n ? config.RpSitPose % n : 0; set { config.RpSitPose = Math.Clamp(value, 0, Most); Save(); } }
+    internal int Mine { get => config.RpSitPose < Many + Grounds ? config.RpSitPose : Many is > 0 and var n ? config.RpSitPose % n : 0; set { config.RpSitPose = Math.Clamp(value, 0, Ways); Save(); } }
+    /// <summary>...and on the ground: their numbers go on from there.</summary>
+    internal int Grounds => Of(true).Length;
     /// <summary>There's more than one way to.</summary>
     internal bool Several => Of(false).Length > 1;
     /// <summary>In the menu of whatever you're sat at.</summary>
-    internal void Menu() { var n = Of(false).Length; if(n > 1 && ImGui.Selectable($"Sit another way ({config.RpSitPose % n + 1} of {n})")) Next(); }
+    internal void Menu() { var n = Math.Max(1, All); if(n > 1 && ImGui.Selectable($"Sit another way ({config.RpSitPose % n + 1} of {n})")) Next(); }
 
-    internal string Say(bool sat) => sat && config.RpSitPose > 0 ? $",\"sitp\":{Math.Clamp(config.RpSitPose, 0, Most)}" : string.Empty;
-    internal static int Hear(JsonElement d) => d.TryGetProperty("sitp", out var v) && v.NumInt32(out var n) ? Math.Clamp(n, 0, Most) : 0;
+    internal string Say(bool sat) => sat && config.RpSitPose > 0 ? $",\"sitp\":{Math.Clamp(config.RpSitPose, 0, Ways)}" : string.Empty;
+    internal static int Hear(JsonElement d) => d.TryGetProperty("sitp", out var v) && v.NumInt32(out var n) ? Math.Clamp(n, 0, Ways) : 0;
 }

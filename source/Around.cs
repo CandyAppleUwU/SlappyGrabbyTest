@@ -48,6 +48,8 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal void Tick() => Water.Theirs.Step();
     /// <summary>(The bone update, before the hands)</summary>
     internal void Pose() { Rides.Bodies.Pose(); Seats.Bodies.Pose(); SwimBodies.Pose(); }
+    /// <summary>They're on something of ours, their legs are its.</summary>
+    internal bool Rests(nint who) => Seats.Sitting.TryGetValue(who, out var s) && s.W > 0 || Rides.Riders.ContainsKey(who);
     internal Vector3? Walks() => Rides.Walks() ?? Seats.Walks() ?? Swimmers.Walks();
     /// <summary>(/slappy cpose, or the game's own) the next way to sit or lie, on whatever you're on. False: you're on nothing.</summary>
     internal bool SitsOtherwise() {

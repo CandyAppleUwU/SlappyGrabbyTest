@@ -353,7 +353,7 @@ public sealed partial class PropScene : ISceneHands
     {
         Reason="";
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Placed||p.Busy||p.Rig.Kind is "rope" or "hose")return Reject("That can't be put down");
-        if(jobs.Any(j=>j.P.Owner==actor))return Reject("Finish the current gesture first");
+        if(jobs.Any(j=>j.P.Owner==actor&&!OneHanded.Together(Use.PutDown,p,false,j.R.Action,j.P,j.T!=null)))return Reject("Finish the current gesture first");
         if(!Finite(point)||!float.IsFinite(yaw))return Reject("Pick a spot");
         if(Vector3.Distance(point,actors[actor].Shoulder(p.Side.Value))>PutReach)return Reject("Too far away");
         p.PutAt=point;p.PutYaw=PutWay(p,yaw);p.Busy=true;

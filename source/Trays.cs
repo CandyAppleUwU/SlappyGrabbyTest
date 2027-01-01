@@ -10,7 +10,8 @@ namespace GrabbySlappy;
 
 /// <summary>What stands on a tray, a plate: each on its place, along with it wherever it's carried. Everybody works out for themselves where that is; pairs are only told what stands on which.</summary>
 internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games) {
-    private sealed class Stood { public string Tray = string.Empty; public int Seat; public float Turned; public Vector3 PutAt; public double Lost; }
+    // (Table: it's a table's plate, that's not a tray; Yours: a tray of yours; Last: where it stood on it last)
+    private sealed class Stood { public string Tray = string.Empty; public int Seat; public float Turned; public Vector3 PutAt; public double Lost; public bool Table, Yours; public SlappyProps.Pose? Last; }
     private readonly Dictionary<long, Stood> stands = new();        // (by the number here: yours and theirs)
     private readonly Dictionary<long, Vector3> seenAt = new();      // (where each that's put down was last put)
     private string said = string.Empty; private int saidFrame = -99;
@@ -62,19 +63,21 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
         }
         foreach(var pair in pairs.All) if(pair.Games.Around.OnTrays is { } list && pair.Owner != 0) foreach(var (number, tray, seat, turned) in list)
             if(its.Owners.FindTheirs(pair.Uid, number, out var item) && item.P.Placed) stands[item.P.Id] = new() { Tray = tray, Seat = seat, Turned = turned, PutAt = item.P.PutAt, Lost = now };
-        List<long>? gone = null;
+        List<long>? gone = null, away = null;
         foreach(var (id, s) in stands) {
             if(!props.Find(id, out var item) || !item.P.Placed || item.Going) { (gone ??= new()).Add(id); continue; }
             if(item.From.Length > 0) { if(now - s.Lost > 1.5) (gone ??= new()).Add(id); continue; }
             // (dragged off it, put elsewhere)
             if(item.P.PutAt != s.PutAt) { (gone ??= new()).Add(id); seenAt.Remove(id); continue; }
             var tray = Tray(s.Tray);
-            if(tray == null) { if(s.Lost <= 0) s.Lost = now; else if(now - s.Lost > .6) { (gone ??= new()).Add(id); Falls(item); } continue; }
-            s.Lost = 0;
+            // (the tray's gone, put away or with whoever had it: all that stood on it too. A pair's may only be drawn anew: a moment longer. From a table it falls)
+            if(tray == null) { if(s.Lost <= 0) s.Lost = now; else if(now - s.Lost > (s.Table ? .6 : s.Yours ? .1 : 2)) { (gone ??= new()).Add(id); if(s.Table) Falls(item); else (away ??= new()).Add(id); } continue; }
+            (s.Lost, s.Table, s.Yours) = (0, tray.P.Rig.Garden != null, tray.From.Length == 0);
             // (carried further than what's kept of a thing that's put down: it's here now)
             if(Vector3.Distance(item.P.PutAt, item.P.Grip.At) > 11 && props.Scene is { } scene) { var at = item.P.Grip.At; scene.Put(id, at, item.P.PutYaw); s.PutAt = item.P.PutAt; }
         }
         if(gone != null) foreach(var id in gone) stands.Remove(id);
+        if(away != null) foreach(var id in away) props.Remove(id);
     }
     /// <summary>That's over the tray, a finger past its edge at most.</summary>
     private static bool Over(RpItem tray, Vector3 at) {
@@ -87,9 +90,12 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
 
     /// <summary>(The bone update, once what's held is where it is) each where its tray has it. False: it's on none.</summary>
     internal bool Carried(RpItem item) {
-        if(stands.Count == 0 || !stands.TryGetValue(item.P.Id, out var s) || !item.P.Placed || Tray(s.Tray) is not { } tray || !tray.Shown || s.Seat >= SeatsOf(tray.P).Length) return false;
+        if(stands.Count == 0 || !stands.TryGetValue(item.P.Id, out var s) || !item.P.Placed) return false;
+        // (its tray's just gone: there still, for the moment till it goes too)
+        if(Tray(s.Tray) is not { } tray) { if(s.Table || s.Last is not { } last) return false; item.P.Grip = last; return true; }
+        if(!tray.Shown || s.Seat >= SeatsOf(tray.P).Length) return false;
         var with = Quaternion.Normalize(tray.Turn * Quaternion.Inverse(Level)); var lies = PropScene.Resting(item.P.Rig, item.P.Size, Vector3.Zero, s.Turned);
-        item.P.Grip = new(SeatAt(tray, s.Seat) + Vector3.Transform(lies.At, with), Quaternion.Normalize(with * lies.Turn)); return true;
+        item.P.Grip = new(SeatAt(tray, s.Seat) + Vector3.Transform(lies.At, with), Quaternion.Normalize(with * lies.Turn)); s.Last = item.P.Grip; return true;
     }
 
     internal string Say() {

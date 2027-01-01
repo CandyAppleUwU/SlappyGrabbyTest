@@ -210,7 +210,7 @@ internal static unsafe partial class Program {
         var tray = Up("rp_tray_wood", Stood + new Vector3(0, .8f, 1)); Frames(10); int seats = tray.P.Rig.Seats.Length; Vector3 at = Open.Kind("Trays").SeatAt(tray, 0);
         var glass = props.Equip(me, 0, "rp_woodmug", 1f); glass.Key = "ABCDEF0188"; glass.Shown = true; Frames(20); scene.Put(glass.P.Id, at, .3f); Frames(10); Check(Party.Trays.On(tray, 0) is not null, "put down on it: it's on it"); Check((int)Party.Trays.FreeSeat(tray) == 1, "one place less", (int)Party.Trays.FreeSeat(tray)); Check(Told("tray", d => d.GetArrayLength() == 1 && d[0][1].GetString() == (string)tray.Key), "told of", Said());
         scene.Put(tray.P.Id, Stood + new Vector3(1, .8f, 1), 0f); Frames(20); Vector3 now = Open.Kind("Trays").SeatAt(tray, 0), stood = glass.P.Grip.At; Check(Vector3.Distance(now with { Y = 0 }, stood with { Y = 0 }) < .03f, "it goes along with it", stood - now);
-        Gone(tray); Frames(60); Check(!(bool)Party.Trays.Any && Vector3.Distance((Vector3)glass.P.Grip.At, (Vector3)glass.P.PutAt) < .5f, "its tray's gone: put down there"); Gone(glass); Frames(5);
+        var left = (Vector3)glass.P.Grip.At; var hop = 0f; Gone(tray); for(var i = 0; i < 40 && (bool)props.Has((long)glass.P.Id); i++) { Frame(); if((bool)props.Has((long)glass.P.Id)) hop = MathF.Max(hop, Vector3.Distance((Vector3)glass.P.Grip.At, left)); } Check(!(bool)props.Has((long)glass.P.Id) && !(bool)Party.Trays.Any, "its tray's gone, and it's still there"); Check(hop < .02f, "it hops off before it goes", hop); Frames(5);
     }
 
     /// <summary>Put down anywhere on a tray, on one that's held too: it goes where that goes. And what's got moving parts is drawn with them.</summary>

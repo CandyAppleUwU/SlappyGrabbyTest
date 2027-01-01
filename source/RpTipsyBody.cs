@@ -25,6 +25,8 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         /// <summary>Something else poses them. The first: legs that crouch don't count. The second: hands on them do.</summary>
         internal required Func<nint, bool, bool, bool> Busy { get; init; }
         internal required Func<nint, bool> Kissed { get; init; }
+        /// <summary>On a seat, a float, a ride of ours: their legs are that's, the game doesn't know them for sat.</summary>
+        internal required Func<nint, bool> Rests { get; init; }
         /// <summary>Carried, or carrying.</summary>
         internal required Func<nint, bool> Carried { get; init; }
         internal required Func<nint, bool> Phones { get; init; }
@@ -60,6 +62,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         public Tipsiness.Level Has = new(0, 0, 0);
         public float Weight, Top;                          // (Weight: the hips and the legs, where they're its to move. Top: the back, the neck, the head)
         public float Back = 1, Held;                       // (how much of the back's its to move, how far the head has to stay where it is: eased)
+        public float Waist;                                // (they sit, whatever on: it goes from the waist. Eased)
         public float Sat, Stands, Near;                    // (caffeine: sat down - only the legs are its to move then; the feet are down; something's at the lips. All eased)
         public readonly RpTipsyWalk Walk = new();
         public float Lids;
@@ -125,7 +128,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             var busy = around.Busy(who, false, false);
             // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand, sat
             // on a chair or the ground: the legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
-            bool rides = Mounted(who), seated = Seated(who);
+            bool rides = Mounted(who), seated = Seated(who) || around.Rests(who);
             var free = falls <= 0 && (leant || drink) && (!still || leant) && !busy && !crouched && !rides && !seated && !around.Leashed(who) && !(tipsiness.Swims && around.Me() == who);
             // (theirs at once, where they pose the same bones)
             if(early || !TipsyLater(who) && scene.Stances.Has(who) || around.Phones(who)) (t.Weight, t.Leg0) = (0, false);
@@ -133,6 +136,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             // (sat down with too much caffeine: a knee that won't keep still - the hips stay where they're sat)
             var sits = t.Has.Wired > 0 && !still && !busy && !crouched && !early && seated && !rides && !around.Leashed(who) && !scene.Stances.Has(who) && !around.Phones(who);
             t.Sat = Math.Clamp(t.Sat + (sits ? 1 : -1) * dt / .6f, 0, 1);
+            t.Waist = Math.Clamp(t.Waist + (seated || rides ? 1 : -1) * dt / .6f, 0, 1);
             t.Near += (around.AtLips(who) - t.Near) * (1 - MathF.Exp(-dt * 12));
             // the rest of them, wherever they are: the back, the neck and the head
             var had = t.Top;
@@ -291,7 +295,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     private RpTipsy.Sway SwayNow(nint who, Swaying t, bool legs, double now, out RpCaffeine.Jitters wired) {
         // (leaning on something, the hips and the legs stay ours in another plugin's animation: only what sways them goes)
         var has = t.Has with { Drunk = t.Has.Drunk * (1 - t.Calm), High = t.Has.High * (1 - t.Calm), Wired = t.Has.Wired * (1 - t.Calm) };
-        var sway = RpTipsy.Body(now, (uint)has.Seed, has.Drunk, has.High);
+        var sway = RpTipsy.Sat(RpTipsy.Body(now, (uint)has.Seed, has.Drunk, has.High), SmoothStep(t.Waist));
         t.Lids = sway.Lids;
         // (too much of it: the knees give, the head drops - and up again. RpSleepy.cs)
         var fades = passedOut.Wave(who);

@@ -8,6 +8,23 @@ using System.Text.Json;
 namespace GrabbySlappy.Tests;
 
 internal static unsafe partial class Program {
+    /// <summary>What one hand does by itself goes on while the other does something else: a ball bounced and a drink had. Not two at the lips, nor what takes both hands.</summary>
+    private static void BothHands() {
+        _ = Party; stands = Stood; var first = props.Equip(me, 0, "rp_mug", 1f); Frames(5); Gone(first); Frames(5); bool Does(dynamic item, string use, long with = 0, bool hold = false) {
+            var request = Headless.Dll.GetType("SlappyProps.Request")!.GetConstructors().MaxBy(c => c.GetParameters().Length)!;
+            var asks = request.Invoke(request.GetParameters().Select(p => p.Name switch { "Actor" => (object?)(long)me, "Item" => (long)item.P.Id, "Action" => Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, use), "Target" => with, "Hold" => hold, _ => p.HasDefaultValue && !(p.DefaultValue is null && p.ParameterType.IsValueType) ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null }).ToArray());
+            return (bool)props.Scene.Start(asks);
+        }
+        dynamic Has(string type, int side) { var item = props.Equip(me, side, type, 1f) ?? throw new Exception(type); item.Key = $"ABCDEF03{side}{type.Length:00}"[..10]; item.Shown = true; Frames(90); return item; } string Doing(dynamic item) => props.Scene.Doing((long)item.P.Id) is { } does ? does.Item1.ToString() : "";
+        var ball = Has("rp_basketball", 0); var mug = Has("rp_mug", 1); Check(Does(ball, "Dribble", hold: true), "a ball can't be bounced", (string)props.Scene.Reason); Frames(60); float full = mug.P.Fill;
+        Check(Does(mug, "Sip"), "bouncing a ball, and no drink", (string)props.Scene.Reason); float low = 99, high = -99, near = 9; for(var i = 0; i < 150; i++) { Frame(); if(i < 60) Check(Doing(ball) == "Dribble", "the ball's stopped for a sip"); low = MathF.Min(low, ((Vector3)ball.P.Grip.At).Y); high = MathF.Max(high, ((Vector3)ball.P.Grip.At).Y); near = MathF.Min(near, Vector3.Distance((Vector3)mug.P.Grip.At, Drawn("j_kao"))); }
+        if(looks) Console.WriteLine($"     the ball goes {(high - low) * 100:0} cm up and down, the mug {near * 100:0} cm from the head, {full:0.00} in it and {(float)mug.P.Fill:0.00} after"); Check(high - low > .15f, "the ball isn't bounced meanwhile", high - low); Check(near < .25f, "the mug never gets to the lips", near); Check((float)mug.P.Fill < full, "nothing's drunk", (float)mug.P.Fill); Frames(200); Check(Doing(ball) == "Dribble" && Doing(mug) == "", "the ball stops as the sip's over", (Doing(ball), Doing(mug))); Check(Finite(), "a body that's nowhere");
+        // put down meanwhile, too; what takes both hands waits
+        Check((bool)props.Scene.Place((long)me, (long)mug.P.Id, Stood + new Vector3(-.3f, .8f, .4f), 0f), "bouncing a ball, and the mug can't be put down", (string)props.Scene.Reason); Frames(150); Check((bool)mug.P.Placed && Doing(ball) == "Dribble", "put down, and the ball's stopped"); Gone(ball); Gone(mug); Frames(5);
+        var smoke = Has("rp_cigarette", 0); props.Scene.SetLit((long)me, (long)smoke.P.Id, true); var wine = Has("rp_wine", 1); Check(Does(smoke, "Puff"), "a puff", (string)props.Scene.Reason); Frames(20); Check(!Does(wine, "Sip"), "a puff and a sip at once"); Frames(400); Gone(smoke); Gone(wine); Frames(5);
+        var fan = Has("rp_fan", 0); var bottle = Has("rp_winebottle", 1); var glass = Up("rp_wine", Stood + new Vector3(-.3f, .8f, .4f)); Frames(5); glass.P.Fill = .1f; Check(Does(fan, "Fan", hold: true), "a fan", (string)props.Scene.Reason); Frames(30); Check(!Does(bottle, "Pour", (long)glass.P.Id), "poured with one hand, fanned with the other"); Gone(fan); Gone(bottle); Gone(glass); Frames(5);
+    }
+
     /// <summary>A throw as pairs see it: the arm back while it's aimed, however often the same ball's been thrown before, and one swing for one throw.</summary>
     private static void Throws() {
         Open throwing = Open.Of(h.Get("throwing")!); dynamic throws = throwing; var ball = props.Equip(me, 1, "rp_basketball", 1f); if(((string)ball.Key).Length == 0) ball.Key = "ABCDEF0999"; Frames(90);

@@ -150,7 +150,7 @@ public sealed partial class PropScene
         // (a lighter open and burning: one's lit with that very flame)
         var open=r.Action==Use.LightUp?BurningJob(r.Target):null;
         LeafDone(p);
-        if(jobs.Any(j=>j.P.Owner==r.Actor&&j!=open))return Reject("Finish the current gesture first");
+        if(jobs.Any(j=>j.P.Owner==r.Actor&&j!=open&&!OneHanded.Together(r.Action,p,r.Target!=0,j.R.Action,j.P,j.T!=null)))return Reject("Finish the current gesture first");
         Prop t=null;
         if(r.Action==Use.Pour)
         {

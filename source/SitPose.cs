@@ -63,6 +63,13 @@ public sealed class SitPose {
         }
         if(left is { } l) Rests(to, 0, l); if(right is { } r) Rests(to, 1, r);
     }
+    /// <summary>...as they sit on the ground, up on it: all of them as they are, the hips where they go. Neither foot's asked for the floor.</summary>
+    public void Grounds(RaceBone[] now, RaceBone[] to, Vector3 seat, float faces) {
+        var hips = Hips(now); var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces);
+        // (as high as that has them over the ground: on their way to it from standing it'd be far too high)
+        var at = seat + Vector3.UnitY * Math.Clamp(hips.Y, Flesh, Flesh + upperLeg * .22f);
+        for(var i = 0; i < rest.Length; i++) to[i] = Own[i] ? new(at + Vector3.Transform(now[i].At - hips, round), Quaternion.Normalize(round * now[i].Turn)) : now[i];
+    }
     /// <summary>One arm of somebody laid already.</summary>
     public void Arm(RaceBone[] to, int side, in SitHand on) => Rests(to, side, on);
     public Vector3 Shoulder(RaceBone[] to, int side) => to[upper[side]].At;
@@ -71,6 +78,17 @@ public sealed class SitPose {
     public void LeansBack(RaceBone[] to, float faces, float by) {
         if(spine < 0 || by == 0) return; var side = Vector3.Transform(-Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces));
         Moves(to, spine, to[spine].At, Quaternion.CreateFromAxisAngle(side, by), default); if(neck >= 0) Moves(to, neck, to[neck].At, Quaternion.CreateFromAxisAngle(side, -by * .7f), default);
+    }
+
+    /// <summary>Asleep where they sit: bent over their knees (radians, all of the back together), a little to one side (left is more).</summary>
+    public void Slumps(RaceBone[] to, float faces, float over_, float aside) {
+        if(spine < 0) return; var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var by = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.Transform(Vector3.UnitZ, round), -aside / 3) * Quaternion.CreateFromAxisAngle(Vector3.Transform(Vector3.UnitX, round), over_ / 3));
+        Moves(to, spine, to[spine].At, by, default); var middle = parents[chest]; if(middle != spine) Moves(to, middle, to[middle].At, by, default); Moves(to, chest, to[chest].At, by, default);
+    }
+    /// <summary>...and where a hand of theirs hangs then: straight down beside their knee, on the ground if it gets there.</summary>
+    public SitHand Hangs(RaceBone[] to, int side, float faces, float floor) {
+        var round = Quaternion.CreateFromAxisAngle(Vector3.UnitY, faces); var out_ = Vector3.Transform(side == 0 ? Vector3.UnitX : -Vector3.UnitX, round); var at = to[upper[side]].At + out_ * (palm * .8f) - Vector3.UnitY * ((upperArm + lowerArm) * .95f + palm * .5f);
+        return new(at with { Y = MathF.Max(at.Y, floor + palm * .4f) }, Vector3.Normalize(-Vector3.UnitY + Vector3.Transform(Vector3.UnitZ, round) * .12f), out_);
     }
 
     /// <summary>What does an emote (stands) from the hips up, on whoever sits: so much of it.</summary>
