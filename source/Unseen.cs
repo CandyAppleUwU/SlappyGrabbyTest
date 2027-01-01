@@ -85,4 +85,7 @@ internal static class Unseen {
 
     /// <summary>Nothing of these two to pose for this frame: both far off or off the screen (never with you in it).</summary>
     internal static bool BothUnseen(nint a, nint b) => FarFromCamera(a) && FarFromCamera(b);
+
+    /// <summary>Neither of these two on the screen, however far off. (Not asked whether they're behind a wall: who's carried can look over it)</summary>
+    internal static bool BothOffScreen(nint a, nint b) => !Client.IsGPosing && viewSize.X >= 1 && viewSize.Y >= 1 && IsOff(a) && IsOff(b);
 }

@@ -30,7 +30,7 @@ internal sealed class CarryFit {
 }
 
 /// <summary>Published frame snapshot of one active carry between a carrier and carried actor for the bone poser.</summary>
-internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
+internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, CarryFit? Fit);
 
 // Carrying a pair: /slappy carry (them targeted) picks them up - once they've said yes; the same again puts them down
 // (or, carried: gets you down). /slappy cpose, carrying: the next way of carrying (CarryData.cs - bridal, piggyback,

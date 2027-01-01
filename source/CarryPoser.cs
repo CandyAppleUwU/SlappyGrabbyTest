@@ -37,7 +37,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
     private readonly Dictionary<(nint, nint), CarryEase> carryEase = ByAddress.Map<(nint, nint), CarryEase>(k => k.Item1, k => k.Item2);
 
-    internal const float CarryLooseWithin = 18f;   // (metres from the camera)
+    internal const float CarryLooseWithin = 18f;   // (metres from the camera: what hangs loose on anybody else. Carrying itself goes as far as they're seen)
 
     /// <summary>A way of carrying these two may be posed in: the 18+ one never with a Lalafell, whichever way round.</summary>
     internal static bool CarryKindOk(int kind, nint carrier, nint carried) =>
@@ -216,9 +216,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             dragTurn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * Quaternion.Slerp(same.HipsTurn, tall.HipsTurn, t));
             if(!float.IsFinite(dragAt.X) || !float.IsFinite(dragAt.Y) || !float.IsFinite(dragAt.Z) || !float.IsFinite(dragTurn.W)) return false;
         }
-        // (what hangs loose only swings near the camera - further off, the pose as it is)
-        var loose = !CameraPosition(out var camera) || Vector3.Distance(camera, kAt) < CarryLooseWithin;
-        made = new CarryPair(e.Carrier, e.Carried, e.Kind, SmoothStep(e.W), t, kSize, drag, dragAt, dragTurn, loose, e.Fit);
+        made = new CarryPair(e.Carrier, e.Carried, e.Kind, SmoothStep(e.W), t, kSize, drag, dragAt, dragTurn, e.Fit);
         return true;
     }
 
@@ -431,7 +429,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         }
         var now = clock.Elapsed.TotalSeconds;
         if(!carryDangles.TryGetValue(actor, out var run)) {
-            ByAddress.MakeRoom(carryDangles, 16, actor);
+            ByAddress.MakeRoom(carryDangles, 64, actor);
             carryDangles[actor] = run = new DangleRun();
         }
         // (another way of being carried, or not carried a moment: everything hangs still to begin with)
@@ -499,7 +497,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
                 if(!Presence.Has(c.Carrier) || !Presence.Has(c.Carried)) continue;   // (the list's the last frame's: gone since)
                 if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
                 if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
-                if(BothUnseen(c.Carrier, c.Carried)) continue;   // (both far off or off the screen: not posed)
+                if(BothOffScreen(c.Carrier, c.Carried)) continue;   // (however far off: they dropped out of the arms, and back into them, as you came nearer)
                 var k = new CarryBody { At = kAt, Turn = kTurn, Scale = kScale, Scratch = carryScratchCarrier };
                 var d = new CarryBody { At = cAt, Turn = cTurn, Scale = cScale, Scratch = carryScratchCarried };
                 PoseCarry(c, ref k, ref d);
@@ -766,7 +764,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     }
 
     private DangleRun? CarryLooseLimbs(in CarryPair c, in CarryBody k, in CarryBody d, in CarryPlacement p) {
-        var loose = c.Loose ? CarryDangleFor(c.Carried, d.Info, c.Kind, d.Count, d.At, d.Turn, d.Scale) : null;
+        var loose = CarryDangleFor(c.Carried, d.Info, c.Kind, d.Count, d.At, d.Turn, d.Scale);
         if(loose != null) {
             loose.BodyCount = 0;
             loose.Floor = k.At.Y + 0.03f;
@@ -783,8 +781,8 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     }
 
     private unsafe void CarryReachForSkin(in CarryPair c, in CarryBody k, in CarryBody d, in CarryPlacement p) {
-        // the holding hands, each reaching for its spot on the other's skin (near the camera - further off, the pose's own arms)
-        if(p.Fit != null && p.Posed && (!p.More || p.OtherArm) && !c.Drag && c.Loose) {
+        // the holding hands, each reaching for its spot on the other's skin
+        if(p.Fit != null && p.Posed && (!p.More || p.OtherArm) && !c.Drag) {
             // the carrier's, onto the carried one - as that one lies now
             var toCarrier = Quaternion.Inverse(k.Turn);
             var reached = false;
@@ -832,7 +830,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     internal unsafe void HandsAfterKiss(IReadOnlySet<nint> moved, HashSet<nint> changed) {
         carryAfterKissSeen.Clear();
         foreach(var c in scene.Carries) {
-            if(c.Weight <= 0.001f || c.Drag || !c.Loose || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
+            if(c.Weight <= 0.001f || c.Drag || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             var first = carryAfterKissSeen.Add(c.Carrier);   // (carrying more than one: the hands are the first one's)
             // (one just moved can be carrying the next)
             if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried) && !changed.Contains(c.Carrier) && !changed.Contains(c.Carried)) continue;

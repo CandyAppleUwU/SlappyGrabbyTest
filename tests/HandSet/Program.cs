@@ -274,7 +274,7 @@ internal static unsafe class Program {
             ref var at = ref model[1][BoneAt(name)].Translation;
             (at.X, at.Y, at.Z) = (.1f, y, .1f);
         }
-        h.Going("Carries", "", [new object?[] { people[1].Address, people[0].Address, 0, 1f, 1f, 1f, false, Vector3.Zero, Quaternion.Identity, false, null }]);
+        h.Going("Carries", "", [new object?[] { people[1].Address, people[0].Address, 0, 1f, 1f, 1f, false, Vector3.Zero, Quaternion.Identity, null }]);
         var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
         Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
         Rest();

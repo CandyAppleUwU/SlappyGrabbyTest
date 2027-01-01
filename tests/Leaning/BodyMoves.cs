@@ -254,7 +254,7 @@ internal static unsafe partial class Program {
                 }
                 foreach(var weight in new[] { .5f, 1f }) {
                     two.Go(20, t => {
-                        h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, weight, .4f, mine, drag, At(.1f, .15f, -.6f), Quaternion.CreateFromYawPitchRoll(.3f, -1.4f, 0), true, fit });
+                        h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, weight, .4f, mine, drag, At(.1f, .15f, -.6f), Quaternion.CreateFromYawPitchRoll(.3f, -1.4f, 0), fit });
                         h.Call("carryPoser.ApplyCarry");
                     });
                     string Arms(Figure f) => string.Join(" ", new[] { "l", "r" }.Select(s => $"{N(f.At("j_ude_b_" + s) - Here)} {N(f.At("j_te_" + s) - Here)} {N(f.At("j_naka_a_" + s) - Here)}"));

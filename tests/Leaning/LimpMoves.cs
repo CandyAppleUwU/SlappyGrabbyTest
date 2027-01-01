@@ -296,7 +296,7 @@ internal static unsafe partial class Program {
                 float mine = sizes[(kind + n) % 3], theirs = sizes[(kind + 2 * n + 1) % 3];
                 Play($"carried way {kind}, {mine} and {theirs}", mine, theirs, 3.4f, null, (t, time) => {
                     h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, Math.Clamp(time * 3, 0, 1), .5f + .5f * MathF.Sin(time), mine, kind == 6,
-                        t.Mine.At("n_root") + new Vector3(.1f, .15f, -.6f), Quaternion.CreateFromYawPitchRoll(.3f, -1.4f, 0), true, null });
+                        t.Mine.At("n_root") + new Vector3(.1f, .15f, -.6f), Quaternion.CreateFromYawPitchRoll(.3f, -1.4f, 0), null });
                     h.Call("carryPoser.ApplyCarry");
                 });
                 h.Going("Carries", "no such field");

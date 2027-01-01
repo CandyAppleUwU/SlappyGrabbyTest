@@ -110,7 +110,7 @@ internal static unsafe partial class Program {
         foreach(var weight in new[] { .5f, 1f }) {
             Scene($"carrying, {weight:0.0} of the way");
             var far = Moved(new(), false, Empty, _ => {
-                h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, 0, weight, .4f, 1f, false, Vector3.Zero, Quaternion.Identity, false, null });
+                h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, 0, weight, .4f, 1f, false, Vector3.Zero, Quaternion.Identity, null });
                 h.Call("carryPoser.ApplyCarry");
             }, [["j_kosi"], Back]);
             h.Going("Carries", "no such field");
