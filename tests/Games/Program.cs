@@ -543,7 +543,11 @@ internal static unsafe partial class Program {
         void Drawn(string name, dynamic w) {
             w.IsOpen = true; var most = 0f;
             for(var i = 0; i < 6; i++) { ImGui.GetIO().DeltaTime = 1 / 60f; ImGui.NewFrame(); w.PreDraw(); ImGui.Begin((string)w.WindowName, (ImGuiWindowFlags)w.Flags); w.Draw(); most = MathF.Max(most, ImGui.GetCursorPosY()); ImGui.End(); w.PostDraw(); ImGui.Render(); }
-            Check(most > 60, name + ": nothing in it", most); w.IsOpen = false;
+            Check(most > 60, name + ": nothing in it", most);
+            // (folded up to its title, and unfolded; whole whenever it comes up)
+            (bool Drawn, float High) Folded(bool up) { ImGui.NewFrame(); w.PreDraw(); ImGui.SetNextWindowCollapsed(up, ImGuiCond.Always); var drawn = ImGui.Begin((string)w.WindowName, (ImGuiWindowFlags)w.Flags); var high = ImGui.GetWindowSize().Y; if(drawn) w.Draw(); ImGui.End(); w.PostDraw(); ImGui.Render(); return (drawn, high); }
+            Check(((ImGuiWindowFlags)w.Flags & ImGuiWindowFlags.NoCollapse) == 0, name + ": can't be folded up"); Folded(true); var folded = Folded(true); Check(!folded.Drawn && folded.High < 40, name + ": folded up, and there still", folded); Folded(false); var whole = Folded(false); Check(whole.Drawn && whole.High > 60, name + ": not unfolded", whole);
+            Check((bool?)w.Collapsed == false && (ImGuiCond)w.CollapsedCondition == ImGuiCond.Appearing, name + ": comes up as a title only"); w.IsOpen = false;
         }
         Frames(3); Drawn("the Games window", games.gamesWindow);
         var table = Up("rp_cardtable", Stood + new Vector3(0, 0, 3)); Frames(5); games.Cards.Hud.cardAsks = (string)table.Key; games.Cards.Hud.cardOpens = true; Drawn("a table, opened", games.cardMenu); h.Setting("RpCardSecs", 600); Drawn("a table, opened, no limit", games.cardMenu); h.Setting("RpCardSecs", 0); h.Setting("RpCardPlays", 1); h.Setting("RpCardPace", 2); Drawn("a table, opened, for dares", games.cardMenu); h.Setting("RpCardDares", new List<string>()); Drawn("a table, opened, no dares left", games.cardMenu); h.Setting("RpCardDares", null); Gone(table); Frames(2);
@@ -554,6 +558,7 @@ internal static unsafe partial class Program {
         var owes = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Plugin+CardOwe")!)!; Headless.Set(owes, "Who", "bbbb"); Headless.Set(owes, "Name", "Proba"); Headless.Set(owes, "Much", 5000L); var all = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(owes.GetType()))!; all.Add(owes); h.Setting("RpCardOwed", all); Drawn("what's owed", games.owedMenu); h.Setting("RpCardOwed", null);
         var track = Up("rp_race_mountain", Stood + new Vector3(0, 0, 3)); Frames(5); games.Races.RaceJoin((string)track.Key); Frames(60); Drawn("before a race", games.raceMenu); Gone(track); Till(6, () => !AnyLeft());
         var props = h.Get("rpWindow")!; Drawn("the props", Open.Of(props));
+        Drawn("the faces", Open.Of(h.Get("faceWindow")!)); Drawn("the signs", Open.Of(h.Get("signsWindow")!));
     }
 
     private static List<dynamic> Mine(params string[] kinds) { var all = new List<dynamic>(); foreach(var one in ((IDictionary)h.Get("props.items")!).Values) { var item = Open.Of(one!); if(((string)item.From).Length == 0 && !(bool)item.Going && kinds.Contains((string)item.P.Rig.Kind)) all.Add(item); } return all; }

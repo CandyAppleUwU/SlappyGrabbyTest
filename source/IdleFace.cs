@@ -15,9 +15,12 @@ internal abstract class CharacterListWindow : ZoomWindow {
     protected float FooterHeight { get; private set; }
 
     protected CharacterListWindow(string name) : base(name,
-        ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
         Size = new Vector2(420, 680);
         SizeCondition = ImGuiCond.FirstUseEver;
+        // (folded up to its title, for as long as it's there: whenever one comes up, all of it does. A table that asks something would be a title and nothing else)
+        Collapsed = false;
+        CollapsedCondition = ImGuiCond.Appearing;
     }
 
     protected static float ListColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f,
