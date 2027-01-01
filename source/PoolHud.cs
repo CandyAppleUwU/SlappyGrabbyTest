@@ -125,7 +125,7 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
                 won ? "Victory" : "Defeat", news, won ? FontAwesomeIcon.Trophy : FontAwesomeIcon.Flag, won ? Look.Teal : Look.Coral);
         } else {
             var says = live.Run != null || g.Shot != null ? string.Empty : g.Alone(side) && !g.Broken ? "Waiting for a player. Practice while you wait."
-                : turnMine ? Games.Pool.Aim.poolPlacing ? "Place the cue ball" : Games.Pool.Walk.poolRing != null ? config.RpPoolWalks ? "Walking to shot" : "Move to the ring" : Games.Pool.Aim.poolHeld ? "Release to shoot" : "Your shot" : PoolName(g.Who[g.Turn]) + "'s shot";
+                : turnMine ? Games.Pool.Aim.poolPlacing ? "Place the cue ball" : Games.Pool.Walk.poolRing != null ? Games.Pool.Walk.PoolWalksThem ? "Walking to shot" : "Move to the ring" : Games.Pool.Aim.poolHeld ? "Release to shoot" : "Your shot" : PoolName(g.Who[g.Turn]) + "'s shot";
             var line = RpClock - Games.Pool.Walk.poolTugged < 3.5 ? "Use the close button to leave the table" : news.Length > 0 && says.Length > 0 ? news + ".  " + says : news + says;
             if(line.Length > 0) GamePanels.KeyLine(draw, at + new Vector2(0, high / 2 + 19 * k), 14 * k, k, a, (string.Empty, line));
         }

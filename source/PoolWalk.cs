@@ -17,7 +17,7 @@ internal sealed class PoolWalk(GameParts parts, GameHub games) : Game(parts, gam
     /// <summary>...and are walked there just now: only your own keys are taken.</summary>
     internal bool PoolWalking => poolRing != null;
     internal double poolTugged { get; private set; } = -9;                             // (somebody tried to walk off)
-    internal bool PoolWalksThem => config.RpPoolWalks && walkHook;
+    internal bool PoolWalksThem => walkHook;
     // (what keeps them from it - a wall, a chair, a table that's really there: seen by their not getting on. First the other way round, then from as near as they've got, and if
     // that won't do either it's hit all the same: a shot's never kept waiting for the walk)
     internal int poolTried { get; private set; } private float poolStillFor; private float poolSetFor; private Vector3 poolLastAt; private Vector2? poolNotBy, poolGoesBy; internal bool poolJust { get; private set; } private bool poolSteps; internal Vector2 poolTriedWay { get; private set; }

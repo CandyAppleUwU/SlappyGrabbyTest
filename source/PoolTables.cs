@@ -407,7 +407,6 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         }
         ImGui.EndDisabled();
         Look.PanelHeading("Player", Dalamud.Interface.FontAwesomeIcon.User, width);
-        if(UiToggle("Walk to shot", ref config.RpPoolWalks)) Save();
         if(UiToggle("Hide players inside table", ref config.RpPoolHides)) Save();
         if(UiToggle("Left-handed", ref config.RpPoolLeft)) Save();
     }
