@@ -17,7 +17,10 @@ internal sealed class TubFloats(GameParts parts, GameHub games, Func<RpItem, boo
 
     internal bool Any => afloat.Count > 0;
     /// <summary>The one in there. Null: none.</summary>
-    internal RpItem? In(RpItem tub) { foreach(var (one, its_) in afloat) if(its_ == tub) return one; return null; }
+    internal RpItem? In(RpItem tub) => Of(tub) is >= 0 and var at ? afloat[at].Float : null;
+
+    // (a loop: a search by lambda leaves something behind every frame)
+    private int Of(RpItem tub) { for(var i = 0; i < afloat.Count; i++) if(afloat[i].Tub == tub) return i; return -1; }
 
     /// <summary>(The UI, every frame)</summary>
     internal void Step(float dt) {
@@ -28,7 +31,7 @@ internal sealed class TubFloats(GameParts parts, GameHub games, Func<RpItem, boo
             var mine = item.From.Length == 0;
             if(((mine ? Along(item) : null) ?? At(item.P.PutAt)) is not { } tub) { if(mine) Ashore(item); continue; }
             // (one in each: the same one on every screen)
-            var with = afloat.FindIndex(a => a.Tub == tub); if(with >= 0 && string.CompareOrdinal(PoolKey(afloat[with].Float), PoolKey(item)) < 0) continue;
+            var with = Of(tub); if(with >= 0 && string.CompareOrdinal(PoolKey(afloat[with].Float), PoolKey(item)) < 0) continue;
             if(with >= 0) afloat[with] = (item, tub); else afloat.Add((item, tub));
             if(mine) Fits(item, tub, dt);
         }
