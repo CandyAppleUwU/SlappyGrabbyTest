@@ -243,6 +243,8 @@ internal sealed unsafe class Figure {
 
     internal Vector3 World(Vector3 model) => (Vector3)skeleton->Transform.Position + Vector3.Transform(model, skeleton->Transform.Rotation);
     /// <summary>Where a bone of theirs is, in the world.</summary>
+    /// <summary>How it's turned, in their own room.</summary>
+    internal Quaternion Lies(string bone) { var r = body->ModelPose.Data[Array.IndexOf(names, bone)].Rotation; return Quaternion.Normalize(new(r.X, r.Y, r.Z, r.W)); }
     internal Vector3 At(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Translation; return World(new(t.X, t.Y, t.Z)); }
     /// <summary>The root of the separate face skeleton, which must follow the head.</summary>
     internal Vector3 FaceHead() { var t = face->ModelPose.Data[0].Translation; return World(new(t.X, t.Y, t.Z)); }

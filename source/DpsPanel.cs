@@ -298,7 +298,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 void Cog() {
                     void Slide(string label, ref float value, float most, string format) {
                         ImGui.SetNextItemWidth(150 * Scale);
-                        ImGui.DragFloat(label, ref value, Carrying.CarryDragStep(most > 10f ? 0.2f : 0.001f), -most, most, format);
+                        ImGui.DragFloat(label, ref value, CarryNudges.DragStep(most > 10f ? 0.2f : 0.001f), -most, most, format);
                     }
                     ImGui.TextDisabled("Position offset");
                     Slide("Left / right##scx", ref sc.Nudge.X, 2f, "%.3f m");

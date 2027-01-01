@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace GrabbySlappy.Tests;
+
+// What somebody in a carry makes of their own hands and feet there, and where their head goes.
+internal static unsafe partial class Program {
+    private static readonly string[] Watched = ["j_te_l", "j_te_r", "j_asi_d_l", "j_asi_d_r", "j_kosi", "j_sebo_c", "j_ude_b_l", "j_ude_b_r", "j_asi_b_l", "j_asi_b_r"];
+
+    /// <summary>That way of carrying, with the limbs as they've been moved ("role:part"), gone on with till it's settled: where every bone watched is, on the one it's about.</summary>
+    private static Dictionary<string, Vector3> Carried(int kind, bool carrier, Dictionary<string, float[]>? moved, Action<Two>? before = null) {
+        NoGame();
+        var two = new Two(1, 1, .6f);
+        if(moved != null) h.Setting("CarryLimbs", moved);
+        // (whose the limbs are to move: the one this screen's player is)
+        Headless.Around(carrier ? [Me, Pal] : [Pal, Me]);
+        two.Go(70, t => {
+            before?.Invoke(t);
+            h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, 1f, .4f, 1f, false, Vector3.Zero, Quaternion.Identity, null });
+            h.Call("carryFrame.Apply");
+            foreach(System.Collections.DictionaryEntry body in (System.Collections.IDictionary)Headless.Field(Headless.Kind("Skeletons")!, "handBodies")!.GetValue(null)!) body.Value!.GetType().GetMethod("PrepareArmsAsked", Headless.Any)!.Invoke(body.Value, null);
+        });
+        var its = carrier ? two.Mine : two.Theirs;
+        var at = Watched.ToDictionary(bone => bone, its.At);
+        h.Going("Carries", "no such field");
+        h.Call("scene.BeginCarryPose");
+        return at;
+    }
+
+    private static float[] Edit(Vector3 move, float swing = 0) => [move.X, move.Y, move.Z, 0, 0, 0, 1, 0, 0, 0, swing];
+
+    private static void CarryMoves() {
+        // (somebody's own hand, foot, elbow, knee: that goes, nothing else of them does)
+        foreach(var (kind, carrier) in new[] { (0, false), (1, false), (2, false), (7, false), (0, true), (1, true) }) {
+            var was = Carried(kind, carrier, null);
+            for(var part = 0; part < (carrier ? 2 : 4); part++) {
+                var (end, joint) = part < 2 ? ("j_te_", "j_ude_b_") : ("j_asi_d_", "j_asi_b_");
+                var s = (part & 1) == 0 ? "l" : "r";
+                var key = $"{kind}:{(carrier ? 4 : 0) + part}";
+                var what = $"way {kind}, {(carrier ? "carrying" : "carried")}, {end}{s}";
+                // (toward the body's own middle: never out of reach)
+                var now = Carried(kind, carrier, new() { [key] = Edit(new(0, .08f, part < 2 ? -.10f : -.08f)) });
+                var went = Vector3.Distance(now[end + s], was[end + s]);
+                var others = Watched.Where(b => b != end + s && b != joint + s).Max(b => Vector3.Distance(now[b], was[b]));
+                Check($"{what}: it goes where it's put", went is > .03f and < .14f, $"{went * 100:0.0} cm");
+                Check($"{what}: nothing else does", others < .002f, $"{others * 1000:0.0} mm");
+                var swung = Carried(kind, carrier, new() { [key] = Edit(default, .5f) });
+                var stays = Vector3.Distance(swung[end + s], was[end + s]);
+                var round = Vector3.Distance(swung[joint + s], was[joint + s]);
+                Check($"{what}: swung round, its end stays", stays < .012f, $"{stays * 1000:0.0} mm");
+                if(Bent(was, part) > .05f) Check($"{what}: ...and its middle goes", round > .01f, $"{round * 1000:0.0} mm");
+            }
+        }
+
+        // (the game has their head turned to somebody: it is, however they hang)
+        foreach(var kind in new[] { 3, 4, 5, 6, 8, 14, 0 }) {
+            float Round(bool looks) {
+                NoGame();
+                var two = new Two(1, 1, .6f);
+                Headless.Around(Pal, Me);
+                float off = 0;
+                Quaternion still = default;
+                two.Go(90, t => {
+                    // (half the run looked nowhere, the other half at something to their left: as the game turns neck and head)
+                    if(looks) { t.Theirs.Turn("j_kubi", Quaternion.CreateFromAxisAngle(Vector3.UnitY, .35f)); t.Theirs.Turn("j_kao", Quaternion.CreateFromAxisAngle(Vector3.UnitY, .45f)); }
+                    h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, 1f, .4f, 1f, false, Vector3.Zero, Quaternion.Identity, null });
+                    if(looks) Look(Here + new Vector3(3, 1.4f, 2));
+                    h.Call("carryFrame.Apply");
+                    still = t.Theirs.Lies("j_kao");
+                });
+                lookedLast = (still, lookedLast.Item1);
+                off = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(lookedLast.Item1, lookedLast.Item2)), 0, 1)) * 180 / MathF.PI;
+                h.Going("Carries", "no such field");
+                h.Call("scene.BeginCarryPose");
+                return off;
+            }
+            Round(false);
+            var turned = Round(true);
+            Check($"way {kind}: the head turns to whom they've picked", turned is > 20 and < 60, $"{turned:0} degrees");
+        }
+
+        static float Bent(Dictionary<string, Vector3> at, int part) {
+            var (end, joint) = part < 2 ? ("j_te_", "j_ude_b_") : ("j_asi_d_", "j_asi_b_");
+            var s = (part & 1) == 0 ? "l" : "r";
+            return part < 2 ? 1 : Vector3.Distance(at[end + s], at["j_kosi"]) < .55f ? 1 : 0;
+        }
+        static void Look(Vector3 at) {
+            var heads = h.Get("carryFrame.heads")!;
+            var all = (System.Collections.IDictionary)Headless.Field(heads.GetType(), "heads")!.GetValue(heads)!;
+            if(all.Count == 0) { var one = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.CarryHeads+One")!, true)!; all[Pal.Address] = one; }
+            var it = all[Pal.Address]!;
+            Headless.Field(it.GetType(), "On")!.SetValue(it, (Vector3?)at);
+        }
+    }
+    private static (Quaternion, Quaternion) lookedLast = (Quaternion.Identity, Quaternion.Identity);
+}

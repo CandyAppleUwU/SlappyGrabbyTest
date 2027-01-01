@@ -4,9 +4,6 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
@@ -53,9 +50,10 @@ internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, 
 //   - Dragged by the leg isn't hung on anything: the carried one lies on the ground, pulled along behind the ankle
 //     they hold - a trailer: it only moves when that ankle gets further off than their reach - turned toward it.
 //   - The carried one really walks along too - their keys don't move them: led to a spot of their own round the carrier
-//     (in front, front left, front right, behind - apart from each other), facing them (so that's where they stand once
-//     put down - not inside the carrier, nor each other), and a moment behind (as "Delayed random following" does,
+//     (in front, front left, front right, behind - apart from each other), facing the carrier's way (turned to them once put
+//     down - not inside the carrier, nor each other), and a moment behind (as "Delayed random following" does,
 //     whatever their own setting: about half a second, each place a little later than the last - not all moving as one).
+//   - Who carries whom can be turned round by either (CarrySwap.cs).
 //   - Far from the camera nothing dangles: the poses as they are.
 // Each side sends whom it carries, how and in which place ("cys"), whose carrying it accepts ("cyk") and whom it just said no to ("cyn").
 // Up to four at once (/slappy carries: the list - a name clicked: the next way of carrying that one; the carrier's
@@ -79,11 +77,13 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         public CarryFit? Fit;                // (where the holding hands go - CarryFitUpdate)
     }
 
-    private const int CarryMost = 4;
+    internal const int CarryMost = CarryNudges.Places;
     private const double CarryGrace = 6;     // (s: gone, or their yes only missing, for a moment)
     // (the way each next one is carried to begin with: all four fit on one carrier, more or less)
     private static readonly int[] CarryFirstKind = { 0, 1, 3, 4 };
     private readonly List<CarryOne> carries = new();
+    internal IReadOnlyList<CarryOne> Ones => carries;
+    internal CarryNudges Nudges { get; } = new(config, Save);
     private nint carriedByOwner;              // the pair carrying you, agreed: you walk with them (WalkWithPair.cs)
     private int carriedSlot;                  // (...and which of theirs you are)
 
@@ -94,6 +94,37 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal nint CarriedBy => carriedByOwner;
     internal int CarriedSlot => carriedSlot;
     internal void EndCarryFollow() => carriedByOwner = 0;
+    private string swappedWith = string.Empty;   // (the pair who had you take them up: agreed, before their yes has come)
+    private string alsoAsking = string.Empty;
+
+    /// <summary>Someone else's asked about, if nobody asks to carry you: this frame.</summary>
+    internal void AskToo(string uid) => alsoAsking = uid;
+
+    /// <summary>Whoever carries you would be carried instead: taken up, the same way.</summary>
+    internal bool TakeUp(RemotePlayer remote) {
+        if(!CarriesMe(remote) || CarryOf(remote.Owner) != null || carries.Count >= CarryMost || people.Dragging() != null || !config.Enabled || NoFollowHere || Client.IsGPosing || people.SelfRiding() ||
+           people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident || Objects.LocalPlayer is not { } self) return false;
+        var mine = Presence.MyIdent();
+        var kind = remote.Carry.Carries.Find(c => c.To == mine).Kind;
+        var one = CarryStart(remote.Owner, ident);
+        if(CarryOffered(kind, self.Address, remote.Owner)) one.Kind = kind;
+        (one.WasOn, swappedWith) = (true, ident);
+        Say($"[Slappy & Grabby] You're carrying {one.Name} now.");
+        return true;
+    }
+
+    /// <summary>...and the other side of that: they've taken you up.</summary>
+    internal void PutDown(nint who) { if(CarryOf(who) is { } one) CarryStopOne(one, string.Empty); }
+
+    /// <summary>How you're being carried. -1: you aren't.</summary>
+    internal int CarriedKind => carriedByOwner != 0 && people.Pairs.For(carriedByOwner) is { } by ? by.Carry.Carries.Find(static c => c.To == Presence.MyIdent()).Kind : -1;
+    internal string CarrierName => carriedByOwner != 0 ? people.Pairs.NameOf(carriedByOwner) : string.Empty;
+
+    internal void GetDown() {
+        if(carriedByOwner == 0 || people.Pairs.For(carriedByOwner) is not { } by) return;
+        consents.EndCarryConsent(by.Uid, tail: false);
+        Say("[Slappy & Grabby] You got down. They can't pick you up again for 20 seconds.");
+    }
 
     internal bool CarryTarget(nint who, bool includeAsking = false) {
         foreach(var c in carries) if(c.Target == who && (includeAsking || c.On)) return true;
@@ -145,7 +176,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal int CarrySlotOf(nint who) => CarryOf(who) is { On: true } c && people.LedKey(c.Target) == who ? c.Slot : -1;
 
     /// <summary>Where each one's own character keeps, round the carrier: in front, front left, front right, behind -
-    /// apart from each other, and each facing the carrier (so that's where they stand once put down).</summary>
+    /// apart from each other (so that's where they stand once put down).</summary>
     internal static float CarryAngle(int slot) => slot switch { 1 => 1.05f, 2 => -1.05f, 3 => MathF.PI, _ => 0f };
 
     // ---------------------------------------------------------------- the commands
@@ -156,14 +187,12 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal void CarryCommand(int wantSlot = -1) {
         if(Objects.LocalPlayer is not { } self) return;
         var who = Targets.Target is { } target && target.Address != self.Address ? (people.Pairs.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
+        var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || people.Pairs.For(who) is { } aimed && aimed.Owner == carriedByOwner);
+        // (the window's been closed: back first, what's in it or the same command again does the rest)
+        if(!carryWindow.IsOpen && (carries.Count > 0 || carriedByOwner != 0) && (who == 0 || onCarrier || CarryOf(who) != null)) { carryWindow.IsOpen = true; return; }
         if(who != 0 && CarryOf(who) is { } held) { CarryStopOne(held, "put down."); return; }
         unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] Only humanoid characters can be carried."); return; } }
-        var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || people.Pairs.For(who) is { } aimed && aimed.Owner == carriedByOwner);
-        if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && people.Pairs.For(carriedByOwner) is { } by) {
-            consents.EndCarryConsent(by.Uid, tail: false);
-            Say("[Slappy & Grabby] You got down. They can't pick you up again for 20 seconds.");
-            return;
-        }
+        if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0))) { GetDown(); return; }
         if(who == 0) {
             if(carries.Count > 0) carryWindow.IsOpen = true;
             else Say("[Slappy & Grabby] Target someone to carry first.");
@@ -215,7 +244,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         return one;
     }
 
-    private void CarryStopOne(CarryOne one, string why) {
+    internal void CarryStopOne(CarryOne one, string why) {
         if(!carries.Remove(one)) return;
         if(why.Length > 0) Say($"[Slappy & Grabby] {one.Name}: {why}");
     }
@@ -245,7 +274,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     }
 
     /// <summary>(The carry window's right click) straight to this way of carrying.</summary>
-    private void CarrySetKind(CarryOne one, int kind) {
+    internal void CarrySetKind(CarryOne one, int kind) {
         if(kind < 0 || kind >= CarryData.Poses.Length || kind == one.Kind) return;
         if(!CarryKindOk(kind, Objects.LocalPlayer?.Address ?? 0, one.Target)) { Say($"[Slappy & Grabby] {CarryData.Names[kind]} isn't available with Lalafell."); return; }
         one.Kind = kind;
@@ -253,10 +282,10 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     }
 
     /// <summary>One you can pick, with them. (Upside down is 18+: a pair's is shown all the same)</summary>
-    private bool CarryOffered(int kind, nint self, nint target) =>
+    internal bool CarryOffered(int kind, nint self, nint target) =>
         CarryKindOk(kind, self, target) && (kind != CarryData.UpsideDown || AdultOptions.AdultShown(config));
 
-    private void CarryNext(CarryOne one) {
+    internal void CarryNext(CarryOne one) {
         var place = Array.IndexOf(CarryData.Order, one.Kind);
         var me = Objects.LocalPlayer?.Address ?? 0;
         for(var step = 1; step <= CarryData.Order.Length; step++) {
@@ -281,9 +310,9 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     // ---------------------------------------------------------------- the list (/slappy carries)
 
     private Window carryWindow = null!;
-    internal Window MakeCarryWindow() => carryWindow = new CarryWindow(this);
+    internal Window Shows(Window window) => carryWindow = window;
     internal void CarriesCommand() {
-        if(CarryCount > 0) carryWindow.Toggle();
+        if(CarryCount > 0 || carriedByOwner != 0) carryWindow.Toggle();
         else Say("[Slappy & Grabby] You aren't carrying anyone.");
     }
 
@@ -296,173 +325,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
             rows[i] = (c.Target, c.Name, c.On);
         }
         return rows;
-    }
-
-    private sealed class CarryWindow(Carrying carrying)
-        : ZoomWindow("Carrying###GrabbySlappyCarry", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        protected override void DrawBody() {
-            var scale = UiScale;
-            if(carrying.carries.Count == 0) { IsOpen = false; return; }
-            // four places, like the leashes' window: someone there - their name (a click: the next way of carrying
-            // them) and a red x beside it (put down); nobody - a click picks your target up into it
-            var width = MathF.Max(195 * scale, ImGui.GetFontSize()*13f);
-            var full = width * 2 + ImGui.GetStyle().CellPadding.X * 4;
-            Look.PanelHeading("Carrying",FontAwesomeIcon.PeopleCarry,full);
-            var height = 26 * scale;
-            CarryOne? down = null;
-            // (as wide as its columns, whatever the window is now: as wide as the window, it was cut off when it grew - and
-            // the window, sized to what's drawn, never grew to fit)
-            if(ImGui.BeginTable("##carried", 2, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + ImGui.GetStyle().CellPadding.X * 4, 0))) {
-                ImGui.TableSetupColumn("##a", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableSetupColumn("##b", ImGuiTableColumnFlags.WidthFixed, width);
-                for(var slot = 0; slot < CarryMost; slot++) {
-                    if(slot % 2 == 0) ImGui.TableNextRow();
-                    ImGui.TableNextColumn();
-                    CarryOne? one = null;
-                    foreach(var c in carrying.carries) if(c.Slot == slot) one = c;
-                    var label = $"{slot + 1}.  {(one != null ? (one.Name.Length > 0 ? one.Name : "?") + (one.On ? string.Empty : "  (asking)") : "Pick up target")}##carry{slot}";
-                    if(one != null) ImGui.PushStyleColor(ImGuiCol.Button, Look.PanelSelection);
-                    var clicked = ImGui.Button(label, new Vector2(one != null ? width - height - 3 * scale : width, height));
-                    if(one != null) ImGui.PopStyleColor();
-                    if(one == null) {
-                        if(ImGui.IsItemHovered()) PluginTip.Show(null, "Stand next to your target.", ("Pick up here", "LMB"));
-                        if(clicked) carrying.CarryCommand(slot);
-                        ImGui.TextDisabled(" ");
-                        continue;
-                    }
-                    if(ImGui.IsItemHovered()) PluginTip.Show(CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)], "Cycle poses with /slappy cpose while targeting them.",
-                        ("Next pose", "LMB"), ("Choose pose", "RMB"));
-                    if(clicked) carrying.CarryNext(one);
-                    // (a right click: every way of carrying, to pick one straight off)
-                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup($"##carrykinds{slot}");
-                    if(PluginTip.BeginPopup($"##carrykinds{slot}")) {
-                        foreach(var kind in CarryData.Order)
-                            if(carrying.CarryOffered(kind, Objects.LocalPlayer?.Address ?? 0, one.Target) && ImGui.Selectable($"{CarryData.Names[kind]}##carrykind{slot}_{kind}", kind == one.Kind)) carrying.CarrySetKind(one, kind);
-                        PluginTip.EndPopup();
-                    }
-                    ImGui.SameLine(0, 3 * scale);
-                    if(Look.ActionButton($"##down{slot}",FontAwesomeIcon.Times,null,new Vector2(height),false,Look.Coral,Look.Stop)) down = one;
-                    if(ImGui.IsItemHovered()) PluginTip.Text($"Put {one.Name} down");
-                    ImGui.TextDisabled(CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]);
-                }
-                ImGui.EndTable();
-            }
-            if(down != null) carrying.CarryStopOne(down, "put down.");
-            if(carrying.carries.Count > 1 && Look.ToolButton("Put everyone down",FontAwesomeIcon.Stop,full,Look.Coral)) carrying.CarryStop("everyone put down.");
-            carrying.CarryDevDraw(full);
-        }
-    }
-
-    // (dev: the carried one moved off where a way of carrying has them - metres, to the carrier's left / up / forward of the
-    // carrier; on this screen only, never sent, gone on a reload - for finding what each build of body needs)
-    private Vector3[]? carryNudges;   // (X: left, Y: up, Z: forward - per way of carrying; kept in your settings, sent with what you carry)
-    private Vector3[] CarryNudges {
-        get {
-            if(carryNudges != null) return carryNudges;
-            carryNudges = new Vector3[CarryMost * CarryData.Poses.Length];   // (by place round you, then by way of carrying)
-            var kept = config.CarryNudges;
-            if(kept != null)
-                for(var i = 0; i < carryNudges.Length; i++) {
-                    var from = CarryKeptAt(i, kept.Length);
-                    if(from < 0 || from * 3 + 2 >= kept.Length) continue;
-                    var v = new Vector3(kept[from * 3], kept[from * 3 + 1], kept[from * 3 + 2]);
-                    if(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)) carryNudges[i] = Vector3.Clamp(v, new Vector3(-2f), new Vector3(2f));
-                }
-            return carryNudges;
-        }
-    }
-
-    private Vector3[]? carryTurns;   // (X: tip forward / back, Y: turn, Z: roll - degrees, per way of carrying as the nudges)
-    private Vector3[] CarryTurns {
-        get {
-            if(carryTurns != null) return carryTurns;
-            carryTurns = new Vector3[CarryMost * CarryData.Poses.Length];
-            var kept = config.CarryTurns;
-            if(kept != null)
-                for(var i = 0; i < carryTurns.Length; i++) {
-                    var from = CarryKeptAt(i, kept.Length);
-                    if(from < 0 || from * 3 + 2 >= kept.Length) continue;
-                    var v = new Vector3(kept[from * 3], kept[from * 3 + 1], kept[from * 3 + 2]);
-                    if(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)) carryTurns[i] = Vector3.Clamp(v, new Vector3(-180f), new Vector3(180f));
-                }
-            return carryTurns;
-        }
-    }
-
-    /// <summary>How far a carry slider moves a pixel: shift held, ten times that - alt, a tenth.</summary>
-    internal static float CarryDragStep(float step) => ImGui.GetIO().KeyShift ? step * 10f : ImGui.GetIO().KeyAlt ? step * 0.1f : step;
-
-    /// <summary>A kept nudge or turn from before there were this many ways of carrying: where it was then, by place and way.</summary>
-    internal static int CarryKeptAt(int i, int keptLength) {
-        var stride = keptLength / 3 / CarryMost;   // (ways of carrying when they were kept)
-        if(stride <= 0 || keptLength != stride * CarryMost * 3) return i;
-        int slot = i / CarryData.Poses.Length, kind = i % CarryData.Poses.Length;
-        return kind < stride ? slot * stride + kind : -1;
-    }
-
-    internal static int CarryNudgeAt(int slot, int kind) => slot >= 0 && slot < CarryMost && kind >= 0 && kind < CarryData.Poses.Length ? slot * CarryData.Poses.Length + kind : -1;
-
-    private void CarryNudgesKeep() {
-        var all = CarryNudges;
-        var kept = new float[all.Length * 3];
-        for(var i = 0; i < all.Length; i++) { kept[i * 3] = all[i].X; kept[i * 3 + 1] = all[i].Y; kept[i * 3 + 2] = all[i].Z; }
-        config.CarryNudges = kept;
-        var turns = CarryTurns;
-        var keptTurns = new float[turns.Length * 3];
-        for(var i = 0; i < turns.Length; i++) { keptTurns[i * 3] = turns[i].X; keptTurns[i * 3 + 1] = turns[i].Y; keptTurns[i * 3 + 2] = turns[i].Z; }
-        config.CarryTurns = keptTurns;
-        Save();
-    }
-
-    private int carryNudgeSlot = -1;   // (which of the ones you carry the sliders move)
-
-    private void CarryDevDraw(float full) {
-        CarryOne? one = null, first = null;
-        var count = 0;
-        foreach(var c in carries) {
-            if(!c.On) continue;
-            count++;
-            if(first == null || c.Slot < first.Slot) first = c;
-            if(c.Slot == carryNudgeSlot) one = c;
-        }
-        one ??= first;
-        if(one == null || CarryNudgeAt(one.Slot, one.Kind) is not (>= 0 and var at)) return;
-        carryNudgeSlot = one.Slot;
-        Look.PanelHeading("Position and rotation",FontAwesomeIcon.ArrowsAlt,full);
-        if(count > 1)
-            foreach(var c in carries.OrderBy(c => c.Slot)) {
-                if(!c.On) continue;
-                if(ImGui.RadioButton($"{c.Slot + 1}. {(c.Name.Length > 0 ? c.Name : "?")}##carrynudge{c.Slot}", c.Slot == carryNudgeSlot)) carryNudgeSlot = c.Slot;
-                ImGui.SameLine();
-            }
-        if(count > 1) ImGui.NewLine();
-        var keep = false;
-        ref var off = ref CarryNudges[at];
-        ref var turn = ref CarryTurns[at];
-        // (where: on the left - turned: on the right, row by row)
-        if(ImGui.BeginTable("##carrynudges", 2, ImGuiTableFlags.SizingFixedFit)) {
-            void Row(string move, ref float m, string turnLabel, ref float r) {
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                ImGui.SetNextItemWidth(110 * UiScale);
-                // (dragged, not slid: a millimetre a pixel - fine enough to set a hand just so; shift: faster, alt: finer still; ctrl+click to type one)
-                ImGui.DragFloat(move, ref m, CarryDragStep(0.001f), -2f, 2f, "%.3f m");
-                keep |= ImGui.IsItemDeactivatedAfterEdit();
-                ImGui.TableNextColumn();
-                ImGui.SetNextItemWidth(110 * UiScale);
-                ImGui.DragFloat(turnLabel, ref r, CarryDragStep(0.2f), -180f, 180f, "%.1f\u00b0");
-                keep |= ImGui.IsItemDeactivatedAfterEdit();
-            }
-            Row("Left / right##carrydevx", ref off.X, "Tilt fwd / back##carryrotx", ref turn.X);
-            Row("Up / down##carrydevy", ref off.Y, "Turn##carryroty", ref turn.Y);
-            Row("Forward / back##carrydevz", ref off.Z, "Roll##carryrotz", ref turn.Z);
-            ImGui.EndTable();
-        }
-        off = Vector3.Clamp(off, new Vector3(-2f), new Vector3(2f));
-        turn = Vector3.Clamp(turn, new Vector3(-180f), new Vector3(180f));
-        if(Look.ToolButton("Reset position",FontAwesomeIcon.Redo,full,Look.PanelAccent,
-            hint:"Reset position and rotation for this slot and pose.")) { off = default; turn = default; keep = true; }
-        if(keep) CarryNudgesKeep();
     }
 
     // ---------------------------------------------------------------- GPose
@@ -509,9 +371,12 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         FindSceneCarries(active);
         var tail = !off && pairs.Asking.Length == 0 ? TailDragAsking(self.Address) : string.Empty;
         CarryAnswers(self.Address, mine, pairs, tail);
+        CloseEmpty();
         consents.DrawKissPrompt();
         UpdateCarryPoses(self.Address, now, dt, active);
     }
+
+    private void CloseEmpty() { if(carries.Count == 0 && carriedByOwner == 0 && carryWindow.IsOpen) carryWindow.IsOpen = false; }
 
     private void CarryWithoutPlayer() {
         EndCarryFollow();
@@ -552,7 +417,8 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                     if(!one.WasOn) Say($"[Slappy & Grabby] {one.Name} accepted - now carrying them ({CarryData.Names[one.Kind]}). Use /slappy cpose or click their name in /slappy carries to change pose.");
                     one.WasOn = true;
                     one.On = true;
-                } else if(one.WasOn && !theirs.Carry.Denies.Contains(mine) && now - one.BackAt < CarryGrace) { }   // (just taken up again, just back: their yes from before went, the one to this is on its way)
+                    if(one.To == swappedWith) swappedWith = string.Empty;
+                } else if(one.WasOn && !theirs.Carry.Denies.Contains(mine) && now - one.BackAt < CarryGrace) one.On = one.To == swappedWith;   // (just taken up again, just back: their yes from before went, the one to this is on its way)
                 else if(one.WasOn) { CarryStopOne(one, "got down."); continue; }
                 else if(theirs.Carry.Denies.Contains(mine)) { CarryStopOne(one, "declined."); continue; }
             }
@@ -594,6 +460,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                         active.Add(new(remote.Owner, self, lewd ? 0 : kind, theirFit));
                         if(!side.Said) {
                             side.Said = true;
+                            carryWindow.IsOpen = true;
                             Say($"[Slappy & Grabby] {people.Pairs.NameOf(remote.Owner)} is carrying you. Use /slappy carry to get down.");
                         }
                         continue;
@@ -604,6 +471,8 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 }
                 if(!withMe) side.Said = false;
             }
+        if(!off && asking.Length == 0 && consents.CarryCanAsk(alsoAsking, string.Empty)) (asking, askingFor) = (alsoAsking, ConsentKind.Carry);
+        alsoAsking = string.Empty;
         return new(by, bySlot, asking, askingFor);
     }
 
@@ -648,7 +517,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         foreach(var one in carries)
             if(one.On && poser.CarryFitUpdate(self, one.Target, one.Kind, one.Fit) is { } mine) {
                 one.Fit = mine;
-                if(CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) { mine.Nudge = CarryNudges[nudgeAt]; mine.Turn = CarryTurns[nudgeAt]; }
+                if(CarryNudges.At(one.Slot, one.Kind) is >= 0 and var nudgeAt) { mine.Nudge = Nudges.Move(nudgeAt); mine.Turn = Nudges.Turn(nudgeAt); }
             }
             else if(!one.On) one.Fit = null;
     }

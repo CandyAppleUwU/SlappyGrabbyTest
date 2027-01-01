@@ -210,7 +210,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Crouching crouching;
     private readonly CrouchFrame crouchFrame;
     private readonly Stances stances;
-    private readonly CarryPoser carryPoser;
+    private readonly CarryFrame carryFrame;
     private readonly Carrying carrying;
     private readonly CameraZoom cameraZoom;
     private readonly PovHead povHead;
@@ -392,8 +392,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             who => leading!.FaceNow(who));
         leans = new Leans(mouseOwner, SelfActor);
         handModes = new HandModes(mainConfig, keys, holds, leans, () => grabbing!.ForgetHandPress());
-        holdPoses = new HoldPoses(holds, GposeSession.GposeOriginalOf, pairs);
-        carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeSession.GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
+        holdPoses = new HoldPoses(holds, GposeSession.GposeOriginalOf, pairs, new HoldMoves(mainConfig, pairs, GposeSession.GposeOriginalOf, Save));
+        var carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeSession.GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
             new(who => phonePoser!.CarryPhoneSide(who), who => phonePoser!.Placed(who),
                 (model, who, at, turn) => phonePoser!.PlacePhone(model, who, at, turn), NoteLowered),
             () => handPoser!, FightRestBones);
@@ -409,6 +409,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var carryPeople = new Carrying.CarryPeople(pairs, pairRoster, who => companions!.RealOf(who),
             who => companions!.IsNpcCopy(who), who => leading!.LedKey(who), localOne, SelfRiding, () => tailDrag!.Dragged?.Name);
         carrying = new Carrying(mainConfig, scene, holds, pairs.ByCode, pairs.ByIdent, carryPoser, carryPeople, consents, Save);
+        var (carryEdits, carrySwap) = (new CarryEdits(mainConfig, scene, pairs, localOne, Save), new CarrySwap(carrying, pairs, consents));
         weaponFollow = new WeaponFollow(scene, perf.Time, ex => frames!.Lists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
 
         // ---- faces, crouching, kisses, what's counted and recorded
@@ -572,6 +573,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
         // ---- leashes, leading and walking
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, who => WalkSync.SaysWhere(pairs.For(who)), who => leading!.IsLed(who), companions.CloneSay);
+        var leashHands = new LeashHands(mainConfig, pairs, leashLines, Save);
         leashes = new Leashes(mainConfig, companions, carrying, pairs, consents.LeashVisible, consents.LeashAcceptedBy,
             GposeSession.GposeCopyOf, leashLines, names, soundPlayer, holder => propModels.Hide(holder, 0), () => statCounts.Count(ref config.StatLeashesClipped));
         balloons = new Balloons(mainConfig, leashes, companions, pairs,
@@ -687,7 +689,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (from, on, which) => dpsCommands!.DpsEnd(from, on, which));
         tits = new Tits(mainConfig, scene, breastShape, dpsBender, holeSpots, dpsSpeeds, crouching, leaning, kissing, oral, handPoser, holds, handGrips, springs, ownToys,
             pairs, (from, now) => climaxes!.Of(from).Shot(now, after: 0.5) != null);
-        leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, pairs, handFrame);
+        leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, pairs, handFrame, leashHands);
         leashYanks = new LeashYanks(mainConfig, leashes, leading, ledAnimation, soundPlayer, names, leashArms.FistPoint);
         leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, leashPoints, leashArms, who => leashCommands.AttachLeash(who));
         leashMouse = new LeashMouse(mainConfig, keys, mouseOwner, leashes, leashReach, leashYanks, leashPoints, creatures, leading, consents, cameraZoom,
@@ -704,7 +706,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         ownActors = new Actors(actorList, mainConfig, scene, actorSettings, copyForTests, ownObjects, companions, holds, leading, leashes, carrying, ledAnimation, lineUps,
             actorAnimations, actorLooks, actorPresets, nameCollections, () => fight!.SparringStillThere(), () => grabbing!, () => GposeSession.Puppet, (acting, mouth) => interaction!.Update(acting, mouth));
         mouthHands = new MouthHands(handPoser, holds, ownActors, scene, leaning, stances, skinNow, kissing, kissBones, oral, pairs.ByCode, perf);
-        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, mouthHands, pairs.ByCode, perf,
+        var carryHands = new CarryHands(scene, handPoser, mouthHands, skinNow, perf);
+        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, mouthHands, carryHands, pairs.ByCode, perf,
             () => gposeSession!.WasGposing, followed => gposeHandPoser!.ApplyGposeHands(followed),
             (who, set, local, cheap) => phonePoser!.HandsWaitForPhone(who, set, local, cheap));
         gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, mouthHands, handGrips);
@@ -872,7 +875,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             statCounts, () => { knownCodes.SaveKnownCodes(false, false); statCounts.Save(); });
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
         handsSync = new HandsSync(mainConfig, holds, testToy, looseChains, pairs, following);
-        leashSync = new LeashSync(mainConfig, leashes, leashYanks, leading, holdHandsKey, consents, pairs);
+        leashSync = new LeashSync(mainConfig, leashes, leashYanks, leading, holdHandsKey, consents, pairs, leashHands);
         handAsking = new HandAsking(mainConfig, pairs, pairRoster, holds, holdHandsKey, leading, leadPeople, leashes, carrying, tailDrag, grabbing, ownActors, consents,
             () => serverLink!.SaidHere);
         legHandles = new LegHandles(mouseOwner, handleScreen, handleGhost, grabbing, pairs, () => UiScale, PluginTip.Show);
@@ -883,8 +886,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         leanFrame = new LeanFrame(config, leans, leanAgain, leanPicker, leanPoses, standing, propPack, props, propHands, mouseOwner, pairs.All);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         var propMenus = new PropMenus(props, propDoings, propOwners, propMakers);
+        var limbHandle = new LimbHandle(mouseOwner, handleScreen, handleGhost, () => UiScale, PluginTip.Show);
         propHandles = new PropHandles(config, keys, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
-            propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, leanView,
+            propHands, limbHandle, grabbing, propOffers, overlay, Save, leanView,
             propMenus, ballGame, tumbling, throwing);
 
         // ---- what was kept from last time
@@ -921,8 +925,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             quickBarWindow!, quickBar!,
             dpsButtons.Value, hearts!, dpsCommands!, pluginLinks, animationSync,
             pairListView!, syncToolbar!, pairs.All, onlineCount!, serverLink!, Save));
-        settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem);
-        windows.AddWindow(settingsWindow);
+        windows.AddWindow(settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem));
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.AnimSwitch(ref policy, width));
@@ -937,26 +940,21 @@ public sealed partial class Plugin : IDalamudPlugin {
         // The DPS controls and sync status need services set up after this window.
         var setup = new Lazy<OptionsWindow.DpsSetup>(() => new(dpsPick, testToy, dpsCommands!, dpsPresets, dpsPosePage!, cumGroup, dpsConfigWindow!));
         var connection = new Lazy<SettingsConnection>(() => new(pairRoster, autoPairs, pairs, serverLink!, onlineCount!, mainConfig, pluginLinks));
-        optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, ownToys, pluginLinks, connection, statsPage,
+        windows.AddWindow(optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, ownToys, pluginLinks, connection, statsPage,
             new UndressPage(undressing, undressControls, clothes), spotPage, dropdowns, dpsPages, setup, actorSettings,
-            dpsProfiles, testToy, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton);
-        windows.AddWindow(optionsWindow);
-        tuningWindow = new TuningWindow(devKey, new HandTuning(mainConfig, handGrabs, skinDots, oral, handOverlay, Save));
-        windows.AddWindow(tuningWindow);
+            dpsProfiles, testToy, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton));
+        windows.AddWindow(tuningWindow = new TuningWindow(devKey, new HandTuning(mainConfig, handGrabs, skinDots, oral, handOverlay, Save)));
         // (what some of its tabs show is made further down)
-        devWindow = new DevWindow(devKey, new Lazy<DevPanel>(() => new(mainConfig, onlineCount!, syncToolbar!, plaps, springs, tuningWindow,
+        devWindows.AddWindow(devWindow = new DevWindow(devKey, new Lazy<DevPanel>(() => new(mainConfig, onlineCount!, syncToolbar!, plaps, springs, tuningWindow,
             new TestCopyPage(copyForTests, fight),
             new LeashDevPage(mainConfig, leashYanks, new LeashSpotRows(mainConfig, leashes, leashMouse, pairs), new LeashSkinTuner(mainConfig, standInLooks, propModels)),
-            new PhoneDevPage(mainConfig, phone), new SignsDevPage(mainConfig, signs!, signSelection), new DevDistance(puddles), Save)));
-        devWindows.AddWindow(devWindow);
-        windows.AddWindow(leashCommands.MakeWindow(false, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks));
-        windows.AddWindow(leashCommands.MakeWindow(true, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks));
-        windows.AddWindow(carrying.MakeCarryWindow());
-        gposeWindow = new GposeWindow(mainConfig, standIns, holds, kissing, kissControls, poseExport, dpsActors, pairs, handModes,
-            on => { config.GposeAutoOpen = on; Save(); }, () => dpsWindow!.Toggle());
-        windows.AddWindow(gposeWindow);
-        holdHandsWindow = new HoldHandsWindow(holds, handInHand, holdPoses, leading, pairs, Save);
-        windows.AddWindow(holdHandsWindow);
+            new PhoneDevPage(mainConfig, phone), new SignsDevPage(mainConfig, signs!, signSelection), new DevDistance(puddles), Save))));
+        windows.AddWindow(leashCommands.MakeWindow(false, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks, leashHands));
+        windows.AddWindow(leashCommands.MakeWindow(true, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks, leashHands));
+        windows.AddWindow(carrying.Shows(new CarryWindow(carrying, carrySwap, carryEdits)));
+        windows.AddWindow(gposeWindow = new GposeWindow(mainConfig, standIns, holds, kissing, kissControls, poseExport, dpsActors, pairs, handModes,
+            on => { config.GposeAutoOpen = on; Save(); }, () => dpsWindow!.Toggle()));
+        windows.AddWindow(holdHandsWindow = new HoldHandsWindow(holds, handInHand, holdPoses, leading, pairs, Save));
         var spawnMenu = new ActorSpawnMenu(ownActors, new ActorPresetsWindow(actorPresets, ownActors));
         var gposeLinks = new GposeLinks(mainConfig, posedDps, carrying, holds, holdPoses, leashes);
         var actorStrip = new ActorStrip(mainConfig, actorSettings, ownActors, dpsActors, posedDps, gposeLinks, presetMemories.Dps, presetMemories.Holes,
@@ -967,8 +965,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 testToy, grabTits!, toyRemote, carrying, holds, holdPoses, leashes, Save),
             dpsButtons.Value, bindings, dpsPick, testToy, dpsRates, dpsCommands!, hearts!, toybox, toyboxWindow!,
             posedDps, lineUps, dpsPresets, dpsConfigWindow!, optionsWindow, actorStrip, Save));
-        dpsWindow = new DpsWindow(panel, actorSettings, lineUps, sceneAligns, scene, animationSync, Save, actorStrip, gposeWindow.DrawGposeDrawer);
-        windows.AddWindow(dpsWindow);
+        windows.AddWindow(dpsWindow = new DpsWindow(panel, actorSettings, lineUps, sceneAligns, scene, animationSync, Save, actorStrip, gposeWindow.DrawGposeDrawer));
         var playing = new Playing();
         timeline = new TimelineRecorder(scene, copyForTests, playing, dpsSpeeds, lineUps, openHoles, filesAhead);
         var sharedClimax = new SharedClimax();   // (what of the sequence's climax is yours, and the wait after it)
@@ -1013,29 +1010,20 @@ public sealed partial class Plugin : IDalamudPlugin {
             pairs, dpsBody, dpsWindow, dpsProfiles, new(gposeSession.RememberDpsBeforeGpose, phone));
         ipc = new Ipc(actorSettings, ipcSettingsChanges, gposeActors, ownActors.Guests, gposeLinks, posedDps, externalTiming, animationSync, dpsPresets,
             sceneAligns, crouching, hearts, dpsCommands, dpsFrame, Save);
-        remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, pairs, phonePoser.RemoteAt, Save);
-        windows.AddWindow(remoteToyWindow);
-        timelineWindow = new TimelineWindow(timeline, sequence, copyForTests, playing);
-        windows.AddWindow(timelineWindow);
-        dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => climaxes.ClimaxOn, Save);
-        windows.AddWindow(dpsDevWindow);
+        windows.AddWindow(remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, pairs, phonePoser.RemoteAt, Save));
+        windows.AddWindow(timelineWindow = new TimelineWindow(timeline, sequence, copyForTests, playing));
+        windows.AddWindow(dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => climaxes.ClimaxOn, Save));
         dpsConfigWindow = new DpsConfigWindow(spotPage, actorSettings, dpsProfiles, holePresets, holeSeeThrough, testToy, Save);
-        toyboxWindow = new ToyboxWindow(mainConfig, Save, toybox, toyPosing, handleScreen, mouseOwner,
-            handleGhost, grabbing, keys, bindings, remoteToyWindow);
-        windows.AddWindow(toyboxWindow);
+        windows.AddWindow(toyboxWindow = new ToyboxWindow(mainConfig, Save, toybox, toyPosing, handleScreen, mouseOwner,
+            handleGhost, grabbing, keys, bindings, remoteToyWindow));
         windows.AddWindow(dpsConfigWindow);
-        perfWindow = new PerfWindowView(perf);
-        devWindows.AddWindow(perfWindow);
-        statsWindow = new StatsWindow(mainConfig);
-        windows.AddWindow(statsWindow);
-        cageWindow = new CageWindow(Save, cages, () => { var (items, names) = clothes.ForCages(); return new(mainConfig.Cages, items, names); }, undressing.WornNow);
-        windows.AddWindow(cageWindow);
-        dangleWindow = new DangleWindow(mainConfig, Save);
-        windows.AddWindow(dangleWindow);
+        devWindows.AddWindow(perfWindow = new PerfWindowView(perf));
+        windows.AddWindow(statsWindow = new StatsWindow(mainConfig));
+        windows.AddWindow(cageWindow = new CageWindow(Save, cages, () => { var (items, names) = clothes.ForCages(); return new(mainConfig.Cages, items, names); }, undressing.WornNow));
+        windows.AddWindow(dangleWindow = new DangleWindow(mainConfig, Save));
         pairEmotes = new PairEmotes(mainConfig, leaning, pairRoster, pairs, signSelection, holds, fight, ownActors, phone,
             new() { AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save });
-        faceWindow = new IdleFaceWindow(mainConfig, wornFace, phoneFaces, heldFaces, facePose, signSelection, pairEmotes, drool, fluidPick, phone, Save);
-        windows.AddWindow(faceWindow);
+        windows.AddWindow(faceWindow = new IdleFaceWindow(mainConfig, wornFace, phoneFaces, heldFaces, facePose, signSelection, pairEmotes, drool, fluidPick, phone, Save));
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, lists, droolSpots, faceWindow, signEdits, Save);
         phoneToolbar = new PhoneToolbar(mainConfig, phone, phoneControls, keys, phoneCamera, phoneShape, phoneCaption, phoneLight, phoneSnap, photoKey,
             phoneCrowd, phonePoses, crowdList, devWindow, Save);
@@ -1059,9 +1047,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             propFaces, phoneCrowd, crowdLooks, handFrame, pairs, phone);
         var quickCatalog = new QuickCatalog();
         quickBar = new QuickBar(mainConfig, quickCatalog, Save);
-        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), devKey, Save,
-            quickBar, signEdits);
-        windows.AddWindow(signsWindow);
+        windows.AddWindow(signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), devKey, Save,
+            quickBar, signEdits));
 
         // ---- stopping, commands, what pairs are told and tell
         interactionStop = new InteractionStop(mainConfig, consents, propDoings, signs, wornFace, fight, letGo.Now, phone, mouseOwner, signEdits, Save);
@@ -1125,17 +1112,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         quickCatalog.Add(new QuickFaces(mainConfig, phone, phoneFaces, wornFace, heldFaces, Save).Source);
         quickCatalog.Add(new QuickDps(mainConfig, dps, lineUps, dpsCommands).Source);
         var quickPickWindow = new QuickPickWindow(quickBar, quickCatalog);
-        quickBarWindow = new QuickBarWindow(quickBar, quickCatalog, quickPickWindow);
-        windows.AddWindow(quickBarWindow);
+        windows.AddWindow(quickBarWindow = new QuickBarWindow(quickBar, quickCatalog, quickPickWindow));
         windows.AddWindow(quickPickWindow);
         quickBarView = new QuickBarView(quickBar, quickCatalog, quickBarWindow, quickPickWindow);
-        faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, phone);
-        windows.AddWindow(faceCaptureWindow);
-        handDemoWindow = new HandDemoWindow(handDemo, holds);
-        windows.AddWindow(handDemoWindow);
+        windows.AddWindow(faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, phone));
+        windows.AddWindow(handDemoWindow = new HandDemoWindow(handDemo, holds));
         windows.AddWindow(leashCommands.MakePicker());
-        introWindow = new IntroWindow(mainConfig, bindings, Save);
-        windows.AddWindow(introWindow);
+        windows.AddWindow(introWindow = new IntroWindow(mainConfig, bindings, Save));
 
         // ---- what a step of the frame needs of several of them
         armsTaken = new ArmsTaken(mainConfig, holds, pairs, phoneBodies, kissing, scene, balloons, signs, leashArms, fight, toybox, propHands, leans);
@@ -1145,7 +1128,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         keptFluid.CleanInside += climaxes.ResetFills;
         fluidClean = new FluidClean(keptFluid, cumEyes, pullOutRope, shots, puddles, flood, drips, strings);
         crouchFrame = new CrouchFrame(mainConfig, keys, crouching, stances, standing, actorSettings, ownActors, holds, pairs, phoneMouse, phonePoser, gposeSession);
-        kissFrame = new KissFrame(kissing, kissBones, oral, sequence, stances, dpsBender, mouthSounds, soundPlayer, crouchFrame, tits, phonePoser, scene, carryPoser, mouthHands,
+        carryFrame = new CarryFrame(carryPoser, carryEdits, carrySwap, carryHands, scene, kissBones, standing, games.Around.Seats.Gaze, static who => Seats.Picked(who, SelfActor()?.Address ?? 0),
+            new BodyHandles(mainConfig, keys, holdPoses, leashHands, mouseOwner, limbHandle, grabbing, new CarryHandles(scene, carryEdits, holds, mouseOwner, limbHandle, grabbing)));
+        kissFrame = new KissFrame(kissing, kissBones, oral, sequence, stances, dpsBender, mouthSounds, soundPlayer, crouchFrame, tits, phonePoser, scene, carryFrame, mouthHands,
             headWatch, perf);
         standInsFrame = new StandInsFrame(standIns, propModels, actorLooks, companions, copyForTests, ownActors);
         toysFrame = new ToysFrame(mainConfig, keys, ownToys, toyRemote, toyPosing);

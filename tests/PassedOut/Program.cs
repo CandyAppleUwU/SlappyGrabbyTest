@@ -218,7 +218,7 @@ internal static class Program {
         Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
         Frame();
         Check("a pair says so: they're out, and only they're guarded", Out(Pal) && Guarded(Pal) && !Out(Me) && !Guarded(Me));
-        Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk|carryPoser.CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk|carryPoser.CarryKindOk", 0, Me.Address, Pal.Address)!);
+        Check("...and nobody carries them the one way", !(bool)Headless.Kind("CarryPoser")!.GetMethod("CarryKindOk", Headless.Any)!.Invoke(null, [Kind("UpsideDown"), Me.Address, Pal.Address])! && (bool)Headless.Kind("CarryPoser")!.GetMethod("CarryKindOk", Headless.Any)!.Invoke(null, [0, Me.Address, Pal.Address])!);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[0,0.4]}");
         Frame();
         Check("...getting up they're out still, here", Out(Pal) && Guarded(Pal));

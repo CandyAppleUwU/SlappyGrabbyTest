@@ -481,7 +481,19 @@
   CameraZoom
   CammyFreeCam
   CardModel
+  CarryEdits
+  CarryFrame
+  CarryHandles
+  CarryHands
+  CarryHeads
   Carrying
+  CarryLimbs
+  CarryLimbsTold
+  CarryNudges
+  CarrySwap
+  BodyHandles
+  LeashHands
+  HoldMoves
   CarryPoser
   ChokeSaid
   CleanOf
@@ -585,6 +597,8 @@
   FloorDebug
   FloorDrops
   FloorWords
+  LimbHandle
+  MovedLimb
   WadeSteps
   FluidClean
   FluidLooks
@@ -1121,6 +1135,7 @@
   ArmSync
   Around
   AroundHud
+  CarryWindow
   CuffHandle
   BallKeys
   BalloonProps

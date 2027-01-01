@@ -121,7 +121,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
             Go(target, facing);
             JumpWith(lead);
             walker.StuckJump(false);
-            SettleRemember(remote.Owner, lead, tailStanding ? self.Rotation : facing, !catchingUp);
+            SettleRemember(remote.Owner, lead, tailStanding ? self.Rotation : carrying.CarriedBy == remote.Owner ? WrapPi(facing + MathF.PI) : facing, !catchingUp);   // (put down: turned to them)
             SayOnce("walking with the pair who leads you by the hand");
             return;
         }
@@ -146,6 +146,8 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         facing = float.NaN;
         if(grabbing.WalkingForGrab is not { } p) { approachSaid = false; return false; }
         if(!walker.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
+        // (carried you go nowhere by yourself, and whoever you carry is never nearer for a step toward them)
+        if(carrying.CarriedBy != 0 || carrying.CarryTarget(p.Target.Actor)) { p.Stop(); return false; }
         if(walker.MovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Stop(); Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
         if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {names.Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
         // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in
@@ -278,9 +280,11 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         // a little ahead of where they want you, by how they move (what's sent is a moment old)
         var target = FollowTrail(lead, self.Position);
         // face the way they do (face to face: them) - strafing / backpedalling along, not turning to run
+        // (carried: their way, whatever they say: one with an older version has you face them, and walk backwards)
+        var carried = carrying.CarriedBy == remote.Owner;
         var leadFacing = lead.Facing;
         var facing = float.NaN;
-        if(config.MatchFacing && !float.IsNaN(leadFacing)) facing = WrapPi(leadFacing + (lead.FaceToFace ? MathF.PI : 0));
+        if((config.MatchFacing || carried) && !float.IsNaN(leadFacing)) facing = WrapPi(leadFacing + (lead.FaceToFace && !carried ? MathF.PI : 0));
         // they turn on the spot: you turn with them, by as much (however you faced against them, you still do)
         if(lead.Turning && !lead.Moving && !float.IsNaN(leadFacing)) {
             turnOffset ??= WrapPi(self.Rotation - leadFacing);

@@ -80,7 +80,7 @@ internal static unsafe partial class Program {
                 active.Clear();
                 active.Add(Activator.CreateInstance(active.GetType().GetGenericArguments()[0], Me.Address, Pal.Address, kind.GetValue(one), fit.GetValue(one)));
                 h.Call("carrying.UpdateCarryPoses", Me.Address, now, dt, active);
-                h.Call("carryPoser.ApplyCarry");
+                h.Call("carryFrame.Apply");
                 frames++;
                 if(Position(Bones(t.Theirs)[1]) != hips) posed++;
                 for(var b = 0; b < 2; b++) {

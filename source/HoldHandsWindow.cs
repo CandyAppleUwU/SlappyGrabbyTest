@@ -265,7 +265,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
 // stand (left / right, forward / back of you), and let go. Opens as the hands join; gone once nobody's hand is held.
 internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPoses holdPoses, Leading leading,
     Pairs pairs, Action save)
-    : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+    : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize, whole: true) {
     private nint holdWindowFor;   // (who it was opened for: a new partner opens it again)
     private int dragFrom = -1;
 
@@ -359,6 +359,7 @@ internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPo
             }
             ImGui.EndTable();
         }
+        if(holdPoses.HandsBack(ask: true) && Look.ToolButton("Reset hand pose", FontAwesomeIcon.Redo, width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 4, Look.PanelAccent, hint: "Puts both hands back where this way of holding has them.")) holdPoses.HandsBack(ask: false);
         if(keep) save();
         if(dragFrom >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
             if(hovered >= 0 && hovered != dragFrom) handInHand.SwapHoldSlots();

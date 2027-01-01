@@ -44,15 +44,15 @@ internal static unsafe partial class Program {
             Of("Presence").GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
             var (myShoulder, myArm, myForward) = Shoulder(me.Address, mySide);
             var (otherShoulder, otherArm, otherForward) = Shoulder(pal.Address, otherSide);
-            object?[] args = [me.Address, mySide, pal.Address, otherSide, null, null, null, null];
-            object?[] back = [pal.Address, otherSide, me.Address, mySide, null, null, null, null];
+            object?[] args = [me.Address, mySide, pal.Address, otherSide, null, null, null, null, null];
+            object?[] back = [pal.Address, otherSide, me.Address, mySide, null, null, null, null, null];
             if(!(bool)hands.Invoke(null, args)! || !(bool)hands.Invoke(null, back)!) { Check("two people's hands meet", false); return; }
             var lead = (bool)args[7]!;
             var old = lead ? MeetBefore.Palm(true, myShoulder, myArm, myForward, mySide, otherShoulder, otherArm) : MeetBefore.Palm(false, otherShoulder, otherArm, otherForward, otherSide, myShoulder, myArm);
             offHands = MathF.Max(offHands, Vector3.Distance((Vector3)args[4]!, old) * 1000);
             // (each palm its own side of one spot: .092 of an arm apart, whichever's asked first)
             together = MathF.Max(together, MathF.Abs(Vector3.Distance((Vector3)args[4]!, (Vector3)back[4]!) / ((myArm + otherArm) / 2) - .0924f));
-            object?[] facing = [me.Address, mySide, pal.Address, otherSide, null, null, null, null, null];
+            object?[] facing = [me.Address, mySide, pal.Address, otherSide, null, null, null, null, null, null];
             faces.Invoke(null, facing);
             offFaces = MathF.Max(offFaces, Vector3.Distance((Vector3)facing[5]!, MeetBefore.FacePalm(myShoulder, myArm, myForward, otherShoulder, otherArm)) * 1000);
         }
@@ -60,6 +60,6 @@ internal static unsafe partial class Program {
         Check("two people's hands meet where they met", offHands < .1f && offFaces < .1f && together < .001f, (offHands, offFaces, together));
         // (somebody whose skeleton isn't to be made sense of: nobody's hand goes to the middle of the world)
         mine[First(0)] = (new(float.NaN, 0, 0), Quaternion.Identity);
-        Check("no meeting with an arm that can't be read", !(bool)hands.Invoke(null, [me.Address, 0, pal.Address, 1, null, null, null, null])!);
+        Check("no meeting with an arm that can't be read", !(bool)hands.Invoke(null, [me.Address, 0, pal.Address, 1, null, null, null, null, null])!);
     }
 }

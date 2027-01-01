@@ -8,7 +8,10 @@ using System.Text.Json;
 namespace GrabbySlappy;
 
 /// <summary>The leashes, as pairs tell each other: the ones you hold in your state, theirs out of it (RemoteHands puts them on).</summary>
-internal sealed class LeashSync(Settings config, Leashes leashes, LeashYanks leashYanks, Leading leading, HoldHandsKey holdHandsKey, Consents consents, Pairs pairs) {
+internal sealed class LeashSync(Settings config, Leashes leashes, LeashYanks leashYanks, Leading leading, HoldHandsKey holdHandsKey, Consents consents, Pairs pairs, LeashHands hands) {
+    /// <summary>The hand you hold them with, as you've moved it.</summary>
+    internal LeashHands Hands => hands;
+
     /// <summary>The leashes you hold, and how they sit.</summary>
     internal void State(StringBuilder text, int without) {
         var looks = without < StateOut.Looks;

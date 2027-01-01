@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 
 internal sealed partial class PropHandles(Settings config, Keys keys, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
     PropDoings propDoings, PropOwners propOwners, PropFaces propFaces, MouseOwner mouseOwner, SurfaceLook surfaceLook, TipsyScreen tipsyScreen,
-    PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, LeanView leanView,
+    PropHands propHands, LimbHandle limbHandle, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, LeanView leanView,
     PropMenus menus, BallGame ballGame, Tumbling tumbling, Throwing throwing) {
     private long rpPlacedOn, rpPressed;
     private Vector2 rpPressedAt;

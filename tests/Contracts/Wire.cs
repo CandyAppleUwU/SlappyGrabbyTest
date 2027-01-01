@@ -13,7 +13,7 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 namespace GrabbySlappy.Tests;
 
 /// <summary>What pairs are told, to the byte, and what's made of what they say. The people in it are made up.</summary>
-internal static class Wire {
+internal static partial class Wire {
     public const string PalUid = "TESTAPAL22", OtherUid = "TESTATWO33";
     private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, new(100, 5, 80)), Pal = Headless.Someone("Proba Secunda", 2, new(101, 5, 80)), Other = Headless.Someone("Tertia Probe", 4, new(99, 5, 81));
 
@@ -58,6 +58,19 @@ internal static class Wire {
         yield return ("follow", h => (h["followingPair|following.followingPair"], h["followedOwner|following.followedOwner"], h["claimCount|leading.claimCount"], h["letGoCount|letGo.Count"]) = (true, Pal.Address, 4, 9));
         yield return ("lead", h => h.Put("led|leading.led", Pal.Address, Headless.New("LedOne")));
         yield return ("carry", h => h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", Ident(Pal)), ("Kind", 2), ("Slot", 1), ("Fit", Headless.New("CarryFit", ("Kind", 2), ("Near", true), ("Nudge", new Vector3(.1f, 0, -.05f)), ("Turn", new Vector3(5, -10, 2.5f))))), Headless.New("CarryOne", ("To", Ident(Other)), ("Kind", 12))));
+        yield return ("carry limbs", h => {
+            h.Setting("CarryLimbs", new Dictionary<string, float[]> { ["2:0"] = [.1f, 0, -.05f, 0, 0, 0, 1, 0, 0, 0, .3f], ["2:3"] = [0, .2f, 0, 0, .1f, 0, .995f, 0, 0, 0, 0], ["2:5"] = [0, 0, .1f, 0, 0, 0, 1, 0, 0, 0, 0] });
+            h.Going("Carries", "", [new object?[] { Pal.Address, Me.Address, 2, 1f, 1f, 1f, false, Vector3.Zero, Quaternion.Identity, null }]);
+        });
+        yield return ("held hands moved", h => {
+            Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Hand")));
+            h.Setting("HandMoves", new Dictionary<string, float[]> { ["-1s0"] = [0, .2f, .1f], ["-1s1"] = [0, .2f, .1f] });
+        });
+        yield return ("leash hands", h => {
+            h.Put("leashLines|leashes.leashLines", Headless.New("LeashLine", ("Actor", Pal.Address), ("Side", 1), ("Slot", 0)));
+            h.Setting("LeashHands", new Dictionary<string, float[]> { ["r"] = [0, .2f, .1f, 0, 0, 0, 1, 0, 0, 0, .2f] });
+        });
+        yield return ("carry swap", h => { var swap = h.Get("carryFrame.swap")!; foreach(var (field, value) in new (string, object)[] { ("ident", Ident(Pal)), ("count", 3), ("toldTill", 1e9) }) Headless.Set(swap, field, value); });
         // ---- asked, agreed, refused
         yield return ("consent", h => {
             var later = DateTime.UtcNow.AddHours(1);

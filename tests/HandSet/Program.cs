@@ -28,7 +28,7 @@ namespace GrabbySlappy.Tests;
 //   dotnet run                   today's Debug build
 //   dotnet run -- <dll>          another one
 //   dotnet run -- write [<dll>]  hands.txt anew
-internal static unsafe class Program {
+internal static unsafe partial class Program {
     private static int failed;
     private static Headless h = null!;
 
@@ -48,6 +48,8 @@ internal static unsafe class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(bool write) {
         if(Environment.GetEnvironmentVariable("ONLY") == "sat") { SatElsewhere(); return failed; }
+        if(Environment.GetEnvironmentVariable("ONLY") == "carried") { InACarry(); return failed; }
+        if(Environment.GetEnvironmentVariable("ONLY") == "moved") { HeldHandsMoved(); LeashHandMoved(); return failed; }
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
         var startFrames = new Dictionary<string, int>();
         Around();
@@ -94,6 +96,9 @@ internal static unsafe class Program {
         ArmRedrawn();
         AfterAMouth();
         SatElsewhere();
+        InACarry();
+        HeldHandsMoved();
+        LeashHandMoved();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
@@ -1397,7 +1402,7 @@ internal static unsafe class Program {
     [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
     /// <param name="fingers">The rig ends at the knuckles: with the rest of the fingers and a thumb, made up.</param>
-    private static void Around(bool fingers = false, bool tips = true) {
+    private static void Around(bool fingers = false, bool tips = true, bool legs = false, bool breasts = false) {
         var lines = File.ReadLines(Path.Combine(Headless.Meta("Here"), "..", "ArmReach", "rig.txt")).Where(l => l.StartsWith("bone|")).Select(l => l.Split('|')).ToList();
         var order = lines.Select(l => int.Parse(l[1])).ToList();
         rig = lines.Select(l => new Bone(l[2], order.IndexOf(int.Parse(l[3])), At(l[4], l[5]), At(l[6], l[7]))).ToArray();
@@ -1420,6 +1425,13 @@ internal static unsafe class Program {
                     On($"j_{finger}_b_{s}", $"j_{finger}_a_{s}", 0.032f, 0, 0);
                     if(tips) On($"iv_{finger}_c_{s}", $"j_{finger}_b_{s}", 0.022f, 0, 0);
                 }
+            }
+            if(legs) foreach(var s in new[] { "l", "r" }) {
+                if(breasts) On($"j_mune_{s}", "j_sebo_c", .03f, .1f, s == "l" ? .08f : -.08f);
+                On($"j_asi_b_{s}", $"j_asi_a_{s}", 0.36f, 0, 0);
+                On($"j_asi_c_{s}", $"j_asi_b_{s}", 0.05f, 0, 0);
+                On($"j_asi_d_{s}", $"j_asi_c_{s}", 0.33f, 0, 0);
+                On($"j_asi_e_{s}", $"j_asi_d_{s}", 0.05f, 0.1f, 0);
             }
             rig = all.ToArray();
         }

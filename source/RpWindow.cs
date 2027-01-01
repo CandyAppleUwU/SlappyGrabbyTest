@@ -977,6 +977,7 @@ internal sealed partial class PropHandles {
     // ---- the hands' handles, and a glass being put down (while the window's open)
 
     private bool rpEditDirty;
+    private static readonly LimbHandle.Tip HandTip = new("Hand", null, LimbHandle.Ways);
 
     private void SetRpEdit(string name, int side, SignEditData edit) {
         if(SignEditClamp(edit) is not { } e) return;
@@ -1002,12 +1003,12 @@ internal sealed partial class PropHandles {
             var handle = new MouseOwner.Handle(MouseOwner.Kind.PropHand, me.Address, side);
             if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || !mouseOwner.Allows(handle, item.P.Busy && !PhoneInUse.Is(item.P, props.Scene))) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
-            if(PoseHandle(handle, world, out var move, out var turn, out var held)) {
+            if(limbHandle.Draw(handle, world, PosePart.Hand, HandTip, out var done, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
                 var edit = propHands.PhoneInUse.Told(item, propHands.RpEditOf(item));
-                SetRpEdit(PhoneInUse.NameOf(item.P, props.Scene), side, edit with {
-                    Move = edit.Move + Vector3.Transform(move, Quaternion.Inverse(frame)) / rootScale / MathF.Max(arm.Length, .01f),
-                    Turn = Quaternion.Normalize(Quaternion.Inverse(frame) * turn * frame * edit.Turn),
+                SetRpEdit(PhoneInUse.NameOf(item.P, props.Scene), side, done.Back ? SignEditData.None with { Swing = edit.Swing } : edit with {
+                    Move = edit.Move + Vector3.Transform(done.Move, Quaternion.Inverse(frame)) / rootScale / MathF.Max(arm.Length, .01f),
+                    Turn = Quaternion.Normalize(Quaternion.Inverse(frame) * done.Turn * frame * edit.Turn),
                 });
             }
             anyHeld |= held;
@@ -1018,63 +1019,5 @@ internal sealed partial class PropHandles {
                 var edit = propHands.RpEditOf(item);
                 if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(RpHoldType(item.P), side, edit with { Swing = swing });
             }
-    }
-
-    /// <summary>A hand's handle - the hand itself lit, or a circle: dragged, turned, pushed away with the wheel. True: moved -
-    /// how far and how it's turned (the world's).</summary>
-    private bool PoseHandle(MouseOwner.Handle handle, Vector3 world, out Vector3 move, out Quaternion turn, out bool held) {
-        (move, turn, held) = (Vector3.Zero, Quaternion.Identity, false);
-        if(!GameGui.WorldToScreen(world, out var screen)) return false;
-        var who = handle.Who;
-        var side = handle.Side;
-        var mine = mouseOwner.Owns(handle);
-        var io = ImGui.GetIO();
-        var scale = UiScale;
-        var radius = 22 * scale;
-        var off = Vector2.Distance(io.MousePos, screen) - radius;
-        var own = handleGhost.HandleReady(who, side, PosePart.Hand) && handleGhost.MouseOffHand(who, side, io.MousePos, out off);
-        var circle = !own || !handleGhost.HandleSeen(who, side, PosePart.Hand);
-        var over = off <= 3 * scale;
-        if(!mine && (off > 50 * scale || mouseOwner.BlocksGrab)) return false;
-        if(own) {
-            handleGhost.LightHandle(who, side, PosePart.Hand, off, over, mine);
-            if(!mine && !over && !circle) return false;
-        }
-        ImGui.SetNextWindowPos((own && (mine || over) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        bool hovered = false, changed = false;
-        if(ImGui.Begin($"##prophand{side}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-            ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
-            ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
-            hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
-            held = ImGui.IsItemActive() && mine;
-            if(hovered || held) {
-                mouseOwner.BlockGrab();
-                PluginTip.Show("Hand", null, ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
-            }
-            if(held && io.MouseDelta != Vector2.Zero) {
-                if(!mouseOwner.Right) changed = handleScreen.ScreenMove(world, io.MouseDelta, out move);
-                else if(handleScreen.ScreenWays(world, out var right, out var down)) {
-                    const float degrees = MathF.PI / 180 * .45f;
-                    var across = Vector3.Normalize(right);
-                    turn = io.KeyShift ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(right, down)), io.MouseDelta.X * degrees)
-                        : Quaternion.CreateFromAxisAngle(Vector3.UnitY, io.MouseDelta.X * degrees) * Quaternion.CreateFromAxisAngle(across, io.MouseDelta.Y * degrees);
-                    changed = true;
-                }
-            } else if(hovered && io.MouseWheel != 0 && CameraPosition(out var camera) && (world - camera).LengthSquared() > 1e-6f) {
-                move = Vector3.Normalize(world - camera) * (io.MouseWheel * .02f);
-                changed = true;
-            }
-        }
-        ImGui.End();
-        ImGui.PopStyleVar();
-        if(circle) {
-            var draw = ImGui.GetForegroundDrawList();
-            draw.AddCircleFilled(screen, radius, held ? 0x70FFD840u : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
-            draw.AddCircle(screen, radius, held || hovered ? 0xFF40D8FFu : 0xE0FFFFFFu, 0, 2.5f * scale);
-        }
-        return changed;
     }
 }

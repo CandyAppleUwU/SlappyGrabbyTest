@@ -130,7 +130,7 @@ internal sealed partial class Leashes {
 
 /// <summary>Poses leash-holding fists, carried leashes, handcuffs, and neck-bending animations for holders and leashed actors.</summary>
 internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds holds, Scene scene, HandPoser handPoser,
-    LeashPoints leashPoints, Pairs pairs, HandFrame handFrame) {
+    LeashPoints leashPoints, Pairs pairs, HandFrame handFrame, LeashHands moved) {
     private readonly Dictionary<nint, float> carryWeight = ByAddress.Map<float>();   // (the carrying arms, eased in / out, per character)
 
     internal bool Cuffed(nint actor) => cuffs.ContainsKey(actor);
@@ -1358,7 +1358,7 @@ internal sealed partial class LeashArms {
         foreach(var who in heldBefore) {
             var stillHeld = false;
             foreach(var f in fists) if(f.Who == who) stillHeld = true;
-            if(!stillHeld) { if(frontArmWeight[who] > 0) LeashFists(leashYanks, who, true, true, 0, true, false); frontArmWeight.Remove(who); }
+            if(!stillHeld) { if(frontArmWeight[who] > 0 || moved.Moves(who, 0) || moved.Moves(who, 1)) LeashFists(leashYanks, who, true, true, 0, true, false); frontArmWeight.Remove(who); }
         }
     }
 
@@ -2152,7 +2152,7 @@ internal sealed partial class LeashArms {
         // swings the fist away from the handle after we've put it there)
         var cancel = !done && config.CancelArmChanges && BodyFor(actor).LocalDelta != null;
         float jerkLeft = left ? leashYanks.YankArmNow(actor, 0) : 0, jerkRight = right ? leashYanks.YankArmNow(actor, 1) : 0;
-        var arms = forward > 0 || done || cancel || jerkLeft > 0 || jerkRight > 0;
+        var arms = forward > 0 || done || cancel || jerkLeft > 0 || jerkRight > 0 || left && moved.Moves(actor, 0) || right && moved.Moves(actor, 1);
         if(arms)
             for(var side = 0; side < 2; side++) {
                 if(side == 0 ? !left : !right) continue;
@@ -2187,6 +2187,7 @@ internal sealed partial class LeashArms {
                 if(fore >= 0 && Read(pose, fore, out var elbow, out _))
                     RotateSubtree(body, pose, fore, elbow, Quaternion.CreateFromAxisAngle(Vector3.UnitX, foreAngle * MathF.PI / 180), touched);
             }
+            if(!done) moved.Pose(actor, body, pose, side, touched);
             if(grip) LeashGripFingers(body, pose, side, touched);
         }
         if(cancel)

@@ -34,6 +34,7 @@ namespace GrabbySlappy.Tests {
             Cameras();
             Built();
             Reasons();
+            CarriedForward();
             PendingJump();
             LeaderOffset();
             FightKeys();
@@ -283,6 +284,23 @@ namespace GrabbySlappy.Tests {
             h["following.statOnLeash"] = false;
             h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying", Still());
+        }
+
+        /// <summary>Carried, they're led their carrier's way, in front of them: turned to them, they walked backwards for as long as those went forward.</summary>
+        private static void CarriedForward() {
+            var h = Headless.Start();
+            var (me, pal) = (Headless.Someone("Testa Probe", 0, new(100, 5, 80)), Headless.Someone("Proba Secunda", 2, new(100, 5, 79)));
+            Headless.Around(me, pal);
+            var remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal.Address));
+            ((System.Collections.IDictionary)h.Get("remotes")!)["TESTAPAL22"] = remote;
+            float Faced(nint by, bool toThem) {
+                h["carrying.carriedByOwner"] = by;
+                var lead = Headless.New("LeadInfo", ("Spot", new Vector3(100, 5, 80)), ("Velocity", new Vector2(0, 2)), ("Facing", .5f), ("FaceToFace", toThem), ("Moving", true), ("Led", true));
+                return ((System.Runtime.CompilerServices.ITuple)h.Call("following.Destination", me, remote, lead)!)[1] is float f ? f : float.NaN;
+            }
+            Check("carried by one who says so or by an older one: their way", MathF.Abs(Faced(pal.Address, false) - .5f) < 1e-4f && MathF.Abs(Faced(pal.Address, true) - .5f) < 1e-4f, (Faced(pal.Address, false), Faced(pal.Address, true)));
+            Check("...both hands held, still to them", MathF.Abs(MathF.Abs(Faced(0, true) - .5f) - MathF.PI) < 1e-4f, Faced(0, true));
+            h["carrying.carriedByOwner"] = (nint)0;
         }
 
         private static void PendingJump() {

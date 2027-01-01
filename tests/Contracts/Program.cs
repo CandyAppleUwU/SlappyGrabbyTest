@@ -90,6 +90,7 @@ internal static class Program {
         LogNames.Run(Check);
         PairChoices.Run(Check);
         Wire.CarryConsent(Check);
+        Wire.CarrySwaps(Check);
         SyncOff.Run(Check);
         // (a stand-in's look is written from these: they aren't in the repository, and the plugin builds without)
         if(Headless.Dll.GetManifestResourceNames().Any(n => n.Contains("m8146b0001"))) Looks.Run(Check);

@@ -365,6 +365,10 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         return info.Free[kind] = free;
     }
 
+    /// <summary>The game still turns their head, carried that way.</summary>
+    internal static bool HeadFree(int kind) => (uint)kind < (uint)CarryFree.Length && CarryFree[kind].Length > 0;
+    internal int PhoneSide(nint who) => phones.Side(who);
+
     private static readonly string[] LeftArm = { "j_sako_l", "j_ude_a_l", "j_ude_b_l", "j_te_l", "n_hkata_l", "n_hhiji_l", "n_hte_l" };
 
     /// <summary>The one arm a way of carrying uses (0 left, 1 right) - one under each arm, or sat on each, or one of

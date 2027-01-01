@@ -559,7 +559,8 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         var step = Horizontal(l.At - before) / dt;
         l.Moved = Vector3.Lerp(l.Moved, step, 1 - MathF.Exp(-dt * 10));
         // facing: yours (turned toward it smoothly) - face to face: toward you
-        l.Facing = TurnToward(l.Facing, faceToFace ? self.Rotation + MathF.PI + CarryAngle(hand.CarrySlot) : self.Rotation, 6f * dt);
+        // (carried: in front of you, but your way. Facing you they walked backwards for as long as you went forward)
+        l.Facing = TurnToward(l.Facing, l.FaceToFace ? self.Rotation + MathF.PI : self.Rotation, 6f * dt);
         // a pair beside you, walking: your very movement - the animation you're playing (a diagonal strafe too) and
         // the way you face, exactly
         l.MimicAnim = !faceToFace && WalksLikePair(who) ? ledAnimation.SelfMoveTimeline() : (ushort)0;
@@ -627,7 +628,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             l.At += Horizontal(besideStop - l.At) * (1 - MathF.Exp(-dt * 2.5f));
         }
         if(walkingOn) l.WasTrailing = true; else if(l.StoppedFor >= 2f) l.WasTrailing = false;
-        l.FaceToFace = faceToFace;
+        l.FaceToFace = faceToFace && !hand.Carried;
         if(faceToFace) {
             // in front of you, facing you (walking, they walk backwards with you)
             // (carried by you: each in their own place round you - Carry.cs)

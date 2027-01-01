@@ -83,7 +83,7 @@ public sealed partial class Plugin {
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", fight.ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
-                new("carry: pose", carryPoser.ApplyCarry),
+                new("carry: pose", carryFrame.Apply),
                 new("carried weapons", weaponFollow.HideCarried),
                 new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }),
                 new("kiss: pose", kissFrame.Apply),
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
                 new("solo climax", climaxes.UpdateSoloSeq),
                 new("dps speed", () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", climaxes.UpdateReceiverShoot),
-                new("carry", carrying.UpdateCarry),
+                new("carry", () => { carryFrame.Swap.Step(); carrying.UpdateCarry(); carryFrame.Step(); }),
                 new("tail drag", tailDrag.Tick),
                 new("kiss", () => kissControls.UpdateKiss(ownActors.Shown)),
                 new("hug", hugging.Update),
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
                 new("passed out", passedOut.Update, passedOut.Clear),
                 new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos();
                     ballGame.RpShoutsDrawn(static () => UiScale, Look.BigText); propBench.RpCountDrawn(); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, placeByGrab.ShownAt);
-                    leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
+                    leanHandles.DrawLegHandles(); carryFrame.DrawHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", propBubbles.Draw, propBubbles.Clear),
                 new("prop offers", propOffers.DrawRpOffers),
                 new("games", games.Draw),

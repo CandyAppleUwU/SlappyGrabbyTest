@@ -1260,7 +1260,7 @@ internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, H
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
 internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms, LooseChains looseChains,
-    MouthHands mouthHands, Dictionary<string, RemotePlayer> remotes, Perf perf,
+    MouthHands mouthHands, CarryHands carryHands, Dictionary<string, RemotePlayer> remotes, Perf perf,
     Func<bool> WasGposing, Action<List<nint>> ApplyGposeHands,
     Func<nint, HandSlots, bool, bool, bool> HandsWaitForPhone) {
     private readonly MouthHands mouthHands = mouthHands;
@@ -1318,7 +1318,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
     }
 
     /// <summary>(Before the hands, a part of its own:) none waits for a mouth yet this frame, also while the hands are left out after errors.</summary>
-    internal void ForgetWaiting() => mouthHands.Forget();
+    internal void ForgetWaiting() { mouthHands.Forget(); carryHands.Forget(); }
 
     internal unsafe void ApplyHands() {
         handOverlay.Clear();
@@ -1326,7 +1326,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
         mouthHands.FindWaiting();
         // (a body a phone turns: after it - PhoneHands.cs. Later still, if a mouth has who they hold)
         bool Later(nint who, HandSlots set, bool local, bool cheap) =>
-            mouthHands.WaitsFor(who, set) && mouthHands.Wait(who, set, local, followed, cheap) || HandsWaitForPhone(who, set, local, cheap) || mouthHands.Wait(who, set, local, followed, cheap);
+            mouthHands.WaitsFor(who, set) && mouthHands.Wait(who, set, local, followed, cheap) || carryHands.Wait(who, set, local, cheap) || HandsWaitForPhone(who, set, local, cheap) || mouthHands.Wait(who, set, local, followed, cheap);
         if(holds.AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
@@ -1352,7 +1352,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
         foreach(var (who, set) in holds.Partners)
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
                 if(detail == 2) { HandsUnseen(who, set); continue; }
-                if(mouthHands.Wait(who, set, false, followed, detail == 1, legs: false)) continue;
+                if(mouthHands.Wait(who, set, false, followed, detail == 1, legs: false) || carryHands.Wait(who, set, false, detail == 1)) continue;
                 using(perf.Time("hands: held ones' arms")) handPoser.ApplyHandSet(who, set, false, followed, cheap: detail == 1);
             }
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)

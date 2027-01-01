@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
@@ -12,8 +13,8 @@ namespace GrabbySlappy;
 internal sealed partial class LeashCommands {
     private Window leashWindow = null!, balloonWindow = null!, leashPickWindow = null!;
 
-    internal Window MakeWindow(bool forBalloons, Func<List<(nint Address, string Name)>> actors, Action<nint> target, LeashYanks yanks) {
-        var window = new LeashWindow(leashes, this, config, consents, Save, pairs, actors, target, yanks, forBalloons);
+    internal Window MakeWindow(bool forBalloons, Func<List<(nint Address, string Name)>> actors, Action<nint> target, LeashYanks yanks, LeashHands hands) {
+        var window = new LeashWindow(leashes, this, config, consents, Save, pairs, actors, target, yanks, hands, forBalloons);
         if(forBalloons) balloonWindow = window;
         else leashWindow = window;
         return window;
@@ -157,8 +158,8 @@ internal sealed partial class LeashCommands {
     // (the same window twice: your leashes - and, apart, your balloons: no modes, no lengths, no types - just colours)
     private sealed class LeashWindow(Leashes leashes, LeashCommands commands, Settings config, Consents consents,
         Action Save, Pairs pairs, Func<List<(nint Address, string Name)>> DpsPoseActors,
-        Action<nint> DpsPoseTarget, LeashYanks yanks, bool balloons)
-        : ZoomWindow(balloons ? "Balloons###GrabbySlappyBalloons" : "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
+        Action<nint> DpsPoseTarget, LeashYanks yanks, LeashHands hands, bool balloons)
+        : ZoomWindow(balloons ? "Balloons###GrabbySlappyBalloons" : "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize, whole: true) {
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
 
@@ -274,6 +275,7 @@ internal sealed partial class LeashCommands {
             ImGui.SameLine();
             if(ImGui.RadioButton("Free mode", config.LeashMode == 2) && config.LeashMode != 2) { config.LeashMode = 2; Save(); }
             if(ImGui.IsItemHovered()) PluginTip.Text("No one is led, pulled, or slowed down - both move freely.");
+            if(hands.Any && Look.ToolButton("Reset leash hand", FontAwesomeIcon.Redo, ImGui.GetContentRegionAvail().X, Look.PanelAccent, hint: "Puts the hand with the leash and its elbow back.")) hands.Reset();
             // free mode: the chain's length - the rest of it taken up into your hand (every leash; one alone: the mouse
             // wheel over it)
             // (every mode: walking them, they walk that much closer too - no shorter than 30% there, or they'd be in you)

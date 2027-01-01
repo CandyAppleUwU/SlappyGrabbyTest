@@ -75,6 +75,9 @@ public sealed partial class Plugin {
         new("games", () => games.Say()),
         new("resting bend", shafts.RestingBendState, StateOut.Looks),
         new("choke", chokes.State),
+        new("carry limbs", () => carryFrame.Edits.State()),
+        new("carry swap", () => carryFrame.Swap.State()),
+        new("leash hands", leashSync.Hands.State),
     ], json => serverLink.TrySendState(json), new FluidEvents(flood, drips), () => pairEmotes.DuoStamp() + animationSync.AnimStamp(), keptFluidSync.KeptSyncState, propWords.RpTellSome);
 
     private StateIn MakeStateIn() => new([
@@ -93,6 +96,7 @@ public sealed partial class Plugin {
         new("hands", handsSync.Receive),
         new("leashes", LeashSync.Receive),
         new("ways of holding hands", HoldPoses.Receive),
+        new("held hands moved", (r, d) => holdPoses.Moves.Receive(r, d)),
         new("phone", phone.Receive),
         new("sign", Signs.ReceiveSign),
         new("elbows", Grabbing.ReceiveFreeElbow),
@@ -132,6 +136,9 @@ public sealed partial class Plugin {
         new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Standing.Stance) r.Standing.Stance = stood; }),
         new("legs", static (r, d) => { if(LegHandles.ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
         new("carrying", carrying.ReceiveCarry),
+        new("carry limbs", (r, d) => carryFrame.Edits.Receive(r, d)),
+        new("carry swap", (r, d) => carryFrame.Swap.Receive(r, d)),
+        new("leash hands", leashSync.Hands.Receive),
         new("kiss", kissControls.ReceiveKiss),
         new("reach", static (r, d) => {
             r.Crouching.GrabCrouch = Int(d, "gc", 0) == 1;

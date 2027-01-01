@@ -506,13 +506,15 @@ internal sealed unsafe partial class HandPoser {
         solve.Met = false;
         var meetLead = false;
         if(def.Kind == ZoneKind.Hand) {
-            if(meetKind >= 0) solve.Met = holdPoses.Meet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
+            // (moved by either of them: both hands by the same)
+            var moved = holdPoses.Moves.Between(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), meetKind, meetFacing);
+            if(meetKind >= 0) solve.Met = holdPoses.Meet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow, moved);
             if(!solve.Met) {
                 meetShape = null;
                 meetElbow = null;
                 solve.Met = meetFacing
-                    ? HandInHand.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
-                    : HandInHand.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
+                    ? HandInHand.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, moved)
+                    : HandInHand.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, moved);
             }
         }
         if(solve.Met) {

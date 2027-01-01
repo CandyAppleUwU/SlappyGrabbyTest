@@ -4,7 +4,7 @@ namespace GrabbySlappy;
 
 /// <summary>(The bone update) the kisses, and what's posed after them in the same go: a mouth in a DPS, crouching, breasts, legs, phones and hands.</summary>
 internal sealed class KissFrame(Kissing kissing, KissBones kissBones, Oral oral, Sequence sequence, Stances stances, DpsBender dpsBender, MouthSounds mouthSounds, Sounds soundPlayer,
-    CrouchFrame crouch, Tits tits, PhonePoser phonePoser, Scene scene, CarryPoser carryPoser, MouthHands mouthHands, HeadWatch headWatch, Perf perf) {
+    CrouchFrame crouch, Tits tits, PhonePoser phonePoser, Scene scene, CarryFrame carryFrame, MouthHands mouthHands, HeadWatch headWatch, Perf perf) {
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
     internal void Apply() {
         if(kissing.PoseKisses(soundPlayer)) headWatch.Trace("kiss");
@@ -25,7 +25,7 @@ internal sealed class KissFrame(Kissing kissing, KissBones kissBones, Oral oral,
         using(perf.Time("kiss: hands after")) {
             if(kissBones.Moved.Count > 0 && scene.Carries.Count > 0) {
                 using var lent = Spare.Set(out HashSet<nint> changed);
-                try { carryPoser.HandsAfterKiss(kissBones.Moved, changed); }
+                try { carryFrame.HandsAfterKiss(kissBones.Moved, changed); }
                 finally { foreach(var who in changed) kissBones.MarkDone(who); }   // (keep the ones done even if a later pair failed)
             }
             mouthHands.Apply();

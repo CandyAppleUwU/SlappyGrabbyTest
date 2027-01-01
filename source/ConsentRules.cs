@@ -340,6 +340,9 @@ internal sealed partial class Consents {
     // (dragged by the tail: the same tick and no, its own yes once)
     internal bool TailDragAccepted(string uid) => !CarryToldNo(uid, DateTime.UtcNow) && (tailDragOnce.Contains(uid) || CarryWhitelisted(uid));
 
+    /// <summary>You've asked them to carry you: this once, whatever you said before.</summary>
+    internal void AgreeToCarry(string uid) { carryDenied.Remove(uid); carryOnce.Add(uid); }
+
     internal void EndCarryConsent(string uid, bool tail) {
         DenyConsent(ConsentKind.Carry, uid);
         carryOnce.Remove(uid);
