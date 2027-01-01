@@ -15,7 +15,7 @@ internal static class StateTrim {
     /// and what's counted, or asked with a count: not there it's 0, and once it's back it would be done over again.</summary>
     private static readonly HashSet<string> Must = [
         "v", "h", "ses", "lg", "tx", "nh", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animOn", "animNo", "rpk", "duo",
-        "lc", "hswn", "yk", "ud", "cx", "cl", "cc", "rc", "fd", "hd", "kcr",
+        "lc", "hswn", "yk", "ud", "cx", "cl", "cli", "cc", "rc", "fd", "hd", "kcr",
         // (what a yes doesn't go for: without it the yes would be to more. And being passed out, a no of its own)
         "dpw", "lx", "ntw", "nfl", "cyb", "cyc", "cyd", "udn", "rpo", "rph", "rpa", "chn",
         // (a game that's on, and what you do in it: left out, whoever's at yours would think you've gone)

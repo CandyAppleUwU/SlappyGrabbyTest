@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Dalamud.Plugin.Ipc;
 using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
@@ -7,6 +9,8 @@ namespace GrabbySlappy;
 // two others - and ends it with it. Theirs is asked as always, by their own DPS permission: having let the animation is no
 // yes to this. You aren't lined up: where you stand is that plugin's.
 internal sealed partial class Ipc {
+    private ICallGateProvider<int, int, int, object>? ipcCame;
+
     private void RegisterLiveIpc() {
         // (why not, from another thread than the game's too: it looks at that itself)
         ipcGates.Add<int, int, bool, bool, string>("Dps.Live.Start", IpcDpsLiveStart, "Slappy & Grabby couldn't start it.", anyThread: true);
@@ -14,6 +18,8 @@ internal sealed partial class Ipc {
         ipcGates.AddList("Dps.Live.Pairs", IpcDpsLivePairs);
         // (which way: receive as Start has it - both can run at one spot)
         ipcGates.Add<int, int, bool, bool>("Dps.Live.End", IpcDpsLiveEnd, false);
+        ipcCame = IpcGates.Event<int, int, int>("Dps.Live.Came");
+        cameInside.Came += IpcDpsLiveCame;
 
         // (the speed and the heart, for that plugin's own window)
         ipcGates.Add("Dps.Speed", dpsCommands.DpsLiveSpeed, 1f, anyThread: true);
@@ -47,6 +53,16 @@ internal sealed partial class Ipc {
             if(index.TryGetValue(from, out var giver) && index.TryGetValue(on, out var receiver))
                 list.Add((giver, receiver, which, dpsFrame.DpsLiveMine(from, on, which)));
         return list;
+    }
+
+    /// <summary>One of those came inside the other: giver, receiver and spot as Dps.Live.Pairs has them.</summary>
+    private void IpcDpsLiveCame(nint from, nint on, int spot) {
+        if(ipcCame is not { SubscriptionCount: > 0 } told) return;
+        // (a listener's own error too: the climax goes on)
+        try {
+            var index = IpcActorIndexes();
+            if(index.TryGetValue(from, out var giver) && index.TryGetValue(on, out var receiver)) told.SendMessage(giver, receiver, spot);
+        } catch(Exception ex) { IpcGates.Failed("Dps.Live.Came", ex); }
     }
 
     /// <summary>The one between you and them at that spot ended, as its row's X does: theirs into yours

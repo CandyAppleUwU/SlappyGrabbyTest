@@ -480,6 +480,7 @@
   CameraHold
   CameraWay
   CameraZoom
+  CameInside
   CammyFreeCam
   CardModel
   CarryEdits

@@ -175,6 +175,13 @@ internal static partial class Wire {
             h.Put("cumGroup.added", Ident(Pal));
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
+        yield return ("climax.inside", h => {
+            h.Going("Dps", "dpsNow", [new object[] { Me.Address, Pal.Address, 1, Headless.New("DpsHole") }]);
+            h.Setting("DpsOn", true);
+            h.Call("RefreshIdents");
+            h["climaxStartCount"] = 1_000_000;   // (the same number each time)
+            h.Call("climaxes.Start", true);
+        });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));
         yield return ("soft.bend", h => {
             const string profile = """{"Bones":{"iv_ochinko_c":{"Translation":{"X":-0.03,"Y":0,"Z":0}}}}""";

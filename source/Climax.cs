@@ -120,8 +120,9 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     Oral oral, OpenHoles openHoles, Bellies bellies, SkinNow skinNow, Shots shots, ShotHits shotHits, CumAim cumAim, CumGroup cumGroup,
     KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, Tits tits, GrabbedBreasts grabbedBreasts, MilkKey milkKey, Climaxes.Others others) {
     /// <summary>What a climax asks of others. (The functions: whose they are has the climaxes in turn.)</summary>
-    internal sealed record Others(Pairs Pairs, Names Names, DpsFingers DpsFingers, StatCounts StatCounts, Action ClearCaptureTargets,
+    internal sealed record Others(Pairs Pairs, Names Names, DpsFingers DpsFingers, StatCounts StatCounts, CameInside CameInside, Action ClearCaptureTargets,
         Action<string, Vector3> CaptureThis, Func<string> GrabTitsState);
+    internal CameInside CameInside => others.CameInside;
 
     private double climaxAt = -100;
     private int climaxPulseNext;
@@ -194,7 +195,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play the sequence too, the climax is yours)
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Number)> remoteClimaxes = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Number, int? InYou)> remoteClimaxes = new();
 
     internal void ClimaxSyncState(StringBuilder text) {
         jets.FluidSyncState(text);
@@ -203,6 +204,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
         if(!SelfLalafell) text.Append(cumAim.CumAimState(climaxStartCount));
         text.Append(cumGroup.State()).Append(SoloSeqState()).Append(ReceiverState());
+        if(ClimaxOn && !SelfLalafell) others.CameInside.State(text, climaxStartCount);
     }
 
     internal void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
@@ -220,7 +222,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
         if(d.Says("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
            cl[0].NumInt32(out var started) && cl[1].NumInt32(out var inside)) {
-            if(remote.Climax.ClimaxStarts >= 0 && ClimaxDice.Another(started, remote.Climax.ClimaxStarts) && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0, started));
+            if(remote.Climax.ClimaxStarts >= 0 && ClimaxDice.Another(started, remote.Climax.ClimaxStarts) && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0, started, inside != 0 ? CameInside.Said(d, started) : null));
             remote.Climax.ClimaxStarts = started;
         } else if(remote.Climax.ClimaxStarts < 0) remote.Climax.ClimaxStarts = 0;
     }
@@ -249,8 +251,13 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         foreach(var a in dpsSpeeds.Group()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         flood.UpdateRemoteFloods();   // (a pair's push-out: shown here too)
+        others.CameInside.Look();
         while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); StartOther(came.Remote.Owner, came.Inside, came.Number); }
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) {
+                if(!came.Inside) cumAim.CumAimFor(came.Remote);
+                StartOther(came.Remote.Owner, came.Inside, came.Number);
+                others.CameInside.By(came.Remote, came.InYou);
+            }
     }
 
     internal bool TakeHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePlayer? asker) => climaxAsked.TryDequeue(out asker);
@@ -275,6 +282,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         shots.ClimaxStarted(climaxAt, mine: true);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);   // (their skin read, to land on)
         climaxRestart = true;   // (the rest on the bone update's own thread - what it works with)
+        if(inside) others.CameInside.By(climaxStartCount);
     }
 
     private volatile bool climaxRestart;

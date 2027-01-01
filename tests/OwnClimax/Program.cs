@@ -10,7 +10,7 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 namespace GrabbySlappy.Tests;
 
 // One person's climax is theirs: nobody else's is started by it, not here and not by what a pair sends. The built GrabbySlappy.dll,
-// started outside the game (tests/Contracts/Headless.cs); you, a pair in a DPS with you, and one more.
+// started outside the game (tests/Contracts/Headless.cs); you, a pair in a DPS with you, and one more. And what another plugin's told of it.
 //   dotnet run            today's Debug build
 //   dotnet run -- <dll>   another one
 internal static class Program {
@@ -41,7 +41,7 @@ internal static class Program {
     }
 
     private static object Pair(Headless h, IPlayerCharacter who, string uid = "TESTAPAL22") {
-        var remote = Headless.New("RemotePlayer", ("Uid", uid), ("Owner", who.Address), ("ClimaxCount", 5), ("ClimaxStarts", 2), ("ReceiverStarts", 1));
+        var remote = Headless.New("RemotePlayer", ("Uid", uid), ("Owner", who.Address), ("BoundActor", who.Address), ("ClimaxCount", 5), ("ClimaxStarts", 2), ("ReceiverStarts", 1));
         ((IDictionary)h.Get("remotes")!)[uid] = remote;
         return remote;
     }
@@ -384,6 +384,353 @@ internal static class Program {
             Is(wrong, "the other's body", Runs(h, Third), false);
         });
 
+        // ---- another plugin told who came in whom (Dps.Live.Came): slots 0 you, 2 the pair, 4 one more
+        Case("its name and what it carries: other plugins are built against it", (h, wrong) =>
+            Is(wrong, "the event", h.Ipc.TryGetValue("GrabbySlappy.Dps.Live.Came", out var it) ? string.Join(", ", it.Types.Select(x => x.Name)) + (it.Answers == null ? "" : ", answers") : "not there", "Int32, Int32, Int32, Object"));
+        foreach(var spot in new[] { 0, 1, 2 }) Told($"a pair comes in you, spot {spot}: told each time, also while you're still full", (h, wrong, told) => {
+            Into(h, (Pal, Me, spot));
+            var pal = Pair(h, Pal);
+            Comes(h, pal, 3, spot);
+            Is(wrong, "the first", Said(told), $"(2, 0, {spot})");
+            Comes(h, pal, 3, spot);
+            Is(wrong, "the same state again", told.Count, 1);
+            Comes(h, pal, 4, spot);
+            Is(wrong, "the next", Said(told), $"(2, 0, {spot}) (2, 0, {spot})");
+        });
+        Told("they go elsewhere as they come, or right after: told where it was", (h, wrong, told) => {
+            var pal = Pair(h, Pal);
+            Into(h, (Pal, Me, 1));
+            Shows(h);
+            Hears(h, pal, 3, 1);
+            Into(h, (Pal, Me, 0));
+            Shows(h);
+            Is(wrong, "elsewhere since", Said(told), "(2, 0, 1)");
+            Hears(h, pal, 4, 0);
+            Into(h);
+            Shows(h);
+            Is(wrong, "out since", Said(told), "(2, 0, 1) (2, 0, 0)");
+            Later(h, 5);
+            Into(h, (Pal, Me, 0));
+            Hears(h, pal, 5, 1);
+            Into(h, (Pal, Me, 1));
+            Shows(h);
+            Is(wrong, "there only with the same state", Said(told), "(2, 0, 1) (2, 0, 0) (2, 0, 1)");
+        });
+        Told("you move them, or end it, before you hear that they've come: told where it was, but not long after", (h, wrong, told) => {
+            var pal = Pair(h, Pal);
+            foreach(var (after, count, said) in new[] { (.5, 3, "(2, 0, 0)"), (1.5, 4, "(2, 0, 0)") }) {
+                Later(h, 5);
+                Into(h, (Pal, Me, 0));
+                Shows(h);
+                Into(h, (Pal, Me, 1));
+                Shows(h);
+                Later(h, after);
+                Shows(h);
+                Comes(h, pal, count, 0);
+                Is(wrong, $"moved {after} s before", Said(told), said);
+            }
+            Later(h, 5);
+            Into(h, (Pal, Me, 0));
+            Shows(h);
+            Into(h);
+            Shows(h);
+            Comes(h, pal, 5, 0);
+            Is(wrong, "ended", Said(told), "(2, 0, 0) (2, 0, 0)");
+        });
+        Told("no frame of yours for a minute, and they came five times and ended it: all told, but none after", (h, wrong, told) => {
+            var pal = Pair(h, Pal);
+            Into(h, (Pal, Me, 0));
+            Shows(h);
+            Later(h, 60);
+            for(var n = 3; n < 8; n++) Hears(h, pal, n, 0);
+            Into(h);
+            Shows(h);
+            Is(wrong, "all at once", told.Count, 5);
+            Later(h, 60);
+            Shows(h);
+            Comes(h, pal, 8, 0);
+            Is(wrong, "long out of you", told.Count, 5);
+        });
+        Told("a pair that says it comes all the time: no more often than one lasts, a few at once", (h, wrong, told) => {
+            Into(h, (Pal, Me, 0));
+            var pal = Pair(h, Pal);
+            for(var n = 3; n < 30; n++) Comes(h, pal, n, 0);
+            Is(wrong, "at once", told.Count, 8);
+            for(var n = 30; n < 50; n++) { Later(h, .5); Comes(h, pal, n, 0); }
+            Is(wrong, "in 10 s more", told.Count, 10);
+            told.Clear();
+            Later(h, 40);
+            for(var n = 50; n < 60; n++) { Comes(h, pal, n, 0); Later(h, n % 2 == 0 ? 3.3 : 5.2); }
+            Is(wrong, "real ones, some later on the way than others", told.Count, 10);
+        });
+        Told("their word alone isn't enough: not in you there, in somebody else, another climax's, or nonsense", (h, wrong, told) => {
+            var pal = Pair(h, Pal);
+            Into(h, (Pal, Me, 1), (Pal, Third, 0));
+            Comes(h, pal, 3, 0);
+            Comes(h, pal, 4, 1, Third);
+            var me = Ident(Me);
+            var count = 4;
+            foreach(var said in new[] { $"[{count},\"{me}\",1]", $"[\"@\",\"{me}\",1]", $"[@,\"{me}\",3]", $"[@,\"{me}\",-1]", $"[@,\"{me}\",1.5]", $"[@,\"{me}\"]", $"[@,\"{me}\",1,1]", "[@,\"\",1]", "[@,null,1]", "[@,5,1]", "[]", "1", "null", "{}" }) {
+                count++;
+                Heard(h, pal, $"{{\"cl\":[{count},1],\"cli\":{said.Replace("@", count.ToString())}}}");
+                Shows(h);
+                if(told.Count > 0) { wrong.Add($"told by {said}"); break; }
+            }
+            Is(wrong, "they came all the same", Count(h, "otherClimaxAsked"), count - 2);
+            Heard(h, pal, $"{{\"cl\":[{++count},0],\"cli\":[{count},\"{me}\",1]}}");
+            Shows(h);
+            Is(wrong, "not inside, and where", Said(told), "");
+            Comes(h, pal, count + 1, 1);
+            Is(wrong, "the next", Said(told), "(2, 0, 1)");
+        });
+        Told("a pair on an older version, that doesn't say where: they come, nothing's told", (h, wrong, told) => {
+            Into(h, (Pal, Me, 0));
+            Heard(h, Pair(h, Pal), "{\"cl\":[3,1]}");
+            Shows(h);
+            Is(wrong, "they came", Count(h, "otherClimaxAsked"), 1);
+            Is(wrong, "told", Said(told), "");
+        });
+        Told("you come in a pair: told once, and they hear where it was - while you come", (h, wrong, told) => {
+            Into(h, (Me, Pal, 1));
+            Pair(h, Pal);
+            Heart(h);
+            Is(wrong, "building up", $"{told.Count} {Says(h)}", "0 null");
+            h.Call("SequenceCome");
+            h.Call("climaxes.Start", true);
+            Is(wrong, "yours", Said(told), "(0, 2, 1)");
+            var sent = $"{Ident(Pal)} 1";
+            Is(wrong, "sent", Says(h), sent);
+            Into(h, (Me, Pal, 0));
+            Is(wrong, "elsewhere since", Says(h), sent);
+            Later(h, 5);
+            Is(wrong, "after", Says(h), "null");
+            h.Call("climaxes.Start", false);
+            Is(wrong, "the next, not inside", Says(h), "null");
+        });
+        Told("your Cum button: told, but not while another plugin holds you, it goes outside then", (h, wrong, told) => {
+            Into(h, (Me, Pal, 0));
+            Pair(h, Pal);
+            var both = new[] { (int)Me.ObjectIndex, (int)Pal.ObjectIndex };
+            h.Call("animationSync.IpcAnimHold", both, true);
+            h.Call("hearts.HeartButton", 0, Me.Address, true, Now(h));
+            Is(wrong, "held", $"{Shot(h)} {Said(told)} {Says(h)}", "1  null");
+            Later(h, 5);
+            h.Call("animationSync.IpcAnimHold", Array.Empty<int>(), true);
+            h.Call("hearts.HeartButton", 0, Me.Address, true, Now(h));
+            Is(wrong, "let go of", $"{Shot(h)} {Said(told)} {Says(h)}", $"2 (0, 2, 0) {Ident(Pal)} 0");
+        });
+        Told("posed in GPose, your DPS with a pair still going: neither told nor said to them, then or after", (h, wrong, told) => {
+            IPlayerCharacter you = Headless.Someone("Testa Probe", 201, new(100, 5, 80)), them = Headless.Someone("Proba Secunda", 202, new(101, 5, 80));
+            Pair(h, Pal);
+            Into(h, (Me, Pal, 0));
+            h.Call("climaxes.Start", true);
+            Is(wrong, "before", $"{Said(told)} {Says(h)}", $"(0, 2, 0) {Ident(Pal)} 0");
+            Later(h, 5);
+            told.Clear();
+            Headless.Around(Me, Pal, Third, you, them);
+            Headless.Answer("IClientState.IsGPosing", _ => true);
+            try {
+                Is(wrong, "you, posed", ((Dalamud.Game.ClientState.Objects.Types.IGameObject?)h.Call("SelfActor"))?.ObjectIndex, (ushort)201);
+                Into(h, (you, them, 1));
+                var came = (int)Shot(h)!;
+                h.Call("climaxes.Start", true);
+                Is(wrong, "you came", (int)Shot(h)! - came, 1);
+                Is(wrong, "said in GPose", Says(h), "null");
+                Into(h, (them, you, 0));
+                h.Call("GposeActorClimax", them.Address);
+                Is(wrong, "they came", Count(h, "otherClimaxAsked"), 1);
+            } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
+            Into(h, (Me, Pal, 0));
+            Is(wrong, "said after", Says(h), "null");
+            Is(wrong, "told", Said(told), "");
+        });
+        Told("both games, one after the other: told in theirs what you said, nothing of your GPose", (h, wrong, told) => {
+            Into(h, (Me, Pal, 1));
+            Pair(h, Pal);
+            var before = Sent(h);
+            h.Call("climaxes.Start", true);
+            var inside = Sent(h);
+            Later(h, 5);
+            IPlayerCharacter youPosed = Headless.Someone("Testa Probe", 201, new(100, 5, 80)), other = Headless.Someone("Tertia Probe", 202, new(101, 5, 80));
+            Headless.Around(Me, Pal, Third, youPosed, other);
+            Headless.Answer("IClientState.IsGPosing", _ => true);
+            try { Into(h, (youPosed, other, 1)); h.Call("climaxes.Start", true); } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
+            var posed = Sent(h);
+            told.Clear();
+            // (the pair's game: they're slot 0 there, and you're the pair)
+            IPlayerCharacter they = Headless.Someone("Proba Secunda", 0, new(101, 5, 80)), you = Headless.Someone("Testa Probe", 6, new(100, 5, 80));
+            Headless.Around(they, you, Third);
+            var theirs = Headless.Start();
+            var remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", you.Address), ("BoundActor", you.Address));
+            ((IDictionary)theirs.Get("remotes")!)["TESTAPAL22"] = remote;
+            Into(theirs, (you, they, 1));
+            void Hear(string state) { Heard(theirs, remote, state); theirs.Call("climaxes.UpdateOthers", they.Address); }
+            Hear(before);
+            Is(wrong, "before", Said(told), "");
+            Hear(inside);
+            Is(wrong, "inside", Said(told), "(6, 0, 1)");
+            Hear(posed);
+            Is(wrong, "they see you come in GPose, as ever", Count(theirs, "otherClimaxAsked"), 2);
+            Is(wrong, "GPose", told.Count, 1);
+        });
+        Told("one of several: only who came, and only the holes", (h, wrong, told) => {
+            Into(h, (Third, Me, 0), (Pal, Me, 1), (Pal, Me, 3), (Me, Pal, 2), (Pal, Third, 0));
+            Pair(h, Third, "TESTATHIRD");
+            Comes(h, Pair(h, Pal), 3, 1);
+            Is(wrong, "the pair's", Said(told), "(2, 0, 1)");
+        });
+        Told("you come in one who's gone since the last frame, or a Lalafell: neither told nor said", (h, wrong, told) => {
+            Pair(h, Pal);
+            Into(h, (Me, Pal, 0));
+            Lalafell(Pal, true);
+            try { h.Call("climaxes.Start", true); } finally { Lalafell(Pal, false); }
+            Is(wrong, "a Lalafell", $"{Shot(h)} {Said(told)} {Says(h)}", "1  null");
+            Later(h, 5);
+            Headless.Around(Me, Third);
+            h.Call("climaxes.Start", true);
+            Is(wrong, "gone", $"{Shot(h)} {Said(told)} {Says(h)}", "2  null");
+            Later(h, 5);
+            Headless.Around(Me, Pal, Third);
+            h.Call("climaxes.Start", true);
+            Is(wrong, "there", $"{Said(told)} {Says(h)}", $"(0, 2, 0) {Ident(Pal)} 0");
+        });
+        Told("what isn't shown here isn't told: them a Lalafell since, or you", (h, wrong, told) => {
+            var pal = Pair(h, Pal);
+            var count = 2;
+            foreach(var (who, one, after) in new[] { ("they", Pal, 0), ("they", Pal, .35), ("you", Me, 0) }) {
+                Later(h, 5);
+                Into(h, (Pal, Me, 0));
+                Shows(h);
+                Lalafell(one, true);
+                try {
+                    Into(h);
+                    Later(h, after);
+                    Comes(h, pal, ++count, 0);
+                } finally { Lalafell(one, false); }
+                Is(wrong, $"{who}, {after} s before", Said(told), "");
+            }
+            Later(h, 5);
+            Into(h, (Pal, Me, 0));
+            Comes(h, pal, ++count, 0);
+            Is(wrong, "neither", Said(told), "(2, 0, 0)");
+        });
+        Told("actors of yours and guests, in you or you in them: not told, a pair's with them is", (h, wrong, told) => {
+            Into(h, (Third, Me, 0), (Me, Third, 1));
+            h.Call("GposeActorClimax", Third.Address);
+            h.Call("climaxes.Start", true);
+            Is(wrong, "they came, and you", $"{Count(h, "otherClimaxAsked")} {Shot(h)}", "1 1");
+            Is(wrong, "told and said", $"{Said(told)} {Says(h)}", " null");
+            Later(h, 5);
+            var pal = Pair(h, Pal);
+            Into(h, (Me, Pal, 0), (Me, Third, 1), (Third, Me, 0), (Pal, Me, 1));
+            h.Call("climaxes.Start", true);
+            Is(wrong, "you, in both", $"{Said(told)} {Says(h)}", $"(0, 2, 0) {Ident(Pal)} 0");
+            h.Call("GposeActorClimax", Third.Address);
+            Comes(h, pal, 3, 1);
+            Is(wrong, "both in you", Said(told), "(0, 2, 0) (2, 0, 1)");
+        });
+        Told("a mouth on a pussy isn't come in: by the one who comes, not by how it looks to you", (h, wrong, told) => {
+            h["oral.oralOnPussy"] = new[] { (Pal.Address, Me.Address), (Me.Address, Pal.Address) };
+            var pal = Pair(h, Pal);
+            Into(h, (Me, Pal, 2));
+            h.Call("climaxes.Start", true);
+            Is(wrong, "you", $"{told.Count} {Says(h)}", "0 null");
+            Into(h, (Pal, Me, 2));
+            Comes(h, pal, 3, 2);
+            Is(wrong, "a pair, whose shaft you may not see", Said(told), "(2, 0, 2)");
+        });
+        Told("a pair walking with you as a copy: told as themselves", (h, wrong, told) => {
+            h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Clone", Third.Address), ("Pair", true), ("Original", Pal.Address), ("Swapped", true)));
+            Into(h, (Third, Me, 0));
+            var pal = Pair(h, Third);
+            Headless.Set(pal, "BoundActor", Pal.Address);
+            Comes(h, pal, 3, 0);
+            Is(wrong, "they in you", Said(told), "(2, 0, 0)");
+            Into(h, (Me, Third, 1));
+            h.Call("climaxes.Start", true);
+            Is(wrong, "you in them", Said(told), "(2, 0, 0) (0, 2, 1)");
+            Is(wrong, "sent", Says(h), $"{Ident(Pal)} 1");
+            // (let go of in the very frame it begins: no copy of theirs any more, and still theirs)
+            Later(h, 5);
+            ((IList)h.Get("npcClones|companions.npcClones")!).Clear();
+            Into(h, (Me, Third, 1), (Third, Me, 0));
+            h.Call("climaxes.Start", true);
+            Comes(h, pal, 4, 0);
+            Is(wrong, "let go of", $"{Said(told)} {Says(h)}", $"(2, 0, 0) (0, 2, 1) (0, 2, 1) (2, 0, 0) {Ident(Pal)} 1");
+        });
+        Told("you come three times, each elsewhere: told each time, and said till it's over", (h, wrong, told) => {
+            Pair(h, Pal);
+            foreach(var spot in new[] { 1, 0, 2 }) {
+                Into(h, (Me, Pal, spot));
+                h.Call("climaxes.Start", true);
+                Later(h, 3.9);
+                Is(wrong, $"said, spot {spot}", Says(h), $"{Ident(Pal)} {spot}");
+                Later(h, 1);
+            }
+            Is(wrong, "told", Said(told), "(0, 2, 1) (0, 2, 0) (0, 2, 2)");
+        });
+        Told("somebody else is in you where a pair says they came: not told", (h, wrong, told) => {
+            Into(h, (Third, Me, 0), (Pal, Me, 1));
+            Comes(h, Pair(h, Pal), 3, 0);
+            Is(wrong, "told", Said(told), "");
+        });
+        Told("a pair first heard while they come: not told, the next is", (h, wrong, told) => {
+            Into(h, (Pal, Me, 0));
+            var remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", Pal.Address), ("BoundActor", Pal.Address));
+            ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = remote;
+            Comes(h, remote, 3, 0);
+            Is(wrong, "told", Said(told), "");
+            Comes(h, remote, 4, 0);
+            Is(wrong, "the next", Said(told), "(2, 0, 0)");
+        });
+        Told("they came, and you're in GPose before it's shown: not told", (h, wrong, told) => {
+            var pal = Pair(h, Pal);
+            Into(h, (Pal, Me, 0));
+            Shows(h);
+            Hears(h, pal, 3, 0);
+            IPlayerCharacter you = Headless.Someone("Testa Probe", 201, new(100, 5, 80));
+            Headless.Around(Me, Pal, Third, you);
+            Headless.Answer("IClientState.IsGPosing", _ => true);
+            try { Shows(h); } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
+            Is(wrong, "told", Said(told), "");
+        });
+        Told("they came, and you turn the plugin off before it's shown: not told once it's on again", (h, wrong, told) => {
+            h["Enabled"] = true;
+            Into(h, (Pal, Me, 0));
+            Hears(h, Pair(h, Pal), 3, 0);
+            h["Enabled"] = false;
+            h.Call("hearts.UpdateClimax");
+            h["Enabled"] = true;
+            Later(h, 600);
+            Shows(h);
+            Is(wrong, "told", Said(told), "");
+        });
+        Told("a listener that fails: they come all the same, and the next is told", (h, wrong, told) => {
+            Into(h, (Pal, Me, 0));
+            var pal = Pair(h, Pal);
+            var warned = 0;
+            Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().Any(line => line.Contains("Dps.Live.Came"))) warned++; return null; });
+            Headless.Answer(CameSent, _ => throw new InvalidOperationException("theirs"));
+            try { Comes(h, pal, 3, 0); } finally { Headless.Answer("IPluginLog.Warning", _ => null); }
+            Is(wrong, "shown here", Count(h, "otherClimaxAsked"), 1);
+            Is(wrong, "in the log", warned, 1);
+            Listen(told);
+            Comes(h, pal, 4, 0);
+            Is(wrong, "the next", Said(told), "(2, 0, 0)");
+        });
+        Told("nobody listening, or the plugin stopped: nothing's sent", (h, wrong, told) => {
+            Into(h, (Pal, Me, 0));
+            var pal = Pair(h, Pal);
+            Headless.Answer(CameHeard, _ => 0);
+            Comes(h, pal, 3, 0);
+            Is(wrong, "nobody listening", told.Count, 0);
+            Headless.Answer(CameHeard, _ => 1);
+            h.Call("StopIpc");
+            Comes(h, pal, 4, 0);
+            Is(wrong, "stopped", told.Count, 0);
+            Is(wrong, "they came", Count(h, "otherClimaxAsked"), 2);
+        });
+
         // ---- whose face goes with it, and the wait
         Case("the faces: all the way only for whose climax it is", (h, wrong) => {
             var it = Shared();
@@ -416,6 +763,54 @@ internal static class Program {
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} FAILED");
         return failed == 0 ? 0 : 1;
+    }
+
+    private const string CameSent = "ICallGateProvider`4.SendMessage", CameHeard = "ICallGateProvider.SubscriptionCount";
+
+    private static void Told(string what, Action<Headless, List<string>, List<(int, int, int)>> look) {
+        var told = new List<(int, int, int)>();
+        Headless.Answer(CameHeard, _ => 1);
+        Listen(told);
+        try { Case(what, (h, wrong) => look(h, wrong, told)); }
+        finally { StandIn.Answers.TryRemove(CameSent, out _); StandIn.Answers.TryRemove(CameHeard, out _); }
+    }
+    private static void Listen(List<(int, int, int)> told) => Headless.Answer(CameSent, args => { told.Add(((int)args[0]!, (int)args[1]!, (int)args[2]!)); return null; });
+    private static string Said(List<(int, int, int)> told) => string.Join(" ", told);
+
+    private static void Places(Action<Action<nint>> look) {
+        var here = new nint[1];
+        var occupants = Headless.Kind("Presence")!.GetField("occupants", Headless.Any)!;
+        var places = Activator.CreateInstance(Headless.Kind("Occupants")!, Headless.Any, null, [1, 0, (Action<nint[], uint[]>)((who, _) => who[0] = here[0])], null)!;
+        var before = occupants.GetValue(null);
+        occupants.SetValue(null, places);
+        try { look(who => { here[0] = who; Do(places, "Look"); }); } finally { occupants.SetValue(null, before); }
+    }
+
+    private static unsafe void Lalafell(IPlayerCharacter who, bool on) =>
+        ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who.Address)->DrawData.CustomizeData.Race = (byte)(on ? 3 : 0);
+
+    private static void Into(Headless h, params (IPlayerCharacter From, IPlayerCharacter On, int Spot)[] pairs) {
+        var spot = Headless.New("DpsHole");
+        h.Going("Dps", "dpsNow", pairs.Select(p => (object)new object[] { p.From.Address, p.On.Address, p.Spot, spot }).ToArray());
+    }
+
+    private static string Ident(IPlayerCharacter who) => (string)Headless.Kind("SyncCodes")!.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
+
+    private static void Comes(Headless h, object remote, int count, int spot, IPlayerCharacter? on = null) { Hears(h, remote, count, spot, on); Shows(h); }
+    private static void Hears(Headless h, object remote, int count, int spot, IPlayerCharacter? on = null) =>
+        Heard(h, remote, $"{{\"cl\":[{count},1],\"cli\":[{count},\"{Ident(on ?? Me)}\",{spot}]}}");
+    private static void Shows(Headless h) => h.Call("climaxes.UpdateOthers", Me.Address);
+
+    private static string Sent(Headless h) {
+        var text = new System.Text.StringBuilder("{\"v\":1");
+        h.Call("ClimaxSyncState", text);
+        return text.Append('}').ToString();
+    }
+    private static string Says(Headless h) {
+        using var said = JsonDocument.Parse(Sent(h));
+        if(!said.RootElement.TryGetProperty("cli", out var it)) return "null";
+        var same = it[0].GetInt32() == said.RootElement.GetProperty("cl")[0].GetInt32();
+        return $"{(same ? "" : "another's: ")}{it[1].GetString()} {it[2].GetInt32()}";
     }
 
     private static object Shared() => Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.SharedClimax", true)!, true)!;

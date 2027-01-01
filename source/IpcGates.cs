@@ -67,6 +67,7 @@ internal sealed class IpcGates {
     // (ones the others listen to: nothing answers there, so nothing's to be taken back)
     internal static ICallGateProvider<object> Event(string name) => Interface.GetIpcProvider<object>(Ours + name);
     internal static ICallGateProvider<A, B, object> Event<A, B>(string name) => Interface.GetIpcProvider<A, B, object>(Ours + name);
+    internal static ICallGateProvider<A, B, C, object> Event<A, B, C>(string name) => Interface.GetIpcProvider<A, B, C, object>(Ours + name);
     internal static ICallGateProvider<A, B, C, D, E, object> Event<A, B, C, D, E>(string name) => Interface.GetIpcProvider<A, B, C, D, E, object>(Ours + name);
 
     internal static void Failed(string name, Exception ex) => Log.Warning(ex, $"[ipc] {new OurText(name)}: {ex}");
