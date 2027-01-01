@@ -15,8 +15,8 @@ internal static unsafe partial class Program {
         // back, and the chair with them
         tables.Nudge = By(0, 0, -.30f, 0); var jumped = Goes(90); var off = Hips_() - usual; Check(MathF.Abs(new Vector2(off.X, off.Z).Length() - .30f) < .03f && MathF.Abs(off.Y) < .03f, name + ": not moved back", off); Check(jumped < .06f, name + ": moved back in one go", jumped);
         Check(MathF.Abs((float)games.Cards.Bodies.cardSits[me].Fit.Out - out_ - .30f) < .01f, name + ": the chair stays where it was"); Check((object?)games.Cards.Bodies.CardHoldOf(me, 1) == null, name + ": a hand on a table that's out of reach"); Check(Told("tsit", d => d[2].GetInt32() == -30), name + ": not told", Said());
-        // closer: no further than they fit; higher, round, aside
-        tables.Nudge = By(0, 0, .5f, 0); Goes(90); off = Hips_() - usual; Check(new Vector2(off.X, off.Z).Length() is > .03f and < .2f, name + ": as near as it gets", off); tables.Nudge = By(.10f, .12f, 0, .5f); Goes(90); off = Hips_() - usual;
+        // closer, as far as they like; higher, round, aside
+        tables.Nudge = By(0, 0, .5f, 0); Goes(90); off = Hips_() - usual; Check(new Vector2(off.X, off.Z).Length() is > .47f and < .53f, name + ": not as near as they like", off); tables.Nudge = By(.10f, .12f, 0, .5f); Goes(90); off = Hips_() - usual;
         Check(MathF.Abs(off.Y - .12f) < .03f && MathF.Abs(new Vector2(off.X, off.Z).Length() - .10f) < .03f, name + ": higher and aside", off); Check(MathF.Abs((float)games.Cards.Bodies.cardSits[me].Fit.Seat - high - .12f) < .01f && MathF.Abs((float)games.Cards.Bodies.cardSits[me].Fit.Turn - .5f) < .01f, name + ": the chair isn't"); Check(Finite(), name + ": a bone that's no number");
         tables.Nudge = By(0, 0, 0, 0); Goes(90); Check(Vector3.Distance(Hips_(), usual) < .02f, name + ": not back in place", Hips_() - usual);
         // nothing held: what the game plays has the legs as well, and they stay on their seat

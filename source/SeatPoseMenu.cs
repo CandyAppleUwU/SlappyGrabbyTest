@@ -65,7 +65,7 @@ internal sealed class SeatPoseMenu {
     private static void Moves(TableSits table, float wide) {
         PanelHeading("Your seat", FontAwesomeIcon.ArrowsAlt, wide);
         var by = table.Nudge; var (ahead, up, left, turn) = (by.Ahead * 100, by.Up * 100, by.Left * 100, by.Turn * 180 / MathF.PI);
-        var moved = SeatPanel.Slide("Closer", ref ahead, -SeatNudge.Side * 100, 12, "%.0f cm", 170) | SeatPanel.Slide("Height", ref up, SeatNudge.Dry * 100, 50, "%.0f cm", 170)
+        var moved = SeatPanel.Slide("Closer", ref ahead, -SeatNudge.Side * 100, SeatNudge.Side * 100, "%.0f cm", 170) | SeatPanel.Slide("Height", ref up, SeatNudge.Dry * 100, 50, "%.0f cm", 170)
             | SeatPanel.Slide("Left", ref left, -SeatNudge.Side * 100, SeatNudge.Side * 100, "%.0f cm", 170) | SeatPanel.Slide("Turn", ref turn, -180, 180, "%.0f\u00b0", 170);
         if(moved) table.Nudge = new(left / 100, up / 100, ahead / 100, turn * MathF.PI / 180);
         ImGui.BeginDisabled(!by.Any); if(ToolButton("Back in place", FontAwesomeIcon.Undo, wide, PanelAccent, hint: "As you first sat down.")) table.Nudge = default; PanelOutline(false); ImGui.EndDisabled();

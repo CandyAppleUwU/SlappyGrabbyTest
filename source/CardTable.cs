@@ -93,10 +93,10 @@ internal static class CardTable {
     /// <param name="Left">How far to their left they've moved it; Turn: how far round (radians).</param>
     internal readonly record struct Fit(How How, float Seat, float Foot, float Broad, float Out, float Near, float Left = 0, float Turn = 0) {
         public bool Sits => How <= How.Own;
-        /// <summary>That seat moved by so much (the table's metres): nearer as far as their belly lets them, as high as a seat can be.</summary>
+        /// <summary>That seat moved by so much (the table's metres): as near as they like, as high as a seat can be.</summary>
         internal Fit Moved(float left, float up, float ahead, float turn, in Body b) {
             if(left == 0 && up == 0 && ahead == 0 && turn == 0 || How is not (How.Stool or How.Cushion)) return this; var seat = How == How.Stool ? Math.Clamp(Seat + up, SeatLeast, StoolMost * 1.4f) : Math.Clamp(Seat + up, .05f, .60f); var foot = seat + b.Sinks - b.Shin;
-            return this with { Seat = seat, Foot = How == How.Stool && foot > .055f ? foot : 0, Out = MathF.Max(Out - ahead, MathF.Min(Out, .13f * b.Hips)), Left = left, Turn = turn };
+            return this with { Seat = seat, Foot = How == How.Stool && foot > .055f ? foot : 0, Out = Out - ahead, Left = left, Turn = turn };
         }
         /// <summary>Where its middle is, from their place at the table.</summary>
         internal Vector2 On(in Place p, float in_ = 0) => p.Edge + p.Away * (Out - in_) - p.Right * Left;

@@ -29,8 +29,8 @@ internal sealed class TableSits(GameParts parts, GameHub games) : Game(parts, ga
         internal bool Floor { get; set; } internal float Over { get; set; } = 1;   // (sat as on the ground; how far over to that, or back)
         internal RaceBone[] Now = [], To = [], Last = [], Mid = []; internal bool Lasted { get; set; }
     }
-    private const float Turns = 2.8f, Follows = 9;         // (a second: from a chair's way to the ground's; the seat after where it's told to be)
-    private const float Far = .20f, Aside = .32f, Round = .6f;   // (metres, radians: moved off that far, there's no reaching the table from there)
+    private const float Turns = 2.8f, Follows = 6;         // (a second: from a chair's way to the ground's; the seat after where it's told to be)
+    private const float Far = .20f, Into = .30f, Aside = .32f, Round = .6f;   // (metres, radians: moved off that far, there's no reaching the table from there)
     private readonly Dictionary<nint, One> all = ByAddress.Map<One>();
     internal bool Any => all.Count > 0;
     private string at = string.Empty; private SeatNudge mine; private bool legs, looks;
@@ -46,7 +46,7 @@ internal sealed class TableSits(GameParts parts, GameHub games) : Game(parts, ga
     /// <summary>Where somebody's seat has got to.</summary>
     internal SeatNudge Of(nint who) => all.TryGetValue(who, out var one) ? one.By : default;
     /// <summary>Their hands are theirs: in an emote, held by nothing, or too far off.</summary>
-    internal bool Busy(nint who) => all.TryGetValue(who, out var one) && (one.Emotes || one.Sit.Loose || one.By.Ahead < -Far || MathF.Abs(one.By.Left) > Aside || MathF.Abs(one.By.Turn) > Round);
+    internal bool Busy(nint who) => all.TryGetValue(who, out var one) && (one.Emotes || one.Sit.Loose || one.By.Ahead is < -Far or > Into || MathF.Abs(one.By.Left) > Aside || MathF.Abs(one.By.Turn) > Round);
     /// <summary>They sit as on the ground, up on their stool.</summary>
     internal bool Ground(nint who) => all.TryGetValue(who, out var one) && one.Floor;
 
