@@ -50,19 +50,14 @@ internal sealed partial class HandInHand {
         meet += forward * 0.184f * arm;
         // further apart: the arms reach out to each other (the meeting spot moves up and between them, as little as
         // it takes for both to reach it); only past both arms' full length together does it come apart
-        // (moved off that by either of the two: from there)
-        meet = moved?.Meet(meet, me, lead ? x : -x, arm, shoulderA, armA * MeetReach, shoulderB, armB * MeetReach, ordered: false) ??
-            BodyReach.SharedPoint(meet, shoulderA, armA * MeetReach, shoulderB, armB * MeetReach, ordered: false);
+        meet = BodyReach.SharedPoint(meet, shoulderA, armA * MeetReach, shoulderB, armB * MeetReach, ordered: false);
         Vector3 Pair(float px, float py, float pz) => x * px + Vector3.UnitY * py - forward * pz;
-        if(lead) {
-            palm = meet + Pair(-0.0125f, -0.0067f, 0.044f) * arm;
-            face = SafeNormal(Pair(0.602f, 0.035f, -0.798f), forward);
-            fingers = SafeNormal(Pair(0.406f, -0.874f, 0.268f), -Vector3.UnitY);
-        } else {
-            palm = meet + Pair(0.0125f, 0.0067f, -0.044f) * arm;
-            face = SafeNormal(Pair(-0.122f, 0.02f, 0.992f), -forward);
-            fingers = SafeNormal(Pair(-0.649f, -0.758f, -0.065f), -Vector3.UnitY);
-        }
+        var (palmA, palmB) = (Pair(-0.0125f, -0.0067f, 0.044f) * arm, Pair(0.0125f, 0.0067f, -0.044f) * arm);
+        var (fingersA, fingersB) = (SafeNormal(Pair(0.406f, -0.874f, 0.268f), -Vector3.UnitY), SafeNormal(Pair(-0.649f, -0.758f, -0.065f), -Vector3.UnitY));
+        // (moved off that by either of the two: from there)
+        if(moved != null) meet = moved.Meet(meet, me, lead ? x : -x, new(shoulderA, armA, palmA, fingersA), new(shoulderB, armB, palmB, fingersB));
+        (palm, fingers) = lead ? (meet + palmA, fingersA) : (meet + palmB, fingersB);
+        face = lead ? SafeNormal(Pair(0.602f, 0.035f, -0.798f), forward) : SafeNormal(Pair(-0.122f, 0.02f, 0.992f), -forward);
         return true;
     }
 
@@ -83,8 +78,11 @@ internal sealed partial class HandInHand {
         var meet = myShoulder + (otherShoulder - myShoulder) * (myArm / (myArm + otherArm));
         meet.Y = ((myShoulder.Y - 0.8f * myArm) + (otherShoulder.Y - 0.8f * otherArm)) / 2;
         var arm = (myArm + otherArm) / 2;
-        meet = moved?.Meet(meet, me, x, arm, myShoulder, myArm * MeetReach, otherShoulder, otherArm * MeetReach, ordered: true) ??
-            BodyReach.SharedPoint(meet, myShoulder, myArm * MeetReach, otherShoulder, otherArm * MeetReach, ordered: true);
+        meet = BodyReach.SharedPoint(meet, myShoulder, myArm * MeetReach, otherShoulder, otherArm * MeetReach, ordered: true);
+        if(moved != null) {
+            var down = SafeNormal(-Vector3.UnitY * .8f + Vector3.Cross(Vector3.UnitY, x) * (mySide == 0 ? .5f : -.5f), -Vector3.UnitY);
+            meet = moved.Meet(meet, me, x, new(myShoulder, myArm, -x * .045f * arm, down), new(otherShoulder, otherArm, x * .045f * arm, down));
+        }
         // out: away from the middle between you, on this hand's side
         Root(me, out var myCentre, out _, out _);
         var outward = meet - myCentre;

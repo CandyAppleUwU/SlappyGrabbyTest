@@ -506,8 +506,8 @@ internal sealed unsafe partial class HandPoser {
         solve.Met = false;
         var meetLead = false;
         if(def.Kind == ZoneKind.Hand) {
-            // (moved by either of them: both hands by the same)
-            var moved = holdPoses.Moves.Between(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), meetKind, meetFacing);
+            // (moved by either of them: both hands by the same - one on a body by itself)
+            var moved = holdPoses.Moved(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), meetKind, meetFacing);
             if(meetKind >= 0) solve.Met = holdPoses.Meet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow, moved);
             if(!solve.Met) {
                 meetShape = null;

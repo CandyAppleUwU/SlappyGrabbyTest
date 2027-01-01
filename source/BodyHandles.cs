@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 /// <summary>The handles on your own hands, feet, elbows and knees while you're at something with somebody: a carry, hands held, a leash.</summary>
 internal sealed class BodyHandles(Settings config, Keys keys, HoldPoses holdPoses, LeashHands leashHands, MouseOwner mouseOwner, LimbHandle handle, Grabbing grabbing, CarryHandles carry) {
     private static readonly LimbHandle.Tip HeldTip = new("Held hands", "Moves both hands. Either of you can.", [("Move", "LMB + drag"), ("Closer or further", "Wheel"), ("Reset", "Double-click")]),
-        LeashTip = new("Leash hand", null, LimbHandle.Ways);
+        AloneTip = new("Hand", "Only yours, for this pose.", [("Move", "LMB + drag"), ("Closer or further", "Wheel"), ("Reset", "Double-click")]), LeashTip = new("Leash hand", null, LimbHandle.Ways);
 
     /// <summary>(The UI, with the other handles. The grab key held: it's a grab that's meant)</summary>
     internal void Draw(CarryLimbs limbs) {
@@ -25,8 +25,8 @@ internal sealed class BodyHandles(Settings config, Keys keys, HoldPoses holdPose
             if(holdPoses.Held(side) is not { Who: not 0 } held || holdPoses.Moves.Seen(me, side) is not { } joined || !HandNow(me, side, out var at)) continue;
             any = true;
             var its = new MouseOwner.Handle(MouseOwner.Kind.HeldHand, me, side, "held");
-            if(handle.Draw(its, at, PosePart.Hand, HeldTip, out var done, out var inHand) && (done.Back || done.Move != Vector3.Zero)) {
-                holdPoses.Moves.Set(held.Kind, held.Facing, side, done.Back ? default : joined.Dragged(me, side, done.Move));
+            if(handle.Draw(its, at, PosePart.Hand, held.Alone ? AloneTip : HeldTip, out var done, out var inHand) && (done.Back || done.Move != Vector3.Zero)) {
+                holdPoses.Moves.Set(held.Way, done.Back ? default : joined.Dragged(me, side, done.Move));
                 heldMoved = true;
             }
             if(mouseOwner.Owns(its) && !inHand) mouseOwner.End(its);

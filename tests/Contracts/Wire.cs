@@ -64,7 +64,7 @@ internal static partial class Wire {
         });
         yield return ("held hands moved", h => {
             Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Hand")));
-            h.Setting("HandMoves", new Dictionary<string, float[]> { ["-1s0"] = [0, .2f, .1f], ["-1s1"] = [0, .2f, .1f] });
+            h.Setting("HandMoves", new Dictionary<string, float[]> { ["-1s0"] = [0, .2f, .1f] });
         });
         yield return ("leash hands", h => {
             h.Put("leashLines|leashes.leashLines", Headless.New("LeashLine", ("Actor", Pal.Address), ("Side", 1), ("Slot", 0)));

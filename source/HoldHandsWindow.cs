@@ -359,7 +359,7 @@ internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPo
             }
             ImGui.EndTable();
         }
-        if(holdPoses.HandsBack(ask: true) && Look.ToolButton("Reset hand pose", FontAwesomeIcon.Redo, width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 4, Look.PanelAccent, hint: "Puts both hands back where this way of holding has them.")) holdPoses.HandsBack(ask: false);
+        if(holdPoses.HandsBack(ask: true) && Look.ToolButton("Reset hand pose", FontAwesomeIcon.Redo, width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 4, Look.PanelAccent, hint: "Puts the hands back where this way of holding has them.")) holdPoses.HandsBack(ask: false);
         if(keep) save();
         if(dragFrom >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
             if(hovered >= 0 && hovered != dragFrom) handInHand.SwapHoldSlots();

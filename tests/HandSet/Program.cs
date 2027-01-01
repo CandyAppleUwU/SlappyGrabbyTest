@@ -49,7 +49,7 @@ internal static unsafe partial class Program {
     private static int Run(bool write) {
         if(Environment.GetEnvironmentVariable("ONLY") == "sat") { SatElsewhere(); return failed; }
         if(Environment.GetEnvironmentVariable("ONLY") == "carried") { InACarry(); return failed; }
-        if(Environment.GetEnvironmentVariable("ONLY") == "moved") { HeldHandsMoved(); LeashHandMoved(); return failed; }
+        if(Environment.GetEnvironmentVariable("ONLY") == "moved") { HeldHandsMoved(); BothHandsMoved(); LeashHandMoved(); return failed; }
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
         var startFrames = new Dictionary<string, int>();
         Around();
@@ -98,6 +98,7 @@ internal static unsafe partial class Program {
         SatElsewhere();
         InACarry();
         HeldHandsMoved();
+        BothHandsMoved();
         LeashHandMoved();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
