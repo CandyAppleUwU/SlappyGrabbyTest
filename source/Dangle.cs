@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, RemotePlayer> remotes, ActorSettings actorSettings, Dangles.Others others) {
     // (Stroking: null if no hand has it)
     internal sealed record Others(Func<nint, bool> MineFor, Func<nint, bool> IsActor,
-        Func<nint, bool> Carried, Func<nint, int, bool?> Stroking, Func<nint, bool[]> BusyHands, float LooseWithin,
+        Func<nint, int, bool?> Stroking, Func<nint, bool[]> BusyHands, float LooseWithin,
         Func<bool> SceneMode, Func<bool> InPvPMatch, Func<bool> InCutscene);
 
     internal const int LooseArms = 1, LooseLegs = 2, LooseTorso = 8, LooseHips = 16, LoosePenis = 32;   // (4: was the head - left unused, old settings may still have it)
@@ -239,29 +239,60 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
 
     private readonly Dictionary<nint, LooseRun> looseRunsPenis = ByAddress.Map<LooseRun>();
 
+    /// <summary>What may hang loose of somebody in a carry: that lets go of it, and it hangs from where that has the rest of them. All of it after the carry,
+    /// the penis too. Null: in none.</summary>
+    private int? InCarry(nint who) {
+        int? all = null;
+        foreach(var c in scene.Carries) {
+            if(c.Weight <= .001f || c.Carrier != who && c.Carried != who) continue;
+            var may = all ?? LooseAll;
+            // (whoever carries keeps their back and hips: the other one hangs on those. Dragged along the floor, nothing long hangs: it'd go through that)
+            if(c.Carrier == who) may &= ~(LooseTorso | LooseHips);
+            else if(c.Drag) may &= LooseHead | LooseHands | LooseFingers | LooseFeet | LoosePenis;
+            all = may;
+        }
+        return all;
+    }
+
+    /// <summary>That arm or leg of theirs hangs loose by now: nothing else has it.</summary>
+    internal bool Hangs(nint who, bool leg, int side) => looseRuns.TryGetValue(who, out var run) && clock.Elapsed.TotalSeconds - run.Seen < .2 &&
+        (leg ? LooseLegs : LooseArms) is var part && (run.Mask & part) != 0 && (run.Mask & (part << (side == 1 ? 21 : 16))) == 0;
+
+    private static unsafe void PutBack(nint who, LooseRun run) {
+        var pose = Pose(who, out _);
+        if(pose == null || pose->ModelInSync == 0) return;
+        foreach(var (i, last) in run.Body.Last) {
+            if(!last.Valid || i >= pose->ModelPose.Length) continue;
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone != null && Same(*bone, last.Result)) *bone = last.Base;
+        }
+    }
+
     /// <summary>The bone update: your loose parts, and your pairs'. The penis first of all (before grabs): a hand that
     /// takes it takes it where it hangs - the rest after the hands, the leash, the carry.</summary>
     internal void ApplyDangle(bool penis, Settings config, Balloons balloons) {
         var runs = penis ? looseRunsPenis : looseRuns;
         if(!config.Enabled) { runs.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
-        var only = penis ? LoosePenis : LooseAll & ~LoosePenis;
+        int Only(nint who) => InCarry(who) is not { } carry ? penis ? LoosePenis : LooseAll & ~LoosePenis : penis ? 0 : carry;
+        // (in a frame the game doesn't pose them anew: what hung loose goes back to how the carry had it, which starts from there)
+        if(penis && scene.Carries.Count > 0) foreach(var (who, run) in looseRuns) if(scene.Carries.Moves(who)) PutBack(who, run);
         // (a balloon: its arms, legs, head hang loose as a ragdoll - not as its own are set)
         using var lent = Spare.List(out List<nint> dangling);
         balloons.Dangling(dangling);
         foreach(var floating in dangling)
-            if(Presence.Has(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
-        if(SelfActor() is { } self && others.MineFor(self.Address) && !balloons.Dangles(self.Address)) DangleOne(self.Address, others.InPvPMatch() ? 0 : (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle);
+            if(Presence.Has(floating)) DangleOne(floating, BalloonLoose & Only(floating), BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
+        if(SelfActor() is { } self && others.MineFor(self.Address) && !balloons.Dangles(self.Address)) DangleOne(self.Address, others.InPvPMatch() ? 0 : (config.DangleParts & Only(self.Address)) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Dangles.Dangle & only) != 0 && !balloons.Dangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangles.Dangle & only) | remote.Dangles.DangleSides, remote.Dangles.DangleStrength, now, runs, remote.Dangles.DangleStyle);
+            if(remote.Owner != 0 && (remote.Dangles.Dangle & Only(remote.Owner)) != 0 && !balloons.Dangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangles.Dangle & Only(remote.Owner)) | remote.Dangles.DangleSides, remote.Dangles.DangleStrength, now, runs, remote.Dangles.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
         if(others.SceneMode() && !others.InPvPMatch())
             foreach(var style in actorSettings.Styles)
-                if(style.Owner != 0 && (style.Dangles.Dangle & only) != 0 && Presence.Has(style.Owner)) DangleOne(style.Owner, (style.Dangles.Dangle & only) | style.Dangles.DangleSides, style.Dangles.DangleStrength, now, runs, style.Dangles.DangleStyle);
+                if(style.Owner != 0 && (style.Dangles.Dangle & Only(style.Owner)) != 0 && Presence.Has(style.Owner)) DangleOne(style.Owner, (style.Dangles.Dangle & Only(style.Owner)) | style.Dangles.DangleSides, style.Dangles.DangleStrength, now, runs, style.Dangles.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
-        if(config.DangleNpcs && !others.InPvPMatch() && (config.DangleParts & only) != 0) {
+        if(config.DangleNpcs && !others.InPvPMatch() && (config.DangleParts & (penis ? LoosePenis : LooseAll)) != 0) {
             var cutscene = others.InCutscene() && !Client.IsGPosing;
-            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!balloons.Dangles(npc)) DangleOne(npc, (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
+            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!balloons.Dangles(npc)) DangleOne(npc, (config.DangleParts & Only(npc)) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
         }
         if(runs.Count > 0) {
             List<nint>? gone = null;
@@ -313,8 +344,6 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
         // (a hand on it - yours or a pair's: it stays just as it hung, still, and the grab moves it from there; let go: it swings on)
         var penisHeld = (mask & LoosePenis) != 0 && PenisZone >= 0 && others.Stroking(actor, PenisZone) != null;
         if((mask & LooseAll) == 0) { looseRuns.Remove(actor); return; }
-        // (carried, or carrying: the carry's own swinging has them)
-        if(others.Carried(actor)) { looseRuns.Remove(actor); return; }
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;

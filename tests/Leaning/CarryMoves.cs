@@ -81,6 +81,51 @@ internal static unsafe partial class Program {
             Check($"way {kind}: the head turns to whom they've picked", turned is > 20 and < 60, $"{turned:0} degrees");
         }
 
+        // (what they've set to dangle: let go of, and it hangs. Nothing else of them goes along with that)
+        for(var kind = 0; kind < 15; kind++) foreach(var carrier in new[] { false, true }) {
+            var dragged = kind == 6;
+            (Dictionary<string, Vector3> At, float Shakes) Hung(int parts, bool posed) {
+                NoGame();
+                var two = new Two(1, 1, .6f);
+                Headless.Around(carrier ? [Me, Pal] : [Pal, Me]);
+                h.Setting("Enabled", true);
+                h.Setting("DangleParts", parts);
+                h.Setting("DangleStyle", 1);
+                var its = carrier ? two.Mine : two.Theirs;
+                float shakes = 0;
+                var was = Vector3.Zero;
+                void Frame(Two t) {
+                    h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, 1f, .4f, 1f, dragged, Here + new Vector3(0, .15f, -.9f), Quaternion.CreateFromYawPitchRoll(0, -1.4f, 0), null });
+                    h.Call("dangles.ApplyDangle", true, h.Settings, h.Get("balloons"));
+                    h.Call("carryFrame.Apply");
+                    h.Call("dangles.ApplyDangle", false, h.Settings, h.Get("balloons"));
+                    var hand = its.At("j_te_l");
+                    if(t.Frame > 420) shakes = MathF.Max(shakes, was == default ? 0 : Vector3.Distance(hand, was));
+                    was = hand;
+                }
+                two.Go(420, Frame);
+                // (a frame the game doesn't pose them in: no further off for it)
+                was = default;
+                if(!posed) two.Go(90, Frame, posed: false);
+                var at = Watched.Concat(["j_ude_a_l", "j_ude_a_r", "j_asi_a_l", "j_asi_a_r"]).ToDictionary(bone => bone, its.At);
+                h.Setting("DangleParts", 0);
+                h.Going("Carries", "no such field");
+                h.Call("scene.BeginCarryPose");
+                return (at, shakes);
+            }
+            var held = Hung(0, true).At;
+            var (arms, shake) = Hung(1, false);
+            var who = $"way {kind}, {(carrier ? "who carries" : "who's carried")}";
+            static float Down(Dictionary<string, Vector3> at, string s) => Vector3.Dot(Vector3.Normalize(at["j_te_" + s] - at["j_ude_a_" + s]), -Vector3.UnitY);
+            if(!carrier && dragged) Check($"{who}: on the floor, the arms stay as they are", Watched.Max(b => Vector3.Distance(arms[b], held[b])) < .002f, "they moved");
+            else Check($"{who}: the arms hang", MathF.Min(Down(arms, "l"), Down(arms, "r")) > .9f, $"{Down(arms, "l"):0.00} {Down(arms, "r"):0.00}, held {Down(held, "l"):0.00} {Down(held, "r"):0.00}");
+            Check($"{who}: nothing else goes", new[] { "j_kosi", "j_asi_d_l", "j_asi_d_r", "j_asi_b_l", "j_sebo_c" }.Max(b => Vector3.Distance(arms[b], held[b])) < .02f, $"{new[] { "j_kosi", "j_asi_d_l", "j_asi_d_r", "j_asi_b_l", "j_sebo_c" }.Max(b => Vector3.Distance(arms[b], held[b])) * 100:0.0} cm");
+            Check($"{who}: still while nothing moves", shake < .004f, $"{shake * 1000:0.0} mm a frame");
+            // (everything loose: whoever carries keeps back and hips)
+            var all = Hung(2047, true).At;
+            Check($"{who}: all of it loose, and it's a body still", all.Values.All(v => float.IsFinite(v.LengthSquared()) && Vector3.Distance(v, held["j_kosi"]) < 2) && (!carrier || Vector3.Distance(all["j_sebo_c"], held["j_sebo_c"]) < .005f), "it isn't");
+        }
+
         static float Bent(Dictionary<string, Vector3> at, int part) {
             var (end, joint) = part < 2 ? ("j_te_", "j_ude_b_") : ("j_asi_d_", "j_asi_b_");
             var s = (part & 1) == 0 ? "l" : "r";

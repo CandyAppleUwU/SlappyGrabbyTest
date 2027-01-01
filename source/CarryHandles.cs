@@ -1,9 +1,10 @@
+using System;
 using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
 /// <summary>The handles on hands, feet, elbows and knees in a carry: on yours, and on those of whoever you carry that nobody plays.</summary>
-internal sealed class CarryHandles(Scene scene, CarryEdits edits, Holds holds, MouseOwner mouseOwner, LimbHandle handle, Grabbing grabbing) {
+internal sealed class CarryHandles(Scene scene, CarryEdits edits, Holds holds, MouseOwner mouseOwner, LimbHandle handle, Grabbing grabbing, Func<nint, bool, int, bool> hangs) {
     private static readonly LimbHandle.Tip HandTip = new("Hand", "For this way of carrying.", LimbHandle.Ways), FootTip = new("Foot", "For this way of carrying.", LimbHandle.Ways);
     // (by whose end of the carry: two of them can be lit on one body, carried and carrying)
     private static readonly string[] Hand = ["carried", "carrier", "yours"], Foot = ["carried foot", "carrier foot", "your foot"];
@@ -37,6 +38,6 @@ internal sealed class CarryHandles(Scene scene, CarryEdits edits, Holds holds, M
         }
     }
 
-    /// <summary>That hand's on somebody just now.</summary>
-    private bool Busy(nint who, int part) => part < 2 && SelfActor()?.Address == who && holds.ActingNow.Hands[part] != null;
+    /// <summary>That hand's on somebody just now, or the limb hangs loose.</summary>
+    private bool Busy(nint who, int part) => hangs(who, part >= 2, part & 1) || part < 2 && SelfActor()?.Address == who && holds.ActingNow.Hands[part] != null;
 }

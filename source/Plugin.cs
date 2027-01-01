@@ -726,7 +726,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (from, on, side, anal) => dpsHands!.HandFingers(from, on, side, anal));
         posedDps = new PosedDps(holeSpots, actorSettings, sceneAligns, animationSync, scenePoses, externalTiming, Save);
         dangles = new Dangles(scene, lineUps, pairs.ByCode, actorSettings, new(actorSettings.Mine, ownActors.Is,
-            scene.InCarryPose, (who, zone) => holds.AnyHandOn(who, zone)?.Stroking,
+            (who, zone) => holds.AnyHandOn(who, zone)?.Stroking,
             who => signs!.HandsBusy(who), CarryLooseWithin, () => ownActors.InScene, () => InPvPMatch, () => InCutscene));
         toyRemote = new ToyRemote(mainConfig, scene, copyForTests, companions, holds, testToy, holeSpots, measuredSpots, breastShape, names, pairs, pairRoster,
             new(consents.RemoteToyAccepted, consents.RemoteToyEndFor, consents.ExpireRemoteToyDenials, consents.ClearRemoteToyConsent, consents.RemoteToyRequest),
@@ -1129,7 +1129,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         fluidClean = new FluidClean(keptFluid, cumEyes, pullOutRope, shots, puddles, flood, drips, strings);
         crouchFrame = new CrouchFrame(mainConfig, keys, crouching, stances, standing, actorSettings, ownActors, holds, pairs, phoneMouse, phonePoser, gposeSession);
         carryFrame = new CarryFrame(carryPoser, carryEdits, carrySwap, carryHands, scene, kissBones, standing, games.Around.Seats.Gaze, static who => Seats.Picked(who, SelfActor()?.Address ?? 0),
-            new BodyHandles(mainConfig, keys, holdPoses, leashHands, mouseOwner, limbHandle, grabbing, new CarryHandles(scene, carryEdits, holds, mouseOwner, limbHandle, grabbing)));
+            new BodyHandles(mainConfig, keys, holdPoses, leashHands, mouseOwner, limbHandle, grabbing, new CarryHandles(scene, carryEdits, holds, mouseOwner, limbHandle, grabbing, dangles.Hangs)));
         kissFrame = new KissFrame(kissing, kissBones, oral, sequence, stances, dpsBender, mouthSounds, soundPlayer, crouchFrame, tits, phonePoser, scene, carryFrame, mouthHands,
             headWatch, perf);
         standInsFrame = new StandInsFrame(standIns, propModels, actorLooks, companions, copyForTests, ownActors);
