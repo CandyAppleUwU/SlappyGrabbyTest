@@ -1245,6 +1245,7 @@
   PairSettingsMenu
   PairState
   PassedOutBubble
+  PeopleFirst
   PerfWindowView
   PhoneButtons
   PhoneDevPage
