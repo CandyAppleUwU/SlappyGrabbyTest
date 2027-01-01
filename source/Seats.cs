@@ -163,7 +163,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             if(!ObjectAlive(who) || Find(key) is not { } item || seat >= Places(item.P).Length) return;
             // (redrawn right now, no body to them: all of it stays as it is. They were got up for that moment, and out of whatever they were dancing)
             if(!Root(who, out var at, out _, out _)) { if(Sitting.TryGetValue(who, out var same) && same.Key == key) (same.Known, same.Bodiless) = (true, true); return; }
-            if(Flat(SpotOf(item.P, seat) - at) > 2 + item.P.Size * 1.5f) return;
+            if(Flat(SpotOf(item.P, seat) - at) > 2 + item.P.Size * 1.5f && !Games.Around.Pools.Carries(item, at)) return;
             var host = At(key, seat); if(way == SeatWay.Lap && (host == 0 || host == who || LalaOnly(host) || LalaOnly(who))) way = SeatWay.In;
             if(way == SeatWay.Lap ? !SeatLaps.On(item.P) : !(item.P.Rig.Wet > 0)) way = SeatWay.In;
             if(way != SeatWay.Lap && host != 0 && host != who && SeatShare.On(this, key, seat, who) >= SeatShare.Most) return;

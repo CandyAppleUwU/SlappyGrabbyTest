@@ -18,6 +18,32 @@ internal static class Program {
         ("round", new(1.85f, 1.85f, 1.85f, .16f, 1.09f, .03f, 1.2f)), ("oval", new(2.9f, 1.6f, 1.6f, .16f, 1.09f, .03f, 1.2f)), ("long", new(3.6f, 1.8f, .45f, .16f, 1.09f, .03f, 1.2f)),
     ];
 
+    /// <summary>Five floats that drift about in a pool of that size for a quarter of an hour, one of them made bigger on the way.</summary>
+    private static void Drifting(float size) {
+        var pool = Pools[1].Shape; const float dt = 1 / 30f; float over = 0, fast = 0, differ = 0, squeezed = 0;
+        for(var run = 0; run < 5; run++) {
+            var r = new Random(run); var wide = new[] { 1.1f, .75f, .52f, .55f, .33f }; if(size < 2) for(var i = 0; i < 5; i++) wide[i] *= .55f;
+            var home = wide.Select(_ => new Vector2((r.NextSingle() * 2 - 1) * 1.9f, (r.NextSingle() * 2 - 1) * .8f)).ToArray(); var seed = wide.Select(_ => r.NextSingle() * 30).ToArray(); var was = new Vector2[5];
+            var (first, later) = (new FloatsApart(), new FloatsApart());
+            for(var s = 0; s < 30 * 180; s++) {
+                var t = 1000 * run + s * dt; if(s is > 2700 and < 2760) wide[3] *= 1.008f;
+                var at = home.Select((h, i) => h + new Vector2(MathF.Sin(t * .083f + seed[i]) + .5f * MathF.Sin(t * .191f + seed[i] * 2), MathF.Cos(t * .071f + seed[i] * 1.7f) + .5f * MathF.Sin(t * .157f + seed[i] * 3)) * (.30f / size)).ToArray();
+                Vector2[] On(FloatsApart apart) { apart.Begin(); for(var i = 0; i < 5; i++) apart.Add(i + 1, 7, pool, at[i], Vector2.UnitX, wide[i] / size, wide[i] / size, wide[i] / size, size); apart.Settle(dt); return at.Select((a, i) => pool.Within(a + apart.Of(i + 1), wide[i] / size) * size).ToArray(); }
+                var now = On(first); if(s > 1800 && On(later) is var theirs && s > 3600) differ = MathF.Max(differ, now.Zip(theirs, Vector2.Distance).Average());
+                // (as one's blown up the others take a moment to get out of its way: they're squeezed, still not gone through)
+                var grows = s is > 2700 and < 2900;
+                if(s > 450) for(var i = 0; i < 5; i++) { if(!grows) fast = MathF.Max(fast, Vector2.Distance(now[i], was[i]) / dt); for(var j = i + 1; j < 5; j++) { var by = (wide[i] + wide[j] - Vector2.Distance(now[i], now[j])) / (2 * MathF.Min(wide[i], wide[j])); if(grows) squeezed = MathF.Max(squeezed, by); else over = MathF.Max(over, by); } }
+                was = now;
+            }
+        }
+        Check($"pool {size * 100:0} %: what drifts there never goes through another ({over * 100:0} % of the smaller one over it at most; {squeezed * 100:0} % while one's blown up)", over < .2f && squeezed < .4f);
+        Check($"pool {size * 100:0} %: ...nor faster than anything floats ({fast:0.00} m/s)", fast < .36f);
+        Check($"pool {size * 100:0} %: ...and whoever comes later sees them as good as there ({differ * 100:0} cm off on average)", differ < .5f);
+        // put down elsewhere: there at once, not over there through the water
+        var put = new FloatsApart(); Vector2 Put(Vector2 at) { put.Begin(); put.Add(1, 7, pool, at, Vector2.UnitX, .3f, .3f, .3f, size); put.Settle(dt); return at + put.Of(1); }
+        Put(new(-1, 0)); Check($"pool {size * 100:0} %: put down somewhere else, it's there", Vector2.Distance(Put(new(1, .2f)), new(1, .2f)) < .01f);
+    }
+
     private static int Main() {
         var chance = new Random(5);
         foreach(var (name, s) in Pools) {
@@ -44,7 +70,7 @@ internal static class Program {
         // what floats: apart from each other, in the water, the same whoever's asked, still once it's settled
         var pool = Pools[2].Shape; (Vector2 At, float Turn, float Wide, float Long, float Reach)[] floats = [(new(-1, 0), .3f, .57f, .57f, .61f), (new(-.7f, .1f), 1.2f, .38f, .95f, .99f), (new(.9f, -.2f), 2.0f, .53f, 1.04f, .99f), (new(1, 0), 2.0f, .46f, .46f, .48f)];
         Vector2[] Set(bool backwards) {
-            var apart = new FloatsApart(); for(var i = 0; i < 600; i++) { apart.Begin(); for(var j = 0; j < floats.Length; j++) { var n = backwards ? floats.Length - 1 - j : j; var f = floats[n]; apart.Add(n + 1, 7, pool, f.At, new(MathF.Cos(f.Turn), MathF.Sin(f.Turn)), f.Wide, f.Long, f.Reach); } apart.Settle(1 / 60f); }
+            var apart = new FloatsApart(); for(var i = 0; i < 600; i++) { apart.Begin(); for(var j = 0; j < floats.Length; j++) { var n = backwards ? floats.Length - 1 - j : j; var f = floats[n]; apart.Add(n + 1, 7, pool, f.At, new(MathF.Cos(f.Turn), MathF.Sin(f.Turn)), f.Wide, f.Long, f.Reach, 1); } apart.Settle(1 / 60f); }
             return Enumerable.Range(0, floats.Length).Select(n => floats[n].At + apart.Of(n + 1)).ToArray();
         }
         var set = Set(false); var other = Set(true); var least = float.MaxValue;
@@ -55,6 +81,8 @@ internal static class Program {
         Check($"four floats that lay over each other don't any more ({least * 100:0} cm between the nearest)", least > -.05f);
         Check("all of them are in the water", set.Select((s, i) => pool.Off(s) + floats[i].Reach).All(o => o < .03f));
         Check($"asked in another order, they're in the same places (within {set.Zip(other, Vector2.Distance).Max() * 100:0} cm)", set.Zip(other, Vector2.Distance).Max() < .12f);
+
+        Drifting(1); Drifting(2);
 
         // when: told once, the same for as long as it goes on, over midnight too, and a clock that's off doesn't burn it
         const double now = 86400 * 30 - 4;

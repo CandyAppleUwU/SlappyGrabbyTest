@@ -29,7 +29,7 @@ internal sealed class Pools(GameParts parts, GameHub games) : Game(parts, games)
         // (what floats goes by the clock, then out of each other's way)
         apart.Begin(); if(all.Count > 0) foreach(var item in props.All) if(Afloat(item, out var pool)) {
             var (spot, yaw, reach) = Drifts(item, pool, Tide); var way = pool.In(pool.Item.P.Grip.At + Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * PropTurns.Upright)); var box = item.P.Rig.Box; var k = item.P.Size / pool.Size; if(box.Length < 6) continue;
-            var flat = new Vector2(way.X, way.Y); var across = (box[3] - box[0]) / 2 * k; var along = (box[4] - box[1]) / 2 * k; if(flat.LengthSquared() > 1e-4f) apart.Add(item.P.Id, pool.Item.P.Id, pool.Shape, spot, Vector2.Normalize(flat), across + .02f, along + .02f, reach);
+            var flat = new Vector2(way.X, way.Y); var across = (box[3] - box[0]) / 2 * k; var along = (box[4] - box[1]) / 2 * k; if(flat.LengthSquared() > 1e-4f) apart.Add(item.P.Id, pool.Item.P.Id, pool.Shape, spot, Vector2.Normalize(flat), across + .02f, along + .02f, reach, pool.Size);
         }
         apart.Settle(dt);
         if(stirred.Count == 0) return;
@@ -48,11 +48,13 @@ internal sealed class Pools(GameParts parts, GameHub games) : Game(parts, games)
     internal static float Tide => (float)(RpClock % 7200);
 
     private bool Afloat(RpItem item, out Pool pool) { pool = default; if(item.Going || item.P.Rig.Garden is not { Carries.Length: > 0 } || !item.P.Placed || its.Placed.Sliding(item.P.Id) || its.Placed.Placing(item.P.Id) || At(item.P.PutAt, .3f) is not { } in_) return false; pool = in_; return true; }
-    /// <summary>Where it would be by now, by itself: round where it was let go, slowly; never through the side. How it's turned (the world's), how far it keeps from the side.</summary>
+    /// <summary>It floats in the water they're in, or stand beside: whoever's on it, it may have gone right across from where they got on.</summary>
+    internal bool Carries(RpItem item, Vector3 from) => Afloat(item, out var pool) && At(from, 2.5f) is { } here && here.Item == pool.Item;
+    /// <summary>Where it would be by now, by itself: round where it was let go, slowly (past the side, if that was near it). How it's turned (the world's), how far it keeps from the side.</summary>
     private static (Vector2 Spot, float Yaw, float Reach) Drifts(RpItem item, in Pool pool, float t) {
         var own = pool.In(item.P.PutAt); var seed = (int)(PoolSeed(item) % 97) * .37f; var reach = item.P.Rig.Garden!.Reach * item.P.Size / pool.Size + .04f;
         var by = new Vector2(MathF.Sin(t * .083f + seed) + .5f * MathF.Sin(t * .191f + seed * 2), MathF.Cos(t * .071f + seed * 1.7f) + .5f * MathF.Sin(t * .157f + seed * 3)) * (.30f / pool.Size);
-        return (pool.Shape.Within(new Vector2(own.X, own.Y) + by, reach), item.P.PutYaw + .30f * MathF.Sin(t * .061f + seed * 2.3f) + .10f * MathF.Sin(t * .23f + seed), reach);
+        return (new Vector2(own.X, own.Y) + by, item.P.PutYaw + .30f * MathF.Sin(t * .061f + seed * 2.3f) + .10f * MathF.Sin(t * .23f + seed), reach);
     }
     /// <summary>(The bone update) one that floats, put where the water has it. False: it's on dry ground.</summary>
     internal bool Floats(RpItem item) {
