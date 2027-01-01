@@ -90,7 +90,17 @@ internal static class CardTable {
     /// <param name="Foot">Where their feet are: the bar of a tall one. 0: the floor.</param>
     /// <param name="Broad">How much wider than usual it's made for them.</param>
     /// <param name="Out">How far their middle is from the table's edge; Near: how far in they reach, a grown one's arms being 1.</param>
-    internal readonly record struct Fit(How How, float Seat, float Foot, float Broad, float Out, float Near) { public bool Sits => How <= How.Own; }
+    /// <param name="Left">How far to their left they've moved it; Turn: how far round (radians).</param>
+    internal readonly record struct Fit(How How, float Seat, float Foot, float Broad, float Out, float Near, float Left = 0, float Turn = 0) {
+        public bool Sits => How <= How.Own;
+        /// <summary>That seat moved by so much (the table's metres): nearer as far as their belly lets them, as high as a seat can be.</summary>
+        internal Fit Moved(float left, float up, float ahead, float turn, in Body b) {
+            if(left == 0 && up == 0 && ahead == 0 && turn == 0 || How is not (How.Stool or How.Cushion)) return this; var seat = How == How.Stool ? Math.Clamp(Seat + up, SeatLeast, StoolMost * 1.4f) : Math.Clamp(Seat + up, .05f, .60f); var foot = seat + b.Sinks - b.Shin;
+            return this with { Seat = seat, Foot = How == How.Stool && foot > .055f ? foot : 0, Out = MathF.Max(Out - ahead, MathF.Min(Out, .13f * b.Hips)), Left = left, Turn = turn };
+        }
+        /// <summary>Where its middle is, from their place at the table.</summary>
+        internal Vector2 On(in Place p, float in_ = 0) => p.Edge + p.Away * (Out - in_) - p.Right * Left;
+    }
     internal const float Least = 1, Most = 2;                                       // (how big one may be: as they're made, or twice that)
     internal const float SeatLeast = .13f, SeatWide = .195f, StoolLeast = .24f, StoolMost = .80f, StepMost = .72f, Tallest = 4.0f, DealsTallest = 3.0f, Smallest = .42f;
 

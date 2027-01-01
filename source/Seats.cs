@@ -46,6 +46,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     /// <summary>What you sit on, by what it's called everywhere. Empty: nothing.</summary>
     internal string Mine { get; private set; } = string.Empty;
     internal bool Any => Mine.Length + wish.Length + Sitting.Count > 0;
+    /// <summary>Sat down, and not on your way to another seat.</summary>
+    internal bool Settled => Mine.Length > 0 && wish.Length == 0;
     private int mySeat; private bool myArms = true, myLegs; private SeatWay myWay, wishWay; private SeatNudge myNudge; private Vector3? shoes;
     private string wish = string.Empty; private int wishSeat; private double wishTill, satAt; private Vector3 satFrom;
 
@@ -156,8 +158,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             // (as near as it lets you: a tub's side can be in the way)
             else if(Flat(StandsAt(want.P, wishSeat, me.Position) - me.Position) is var off && (off <= .36f && !Turns(want, me) || off < 1.5f && now > wishTill - 5)) { (Mine, mySeat, myWay, satAt, satFrom) = (wish, wishSeat, wishWay, now, me.Position); (myNudge, shoes, wish) = (wishWay == SeatWay.Lap ? default : SeatShare.Beside(this, Mine, mySeat, me.Address), null, string.Empty); }
         }
-        // (walked off: up. On the way to another one: still on the way)
-        if(Mine.Length > 0 && now - satAt > .5 && Flat(me.Position - satFrom) > .45f) Mine = string.Empty;
+        // (up by the button alone: your keys don't take you off it, SeatStays. Somewhere else for all that: moved by something else, or on the way to another one)
+        if(Mine.Length > 0 && now - satAt > .5 && Flat(me.Position - satFrom) > (walkHook && Settled ? 1.5f : .45f)) Mine = string.Empty;
         if(Mine.Length > 0 && (!config.Enabled || Find(Mine) == null || !CanSit(me.Address))) Mine = string.Empty;
         foreach(var s in Sitting.Values) s.Known = false;
         if(Mine.Length > 0) Sat(me.Address, new(Mine, mySeat, myArms, myWay, Moved(me.Address), myLegs));

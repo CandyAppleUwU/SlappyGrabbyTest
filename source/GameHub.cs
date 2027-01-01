@@ -142,11 +142,12 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     private bool GameSat => (Cards.cardSat && Cards.cardMine.Length > 0 || Boards.boardSat && Boards.boardMine.Length > 0) && config.Enabled; private double gameTugsSince = -1, gameTugSaid = -99;
     /// <summary>(The game's asked which way you walk) Sat at a table, or at pool: nowhere, till you get up.</summary>
     private unsafe bool GameSeatHolds(float* left, float* forward, float* turn) {
+        if(Around.Stays.Holds(ref *left, ref *forward, ref *turn)) return true;
         var pool = !GameSat && Pool.Walk.PoolHolds && config.Enabled; if(!GameSat && !pool) { gameTugsSince = -1; return false; } var tugs = MathF.Abs(*left) + MathF.Abs(*forward) > .2f; (*left, *forward, *turn) = (0, 0, 0); var now = RpClock;
         if(!tugs) gameTugsSince = -1; else if(gameTugsSince < 0) gameTugsSince = now; else if(now - gameTugsSince > .5 && now - gameTugSaid > 6) { gameTugSaid = now; if(pool) Pool.Walk.PoolTugged(now); else Cards.CardWarns("You're sat at the table. Get up first."); } return !pool || !Pool.Walk.PoolWalking;
     }
     /// <summary>(Every game tick) no jumping off a chair either.</summary>
-    private void GameSeatKeys() { if(!GameSat && !Pool.Walk.PoolHolds || its.Pressed.Typing || its.Pressed.Capturing != 0 || !GameInFront()) return; if(GrabbySlappy.Services.Keys.IsVirtualKeyValid(VirtualKey.SPACE) && GrabbySlappy.Services.Keys[VirtualKey.SPACE]) GrabbySlappy.Services.Keys[VirtualKey.SPACE] = false; }
+    private void GameSeatKeys() { if(!GameSat && !Pool.Walk.PoolHolds && !Around.Stays.On || its.Pressed.Typing || its.Pressed.Capturing != 0 || !GameInFront()) return; if(GrabbySlappy.Services.Keys.IsVirtualKeyValid(VirtualKey.SPACE) && GrabbySlappy.Services.Keys[VirtualKey.SPACE]) GrabbySlappy.Services.Keys[VirtualKey.SPACE] = false; }
 
     // ---- the windows: each there for as long as there's something to say in it
 

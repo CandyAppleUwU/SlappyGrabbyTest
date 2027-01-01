@@ -26,6 +26,10 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal SwimBodies SwimBodies => swimBodies ??= new(its, games, Pools, Swimmers); private SwimBodies? swimBodies;
     internal Saunas Saunas => saunas ??= new(its, games, Water); private Saunas? saunas;
     internal PropFloors Floors { get; } = new(its, games);
+    /// <summary>You stay where you've sat down, and in the water.</summary>
+    internal SeatStays Stays { get; } = new(its, games);
+    /// <summary>Whoever sits at a card table or a board.</summary>
+    internal TableSits Tables { get; } = new(its, games);
     internal Campfires Campfires => campfires ??= new(its, games, Water); private Campfires? campfires;
     internal StringLights Strings { get; } = new(its);
     internal WetSkin Skin { get; } = new(its, games);
@@ -62,18 +66,18 @@ internal sealed class Around(GameParts its, GameHub games) {
     internal bool HasYou => Rides.Mine.Length + Seats.Mine.Length > 0;
     /// <summary>Something of it goes on, whatever became of what it's at.</summary>
     internal bool On => Trays.Any || Laptops.Any || Rides.Riders.Count + Seats.Sitting.Count > 0 || Rides.Mine.Length + Seats.Mine.Length > 0 || Pools.Any || TubFloats.Any || Swimmers.Any || Saunas.Any || Floors.Any || Campfires.Any || Skin.Any || Strings.Any;
-    internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); SwimBodies.Off(); Swimmers.Off(); Water.Theirs.Off(); Pools.Off(); TubFloats.Off(); Saunas.Off(); Floors.Off(); Campfires.Off(); Skin.Off(); Acts.Off(); View.Off(); }
+    internal void Off() { Rides.Off(); Seats.Off(); Trays.Off(); Grills.Off(); Laptops.Off(); Balloons.Clear(); Cuffs.Off(); SwimBodies.Off(); Swimmers.Off(); Water.Theirs.Off(); Pools.Off(); TubFloats.Off(); Saunas.Off(); Floors.Off(); Tables.Off(); Campfires.Off(); Skin.Off(); Acts.Off(); View.Off(); }
     /// <summary>(The bone update, once what's held is where it is) one that goes along with something: put where that has it. False: it stands by itself.</summary>
     internal bool Carried(RpItem item) => Trays.Carried(item) || Cuffs.Carried(item) || Pools.Floats(item) || TubFloats.Floats(item);
 
     internal string Say() {
         // (in two: seven at once leaves something behind every frame, even of nothing)
         var most = Rides.Say() + Seats.Say() + Trays.Say() + Grills.Say(); var rest = Laptops.Say() + Cuffs.Say() + Poses.Say(Seats.Mine.Length > 0 || Swimmers.Mine == SwimWay.Edge || games.Cards.cardMine.Length > 0 || games.Boards.boardMine.Length > 0);
-        var garden = Swimmers.Say() + Campfires.Say() + Acts.Say(); return most + rest + garden;
+        var garden = Swimmers.Say() + Campfires.Say() + Acts.Say() + Tables.Say(); return most + rest + garden;
     }
     internal static void Hear(RemotePlayer remote, JsonElement d) =>
         remote.Games.Around = new(GrabbySlappy.Rides.Hear(d), GrabbySlappy.Seats.Hear(d), SitPoses.Hear(d), GrabbySlappy.Trays.Hear(d), GrabbySlappy.Grills.Hear(d), GrabbySlappy.Laptops.Hear(d), GrabbySlappy.Cuffs.Hear(d),
-            GrabbySlappy.Swimmers.Hear(d), GrabbySlappy.Campfires.Hear(d), GardenActs.Hear(d));
+            GrabbySlappy.Swimmers.Hear(d), GrabbySlappy.Campfires.Hear(d), GardenActs.Hear(d), TableSaid.Hear(d));
 
     /// <summary>Another of the same: beside those that are there already.</summary>
     internal Vector3 Beside(Vector3 spot, Quaternion turn, string kind, float apart) {

@@ -22,7 +22,8 @@ internal sealed class SeatPoseMenu {
 
     /// <summary>(In the window its button's in)</summary>
     /// <param name="side">You're sat on a pool's side, not on a seat.</param>
-    internal void Draw(Seats seats, SitPoses poses, PoolSide? side = null) {
+    /// <param name="table">...at a card table, a board.</param>
+    internal void Draw(Seats seats, SitPoses poses, PoolSide? side = null, TableSits? table = null) {
         if(wanted) { ImGui.OpenPopup(Id); wanted = false; }
         ImGui.SetNextWindowPos(at, ImGuiCond.Appearing, pivot);
         open = PluginTip.BeginPopup(Id); if(!open) return;
@@ -48,16 +49,26 @@ internal sealed class SeatPoseMenu {
                 PanelHeading("Height", FontAwesomeIcon.ArrowsAltV, wide);
                 var up = seats.Nudge.Up * 100; if(SeatPanel.Slide("##height", ref up, seats.Lowest * 100, SeatNudge.High * 100, "%.0f cm", 250)) seats.Nudge = seats.Nudge with { Up = up / 100 };
             }
+            if(table != null) Moves(table, wide);
             if(side != null) {
                 PanelHeading("Hands", FontAwesomeIcon.HandPaper, wide);
                 if(Choice("arms", "On the edge", half, side.Arms)) side.Sit(true, side.Legs); ImGui.SameLine(); if(Choice("arms", "Free", half, !side.Arms)) side.Sit(false, side.Legs);
             }
-            var legs = side?.Legs ?? seats.Legs;
+            var legs = table?.Legs ?? side?.Legs ?? seats.Legs;
             PanelHeading("Your body", FontAwesomeIcon.Walking, wide);
             if(Choice("legs", "Held in place", half, !legs)) Legs(false); ImGui.SameLine(); if(Choice("legs", "Free", half, legs)) Legs(true);
             if(ImGui.IsItemHovered()) PluginTip.Text("The animation plays just as it is, hips, legs, arms and all. Only where you sit stays.");
         } finally { PluginTip.EndPopup(); }
-        void Legs(bool free) { if(side != null) side.Sit(side.Arms, free); else seats.Legs = free; }
+        void Legs(bool free) { if(table != null) table.Legs = free; else if(side != null) side.Sit(side.Arms, free); else seats.Legs = free; }
+    }
+    // (the chair goes along, whichever way)
+    private static void Moves(TableSits table, float wide) {
+        PanelHeading("Your seat", FontAwesomeIcon.ArrowsAlt, wide);
+        var by = table.Nudge; var (ahead, up, left, turn) = (by.Ahead * 100, by.Up * 100, by.Left * 100, by.Turn * 180 / MathF.PI);
+        var moved = SeatPanel.Slide("Closer", ref ahead, -SeatNudge.Side * 100, 12, "%.0f cm", 170) | SeatPanel.Slide("Height", ref up, SeatNudge.Dry * 100, 50, "%.0f cm", 170)
+            | SeatPanel.Slide("Left", ref left, -SeatNudge.Side * 100, SeatNudge.Side * 100, "%.0f cm", 170) | SeatPanel.Slide("Turn", ref turn, -180, 180, "%.0f\u00b0", 170);
+        if(moved) table.Nudge = new(left / 100, up / 100, ahead / 100, turn * MathF.PI / 180);
+        ImGui.BeginDisabled(!by.Any); if(ToolButton("Back in place", FontAwesomeIcon.Undo, wide, PanelAccent, hint: "As you first sat down.")) table.Nudge = default; PanelOutline(false); ImGui.EndDisabled();
     }
     private static bool Choice(string of, string name, float wide, bool on) { ImGui.PushID(of); var clicked = PanelChoice(name, wide, on); PanelOutline(on); ImGui.PopID(); return clicked; }
 }

@@ -1051,6 +1051,7 @@
   SweptSpots
   TableGame
   TablePeople
+  TableSaid
   TailDrag
   Tally
   TestCopy
@@ -1363,6 +1364,7 @@
   SeatProps
   SeatShare
   Seats
+  SeatStays
   ServerInfoBar
   ServerLink
   SettingsConnection
@@ -1398,6 +1400,7 @@
   SyncMessages
   SyncToolbar
   GameWindowTools
+  TableSits
   TableSizing
   TableStatus
   TargetCircle

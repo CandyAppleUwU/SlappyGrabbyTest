@@ -19,7 +19,7 @@ internal static class CardModel {
     internal static Quaternion CardSpin(float by) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, by);
     /// <summary>A stool (or a cushion) for whoever sits there: its five pieces, as tall as they need it.</summary>
     internal static void CardStool(Part[] parts, int b, Vector3 rest, Vector3 cushion, in CardTable.Place place, in CardTable.Fit fit) {
-        var turn = CardSpin(place.Turn); var on = place.Edge + place.Away * fit.Out; var wide = fit.Broad; if(fit.How == CardTable.How.Cushion) { parts[b + 4] = Part.Map(cushion, new(on.X, on.Y, fit.Seat), turn, new(wide, wide, fit.Seat / .08f)); return; }
+        var turn = CardSpin(place.Turn + fit.Turn); var on = fit.On(place); var wide = fit.Broad; if(fit.How == CardTable.How.Cushion) { parts[b + 4] = Part.Map(cushion, new(on.X, on.Y, fit.Seat), turn, new(wide, wide, fit.Seat / .08f)); return; }
         parts[b] = Part.Map(rest + new Vector3(0, 0, .50f), new(on.X, on.Y, fit.Seat), turn, new(wide, wide, 1)); parts[b + 1] = Part.Map(rest, new(on.X, on.Y, 0), turn, new(1, 1, (fit.Seat - .05f) / .45f)); parts[b + 2] = Part.Map(rest, new(on.X, on.Y, 0), turn, new(MathF.Max(1, wide * .9f), MathF.Max(1, wide * .9f), 1));
         if(fit.Foot > 0) parts[b + 3] = Part.Map(rest + new Vector3(0, 0, .20f), new(on.X, on.Y, fit.Foot - .012f), turn, new(MathF.Min(wide, 1.1f), MathF.Min(wide, 1.1f), 1));
     }

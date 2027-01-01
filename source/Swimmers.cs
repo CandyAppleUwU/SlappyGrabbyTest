@@ -67,6 +67,8 @@ internal sealed class Swimmers(GameParts parts, GameHub games, Pools pools, Wate
     internal void Splash() => Does(SwimDoes.Splash);
     private void Does(SwimDoes what) => (did, last, lastAt) = (did % 900 + 1, what, RpClock);
 
+    /// <summary>On your way in, or out.</summary>
+    internal bool Leaves => wish.Length > 0;
     /// <summary>Where you're to walk.</summary>
     internal Vector3? Walks() => wish.Length > 0 ? wishTo : null;
     /// <summary>How high the water is they're in (the world's). Null: they aren't.</summary>

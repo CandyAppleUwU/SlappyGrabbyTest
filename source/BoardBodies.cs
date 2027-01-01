@@ -21,11 +21,11 @@ internal sealed class BoardBodies(GameParts parts, GameHub games) : Game(parts, 
                 if(!Games.Cards.Bodies.cardSits.TryGetValue(who, out var s)) { if(!sat) continue; Games.Cards.Bodies.cardSits[who] = s = new CardBodies.CardSitter { Seed = (uint)who.GetHashCode() | 1 }; foreach(var c in ident) s.Seed = (s.Seed ^ c) * 16777619; s.Fore = (int)(s.Seed % 3); } if(s.Board == null && s.Frame == renderFrame) continue;   // (at a card table)
                 if(s.Key != live.Key || s.Seat != seat || s.Board != live) (s.Key, s.Seat, s.Board, s.DidNo, s.Round, s.MeasuredAt) = (live.Key, seat, live, -1, -1, -9); (s.Item, s.Frame, s.Looks) = (live.Item, renderFrame, null);
                 s.Sized(item.P.Size); Games.Cards.Bodies.CardFlesh(who, s, BoardBodyFrame(item.P, s), BoardTables.BoardPlace(seat, s.High), dt, now); var again = now - s.MeasuredAt > 3; if(again) { s.MeasuredAt = now; s.Body = Games.Cards.Bodies.CardBodyOf(who).Times(1 / s.Size); }
-                if(again || MathF.Abs(s.Body.Flesh - s.Flesh) + MathF.Abs(s.Body.Wide - s.Wide) > .0004f) {
-                    s.Body = s.Body with { Flesh = s.Flesh, Wide = s.Wide }; s.High = item.P.Pose == 0 ? BoardScene.TableHigh : Math.Clamp((item.P.Grip.At.Y - at.Y) / s.Size, 0, 3); var fit = SeatedByGame(who) && s.Anim == 0 || item.P.Pose != 0 && s.High * s.Size > 1.15f ? new(CardTable.How.Own, 0, 0, 1, .255f, 1) : CardTable.FitOf(s.Body, CardKind.Board, false, s.High, s.Size); if(fit != s.Fit) { s.Fit = fit; live.Scene.Anew(); }
+                if(again || MathF.Abs(s.Body.Flesh - s.Flesh) + MathF.Abs(s.Body.Wide - s.Wide) > .0004f || Games.Around.Tables.Of(who) != s.By) {
+                    s.Body = s.Body with { Flesh = s.Flesh, Wide = s.Wide }; s.High = item.P.Pose == 0 ? BoardScene.TableHigh : Math.Clamp((item.P.Grip.At.Y - at.Y) / s.Size, 0, 3); var fit = SeatedByGame(who) && s.Anim == 0 || item.P.Pose != 0 && s.High * s.Size > 1.15f ? new(CardTable.How.Own, 0, 0, 1, .255f, 1) : s.Goes(CardTable.FitOf(s.Body, CardKind.Board, false, s.High, s.Size), Games.Around.Tables.Of(who)); if(fit != s.Fit) { s.Fit = fit; live.Scene.Anew(); }
                 }
                 var spot = BoardTables.BoardSeat(item, seat, at.Y); s.Wants = sat && s.Fit.Sits && Vector2.Distance(new(spot.X, spot.Z), new(at.X, at.Z)) < 2.6f && !PassedOut.Is(who) && !its.Scene.InCarryPose(who) && !Mounted(who) && !its.Leashes.LeashedBy(who) && !its.Fight.Down;
-                for(var side = 0; side < 2; side++) s.Free[side] = props.Held(who, side) == null && its.Hands.RpHelped(who, side, true) == null; BoardPlays(who, s, live, g, item, seat, dt, now);
+                for(var side = 0; side < 2; side++) s.Free[side] = props.Held(who, side) == null && its.Hands.RpHelped(who, side, true) == null && !Games.Around.Tables.Busy(who); BoardPlays(who, s, live, g, item, seat, dt, now);
             }
         }
     }
@@ -44,7 +44,7 @@ internal sealed class BoardBodies(GameParts parts, GameHub games) : Game(parts, 
     }
 
     /// <summary>Whether something on the board's further off than they get, sat there and bent right over.</summary>
-    internal bool BoardFar(CardBodies.CardSitter s, Vector3 at) { if(s.Fit.How == CardTable.How.Own) return false; var place = BoardTables.BoardPlace(s.Seat, s.High); var on = Vector2.Distance(new(at.X, at.Y), place.Edge + place.Away * s.Fit.Out); var tall = s.Body.Elbow + .47f * s.Body.Arm; return on > tall * .90f + s.Body.Arm * .93f + .03f; }
+    internal bool BoardFar(CardBodies.CardSitter s, Vector3 at) { if(s.Fit.How == CardTable.How.Own) return false; var place = BoardTables.BoardPlace(s.Seat, s.High); var on = Vector2.Distance(new(at.X, at.Y), s.Fit.On(place)); var tall = s.Body.Elbow + .47f * s.Body.Arm; return on > tall * .90f + s.Body.Arm * .93f + .03f; }
     /// <summary>How far that hand still is from where it's told to be, metres: it goes over there, it isn't there at once.</summary>
     internal float BoardOff(nint who, int side) => its.Hands.RpArmLags(who, side, "lean cards") is { } off && Root(who, out _, out _, out var scale) ? off * .53f * MathF.Max(scale.Y, .05f) : 9;
     /// <summary>Where that hand is: at a piece, at the chin, on the table's edge. Null: as the game has it.</summary>

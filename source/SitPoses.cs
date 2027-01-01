@@ -34,7 +34,7 @@ internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, gam
     }
     /// <summary>The next of them. (On a seat of ours those on the ground too)</summary>
     internal void Next() { config.RpSitPose = (config.RpSitPose + 1) % Math.Max(1, All); Save(); }
-    private int All => Many + (Games.Around.Seats.Yours is { P.Rig.Garden: not { Lounges: true } } ? Grounds : 0);
+    private int All => Many + (Games.Around.Seats.Yours is { P.Rig.Garden: not { Lounges: true } } || Games.Around.Tables.You ? Grounds : 0);
     /// <summary>How many there are on a chair, which one's yours; that one from now on.</summary>
     internal int Many => Of(false).Length;
     internal int Mine { get => config.RpSitPose < Many + Grounds ? config.RpSitPose : Many is > 0 and var n ? config.RpSitPose % n : 0; set { config.RpSitPose = Math.Clamp(value, 0, Ways); Save(); } }

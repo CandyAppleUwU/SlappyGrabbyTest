@@ -34,6 +34,9 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
         public CardMove Move, Idle; public double MoveAt = -99, IdleTill, PeekAt = -1, ThenAt = -1, LookTill; public CardMove Then; public int Lead = 1; public Vector2 Aim; public Vector3 LooksAt; public Vector2? Looks;
         public readonly bool[] Free = { true, true }; public readonly int[] HeldAt = { -9, -9 }; public readonly CardHold?[] Held = new CardHold?[2]; public readonly List<(double At, Vector2 To)> Throws = new(); public Vector3 Eye; public uint Seed = 1; public float Smile, Frown, Knocks; public ushort Anim; public double ShowsTill;
         public SkinCloud? Skin; public int[] Under = Array.Empty<int>(); public float JointY = float.NaN, Flesh, Wide, FleshTo, WideTo; public double FleshAt = -9; public SkinCloud? FleshLogged;   // (what they sit on, as it's drawn: CardFlesh)
+        public SeatNudge By;   // (how far they've moved their seat: TableSits)
+        /// <summary>That far from now on: in the table's own metres.</summary>
+        internal CardTable.Fit Goes(in CardTable.Fit fit, SeatNudge by) { By = by; return fit.Moved(by.Left / Size, by.Up / Size, by.Ahead / Size, by.Turn, Body); }
         public float Size = 1;   // (how big the table is they're at: their measures here are its own metres)
         /// <summary>At a table that big. True: it's another size than before.</summary>
         internal bool Sized(float size) { if(Size == size) return false; var k = Size / size; (Flesh, Wide, FleshTo, WideTo, Size, MeasuredAt) = (Flesh * k, Wide * k, FleshTo * k, WideTo * k, size, -9); return true; }
@@ -67,9 +70,9 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
         List<nint>? gone = null; HashSet<nint>? seated = null;
         foreach(var (who, s) in cardSits) {
             if(!ObjectAlive(who)) { (gone ??= new()).Add(who); continue; } if(s.Frame != renderFrame) s.Wants = false;
-            s.W = Math.Clamp(s.W + (s.Wants ? 1 : -1.4f) * dt / .85f, 0, 1); CardAnim(who, s); if(s.W <= 0 && !s.Wants) (gone ??= new()).Add(who); else if(s.W > .02f && s.Fit.How != CardTable.How.Own) (seated ??= new()).Add(who);
+            s.W = Math.Clamp(s.W + (s.Wants ? 1 : -1.4f) * dt / .85f, 0, 1); CardAnim(who, s, dt); if(s.W <= 0 && !s.Wants) (gone ??= new()).Add(who); else if(s.W > .02f && s.Fit.How != CardTable.How.Own) (seated ??= new()).Add(who);
         }
-        if(gone != null) foreach(var who in gone) cardSits.Remove(who); TableSeats.Are(seated);
+        if(gone != null) foreach(var who in gone) cardSits.Remove(who); TableSeats.Are(seated); Games.Around.Tables.Done();
 
         void Sits(nint who, string key, bool sat, bool deals, Vector2? looks, string ident, bool peeks = false) {
             if(who == 0 || !ObjectAlive(who) || !Games.Cards.cardLives.TryGetValue(key, out var live) || live.Seen != renderFrame || live.Game is not { Closed: false } g || !props.Find(live.Item, out var item)) return;
@@ -77,10 +80,10 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
             if(!cardSits.TryGetValue(who, out var s)) { if(!sat) return; cardSits[who] = s = new CardSitter { Seed = (uint)who.GetHashCode() | 1, Stage = g.Stage }; foreach(var c in ident) s.Seed = (s.Seed ^ c) * 16777619; s.Fore = (int)(s.Seed % 3); }
             if(s.Board != null) (s.Board, s.Key, s.MeasuredAt) = (null, string.Empty, -9); if(s.Key != key || s.Seat != seat) (s.Key, s.Seat, s.DidNo, s.Round) = (key, seat, -1, -1); (s.Item, s.Frame, s.Looks) = (live.Item, renderFrame, looks);
             s.Sized(item.P.Size); CardFlesh(who, s, CardTables.CardFrameOf(item.P), CardTable.At(g.Kind, g.Hosted, seat), dt, now); var again = now - s.MeasuredAt > 3; if(again) { s.MeasuredAt = now; s.Body = CardBodyOf(who).Times(1 / s.Size); }
-            if(again || MathF.Abs(s.Body.Flesh - s.Flesh) + MathF.Abs(s.Body.Wide - s.Wide) > .0004f) { s.Body = s.Body with { Flesh = s.Flesh, Wide = s.Wide }; var fit = CardTable.FitOf(s.Body, g.Kind, deals && g.Banked, 0, s.Size); if(fit != s.Fit) { s.Fit = fit; live.Scene.Anew(); } }
+            if(again || MathF.Abs(s.Body.Flesh - s.Flesh) + MathF.Abs(s.Body.Wide - s.Wide) > .0004f || Games.Around.Tables.Of(who) != s.By) { s.Body = s.Body with { Flesh = s.Flesh, Wide = s.Wide }; var fit = s.Goes(CardTable.FitOf(s.Body, g.Kind, deals && g.Banked, 0, s.Size), Games.Around.Tables.Of(who)); if(fit != s.Fit) { s.Fit = fit; live.Scene.Anew(); } }
             // (over there really, not only told so; and not at something else with all of them)
             var spot = CardTables.CardFrameOf(item.P).Floor(CardTable.At(g.Kind, g.Hosted, seat).Seat); s.Wants = sat && s.Fit.Sits && Vector2.Distance(new(spot.X, spot.Z), new(at.X, at.Z)) < 2.6f && !PassedOut.Is(who) && !its.Scene.InCarryPose(who) && !Mounted(who) && !its.Leashes.LeashedBy(who) && !its.Fight.Down;
-            for(var side = 0; side < 2; side++) s.Free[side] = props.Held(who, side) == null && its.Hands.RpHelped(who, side, true) == null; CardPlays(who, s, live, g, item, peeks || who == me && cardPeeks, dt, now);
+            for(var side = 0; side < 2; side++) s.Free[side] = props.Held(who, side) == null && its.Hands.RpHelped(who, side, true) == null && !Games.Around.Tables.Busy(who); CardPlays(who, s, live, g, item, peeks || who == me && cardPeeks, dt, now);
         }
     }
     private readonly Dictionary<nint, (float Flesh, float Wide, float Hips)> cardFlesh = ByAddress.Map<(float Flesh, float Wide, float Hips)>();
@@ -89,7 +92,7 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
     internal unsafe void CardFlesh(nint who, CardSitter s, in CardFrame table, in CardTable.Place place, float dt, double now) {
         if(s.FleshTo <= 0 && cardFlesh.TryGetValue(who, out var had) && MathF.Abs(had.Hips - s.Body.Hips * s.Size) < .02f) (s.Flesh, s.Wide, s.FleshTo, s.WideTo) = (had.Flesh / s.Size, had.Wide / s.Size, had.Flesh / s.Size, had.Wide / s.Size);   // (sat here before)
         if(s.FleshTo > 0) { if(s.Flesh <= 0) s.Flesh = s.Body.Usually; var ease = 1 - MathF.Exp(-dt * 5); s.Flesh += (s.FleshTo - s.Flesh) * ease; s.Wide += (s.WideTo - s.Wide) * ease; }
-        if(s.W < 1 || !s.Shown || s.Fit.How != CardTable.How.Stool || !float.IsFinite(s.JointY) || now - s.FleshAt < (s.FleshTo > 0 ? 1.2 : .3)) return; s.FleshAt = now;
+        if(s.W < 1 || !s.Shown || s.Fit.How != CardTable.How.Stool || Games.Around.Tables.Ground(who) || Games.Around.Tables.Busy(who) || !float.IsFinite(s.JointY) || now - s.FleshAt < (s.FleshTo > 0 ? 1.2 : .3)) return; s.FleshAt = now;
         RequestSkin(who); if(SkinLibrary.Skin(who) is not { Done: true } cloud || !bodies.TryGetValue(who, out var body) || body.Drawn is not { } drawn || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return; var pose = Pose(who, out _); if(pose == null) return; var scale = MathF.Max(rootScale.Y, .05f); var own = scale / table.Size;   // (own: from their model's metres to the table's)
         if(s.Skin != cloud) {
             // (what goes with the thighs and the cheeks; of the hips only bare skin: a coat's tails hang off those too)
@@ -101,7 +104,7 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
             if(i >= 0 && i < drawn.Length && cloud.Rest.TryGetValue(cloud.BoneNames[slot], out var r) && Matrix4x4.Invert(ToMatrix(r.At, r.Turn, r.Scale), out var undo)) { var b = drawn[i]; m = undo * ToMatrix(ToVector(b.Translation), new Quaternion(b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W), ToVector(b.Scale)); }
             return moved[slot] = m;
         }
-        var toModel = Quaternion.Inverse(rootTurn); Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, toModel) / scale; var middle = Model(table.Floor(place.Edge + place.Away * s.Fit.Out)); var right = Vector3.Transform(table.Way(place.Right), toModel); var round = (CardTable.SeatWide * MathF.Max(1, s.Fit.Broad)) / own; var low = new List<float>(); var out_ = new List<float>();
+        var toModel = Quaternion.Inverse(rootTurn); Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, toModel) / scale; var middle = Model(table.Floor(s.Fit.On(place))); var right = Vector3.Transform(table.Way(place.Right), toModel); var round = (CardTable.SeatWide * MathF.Max(1, s.Fit.Broad)) / own; var low = new List<float>(); var out_ = new List<float>();
         foreach(var i in s.Under) {
             var v = cloud.Vertices[i]; var at = Vector3.Zero; var all = 0f; for(var k = 0; k < v.Bones.Length; k++) if(v.Weights[k] > 0 && Of(v.Bones[k]) is { } m) { at += Vector3.Transform(v.Rest, m) * v.Weights[k]; all += v.Weights[k]; } if(all < .5f) continue; at /= all; var off = (at - middle) with { Y = 0 }; if(!float.IsFinite(at.X + at.Y + at.Z) || at.Y > s.JointY) continue;
             if(off.Length() < round) low.Add(at.Y); var side = Vector3.Dot(off, right); if((off - right * side).Length() < .7f * round) out_.Add(MathF.Abs(side));
@@ -162,13 +165,8 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
         return new SignExpression(Gesture.None, MathF.Max(up, down), 0, 0, down * .28f, up * .85f, up * .22f, 0, 0, 0, 0) { Pucker = down * .30f, Wide = up * .15f };
     }
 
-    /// <summary>The game's own way of sitting on a chair (on the floor, for somebody too tall for one), on their own body: here only.</summary>
-    private unsafe void CardAnim(nint who, CardSitter s) {
-        var want = s.Wants && s.W > 0 && s.Fit.How is not (CardTable.How.Stands or CardTable.How.Own) ? Games.Around.Poses.For(who, s.Fit.How == CardTable.How.Cushion) is > 0 and var other ? other : CardSitsBy(s.Fit.How == CardTable.How.Cushion) : (ushort)0; if(want == 0 && s.Anim == 0) return; var c = CharacterAt(who); if(c == null) return;
-        if(s.Anim != 0 && (want != s.Anim || c->Timeline.BaseOverride != s.Anim)) { if(c->Timeline.BaseOverride == s.Anim) { c->Timeline.BaseOverride = 0; if(c->Timeline.TimelineSequencer.GetSlotTimeline(0) == s.Anim) c->Timeline.TimelineSequencer.PlayTimeline(LedAnimation.Idle); } s.Anim = 0; }
-        if(want == 0 || s.Anim != 0 || c->Timeline.BaseOverride != 0 || SeatedByGame(who)) return;   // (sat already, by themselves; or something else has them)
-        c->Timeline.BaseOverride = want; c->Timeline.TimelineSequencer.PlayTimeline(want); s.Anim = want;
-    }
+    /// <summary>The game's own way of sitting on a chair (on the floor, for somebody too tall for one, or who'd rather), on their own body: here only.</summary>
+    private void CardAnim(nint who, CardSitter s, float dt) => s.Anim = Games.Around.Tables.Step(who, s.Wants && s.W > 0 && s.Fit.How is CardTable.How.Stool or CardTable.How.Cushion, s.Fit.How == CardTable.How.Cushion, s.W, dt, CardSitsBy);
     private ushort? cardChairAnim, cardFloorAnim;
     internal static readonly string[] CardChairKeys = { "event_base/event_base_chair_sit", "emote/s_pose01_loop", "emote/sit_loop" }, CardFloorKeys = { "event_base/event_base_ground_sit", "emote/j_pose01_loop", "emote/jmn_loop" };
     private ushort CardSitsBy(bool floor) {
@@ -177,7 +175,7 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
     }
     /// <summary>(Turned off, or gone) nobody left sitting there.</summary>
     internal void CardsOff() { try { if(Games.Cards.cardMine.Length > 0) { Games.Cards.Stay.CardRemembersNow(); } foreach(var live in Games.Cards.cardLives.Values.ToArray()) if(live.Care is not { Next.Count: > 0 }) Games.Cards.CardOrphaned(live); } catch(Exception e) { Log.Warning(e, "Card tables: closing them"); }   // (the plugin's going: what it came to isn't lost)
-        foreach(var (who, s) in cardSits) if(ObjectAlive(who)) { s.Wants = false; CardAnim(who, s); } cardSits.Clear(); TableSeats.Are(null); Games.Cards.CardNotAt(); }
+        Games.Around.Tables.Off(); cardSits.Clear(); TableSeats.Are(null); Games.Cards.CardNotAt(); }
 
     // ---- the hands
 
@@ -281,20 +279,21 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
         // as the game has them this moment (swaying already, with a few drinks: on from that)
         if(cardAt.Length < count) (cardAt, cardTurn) = (new Vector3[count + 64], new Quaternion[count + 64]); var at = cardAt; var turn = cardTurn; var sways = its.Standing.SwayOf(who).Much > 0; cardBefore.Clear(); cardTouched.Clear();
         for(var i = 0; i < count; i++) { var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); if(bone == null) return false; var start = StartOf(body, i, *bone); cardBefore[i] = start; if(!sways) *bone = start; var now = sways ? *bone : start; at[i] = ToVector(now.Translation); turn[i] = new Quaternion(now.Rotation.X, now.Rotation.Y, now.Rotation.Z, now.Rotation.W); }
+        var lowly = Games.Around.Tables.Begins(who, at, turn, count, Math.Clamp(lastDt, 0, .1f)); var busy = Games.Around.Tables.Busy(who);
         // (worked out beside them, put on them once at the end)
         void Turned(int root, Vector3 pivot, Quaternion by) { if(!float.IsFinite(by.W + by.X)) return; foreach(var i in Subtree(body, pose, root)) if(i < count) { at[i] = pivot + Vector3.Transform(at[i] - pivot, by); turn[i] = by * turn[i]; } }
         void At(int bone, Quaternion by) => Turned(bone, at[bone], by);
-        var w = SmoothStep(s.W); var scale = MathF.Max(rootScale.Y, .05f); var metres = scale / s.Size; var dt = Math.Clamp(lastDt, 0, .1f); var toModel = Quaternion.Inverse(rootTurn); var table = s.Board != null ? BoardBodies.BoardBodyFrame(item.P, s) : CardTables.CardFrameOf(item.P); var kind = CardTables.CardKindOf(item.P); var hosted = s.Board != null ? s.High < .28f : live?.Game?.Hosted ?? false; var place = CardTable.At(kind, hosted, s.Seat); var stands = s.Fit.How == CardTable.How.Stands; var floor = s.Fit.How == CardTable.How.Cushion;
-        Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, toModel) / scale; var ahead = Vector3.Transform(own ? table.At - rootAt : table.Way(place.Ahead), toModel); var yaw = MathF.Atan2(ahead.X, ahead.Z);
+        var w = SmoothStep(s.W); var scale = MathF.Max(rootScale.Y, .05f); var metres = scale / s.Size; var dt = Math.Clamp(lastDt, 0, .1f); var toModel = Quaternion.Inverse(rootTurn); var table = s.Board != null ? BoardBodies.BoardBodyFrame(item.P, s) : CardTables.CardFrameOf(item.P); var kind = CardTables.CardKindOf(item.P); var hosted = s.Board != null ? s.High < .28f : live?.Game?.Hosted ?? false; var place = CardTable.At(kind, hosted, s.Seat); var stands = s.Fit.How == CardTable.How.Stands; var floor = s.Fit.How == CardTable.How.Cushion || lowly;
+        Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, toModel) / scale; var ahead = Vector3.Transform(own ? table.At - rootAt : table.Way(place.Ahead), toModel); var yaw = MathF.Atan2(ahead.X, ahead.Z) + s.Fit.Turn;
         // round to the table, all of them
         if(!own) At(hara, Quaternion.CreateFromAxisAngle(Vector3.UnitY, WrapPi(yaw) * w)); Span<Vector3> hipAt = stackalloc Vector3[2], knees = stackalloc Vector3[2], feet = stackalloc Vector3[2]; Span<Quaternion> feetTurn = stackalloc Quaternion[2]; for(var i = 0; i < 2; i++) (hipAt[i], knees[i], feet[i], feetTurn[i]) = (at[thigh[i]], at[knee[i]], at[ankle[i]], turn[ankle[i]]);
         var joints = (hipAt[0] + hipAt[1]) / 2; var legs = Vector3.Distance(hipAt[0], knees[0]); var sits = (joints.Y - (knees[0].Y + knees[1].Y) / 2) < legs * .62f;   // (the game has them sitting already: the thighs lie)
         // to where they sit (stand), the hips as high as that has them. On the floor the game's own height off it stays
-        var spot = place.Edge + place.Away * (s.Fit.Out - (stands ? 0 : floor ? .02f : .015f * s.Fit.Broad)); var seat = Model(table.Floor(spot, stands ? s.Fit.Seat : s.Fit.Seat + (floor ? 0 : s.Body.Sinks))); var to = new Vector3(seat.X, stands ? seat.Y + joints.Y : floor ? sits ? seat.Y + joints.Y : seat.Y + .11f * s.Body.Hips / metres : seat.Y, seat.Z) - joints;
+        var spot = s.Fit.On(place, stands ? 0 : floor ? .02f : .015f * s.Fit.Broad); var seat = Model(table.Floor(spot, stands ? s.Fit.Seat : s.Fit.Seat + (floor ? 0 : s.Body.Sinks))); var to = new Vector3(seat.X, stands ? seat.Y + joints.Y : floor ? sits ? seat.Y + joints.Y : seat.Y + .11f * s.Body.Hips / metres : seat.Y, seat.Z) - joints;
         // (sat down: back first, then down onto it)
         var down = to with { Y = 0 } * SmoothStep(Math.Clamp(s.W * 1.35f, 0, 1)) + new Vector3(0, to.Y * w, 0); if(!own) foreach(var i in Subtree(body, pose, hara)) if(i < count) at[i] += down;
         // the back: over the table as far as the hands need it, the head up again
-        var waist = at[back[0]]; var face = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var need = s.Move == CardMove.Peek ? 11f : 3.5f; var limit = s.Board != null ? 62f : stands ? 60f : 34f; if(own) need = 0; var arm = s.Body.Arm / metres;
+        var waist = at[back[0]]; var face = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var need = s.Move == CardMove.Peek ? 11f : 3.5f; var limit = s.Board != null ? 62f : stands ? 60f : 34f; if(own || busy) need = 0; var arm = s.Body.Arm / metres;
         for(var i = 0; i < 2; i++) if(s.Free[i] && CardHoldOf(who, i) is { } on) {
             // (its wrist: about a hand's length back from there)
             var shoulder = at[upper[i]] - waist; var wrist = Model(on.At - on.Fingers * ((on.Touch == CardTouch.Palm ? .10f : .16f) * s.Body.Arm * s.Size / .53f)) - waist; for(var lean = need; lean < limit + 3; lean += 3) { if(Vector3.DistanceSquared(Vector3.Transform(shoulder, Quaternion.CreateFromAxisAngle(across, lean * MathF.PI / 180 * .86f)), wrist) < arm * arm * .865f) { need = lean; break; } if(lean > limit) need = limit; }
@@ -317,6 +316,7 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
             // (flat on whatever's under it)
             if(!floor && !sits) At(ankle[i], Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(feetTurn[i] * Quaternion.Inverse(Quaternion.Normalize(turn[ankle[i]]))), w));
         }
+        Games.Around.Tables.Ends(who, at, turn, count, Model(table.Floor(spot, s.Fit.Seat)), yaw, w, dt);
         foreach(var i in Subtree(body, pose, hara)) {
             if(i >= count) continue; var q = Quaternion.Normalize(turn[i]); if(!float.IsFinite(q.W + at[i].X + at[i].Y + at[i].Z)) return false;
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); (bone->Translation.X, bone->Translation.Y, bone->Translation.Z) = (at[i].X, at[i].Y, at[i].Z); (bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W) = (q.X, q.Y, q.Z, q.W); cardTouched.Add(i);

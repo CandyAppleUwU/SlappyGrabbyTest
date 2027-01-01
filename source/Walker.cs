@@ -180,6 +180,10 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         return false;
     }
 
+    /// <summary>Which way "forward" is for your keys (radians): as you face or, with "legacy" movement and in first person, as the camera looks.</summary>
+    internal static float HeadsBy(Dalamud.Game.ClientState.Objects.Types.IGameObject me, CameraWay? camera = null) =>
+        (LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? camera?.Yaw(me.Position)) is { } yaw ? yaw : me.Rotation;
+
     private unsafe void Steer(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, bool approaching) {
         // (your keys / stick just now: a moment before steering again - short, so after getting yourself unstuck you
         // set off with them at once)
@@ -218,8 +222,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         }
         // the way to go, against the way you face (or, with "legacy" movement, the way the camera looks)
         var heading = MathF.Atan2(to.X, to.Z);
-        var reference = me.Rotation;
-        if((LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? cameraWay.Yaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
+        var reference = HeadsBy(me, cameraWay);
         var relative = heading - reference;
         // (walking pace: half the stick; running, or catching up from further off: all of it)
         var amount = 1f;   // (walk / run: the game's own walk toggle, matched to theirs)
