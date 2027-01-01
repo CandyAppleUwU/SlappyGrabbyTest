@@ -208,6 +208,7 @@
   SeatNudge
   SeatSaid
   SeatWay
+  SeatArm
   Services
   Settings
   SettingsStore

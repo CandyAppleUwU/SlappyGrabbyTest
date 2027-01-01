@@ -6,6 +6,8 @@ namespace GrabbySlappy;
 
 /// <summary>How somebody's on a seat. The numbers are told to pairs.</summary>
 internal enum SeatWay : byte { In, Rim, Lap }
+/// <summary>An arm on a tub's rim: how far it's turned in off it, radians, away from whoever sits next; how far round half of the way to them was.</summary>
+internal struct SeatArm { internal float Turned, Room; }
 
 /// <summary>What somebody has moved themselves by on their seat: to their left, up, ahead (metres), round (radians).</summary>
 internal readonly record struct SeatNudge(float Left, float Up, float Ahead, float Turn) {
@@ -66,9 +68,13 @@ internal static class SeatSpots {
     /// <param name="edge">...how far out its rim begins there.</param>
     internal static float Leans(float shoulders, float k, float torso, float edge) => Math.Clamp((edge - Shoulders * k - shoulders) / MathF.Max(torso, .01f) * 1.1f, -.05f, .42f);
 
+    /// <summary>So far round and further there's nobody whose arm could be in the way; how far off the middle between two a hand stays (metres, of somebody who's one tall).</summary>
+    internal const float Alone = 1.3f; private const float Apart = .05f;
     /// <summary>An arm along a tub's rim: the elbow on it, the forearm along it, the hand laid down. Null: it isn't in reach.</summary>
     /// <param name="shoulder">In the tub's own metres. left: 1 for that arm, -1 for the other.</param>
-    internal static (Vector3 Elbow, Vector3 Palm, Vector3 Fingers)? AlongRim(PropRig rig, float round, float left, Vector3 shoulder, float upper, float lower, float palm, float k) {
+    /// <param name="room">How far round the rim is theirs on that side, radians: half of the way to whoever sits next. Their elbow stays on the rim, the forearm turns in over its edge as far as it takes to be on their side of that.</param>
+    /// <param name="now">How far it's turned in by now: over to where it has to be, in so many seconds of time.</param>
+    internal static (Vector3 Elbow, Vector3 Palm, Vector3 Fingers)? AlongRim(PropRig rig, float round, float left, Vector3 shoulder, float upper, float lower, float palm, float k, float room, ref SeatArm now, float seconds) {
         var tub = TubShape.Of(rig); var thick = .038f * k; var top = rig.Rim[2] + .006f;
         Vector3 On(float by, float over) { var way = round - left * by; var (sin, cos) = MathF.SinCos(way); var r = OnRim(tub, way, k); return new(r * cos, r * sin, top + over); }
         // (from right beside the shoulder on)
@@ -77,6 +83,19 @@ internal static class SeatSpots {
         float Arm(float by) => Vector3.Distance(On(by, thick), shoulder) - upper * .985f; float before = Arm(elbow), here = before; while(elbow < 1.3f && here < 0) { elbow += .01f; before = here; here = Arm(elbow); } if(before < 0 && here > 0) elbow -= .01f * here / (here - before);
         var joint = On(elbow, thick); var hand = elbow; Vector3 Along(float by) { var (sin, cos) = MathF.SinCos(round - left * by); return Vector3.Normalize(Vector3.Normalize(On(by + .03f, 0) - On(by, 0)) + new Vector3(cos, sin, 0) * .08f); }
         float Fore(float by) => Vector3.Distance(On(by, palm * .30f) - Along(by) * palm * .55f, joint) - lower * .985f; before = here = Fore(hand); while(hand < 2.2f && here < 0) { hand += .01f; before = here; here = Fore(hand); } if(before < 0 && here > 0) hand -= .01f * here / (here - before);
-        return (joint, On(hand, 0), Along(hand));
+        // (the line between the two of them: how far on their side of it something is)
+        if(room < Alone) now.Room = room; var (between, along) = MathF.SinCos(round - left * now.Room); var inward = new Vector3(-along, -between, 0); var side = new Vector3(-between, along, 0) * left; float Theirs(Vector3 at) => Vector3.Dot(at, side); var keeps = Apart * k;
+        var free = room >= Alone || Theirs(On(hand, 0) + Along(hand) * palm * .5f) >= keeps; if(free && now.Turned <= 0) return (joint, On(hand, 0), Along(hand));
+        // (a big one's elbow has to come nearer too)
+        var least = MathF.IEEERemainder((round - MathF.Atan2(shoulder.Y, shoulder.X)) * left, MathF.Tau); if(!free) while(elbow > least && Theirs(joint) < keeps) { elbow -= .01f; joint = On(elbow, thick); }
+        // (how far the forearm points to the other one's half as it lies along the rim; how far it may, for the fingers to be on this one)
+        var goes = Along(elbow); var out_ = MathF.Atan2(-Theirs(goes), Vector3.Dot(goes, inward)); var to = free ? 0 : MathF.Max(0, out_ - MathF.Asin(Math.Clamp((Theirs(joint) - keeps) / (lower * .985f + palm * 1.05f), 0, 1)));
+        (Vector3 Palm, Vector3 Fingers) Turned(float by) {
+            var way = inward * MathF.Cos(out_ - by) - side * MathF.Sin(out_ - by); var droops = MathF.Sin(MathF.Min(by, MathF.PI / 2)); var fingers = Vector3.Normalize(way - Vector3.UnitZ * (.45f * droops)); var up = Vector3.Normalize(Vector3.UnitZ - fingers * fingers.Z);
+            return (joint + Vector3.Normalize(way - Vector3.UnitZ * (.04f * droops)) * (lower * .985f) + fingers * (palm * .55f) - up * (palm * .30f), fingers);
+        }
+        // (the turn goes slowly, not how much room there is: the first bit less of that takes a good bit of a turn)
+        now.Turned += Math.Clamp((to - now.Turned) * (1 - MathF.Exp(-seconds * 6)), -seconds * 1.8f, seconds * 1.8f); if(MathF.Abs(to - now.Turned) < .002f) now.Turned = to; var turned = now.Turned;
+        var (rests, lies) = Turned(turned); var w = MathF.Min(1, turned / .35f); w = w * w * (3 - 2 * w); return (joint, Vector3.Lerp(On(hand, 0), rests, w), Vector3.Normalize(Vector3.Lerp(Along(hand), lies, w)));
     }
 }

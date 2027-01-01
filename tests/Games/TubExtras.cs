@@ -35,4 +35,22 @@ internal static unsafe partial class Program {
         // the tub's gone: the ring's on the ground, as big as they're made
         Gone(tub); Frames(20); Check(((Vector3)ring.P.Grip.At).Y < Stood.Y + .25f, type + ": hangs in the air", ((Vector3)ring.P.Grip.At).Y - Stood.Y); Check((float)ring.P.Size >= 1, type + ": still small", (float)ring.P.Size); Gone(ring); Frames(3);
     }
+
+    /// <summary>Arms on the rim, and somebody beside: they stay on it, each on its own half of the way to them, back along it once they've gone. Each side, a small one and a tall one too.</summary>
+    private static void RimBeside(string type) {
+        _ = Party; foreach(var tall in new[] { 1f, .62f, 1.12f }) {
+            mySkeleton->Transform.Scale = new(tall); stands = Stood; var tub = Up(type, Stood + new Vector3(0, 0, 2.8f)); Frames(5); string key = tub.Key; int places = tub.P.Rig.Sits.Length; Party.Seats.Arms = true; Party.Seats.Click(tub); Check(Till(12, () => ((string)Party.Seats.Mine).Length > 0), type + ": in it"); Frames(200);
+            int mine = Party.Seats.Sitting[me].Seat; float top = ((float[])tub.P.Rig.Rim)[2]; Vector3[] alone = [InTub(tub, "j_te_l"), InTub(tub, "j_te_r")]; var hop = 0f; Vector3[] was = [Drawn("j_te_l"), Drawn("j_te_r")];
+            void Beside(int seat, int frames) { for(var i = 0; i < frames; i++) { if(seat >= 0) Tells($",\"seat\":[\"{key}\",{seat},1]"); else Quiet(); Frame(); for(var k = 0; k < 2; k++) { var p = Drawn(k == 0 ? "j_te_l" : "j_te_r"); hop = MathF.Max(hop, Vector3.Distance(p, was[k])); was[k] = p; } } }
+            foreach(var by in new[] { 1, -1 }) {
+                var seat = (mine + by + places) % places; Beside(seat, 150); float[][] sits = tub.P.Rig.Sits; float a = MathF.Atan2(sits[mine][1], sits[mine][0]), b = MathF.Atan2(sits[seat][1], sits[seat][0]); var half = a + MathF.IEEERemainder(b - a, MathF.Tau) / 2; var side = by == 1 ? 1 : 0; var s = side == 0 ? "l" : "r"; var other = side == 0 ? 1 : 0;
+                float Theirs(string bone) { var p = InTub(tub, bone); return new Vector2(p.X, p.Y).Length() * MathF.Sin(MathF.IEEERemainder(a - b, MathF.Tau) > 0 ? MathF.Atan2(p.Y, p.X) - half : half - MathF.Atan2(p.Y, p.X)); }
+                Vector3 elbow = InTub(tub, "j_ude_b_" + s), hand = InTub(tub, "j_te_" + s), tip = InTub(tub, "j_naka_b_" + s); var name = $"{type}, {tall * 100:0} %, {(side == 0 ? "left" : "right")}"; var least = MathF.Min(Theirs("j_te_" + s), Theirs("j_naka_b_" + s));
+                if(looks) Console.WriteLine($"     {name}: elbow {(elbow.Z - top) * 100:0.0} cm over the rim, the hand {(hand.Z - top) * 100:0.0}, the fingers {(tip.Z - top) * 100:0.0}; {least * 100:0.0} cm on their side, the elbow {Theirs("j_ude_b_" + s) * 100:0.0}; the other hand moved {Vector3.Distance(InTub(tub, "j_te_" + (other == 0 ? "l" : "r")), alone[other]) * 100:0.0}");
+                Check(elbow.Z > top - .03f && elbow.Z < top + .10f, name + ": the elbow's off the rim", elbow.Z - top); Check(hand.Z > top - .06f && hand.Z < top + .14f, name + ": the hand's off it", hand.Z - top); Check(least > .01f * tall, name + ": over on the other's half", least); Check(Theirs("j_ude_b_" + s) > .02f, name + ": the elbow's on the other's half", Theirs("j_ude_b_" + s)); Check(Vector3.Distance(InTub(tub, "j_te_" + (other == 0 ? "l" : "r")), alone[other]) < .03f, name + ": the other arm's off as well"); Check(Finite() && Torn() < .02f, name + ": a limb that grows or shrinks", Torn());
+                Beside(-1, 180); Check(Vector3.Distance(InTub(tub, "j_te_" + s), alone[side]) < .03f, name + ": not back along it once they've gone", Vector3.Distance(InTub(tub, "j_te_" + s), alone[side]));
+            }
+            if(looks) Console.WriteLine($"     a hand goes {hop * 100:0.0} cm a frame at most"); Check(hop < .035f, $"{type}, {tall}: a hand jumps", hop); Party.Seats.GetUp(); Till(5, () => !(bool)Party.Seats.Any); Gone(tub); stands = Stood; mySkeleton->Transform.Scale = Vector3.One; Frames(5);
+        }
+    }
 }

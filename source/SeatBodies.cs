@@ -81,10 +81,15 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
             if(p.Rig.Rim.Length < 3 || p.Rig.HandsOn.Length < 1) return null;
             // (sat on it: a hand beside them, over its edge)
             if(s.Way == SeatWay.Rim) return new(In(On(at.Spot + left * (.25f * k) + at.Ahead * (.02f * k))), Way(Vector3.Normalize(at.Ahead + left * .35f - Vector3.UnitZ * .25f)), Way(Vector3.UnitZ));
-            // (along the rim to that side, if nobody sits there)
-            var n = p.Rig.Sits.Length; if(n > 1 && Games.Around.Seats.At(s.Key, (s.Seat + (side == 0 ? n - 1 : 1)) % n) != 0) return null;
-            if(SeatSpots.AlongRim(p.Rig, MathF.Atan2(at.Spot.Y, at.Spot.X), way, Seat(sit.Shoulder(to, side)), sit.UpperArm * k, sit.LowerArm * k, sit.Palm * k, k) is not { } laid) return null;
+            // (along the rim to that side: as far as it's theirs, if somebody sits there.)
+            var round = MathF.Atan2(at.Spot.Y, at.Spot.X);
+            if(SeatSpots.AlongRim(p.Rig, round, way, Seat(sit.Shoulder(to, side)), sit.UpperArm * k, sit.LowerArm * k, sit.Palm * k, k, Next(round, way) / 2, ref s.Rests[side].Rim, dt) is not { } laid) return null;
             return new(In(On(laid.Palm)), Way(laid.Fingers), Way(Vector3.UnitZ), true, In(On(laid.Elbow)));
+        }
+        // (how far round it is to whoever's next on that side, from where they sit by now. On the same place as they are: that one's beside them, not next)
+        float Next(float round, float way) {
+            var near = MathF.Tau; foreach(var (_, other) in Games.Around.Seats.Sitting) if(other != s && other.Key == s.Key && other.Seat != s.Seat && other.Way != SeatWay.Lap && (other.Wants || other.W > .3f) && other.Place is { } there && MathF.IEEERemainder((round - MathF.Atan2(there.Spot.Y, there.Spot.X)) * way, MathF.Tau) is > .1f and var by && by < near) near = by;
+            return near;
         }
     }
     /// <summary>How far they've turned, the seat's up being the world's.</summary>
