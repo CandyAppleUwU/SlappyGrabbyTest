@@ -74,7 +74,7 @@ internal static unsafe partial class Program {
                     int a = Bone(names[s * 3]), b = Bone(names[s * 3 + 1]), d = Bone(names[s * 3 + 2]); var hip = left[a].Translation + up; var kneeAt = hip + (left[b].Translation - left[a].Translation) * upper; var ankle = kneeAt + (left[d].Translation - left[b].Translation) * lower;
                     drawn[b].Translation = kneeAt; drawn[d].Translation = ankle; (seen[s * 3], seen[s * 3 + 1], seen[s * 3 + 2]) = (hip, kneeAt, ankle);
                 }
-                legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, (int)h.Get("renderFrame")!]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]);
+                left.CopyTo((System.Numerics.Matrix4x4[])legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left.Length, (int)h.Get("renderFrame")!])!, 0); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]);
                 if(i < 120) continue; n++;
                 // (whatever their legs are and their shoes: its wheels on the ground, they come down to it)
                 foreach(var one in new[] { 0, 1 }) { float[] w = item.P.Rig.Wheels[one]; var under = (Vector3)item.P.Grip.At + Vector3.Transform((new Vector3(w[0], w[1], w[2] - w[3]) - (Vector3)item.P.Rig.Anchor) * (float)item.P.Size, (Quaternion)item.P.Grip.Turn); wheels = MathF.Max(wheels, MathF.Abs(under.Y - stands.Y)); }
@@ -190,7 +190,7 @@ internal static unsafe partial class Program {
         for(var i = 0; i < n; i++) { var name = myPose->Skeleton->Bones[i].Name.String; if(name == "j_ude_a_l") arm = i; if(name == bone) at = i; var t = myPose->ModelPose[i].Translation; left[i] = Matrix4x4.CreateTranslation(t.X, t.Y, t.Z); }
         var drawn = (Matrix4x4[])left.Clone(); var under = new bool[n]; var pin = left[arm].Translation; var by = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new(1, .4f, .2f)), degrees * MathF.PI / 180);
         for(var i = 0; i < n; i++) { under[i] = i == arm || myPose->Skeleton->ParentIndices[i] >= 0 && under[myPose->Skeleton->ParentIndices[i]]; if(under[i]) drawn[i] = Matrix4x4.CreateTranslation(pin + Vector3.Transform(left[i].Translation - pin, by)); }
-        legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left, frame]); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]); return World(drawn[at].Translation);
+        left.CopyTo((System.Numerics.Matrix4x4[])legs.GetType().GetMethod("Left", Headless.Any)!.Invoke(legs, [left.Length, frame])!, 0); legs.GetType().GetMethod("Drawn", Headless.Any)!.Invoke(legs, [drawn]); return World(drawn[at].Translation);
     }
     /// <summary>All of them bent forward at the hips by so much.</summary>
     private static void Bent(float by) {

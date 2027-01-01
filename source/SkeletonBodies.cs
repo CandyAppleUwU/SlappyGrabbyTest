@@ -19,10 +19,11 @@ internal sealed partial class Body {
     public readonly float[] PinWeight = new float[ZoneDef.All.Length];   // 0..1: eased in when taken, out when let go
     public readonly Dictionary<int, int[]> Subtrees = new();  // a bone and everything under it (hands)
     public readonly Dictionary<string, int[]> Carried = new(); // a part's bone: the other bones that go with it (CarriedBones)
-    public Matrix4x4[]? Pre, Delta, Post;      // (Post: the bones as drawn, last frame)            // bones as we left them / what Customize+ & co did to them after us
+    public hkQsTransformf[]? Pre;              // (the bones as we left them, just as read: said over again by all that pose them in a frame, worked out once - UpdateDelta)
+    public Matrix4x4[]? Delta, Post;           // (what Customize+ & co did to them after us; the bones as drawn, last frame)
     public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
                                                // own per-bone change, whatever the pose - it carries down the chain
-    public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
+    public readonly Turns<Matrix4x4> DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
     public readonly Turns<hkQsTransformf> DrawnTurns = new();
     public Rig? PreRig;                        // (...and of which skeleton: another one can be at the same place by the time it's drawn)
     public int PreFrame = -10;                 // (the frame Pre was last taken)

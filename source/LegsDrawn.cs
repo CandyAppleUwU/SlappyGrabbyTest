@@ -10,11 +10,11 @@ internal sealed class LegsDrawn {
     private Matrix4x4[]? drawn;
     private int leftFrame = -10, drawnFrame = -10;
 
-    /// <summary>(The bone update, last) copied: what they're in is written over.</summary>
-    internal void Left(Matrix4x4[] bones, int frame) {
-        if(left.Length != bones.Length) left = new Matrix4x4[bones.Length];
-        bones.CopyTo(left, 0);
+    /// <summary>(The bone update, last) room for as many bones as they have, to be written into: what the record is in is written over.</summary>
+    internal Matrix4x4[] Left(int bones, int frame) {
+        if(left.Length != bones) left = new Matrix4x4[bones];
         leftFrame = frame;
+        return left;
     }
 
     /// <summary>(UI) as drawn, after they were last left.</summary>

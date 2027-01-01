@@ -95,12 +95,12 @@ internal static unsafe partial class Program {
             var two = new Two();
             var legs = h.Call("BodyFor", Me.Address)!;
             legs = Headless.Field(legs.GetType(), "Legs")!.GetValue(legs)!;
-            void Told(string what, params object[] args) => legs.GetType().GetMethod(what, Headless.Any)!.Invoke(legs, args);
+            object? Told(string what, params object[] args) => legs.GetType().GetMethod(what, Headless.Any)!.Invoke(legs, args);
             var random = new Random(4);
             two.Go(5 * (int)(1 / Dt), t => {
                 // (a lower ankle, a knee half as much, some noise; not known in every frame)
                 if(t.Frame > 0 && random.Next(9) > 0) {
-                    Told("Left", t.Mine.Drawn(_ => 0), h.Get("renderFrame")!);
+                    var stood = t.Mine.Drawn(_ => 0); stood.CopyTo((Array)Told("Left", stood.Length, h.Get("renderFrame")!)!, 0);
                     var by = .02f + .004f * random.NextSingle();
                     Told("Drawn", (object)t.Mine.Drawn(b => b.StartsWith("j_asi_d") ? by : b.StartsWith("j_asi_b") ? .6f * by : 0));
                 }

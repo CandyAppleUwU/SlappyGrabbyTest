@@ -724,6 +724,21 @@ internal static unsafe partial class Program {
             h["inBoneUpdate"] = false;
             return ((measured, old) == (2.5f, 4.5f), $"{measured} {old}");
         });
+        Case("...left twice in a frame, posed again in between: how they were left last counts", () => {
+            float Measured(params float[] lefts) {
+                var (who, p, _, skin) = Skinned();
+                foreach(var at in lefts) { MoveTo(p, at); Call("RecordPre", who); }
+                MoveTo(p, 3.5f);
+                Call("UpdateDelta", who);
+                Call("BoneUpdate");
+                MoveTo(p, 4);
+                var on = PointOn(who, p, skin, 0);
+                h["inBoneUpdate"] = false;
+                return on;
+            }
+            var (once, twice) = (Measured(3), Measured(1, 3));
+            return ((once, twice) == (4.5f, 4.5f), $"{once} {twice}");
+        });
         // (another race's, with as many bones, exactly where theirs was: made anew between our bone update and how it's drawn)
         Bone[] another = [new("j_kosi", -1, Vector3.One, Round(30)), new("j_te_l", 0, Vector3.One, Round(30))];
         Case("...made anew at the same place since: the new one isn't measured against the old one's bones", () => {

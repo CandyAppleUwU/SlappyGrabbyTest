@@ -193,41 +193,48 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
 
     // ---------------------------------------------------------------- what Customize+ & co do after us
 
-    /// <summary>Bone update (end): the bones as we leave them, to compare with how they're drawn.</summary>
+    /// <summary>Bone update (end): the bones as we leave them, to compare with how they're drawn. Only copied: several of ours pose the same body
+    /// in a frame, each says so, and the last one counts.</summary>
     internal static void RecordPre(nint actor) {
         var pose = Pose(actor, out _);
         if(pose == null) return;
         var model = pose->GetSyncedPoseModelSpace();
         if(model == null) return;
         var body = BodyFor(actor);
-        var pre = body.PreTurns.Next(model->Length);
-        for(var i = 0; i < pre.Length; i++) {
-            if(PovHidden(pose, i)) body.Hidden(i, pre.Length, renderFrame);
-            var t = (*model)[i];
-            pre[i] = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
-        }
+        var pre = body.Pre?.Length == model->Length ? body.Pre : new hkQsTransformf[model->Length];
+        new ReadOnlySpan<hkQsTransformf>(model->Data, pre.Length).CopyTo(pre);
+        if(HiddenHead.Any) for(var i = 0; i < pre.Length; i++) if(PovHidden(pose, i)) body.Hidden(i, pre.Length, renderFrame);
         body.PreRig = Skeletons.Of(pose);
         body.Pre = pre;
         body.PreFrame = renderFrame;
         MeasuredRecorded(actor);
     }
 
+    /// <summary>Bones as they were recorded, each as a matrix.</summary>
+    internal static void AsMatrices(ReadOnlySpan<hkQsTransformf> bones, Span<Matrix4x4> to) {
+        for(var i = 0; i < bones.Length; i++) {
+            ref readonly var t = ref bones[i];
+            to[i] = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
+        }
+    }
+
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)
 
     private static Quaternion[] turnsLeft = [], turnsDrawn = [];   // (UpdateDelta's own: each bone's turn as we left it and as drawn)
+    private static Matrix4x4[] bonesLeft = [];                     // (...and each bone as we left it)
 
     /// <summary>UI thread: each bone's change from how we left it to how it's drawn (Customize+ scaling and the like).</summary>
     internal static void UpdateDelta(nint actor) {
         var body = BodyFor(actor);
-        var pre = body.Pre;
+        var left = body.Pre;
         var pose = Pose(actor, out _);
-        if(pre == null || pose == null || body.PreRig != Skeletons.Of(pose)) { body.Delta = null; return; }
+        if(left == null || pose == null || body.PreRig != Skeletons.Of(pose)) { body.Delta = null; return; }
         // (only read, never synced from here: asking the game to sync the bones from the UI put them back as just
         // animated - everything posed on them (a crouch held after a kiss, say) gone for what reads them after: a click
         // on them grabbed where they'd be without it. Not in sync now: last time's measure stands)
         if(pose->ModelInSync == 0) return;
         var model = &pose->ModelPose;
-        if(model == null || model->Length != pre.Length) { body.Delta = null; return; }
+        if(model == null || model->Length != left.Length) { body.Delta = null; return; }
         // (the bones exactly as drawn: next frame, a bone still just so wasn't posed again by the game)
         var drawnRaw = body.DrawnTurns.Next(model->Length);
         for(var i = 0; i < drawnRaw.Length; i++) drawnRaw[i] = (*model)[i];
@@ -236,9 +243,11 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         // (left so some frames ago - the hands off them since: against how they stand now, that'd be their own moving about taken for Customize+'s. What
         // was measured last stays: with every hand off, the preview went further off the body the more its pose changed, till the next slap)
         if(renderFrame - body.PreFrame > 1) return;
-        var delta = body.DeltaTurns.Next(pre.Length);
-        var posts = body.PostTurns.Next(pre.Length);
-        if(turnsLeft.Length < pre.Length) (turnsLeft, turnsDrawn) = (new Quaternion[pre.Length], new Quaternion[pre.Length]);
+        var delta = body.DeltaTurns.Next(left.Length);
+        var posts = body.PostTurns.Next(left.Length);
+        if(turnsLeft.Length < left.Length) (turnsLeft, turnsDrawn, bonesLeft) = (new Quaternion[left.Length], new Quaternion[left.Length], new Matrix4x4[left.Length]);
+        var pre = bonesLeft.AsSpan(0, left.Length);
+        AsMatrices(left, pre);
         for(var i = 0; i < pre.Length; i++) {
             var t = (*model)[i];
             var post = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));

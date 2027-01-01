@@ -36,7 +36,7 @@ internal static class Program {
             putRight += (by - putRight) * MathF.Min(1, Dt / .08f);
             var knee = Floor - putRight;
             Take(knee);
-            legs.Left(taken, frame);
+            taken.CopyTo(legs.Left(taken.Length, frame), 0);
             Off = knee + customize - Floor;
             if(!drawn) return;
             var shown = new Matrix4x4[taken.Length];
@@ -72,12 +72,12 @@ internal static class Program {
             var legs = new LegsDrawn();
             Check("nothing's known before they've been drawn", !legs.Known(0) && !legs.Has(0));
             var bones = new Matrix4x4[4];
-            legs.Left(bones, 7);
+            bones.CopyTo(legs.Left(bones.Length, 7), 0);
             Check("...left, not drawn yet: not", !legs.Known(7) && !legs.Has(0));
             legs.Drawn(new Matrix4x4[4]);
             Check("...drawn: that frame's, no other's", legs.Known(7) && !legs.Known(6) && !legs.Known(8));
             Check("...no bone there isn't", legs.Has(3) && !legs.Has(4) && !legs.Has(-1));
-            legs.Left(new Matrix4x4[6], 8);
+            legs.Left(6, 8);
             Check("...more bones than were drawn: none compared", !legs.Has(0));
             legs.Forget();
             Check("...another body: nothing's known", !legs.Known(8) && !legs.Has(0));

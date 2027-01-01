@@ -280,7 +280,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
             var legs = needs.MeasureLegs(actor);
             if(legs || !Follows(actor)) RecordPre(actor);
             Follow(actor);
-            if(legs && BodyFor(actor) is { Pre: { } left } body) body.Legs.Left(left, renderFrame);
+            if(legs && BodyFor(actor) is { Pre: { } left } body) SkinNow.AsMatrices(left, body.Legs.Left(left.Length, renderFrame));
         }
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
