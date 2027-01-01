@@ -224,7 +224,7 @@ internal static class Program {
         h.Put("gposeStanceMoved", who, copy);
         h["actorSettings.gposeEditing"] = who;
         h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who)));
-        foreach(var (queue, item) in new (string, object)[] { ("stanceMoves", (who, copy)), ("otherClimaxAsked", (who, true)) }) h.Get(queue)!.GetType().GetMethod("Enqueue")!.Invoke(h.Get(queue), [item]);
+        foreach(var (queue, item) in new (string, object)[] { ("stanceMoves", (who, copy)), ("otherClimaxAsked", (who, true, 0)) }) h.Get(queue)!.GetType().GetMethod("Enqueue")!.Invoke(h.Get(queue), [item]);
         h["actorSettings.gposeMineBefore"] = "{}";
         string[] kept = ["bodies", "leashes.leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
         string Left() => string.Join(", ", kept.Where(k => ((ICollection)h.Get(k)!).Count > 0));

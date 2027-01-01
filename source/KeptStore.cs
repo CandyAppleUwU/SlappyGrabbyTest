@@ -138,6 +138,11 @@ internal sealed class KeptStore {
         foreach(var (g, p) in order) if(g == key) p.ExpireAt = Math.Min(p.ExpireAt, until);
     }
 
+    /// <summary>What landed here stays at least till then.</summary>
+    internal void StayTill(string key, double soonest) {
+        foreach(var (g, p) in order) if(g == key && p.SyncLocalAt >= 0) p.ExpireAt = Math.Max(p.ExpireAt, soonest);
+    }
+
     /// <summary>What landed here, in a group, after that - not what was sent.</summary>
     internal List<KeptPiece> LandedAfter(string key, double when) {
         var some = new List<KeptPiece>();

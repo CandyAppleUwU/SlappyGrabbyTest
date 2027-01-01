@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 internal sealed class StrandPoint {
     public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
     public double OutAt;
-    public Vector3 At, Speed, Normal = Vector3.UnitY;
+    public Vector3 At, Speed, Normal = Vector3.UnitY, Jitter;
     public float Width;
     public nint Actor;
     public int Vertex = -1;
@@ -21,7 +21,7 @@ internal sealed class StrandPoint {
 /// <summary>One five-point rope of flying and skin-pinning cum fluid emitted from a shaft tip.</summary>
 internal sealed class CumStrand {
     public bool On;
-    public double Born;
+    public double Born, ShotAt;
     public int Count;
     public float Spacing, Floor, Strength;
     public nint From;              // (whose tip it comes out of)
@@ -75,6 +75,7 @@ internal sealed partial class Shots {
             p.Speed = new Vector3(speed * (1f - 0.07f * i) * (0.97f + 0.06f * (float)climaxRandom.NextDouble()), 0, 0);   // (its speed - the way's set as it comes out)
             var middle = 1f - MathF.Abs(i - (strand.Count - 1) * 0.35f) / strand.Count;
             p.Width = (0.75f + 0.55f * middle) * (0.8f + 0.4f * (float)climaxRandom.NextDouble()) * thick * (0.65f + 0.35f * strength);
+            p.Jitter = RandomUnit();
             p.Actor = 0; p.Vertex = -1; p.Around = Array.Empty<int>();
         }
     }
@@ -82,9 +83,11 @@ internal sealed partial class Shots {
     /// <summary>A direction at random.</summary>
     private Vector3 RandomUnit() => Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
 
-    internal bool StrandComing(nint actor) =>
-        (actor != 0 && Presence.Has(actor) && Root(actor, out var at, out _, out _) && Array.Exists(cumStrands, s => s.On &&
-            Array.Exists(s.P, p => p.State == 2 ? p.Actor == actor : p.State == 1 && Vector3.Distance(p.At, at) < 2f)));
+    internal bool StrandComing(nint actor) {
+        if(actor == 0 || !Presence.Has(actor) || !Root(actor, out var at, out _, out _)) return false;
+        foreach(var s in cumStrands) if(s.On) foreach(var p in s.P) if(p.State == 2 ? p.Actor == actor : p.State == 1 && Vector3.Distance(p.At, at) < 2f) return true;
+        return false;
+    }
 
     /// <summary>The strands with a point on them gone. 0: every one.</summary>
     internal void CleanStrands(nint who) {
@@ -123,14 +126,14 @@ internal sealed partial class Shots {
                 if(!tipKnown) continue;
                 p.At = tip;
                 if(now < p.OutAt) continue;
-                var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var spreadNow = fluidLooks.StyleOf(s.From).Spread;
                 var snake = s.Wiggle * MathF.Sin(s.WigglePhase + i * 1.3f);
                 var strandSpeed = p.Speed.X;
                 p.Speed = cumAim.CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)
-                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * CumAim.CumAimSpread, aimedWay) * strandSpeed
-                    : SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
+                    ? SafeNormal(aimedWay + (s.Aim + snake + p.Jitter * (0.02f + 0.05f * spreadNow)) * CumAim.CumAimSpread, aimedWay) * strandSpeed
+                    : SafeNormal(tipDir + s.Aim + snake + p.Jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
                 p.State = 1;
+                if(i == 0) s.ShotAt = now;
                 if(float.IsNaN(s.Floor)) {
                     s.Floor = CumFloor(tip, s.From != 0 ? s.From : me);
                 }
@@ -209,7 +212,7 @@ internal sealed partial class Shots {
                     continue;
                 }
                 // (how fast it went, after being pulled by its neighbours - a little damped, so a hanging end settles)
-                p.Speed = (p.At - before[i]) / dt * 0.985f;
+                p.Speed = (p.At - before[i]) / dt * MathF.Pow(0.985f, dt * 60);   // (the same at any frame rate: it lands where it does for a pair)
                 if(now - p.OutAt > 5) p.Speed *= 0.9f;
             }
         }

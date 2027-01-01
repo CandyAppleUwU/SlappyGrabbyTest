@@ -71,8 +71,9 @@ internal static class Program {
         foreach(var actor in who) if(!paced.Contains(actor.Address)) wrong.Add($"missing from the sequence: slot {actor.ObjectIndex}");
     }
 
+    private static object? Shot(Headless h) => Headless.Field(h.Settings.GetType(), "StatCame")!.GetValue(h.Settings);
     /// <summary>How often you came: your body, a shaft of yours (you have one here: no skin is read), for the stats.</summary>
-    private static string Mine(Headless h) => $"{h.Get("receiverStartCount")} body, {h.Get("climaxStartCount")} shot, {Headless.Field(h.Settings.GetType(), "StatClimaxes")!.GetValue(h.Settings)} counted";
+    private static string Mine(Headless h) => $"{h.Get("receiverStartCount")} body, {Shot(h)} shot, {Headless.Field(h.Settings.GetType(), "StatClimaxes")!.GetValue(h.Settings)} counted";
     private static void OthersDont(Headless h, List<string> wrong) { Is(wrong, "others shooting", Count(h, "otherClimaxAsked"), 0); Is(wrong, "others' bodies coming", Count(h, "soloRuns"), 0); }
 
     private static int Main(string[] args) {
@@ -117,11 +118,11 @@ internal static class Program {
                     h.Call("jets.JetStrength", fluid, who, 10 + t);
                 }
                 void Send() => h.Call("hearts.UpdateClimax");
-                h.Call("shots.Emit", Third.Address, 0, Now(h));
+                h.Call("shots.Emit", Third.Address, 0, Now(h), new Random(1));
                 Gush(Me.Address, .1, 1);
                 Send();
                 Is(wrong, "non-participant and milk", sent.Count, 0);
-                h.Call("shots.Emit", Me.Address, 0, Now(h));
+                h.Call("shots.Emit", Me.Address, 0, Now(h), new Random(1));
                 Gush(Pal.Address, .1);
                 Send();
                 Gush(Pal.Address, .2);
@@ -132,11 +133,11 @@ internal static class Program {
                 Send();
                 Is(wrong, "second gush", sent.LastOrDefault(), (0f, .9f));
                 h["ShowNsfwOptions"] = false;
-                h.Call("shots.Emit", Me.Address, 1, Now(h));
+                h.Call("shots.Emit", Me.Address, 1, Now(h), new Random(1));
                 Send();
                 h["ShowNsfwOptions"] = true;
                 h["CumOn"] = false;
-                h.Call("shots.Emit", Me.Address, 2, Now(h));
+                h.Call("shots.Emit", Me.Address, 2, Now(h), new Random(1));
                 Send();
                 h["CumOn"] = true;
                 Gush(Pal.Address, 1.5);
@@ -346,7 +347,7 @@ internal static class Program {
                 h.Going("Dps", "dpsNow", [new object[] { Me.Address, Pal.Address, 2, Headless.New("DpsHole") }]);
                 h.Call("animationSync.IpcAnimHold", held, true);
                 h.Call("hearts.HeartButton", 0, Me.Address, true, Now(h));
-                Is(wrong, "one shot started", h.Get("climaxStartCount"), 1);
+                Is(wrong, "one shot started", Shot(h), 1);
                 Is(wrong, "inside as sent to the pair", h.Get("climaxStartInside"), inside);
             });
         }
@@ -367,7 +368,7 @@ internal static class Program {
             h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
             Heart(h);
             h.Call("SequenceCome");
-            Is(wrong, "one shot started", h.Get("climaxStartCount"), 1);
+            Is(wrong, "one shot started", Shot(h), 1);
             Is(wrong, "inside as sent to the pair", h.Get("climaxStartInside"), true);
         });
         Case("an actor's Cum, you in it: the actor comes, you don't", (h, wrong) => {

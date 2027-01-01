@@ -111,7 +111,7 @@ internal static unsafe class KeptDrawCases {
         Check("...and it was put to the test: none to all six at once, many colours, hundreds of pieces", slots.SetEquals(Enumerable.Range(0, 7)) && colours.Count > 9 && most > 150, $"{string.Join(" ", slots.Order())}, {colours.Count}, {most}");
     }
 
-    [UnmanagedCallersOnly] private static nint Synced(hkaPose* pose) => (nint)(&pose->ModelPose);
+    [UnmanagedCallersOnly] internal static nint Synced(hkaPose* pose) => (nint)(&pose->ModelPose);
 
     /// <summary>(An address is another one each time.)</summary>
     private static string Named(string hold, IEnumerable<nint> who) { var n = 0; foreach(var one in who) hold = hold.Replace(one.ToString(), $"body {n++}"); return hold; }

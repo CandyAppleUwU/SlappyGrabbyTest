@@ -194,7 +194,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play the sequence too, the climax is yours)
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside, int Number)> remoteClimaxes = new();
 
     internal void ClimaxSyncState(StringBuilder text) {
         jets.FluidSyncState(text);
@@ -220,7 +220,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
         if(d.Says("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
            cl[0].NumInt32(out var started) && cl[1].NumInt32(out var inside)) {
-            if(remote.Climax.ClimaxStarts >= 0 && started > remote.Climax.ClimaxStarts && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0));
+            if(remote.Climax.ClimaxStarts >= 0 && ClimaxDice.Another(started, remote.Climax.ClimaxStarts) && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0, started));
             remote.Climax.ClimaxStarts = started;
         } else if(remote.Climax.ClimaxStarts < 0) remote.Climax.ClimaxStarts = 0;
     }
@@ -250,7 +250,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         flood.UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); StartOther(came.Remote.Owner, came.Inside); }
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); StartOther(came.Remote.Owner, came.Inside, came.Number); }
     }
 
     internal bool TakeHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePlayer? asker) => climaxAsked.TryDequeue(out asker);
@@ -265,7 +265,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         if(caged && !inside) jets.CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
         others.StatCounts.Count(ref config.StatCame);
         climaxInside = inside;
-        climaxStartCount++;
+        climaxStartCount = ClimaxDice.Next(climaxStartCount);
         climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
         if(SelfActor() is { } self) { shafts.PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); drips.MarkGposeFilled(self.Address); } }
@@ -281,17 +281,18 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     // ---------------------------------------------------------------- everyone else's (a pair's, your copy's)
 
-    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; }
+    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext, Number; public bool Inside; }
     private readonly List<OtherClimax> otherClimaxes = new();   // (the bone update's)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside)> otherClimaxAsked = new();
-    private int climaxStartCount;     // (your climaxes - sent: the others' plugins show yours)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside, int Number)> otherClimaxAsked = new();
+    private int climaxStartCount;     // (your last climax's number - sent: the others' plugins show yours)
     private bool climaxStartInside;
 
     /// <summary>(Logged out) nobody's there to come any more.</summary>
     internal void OtherClimaxesForget() { otherClimaxAsked.Clear(); otherClimaxes.Clear(); }
 
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
-    internal void StartOther(nint actor, bool inside) {
+    /// <param name="number">Their climax's, as they sent it. 0: only on this screen.</param>
+    internal void StartOther(nint actor, bool inside, int number = 0) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         Log.Act("climax", $"{others.Names.Who(actor)} came{(inside ? ", inside" : "")}");
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
@@ -319,7 +320,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         shafts.PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);
-        otherClimaxAsked.Enqueue((actor, inside));
+        otherClimaxAsked.Enqueue((actor, inside, number));
     }
 
     private bool climaxInside;
@@ -352,7 +353,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
                 keptFluid.ComesApart(asked.Actor, now);
             }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
-            otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });
+            otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside, Number = asked.Number });
             shots.ClimaxStarted(now, mine: false);
         }
         if(now > shots.Until) return;
@@ -490,6 +491,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         shots.ForgetGoneFluid(here);
     }
 
+    private static unsafe Random Dice(int climax, int throb, nint actor) => ClimaxDice.Of(climax, throb, ObjectAt(actor) is var them && them != null ? them->EntityId : 0);
+
     /// <summary>Emit and simulate from the finished pose.</summary>
     internal void ApplyClimax() {
         if(bellies.ModeChanged()) ResetFills();
@@ -510,12 +513,12 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // the shots: at each throb, a strand - pieces one right after another, the first fastest, each a little slower so
         // it draws out long as it flies, thicker and thinner along it - and a few loose drops
         if(climaxInside) climaxPulseNext = ClimaxPulses.Length;   // (in a hole: nothing comes out - it stays in there)
-        if(t < ClimaxLength && climaxPulseNext < ClimaxPulses.Length && t >= ClimaxPulses[climaxPulseNext]) { shots.Emit(me, climaxPulseNext, now); climaxPulseNext++; }
+        if(t < ClimaxLength && climaxPulseNext < ClimaxPulses.Length && t >= ClimaxPulses[climaxPulseNext]) { shots.Emit(me, climaxPulseNext, now, Dice(climaxStartCount, climaxPulseNext, me)); climaxPulseNext++; }
         // (anyone else coming - a pair's, your copy: their shots out of their own tips, here)
         foreach(var o in otherClimaxes) {
             var ot = now - o.At;
             if(o.Inside) o.PulseNext = ClimaxPulses.Length;
-            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { shots.Emit(o.Actor, o.PulseNext, now); o.PulseNext++; }
+            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { shots.Emit(o.Actor, o.PulseNext, now, Dice(o.Number, o.PulseNext, o.Actor)); o.PulseNext++; }
         }
         for(var i = otherClimaxes.Count - 1; i >= 0; i--) if(now - otherClimaxes[i].At > ClimaxLength + 1) otherClimaxes.RemoveAt(i);
         shots.ReleaseDrops(me, now);

@@ -56,7 +56,7 @@ internal static class Program {
     private static void Queue(Headless h, string queue, params object[] what) {
         var to = h.Get(queue)!;
         var of = to.GetType().GetGenericArguments()[0];
-        to.GetType().GetMethod("Enqueue")!.Invoke(to, [Activator.CreateInstance(of, what)]);
+        to.GetType().GetMethod("Enqueue")!.Invoke(to, [Activator.CreateInstance(of, [.. what, .. of.GetGenericArguments().Skip(what.Length).Select(Activator.CreateInstance)])]);
     }
 
     private static int Main(string[] args) {

@@ -73,6 +73,7 @@
   CheckSpot
   Chess
   ChessSpot
+  ClimaxDice
   ClimaxTimes
   CodePin
   CountsFile
@@ -513,6 +514,7 @@
   CumEyes
   CumFloors
   CumGroup
+  CumMatch
   CumStrand
   CumStyle
   Dangles
@@ -703,6 +705,7 @@
   KeptPoint
   KeptStore
   KeptStrand
+  KeptSwap
   KeptSyncBytes
   Keys
   KissBones

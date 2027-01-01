@@ -27,6 +27,8 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
     private const double KeptSlotRest = 0.5;      // (s: a colour gone from its stand-in - kept there, folded away, in case it's back)
     private string CumShotLook => needs.ShotLook();
     private double cumShotUntil => needs.ShotUntil();
+    private KeptSwap Swap => swap ??= new(needs.SkinSpotNow.Invoke, KeptSkinBlobBone);
+    private KeptSwap? swap;
 
     // ---- a body read again (a new outfit, even one piece of it): the points kept cum's on are numbers in the reading
     // before, and mean nothing in the new one. Each kept point is put back where it sat on the body at rest - the same in
@@ -96,6 +98,14 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
         s.Points = cloud.Vertices.Count;   // (still on a body: never 0 - that's a strand on the floor)
         if(all) keptBack++; else if(anyWornOver) keptWornOver++; else keptNothingNear++;
         return all;
+    }
+
+    /// <summary>(The bone update) it's to be seen on their body as that's read now. Put on that reading first, if it isn't yet.</summary>
+    internal bool ShownNow(KeptPiece piece, uint owner) {
+        if(!keptOwners.At.TryGetValue(owner, out var body) || Skin(body) is not { } cloud) return false;
+        if(piece.Read != cloud.Read && keptRemapLeft <= 0) keptRemapLeft = 1;
+        return piece is KeptBlob b ? b.Read == cloud.Read ? b.Vertex >= 0 : KeptRemapBlob(b, cloud, body)
+            : piece is KeptStrand s && (s.Read == cloud.Read ? !KeptStrandLost(s) : KeptRemapStrand(s, cloud, body));
     }
 
     /// <summary>Kept cum that found no place on the reading of its body that's the one now (something worn over it,
@@ -481,6 +491,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
                 else if(Skin(body) is { } cloud && (cloud.Read == b.Read || KeptRemapBlob(b, cloud, body)) &&
                         needs.SkinSpotNow(body, b.Vertex, b.Around, out var skinAt, out var skinNormal, out var bodyTurn, b.Own))
                     KeptSkinBlobBone(b, body, skinAt, skinNormal, bodyTurn, out centre, out turn, out stretch);
+                if(b.Before != null) Swap.Drop(b, body, stretch.X > 0.001f, ref centre, ref turn, ref stretch);
             }
             PutShotBone(stand, k, centre, turn, stretch);
         }
@@ -531,6 +542,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
             if(i < near.Count) {
                 (_, s, body, _) = near[i];
                 ok = s.Points == 0 || (Skin(body) is { } cloud && (cloud.Read == s.Read || KeptRemapStrand(s, cloud, body)));
+                if(!ok && KeptSwap.Waits(s, body) is { } waits) (s, ok) = (waits, true);
                 if(ok && body != 0) {
                     if(Root(body, out _, out var turnNow, out var scaleNow)) { rootTurn = turnNow; size = MathF.Max(scaleNow.Y, 0.01f); }
                     else ok = false;
@@ -576,6 +588,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
                         normals[n] = Vector3.UnitY;
                     }
                 KeptStrandSwing(s, rootTurn, from0, points, normals);
+                Swap.Strand(s, body, rootTurn, points);
             }
             var fade = ok && s!.Floor ? s.Fade.Scale(now) : 1;
             for(var k = 0; k < StrandPoints; k++) {

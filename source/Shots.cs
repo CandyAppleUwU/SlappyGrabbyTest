@@ -18,7 +18,7 @@ internal sealed class ShotPiece {
     public Vector3 OnLay;
     public Vector3 At, Speed, Lay;   // (Lay: which way it was going as it landed)
     public float Size, Stretch, Floor, Streak;
-    public double Since;
+    public double Since, ShotAt;
     public nint From;              // (whose it is - shot out of whose tip)
 }
 
@@ -38,7 +38,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     private const int CumShotPieces = ShotPerStandIn * 2;
     private const double SettleFor = 12;   // (seconds after the last emission)
     private double climaxLastAt;
-    private readonly Random climaxRandom = new();
+    private Random climaxRandom = new();   // (this throb's, all rolled as it starts: when a piece comes out is this screen's own)
 
     /// <summary>How long to keep stepping and holding the stand-ins, even between pulses.</summary>
     internal double Until { get; private set; }
@@ -92,7 +92,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     private const float CumPairsWithin = 4f;   // (m from you: pairs this near get cum on them)
 
     // (the loose drops still to come out this throb, each at its moment)
-    private readonly List<(double At, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim)> shotsDue = new();
+    private readonly List<(double At, float Speed, float Size, float Stretch, float Streak, nint From, Vector3 Aim)> shotsDue = new();
     // (each throb: the strand's length in pieces - 0 none - and the loose drops with it)
     private static readonly int[] ClimaxPulseStrand = { 6, 5, 4, 3, 0, 0 };
     private static readonly int[] ClimaxPulseDrops = { 2, 2, 1, 1, 2, 1 };
@@ -186,21 +186,20 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
                 var thick = style.Thickness * (0.85f + 0.15f * style.Amount);
                 var floorHere = CumFloor(tip, due.From != 0 ? due.From : me);
                 var piece = FreeShotPiece();
-                var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
-                var way = SafeNormal(tipDir + due.Aim + jitter * (0.1f + 0.3f * style.Spread) + Vector3.UnitY * 0.12f, tipDir);
+                var way = SafeNormal(tipDir + due.Aim + Vector3.UnitY * 0.12f, tipDir);
                 // (aimed: thrown to land where you clicked - a little scatter left)
                 var speedNow = due.Speed;
-                if(cumAim.CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + (due.Aim + jitter * (0.1f + 0.3f * style.Spread)) * CumAim.CumAimSpread, aimedWay);
+                if(cumAim.CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + due.Aim * CumAim.CumAimSpread, aimedWay);
                 piece.Slot = null;
                 piece.Stage = 1;
                 piece.At = tip;
                 piece.Speed = way * speedNow;
-                piece.Size = due.Size * thick * RopeThickness(style) * (0.6f + 0.4f * due.Strength);
+                piece.Size = due.Size * thick;
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;
                 piece.From = due.From;
-                piece.Since = now;
-                piece.Streak = 1.1f + 0.5f * (float)climaxRandom.NextDouble();
+                piece.Since = piece.ShotAt = now;
+                piece.Streak = due.Streak;
             }
         }
     }
@@ -388,9 +387,10 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     internal event Action<nint, float>? Pulse;
 
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
-    internal void Emit(nint from, int pulse, double now) {
+    internal void Emit(nint from, int pulse, double now, Random dice) {
         if(!needs.CumOn()) return;   // (cum off: the throbs, nothing out)
         if(needs.CageSquirtMode(ShotHits.ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
+        climaxRandom = dice;
         var style = fluidLooks.StyleOf(from);
         var strength = ClimaxPulseStrength[pulse];
         var strandLength = ClimaxPulseStrand[pulse];
@@ -412,7 +412,8 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         if(strandLength > 0 || drops > 0) Pulse?.Invoke(from, strength);
         for(var d = 0; d < drops; d++)
             shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
-                0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));
+                (0.7f + 0.6f * (float)climaxRandom.NextDouble()) * RopeThickness(style) * (0.6f + 0.4f * strength), 1.2f + 0.8f * (float)climaxRandom.NextDouble(),
+                1.1f + 0.5f * (float)climaxRandom.NextDouble(), from, aim + RandomUnit() * (0.1f + 0.3f * spread)));
     }
 
     /// <summary>The most anyone coming now wants.</summary>
@@ -435,7 +436,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         p.Size = thick * (0.45f + 0.35f * (float)pullRandom.NextDouble());
         p.Stretch = 1f;
         p.Floor = floor;
-        p.Since = now;
+        p.Since = p.ShotAt = now;
         p.Streak = 1.1f + 0.5f * (float)pullRandom.NextDouble();
         Until = Math.Max(Until, now + SettleFor);
     }

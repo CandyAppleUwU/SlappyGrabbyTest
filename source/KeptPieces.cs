@@ -20,8 +20,11 @@ internal abstract class KeptPiece {
     public int Points;                       // (on a body: how many points the skin had, read then)
     public int Read;                         // (the skin's reading its points are numbers in - another: put on that)
     public ushort Race;                      // (the race the body was read as then - another: not put back)
+    public double ShotAt = -1;               // (when it came out - a pair's: when that came, 0 once its own shot landed here)
     public bool Shown;
     public int Nth;                          // (its place in its group - KeptGroup.Add)
+    public KeptPiece? Before;                // (a pair's: the one that landed here, which it goes over from - KeptSwap.cs)
+    public double BeforeAt = -1;
 }
 
 /// <summary>One persistent fluid blob stuck to a character's skin or lying on the floor with its rest anchor.</summary>
@@ -61,6 +64,7 @@ internal sealed class KeptStrand : KeptPiece {
     public double DrawnAt = -1;              // (when it was last drawn on a body, which way that was turned - and then, each point:)
     public Quaternion DrawnTurn = Quaternion.Identity;
     public (Vector3 From, Vector3 Off, Vector3 Up)[] Drawn = Array.Empty<(Vector3, Vector3, Vector3)>();   // (where it'd be not pulled, how far off that it was, and its facing)
+    public Vector3[] BeforeOff = Array.Empty<Vector3>();
 }
 
 /// <summary>Collection of persistent fluid blobs and strands grouped on one character or on the floor.</summary>
