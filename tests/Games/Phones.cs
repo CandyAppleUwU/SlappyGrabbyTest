@@ -32,6 +32,18 @@ internal static unsafe partial class Program {
         sways = null; Frames(5);
     }
 
+    /// <summary>The phone that folds: shut, its cover lies on the keys, just off them and not through them; open, it's as it was made; shut again after.</summary>
+    private static void FlipShut() {
+        _ = Party; stands = Stood; var use = Headless.Dll.GetType("SlappyProps.Use")!; var doings = Open.Of(h.Get("propDoings")!); dynamic? got = null; for(var i = 0; i < 400 && (got = props.Equip(me, 1, "rp_flipphone", 1f)) is null; i++) Frame();
+        if(got is null) { Check(false, "rp_flipphone is not there"); return; } dynamic item = got!; scene = props.Scene; item.Key = "ABCDEF0500"; item.Shown = true; Frames(60);
+        // (on the cover's own face, near its far end and near the hinge, as they're made; the tops of the keys are at y -.00665)
+        Vector3[] made = [new(0, -.0288f, .0760f), new(0, -.0087f, .0142f)]; Vector3 Lid(int i) => (Vector3)item.P.Parts[2].Offset + Vector3.Transform(made[i], (Quaternion)item.P.Parts[2].Turn);
+        void Shut(string when) { for(var i = 0; i < 2; i++) { var at = Lid(i); if(looks) Console.WriteLine($"     {when}: {at * 1000:0.0} mm"); Check(at.Y is < -.0068f and > -.0100f, $"{when}: the cover isn't on the keys", at); Check(at.Z is < -.008f and > -.090f, $"{when}: the cover isn't over its lower half", at); } }
+        if(looks) foreach(var b in new[] { "j_oya_a_r", "j_oya_b_r", "j_hito_b_r", "j_naka_b_r", "j_kusu_b_r", "j_ko_b_r" }) Console.WriteLine($"     {b}: {((Vector3)item.P.Rig.Anchor + Vector3.Transform(At(b) - (Vector3)item.P.Grip.At, Quaternion.Inverse((Quaternion)item.P.Grip.Turn)) / (float)item.P.Size) * 1000:0} mm");
+        Shut("shut"); doings.RpUseIt(item, Enum.Parse(use, "Scroll"), 1); Frames(110); for(var i = 0; i < 2; i++) Check(Vector3.Distance(Lid(i), made[i]) < .0002f, "open, it isn't as it was made", Lid(i));
+        doings.RpStopIt(item); for(var i = 0; i < 300 && (bool)item.P.Busy; i++) Frame(); Check(!(bool)item.P.Busy, "it's never put down"); Frames(30); Shut("shut again"); Gone(item); Frames(40);
+    }
+
     /// <summary>A line typed, the page flicked on: by the hand that has the phone, its thumb over the glass on its own side; the other hand stays out of it. (How near it gets, on hands as they're drawn: tests/Grips)</summary>
     private static void Thumbs() {
         _ = Party; stands = Stood; var use = Headless.Dll.GetType("SlappyProps.Use")!; var doings = Open.Of(h.Get("propDoings")!); var n = 0;

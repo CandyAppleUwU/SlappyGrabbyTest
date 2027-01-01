@@ -11,7 +11,7 @@ internal static class PartyShapes {
         ["noodles"] = (new(.0460f, .0460f, .0525f), new(0, 0, .0525f), .25f, "wood"), ["fork"] = (new(.0110f, .0040f, .0950f), new(0, 0, -.004f), .05f, "metal"), ["soupspoon"] = (new(.0180f, .0050f, .0880f), new(0, 0, -.012f), .05f, "metal"),
         ["chopsticks"] = (new(.0080f, .0045f, .1100f), new(0, 0, .010f), .02f, "wood"), ["ladle"] = (new(.0360f, .0360f, .1500f), new(0, 0, .120f), .18f, "metal"), ["spatula"] = (new(.0400f, .0200f, .2150f), new(0, .012f, .105f), .22f, "metal"),
         ["carrot"] = (new(.0135f, .0135f, .0900f), new(0, 0, .070f), .08f, "food"), ["nugget"] = (new(.0280f, .0110f, .0270f), new(0, 0, .023f), .02f, "food"), ["nuggets"] = (new(.0580f, .0310f, .0430f), new(0, 0, .0430f), .16f, "wood"),
-        ["flipphone"] = (new(.0240f, .0125f, .0460f), new(0, 0, -.045f), .11f, "wood"), ["phone"] = (new(.0381f, .0070f, .0760f), default, .19f, "wood"), ["handcuffs"] = (new(.1150f, .0360f, .0080f), default, .30f, "metal"),
+        ["flipphone"] = (new(.0240f, .0152f, .0500f), new(0, -.0027f, -.050f), .11f, "wood"), ["phone"] = (new(.0381f, .0070f, .0760f), default, .19f, "wood"), ["handcuffs"] = (new(.1150f, .0360f, .0080f), default, .30f, "metal"),
     };
     private static readonly Dictionary<(string, int), Tumble.Shape> made = new();
     internal const float Tennis = .0335f, Snow = .0400f, Tomato = .0320f;

@@ -129,11 +129,13 @@ internal sealed class ScenePhones(ISceneHands scene,List<FaceCue> faces)
         if(calm.Count>40)calm.Clear();calm[id]=(at,turn,age);return new(mid+Vector3.Transform(at,chest),Quaternion.Normalize(chest*turn));
     }
 
+    /// <summary>How far before its middle the one that folds turns (its own metres): at its front edge. About its middle, its halves came to lie in each other and the keys stood through the cover.</summary>
+    const float HingeAhead=.0058f;
     /// <summary>What moves on one: the page up its screen, the upper half of one that folds.</summary>
     internal void SamplePhone(Prop p)
     {
         var r=p.Rig;var b=p.Parts;
-        if(r.Opens>0){var pin=new Vector3(r.Hinge[0],r.Hinge[1],r.Hinge[2]);b[2]=Part.Map(pin,pin,Rot(X,r.Opens*(1-Ease(p.Open))),Vector3.One);return;}
+        if(r.Opens>0){var pin=new Vector3(r.Hinge[0],r.Hinge[1]-HingeAhead,r.Hinge[2]);b[2]=Part.Map(pin,pin,Rot(X,r.Opens*(1-Ease(p.Open))),Vector3.One);return;}
         if(r.Cards.Length<3)return;int first=(int)r.Cards[0],n=(int)r.Cards[1];float step=r.Cards[2],all=n*step;const float top=.034f,high=.0475f,low=-.0535f;
         for(int i=0;i<n;i++)
         {
