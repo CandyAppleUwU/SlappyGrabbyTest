@@ -23,12 +23,12 @@ internal sealed class RoomView(GameParts parts, GameHub games) : Game(parts, gam
     private bool Look(Vector3 eye, float dt, out RoomSight room) {
         room = default!; RpItem? top = null; var nearest = SeesTop; RpItem? steams = null; var most = .02f; var rate = MathF.Min(dt, .1f);
         foreach(var item in props.All) {
-            var p = item.P; if(item.Going || !p.Placed || !item.Shown) continue; var far = Vector3.Distance(eye, p.Grip.At); if(far > Sees) continue; var rig = p.Rig;
+            var p = item.P; if(item.Going || item.Hidden || !p.Placed || !item.Shown) continue; var far = Vector3.Distance(eye, p.Grip.At); if(far > Sees) continue; var rig = p.Rig; if(!(rig.Wet > 0) && rig.Kind != "sauna" || !There(item)) continue;
             if(rig.Wet > 0) {
                 var own = Vector3.Transform(eye - p.Grip.At, Quaternion.Inverse(p.Grip.Turn)) / p.Size;
                 // (its water's at the lens, or over it: a hand's breadth before the eye some of the glass may be under already)
                 if(far < 8 * p.Size && own.Z < rig.Wet + .14f / p.Size && own.Z > rig.Deep - .15f && Off(rig, new(own.X, own.Y)) < .02f) {
-                    var is_ = own.Z < rig.Wet; if(under && !is_) wet = 1; under = is_; if(is_) wet = 0; else wet = MathF.Max(0, wet - rate / Dries); room = Water(item); return true;
+                    var is_ = own.Z < rig.Wet; if(under && !is_) wet = 1; under = is_; if(is_) wet = 0; else wet = MathF.Max(0, wet - rate / Dries); room = Water(item) with { In = true }; return true;
                 }
                 if(own.Z > rig.Wet && far - 2.5f * p.Size < nearest) (top, nearest) = (item, far - 2.5f * p.Size);
             }
@@ -39,9 +39,11 @@ internal sealed class RoomView(GameParts parts, GameHub games) : Game(parts, gam
         if(steams != null) { room = Steam(steams, eye); return true; }
         // (its surface, from over it: the model's is clear glass)
         if(top != null) { room = Water(top); return true; }
-        if(wet > .01f) { room = new(eye - Vector3.UnitY * 50, Quaternion.Identity, 1, false, new(1, 1, 1, 0), new(-1e3f, -1e3f, 0, 0), new(1, 1, 1, 0), default, wet, Calm, Pools.Tide, 0, null); return true; }
+        if(wet > .01f) { room = new(eye - Vector3.UnitY * 50, Quaternion.Identity, 1, false, new(1, 1, 1, 0), new(-1e3f, -1e3f, 0, 0), new(1, 1, 1, 0), default, wet, Calm, Pools.Tide, 0, null) { In = true }; return true; }
         return false;
     }
+    /// <summary>It's seen. (A pair's whose model isn't here yet, one there's no room for: its place alone put the picture under water, with no pool anywhere)</summary>
+    private bool There(RpItem item) => its.Models.ModelOf((nint)item.P.Owner, item.Slot) is not 0 and var model && ModelShown(model);
     private float Calm => config.RpScreenCalm ? 1 : 0;
     /// <summary>How far outside a tub's or a pool's water that is.</summary>
     private static float Off(PropRig rig, Vector2 at) { if(BasinShape.Of(rig) is { Is: true } pool) return pool.Off(at); var tub = TubShape.Of(rig); return at.Length() - tub.Edge * tub.Far(MathF.Atan2(at.Y, at.X)); }
@@ -55,7 +57,7 @@ internal sealed class RoomView(GameParts parts, GameHub games) : Game(parts, gam
     }
     private RoomSight Steam(RpItem item, Vector3 eye) {
         var p = item.P; var g = p.Rig.Garden!; var r = g.Room; var inside = Saunas.Within(p.Rig, Vector3.Transform(eye - p.Grip.At, Quaternion.Inverse(p.Grip.Turn)) / p.Size, .25f); var burst = Games.Around.Saunas.How(item).Burst;
-        return new(p.Grip.At, p.Grip.Turn, p.Size, true, new(r[0], r[1], r[2], r[3]), new(g.Stones[1], burst, 0, 0), new(.93f, .95f, .96f, Math.Clamp(thick, 0, 1.2f)), new(1, .82f, .58f, p.Lit ? 1 : .3f), 0, Calm, Pools.Tide, 0, null);
+        return new(p.Grip.At, p.Grip.Turn, p.Size, true, new(r[0], r[1], r[2], r[3]), new(g.Stones[1], burst, 0, 0), new(.93f, .95f, .96f, Math.Clamp(thick, 0, 1.2f)), new(1, .82f, .58f, p.Lit ? 1 : .3f), 0, Calm, Pools.Tide, 0, null) { In = inside };
     }
     internal void Off() { its.Overlay.Hide(OverlayLayer.Room); (wet, thick, under) = (0, 0, false); }
 }

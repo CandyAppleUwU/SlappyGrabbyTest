@@ -200,7 +200,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
             Pieces = liquid.Pieces.AsSpan(0, liquid.Count), Anchor = liquid.Anchor, ViewProjection = poured, Time = liquid.Time,
         });
         // (what's seen from under water sways too, if you've had a few: before that)
-        if(room is { Through: { } looked }) drew |= screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new RoomFrame {
+        // (from outside, with nothing known of how far off things are: it'd lie over whatever stands before it, walls and all)
+        if(room is { Through: { } looked } && (sceneDepth != null || room.In)) drew |= screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new RoomFrame {
             ViewProjection = looked, Eye = room.Eye, At = room.Where, Turn = room.Turn, Scale = room.Scale, Steams = room.Steams, Shape = room.Shape, Level = room.Level, Colour = room.Colour, Lamp = room.Lamp, Drops = room.Drops, Calm = room.Calm, Time = room.Time,
         });
         return mood is { Through: { } bent } && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new MoodFrame {
