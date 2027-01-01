@@ -60,7 +60,7 @@ internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActo
     }
 }
 
-// The DPS window opens on /slappy dps and can open automatically, but not while Plappy holds you.
+// The DPS window opens on /slappy dps and can open automatically - not while Plappy holds you, if that's how you want it.
 // Its "DPS configurations" (top right): DPS itself, your spots, the test prop.
 // The DPS window: any shape you drag it to - wider or narrower, taller or shorter, each on its own - at Dalamud's own
 // size, as other windows are: nothing in it grows or shrinks. What's in it reflows instead: the spots wrap to fit, the
@@ -215,9 +215,9 @@ internal sealed class DpsWindow : Window {
         ImGui.End();
     }
 
-    /// <summary>Plappy has its own controls while it holds you, including on entry to GPose.</summary>
+    /// <summary>Plappy has its own controls while it holds you, including on entry to GPose: kept closed then, if you've picked that.</summary>
     internal void AutoOpen() {
-        if(!animationSync.HoldsYou) IsOpen = true;
+        if(!animationSync.HoldsYou || !actorSettings.Yours().DpsHideWithPlappy) IsOpen = true;
     }
 
     /// <summary>Remember the start even when suppressed, so letting go won't open the window later.</summary>

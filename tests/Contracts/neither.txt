@@ -25,7 +25,7 @@ Key GroupKey HandLockKey UndressKey LetGoKey HoldHandsKey UpDownMirrorKey Consen
 ConsentSound KeybindJobs KeybindHuds KeybindNoWeapon OverrideGameKeybinds SlideKey LeftHandKey RightHandKey
 HideLockNote HideMirrorNote StatusNoteWays NotesLocked NoteX NoteY CarryKey LeashKey
 PropKey TailDragKey MilkKey ClimaxKey CumKey CumAimKey HeartHideWithUi HugKey CrouchKey
-LipKissKey KissKey DpsSectionOpen DpsSettingsOpen HeartAt DpsAutoOpen SectionOrder QuickBar
+LipKissKey KissKey DpsSectionOpen DpsSettingsOpen HeartAt DpsAutoOpen DpsHideWithPlappy SectionOrder QuickBar
 SettingsPage HideSettingsOverview ClosedSettingsChapters FavoriteSettings CharacterCollapsed CompactBottom WindowZooms LastWindowZoom
 PairListRows ToyMotionKey FightBarAt PhoneAimKey ServerInfoBar ShowStatuses ShowAdultStatuses ShowNsfwOptions ToysStopKey
 

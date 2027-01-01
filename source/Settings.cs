@@ -435,6 +435,7 @@ public sealed class Settings : IPluginConfiguration {
     public float CumTipAlongF, CumTipUpF, CumTipSideF;   // (...the flaccid shaft's opening, the same way)
     public float CumTipAlong, CumTipUp = 0.5f, CumTipSide;   // (...moved from where it's found: cm)               // (the drips: how solid - the game's own model fade, 1 not faded at all)
     public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
+    public bool DpsHideWithPlappy;              // (...but not while Plappy holds you: it has controls of its own)
     public MainSection[] SectionOrder = MainLayout.Default();
     public QuickBarSettings QuickBar = new();   // (the Quick Bar: what is on it, where and how - QuickBar.cs)
     public string SettingsPage = "General";

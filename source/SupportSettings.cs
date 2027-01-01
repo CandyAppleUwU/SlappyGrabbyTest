@@ -44,7 +44,7 @@ internal static class SupportSettings {
         CumThickness CumDistance CumRopeThickMin CumRopeThickMax CumDistanceMin CumDistanceMax HasPenis CumEyeClose DpsSpeed
         ClimaxUi ClimaxSound HeartOpacity HeartScale CumSplats CumDroplets CumOn CumSurfaceOffset CumAmount CumSpread DripSolid CumShowTip
         DripTipAlong DripTipUp DripTipSide PenisTipSet PenisTipSetF CumTipPitch CumTipYaw CumTipPitchF CumTipYawF CumTipAlongF CumTipUpF CumTipSideF
-        CumTipAlong CumTipUp CumTipSide DpsAutoOpen HideSettingsOverview CharacterCollapsed CompactBottom SndFingerOn SndFingerVolume SndFingerFar
+        CumTipAlong CumTipUp CumTipSide DpsAutoOpen DpsHideWithPlappy HideSettingsOverview CharacterCollapsed CompactBottom SndFingerOn SndFingerVolume SndFingerFar
         SndStrokeOn SndTitsOn SndSquelchOn SndThrobOn SndHeartOn PlapFar MoanFar MouthFar SndStrokeFar SndTitsFar SndSquelchFar SndThrobFar
         SndStrokeVolume SndTitsVolume SndSquelchVolume SndThrobVolume SndHeartVolume LastWindowZoom PairListRows
         ThroatDepthFrom ThroatDepthTo ButtholeOpens ButtholeStrength PussyOpens PussyStrength PussyGapes ButtholeGapes BellyFills PenisRests

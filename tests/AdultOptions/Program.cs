@@ -22,7 +22,7 @@ internal static class Program {
     private const string HiddenPages = "Undress DPS Toys";
     private const string Hidden = """
         Undress/PartialUndress Undress/Layers
-        DPS/AutoAlign DPS/DpsAutoOpen DPS/DpsRestHands DPS/Setup
+        DPS/AutoAlign DPS/DpsAutoOpen DPS/DpsHideWithPlappy DPS/DpsRestHands DPS/Setup
         DPS/dps.0 DPS/dps.3 DPS/dps.4 DPS/dps.5 DPS/dps.6 DPS/dps.7 DPS/dps.8 DPS/dps.10 DPS/dps.11 DPS/dps.12 DPS/dps.13 DPS/dps.14 DPS/dps.15 DPS/dps.16 DPS/dps.17 DPS/dps.18
         Toys/Devices
         Keybinds/UndressKey Keybinds/ClimaxKey Keybinds/CumKey Keybinds/CumAimKey Keybinds/MilkKey Keybinds/ToyMotionKey

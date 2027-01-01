@@ -395,6 +395,7 @@ internal static unsafe class Program {
         Case("Plappy controls DPS until it lets go, with manual opening still available", (h, wrong) => {
             var window = (Dalamud.Interface.Windowing.Window)h.Its("dpsWindow");
             h.Setting("DpsAutoOpen", true);
+            h.Setting("DpsHideWithPlappy", true);
             h.Setting("GposeAutoOpen", true);
             h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
             h.Call("dps.Begin", pal.At, "", Pussy, true, true);
@@ -421,9 +422,31 @@ internal static unsafe class Program {
             h.Call("dpsWindow.Follow", me.At);
             Is(wrong, "next ordinary DPS", window.IsOpen, true);
         });
+        Case("Plappy holding you, and the window isn't asked to stay closed (as it comes): up as with any DPS, in GPose too", (h, wrong) => {
+            var window = (Dalamud.Interface.Windowing.Window)h.Its("dpsWindow");
+            Is(wrong, "as it comes", Headless.Field(h.Settings.GetType(), "DpsHideWithPlappy")!.GetValue(h.Settings), false);
+            h.Setting("DpsAutoOpen", true);
+            h.Setting("GposeAutoOpen", true);
+            h.Call("animationSync.IpcAnimHold", new[] { 0, 2 }, true);
+            h.Call("dpsWindow.Follow", me.At);
+            Dps(h, (pal, me, Pussy));
+            h.Call("dpsWindow.Follow", me.At);
+            Is(wrong, "your DPS", window.IsOpen, true);
+            window.IsOpen = false;
+            h.Call("gposeWindow.GposeWindowsEnter", window, h.Its("hearts"));
+            Is(wrong, "GPose entry", window.IsOpen, true);
+            window.IsOpen = false;
+            Dps(h);
+            h.Call("dpsWindow.Follow", me.At);
+            h.Setting("DpsAutoOpen", false);
+            Dps(h, (pal, me, Pussy));
+            h.Call("dpsWindow.Follow", me.At);
+            Is(wrong, "never by itself", window.IsOpen, false);
+        });
         Case("Plappy holding somebody else only: your own DPS brings its window up, in GPose too", (h, wrong) => {
             var window = (Dalamud.Interface.Windowing.Window)h.Its("dpsWindow");
             h.Setting("DpsAutoOpen", true);
+            h.Setting("DpsHideWithPlappy", true);
             h.Setting("GposeAutoOpen", true);
             h.Call("animationSync.IpcAnimHold", new[] { 2 }, true);
             h.Call("dpsWindow.Follow", me.At);

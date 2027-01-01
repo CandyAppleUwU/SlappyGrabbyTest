@@ -227,6 +227,8 @@ internal sealed partial class OptionsWindow {
         Toggle(Page.DPS,"Behavior","AutoAlign","Auto align","Align partners when giving or receiving.", "simpleheels",c=>ref c.AutoAlign,
             "Uses SimpleHeels and restarts the animations together.") with { Nsfw = true },
         Toggle(Page.DPS,"Behavior","DpsAutoOpen","Open DPS automatically","Show the DPS window when an interaction starts.", "window",c=>ref c.DpsAutoOpen) with { Nsfw = true },
+        Toggle(Page.DPS,"Behavior","DpsHideWithPlappy","Keep DPS window closed with Plappy","Don't open it by itself while Plappy plays an animation on you.", "plappy window hide automatically auto open",c=>ref c.DpsHideWithPlappy,
+            "You can still open it yourself.") with { Nsfw = true },
         new(Page.DPS,"Behavior","DpsRestHands","Rest hands on partner","Where your free hands go during DPS.","hips thighs butt breasts hold arms",
             c=>Math.Clamp(c.DpsRestHands,0,RestingHands.DpsRestNames.Length-1),(c,v)=>c.DpsRestHands=(int)v,Control.Choice,
             Tip:"Each hand rests on its nearest side. Manually removing a hand keeps it off until DPS ends.",Warning:"Experimental.",
