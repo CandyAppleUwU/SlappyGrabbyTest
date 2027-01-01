@@ -80,6 +80,10 @@ internal static class PenisMeasure {
         return Measured(actor)?.Shown;
     }
 
+    /// <summary>Whether there's a shaft to take hold of: one that's drawn. Many a body has the bones of one and nothing on them, or it's under what's worn.
+    /// (Measured still: as their skin has it - and that not read yet, none.)</summary>
+    internal static bool ShaftToGrab(nint actor) => PenisShown(actor) ?? SkinCovers(actor, ZoneKind.Penis);
+
     // Called in the bone update too. The UI frame takes the request with the others for this outfit.
     internal static void RequestMeasure(nint actor) {
         if(Presence.Has(actor)) measuring[actor] = (Presence.Number(actor), Environment.TickCount64);

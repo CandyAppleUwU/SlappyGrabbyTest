@@ -619,7 +619,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => shaftWear.Of(who).BulgeBones, CarryLooseWithin);
         placedHands = new PlacedHands(handFrame, NoteLowered);
         springs = new Springs(config, holds, placedHands, looseChains, (actor, zone) => grabbing!.MousePulls(actor, zone));
-        grabCircles = new GrabCircles(config, companions, looseChains, holds, NearYou, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), consents.HairRefused, () => grabbing!.PressedPart?.Actor ?? 0);
+        grabCircles = new GrabCircles(config, companions, looseChains, holds, NearYou, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), consents.HairRefused, () => grabbing!.PressedPart?.Actor ?? 0, who => cages.CageOf(who) != null);
         grabMesh = new GrabMesh(config, perf, () => UiScale, skinPicker.MeshPick, skinPicker.SkinTarget);
         skinDots = new SkinDots(holds, grabMesh, skinNow);
         var slapsFelt = new System.Collections.Concurrent.ConcurrentQueue<Action>();   // (felt in the bone update, with the rest that jiggles)

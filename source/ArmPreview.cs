@@ -187,7 +187,16 @@ internal sealed partial class Arms {
     private readonly bool[] armRefusedOnce = new bool[2];   // the arm shown wasn't held any more, nor was there another: shown till that's so twice in a row
     /// <summary>The ghost just made: none yet, it's still looked for (Waits); the plain one, but nothing holds it there (Far); it's of where the mouse
     /// was a moment ago: there, world (At).</summary>
-    internal readonly record struct ArmGhost(bool Waits, bool Far, Vector3? At);
+    internal readonly record struct ArmGhost(bool Waits, bool Far, Vector3? At) {
+        public GhostArm? OnArm { get; init; }
+
+        /// <summary>What its hand is put into the world by: your root, or - on your other arm, which only comes to meet the hand once you click - that
+        /// taken along to where the arm is now.</summary>
+        internal (Vector3 At, Quaternion Turn) Root(Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) => OnArm is not { } on ? (rootAt, rootTurn)
+            : (rootAt + Vector3.Transform((on.Seen - Vector3.Transform(on.Made, on.Turn)) * rootScale, rootTurn), Quaternion.Normalize(rootTurn * on.Turn));
+    }
+    /// <summary>A ghost on your other arm: that spot of it where the ghost's made, where it's seen, and how it's turned from the one to the other.</summary>
+    internal readonly record struct GhostArm(Vector3 Made, Vector3 Seen, Quaternion Turn);
     internal ArmGhost GhostNow { get; private set; }
     /// <summary>Another one's made.</summary>
     internal void BeginArmGhost() => GhostNow = default;

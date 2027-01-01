@@ -26,7 +26,7 @@ internal sealed unsafe class PreviewContact : Replay {
         Touch("Skin", fps, .33f, paired: true);
         var far = Touch("Butt", fps, 1.8f, blocked: true);
         var rounded = Touch("Butt", fps, .33f, rounded: true);
-        return $"preview to settled palm in mm, skin {skin}, cheek {cheek}, far cheek {far}, rounded cheek {rounded}";
+        return $"preview to settled palm in mm, skin {skin}, cheek {cheek}, far cheek {far}, rounded cheek {rounded}; on your other arm: {OtherArm()}; {Shake(fps)}";
     }
 
     // dotnet run --project tests/Replay -- drag. At 60 fps the old 80 ms limit admits every fifth pick.
@@ -34,7 +34,66 @@ internal sealed unsafe class PreviewContact : Replay {
         foreach(var every in new[] { 5, 1 }) Console.WriteLine(Touch("Skin", 60, .33f, every: every));
     }
 
-    private static string Touch(string kind, int fps, float distance, bool blocked = false, bool paired = false, bool rounded = false, int every = 0) {
+    // What's held goes up and down, so far and so often a second: the hand stays on it.
+    private static string Shake(int fps) =>
+        string.Join("; ", new[] { (.03f, 1f), (.08f, 2.7f), (.12f, 2.7f), (.16f, 2.7f) }.Select(s => Touch("Skin", fps, .33f, shake: s)));
+
+    // Your hand on your other one: that arm only comes to meet it with the click, so the ghost is shown on it where it is now.
+    private static string OtherArm() {
+        var who = Headless.Someone("Testa Hand", 0, default);
+        var me = new Figure(who, default, whole: true, rig: Path.Combine(Headless.Meta("Here"), "..", "ArmReach", "rig.txt"));
+        Headless.Around(who);
+        var h = Headless.Start();
+        me.Stand();
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["replay"]);
+        var cloud = Headless.New("SkinCloud", ("Done", true));
+        foreach(var name in new[] { "j_ude_a_r", "j_ude_b_r", "j_te_r" }) {
+            ((List<string>)Read(cloud, "BoneNames")).Add(name);
+            ((IDictionary)Read(cloud, "Rest"))[name] = (me.At(name) - me.World(default), me.TurnOf(name), Vector3.One);
+        }
+        var spot = me.At("j_te_r") - me.World(default) + new Vector3(-.02f, -.05f, .01f);
+        var vertex = Headless.New("SkinVertex", ("Rest", spot), ("RestNormal", -Vector3.UnitX), ("Weights", new[] { 1f }), ("Bones", new[] { 2 }),
+            ("PartBone", "j_te_r"), ("Index", 0), ("Kind", "Skin"), ("Area", "Hips"), ("OwnSkin", true));
+        ((IList)Read(cloud, "Vertices")).Add(vertex);
+        ((IDictionary)Read(Headless.Field(Headless.Kind("SkinLibrary")!, "skins")!.GetValue(null)!, "there"))[who.Address] = cloud;
+        var zones = ((IEnumerable)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!).Cast<object>().ToArray();
+        var hands = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        hands.SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", who.Address), ("Zone", Array.FindIndex(zones, z => Read(z, "Kind").ToString() == "Skin")), ("HasTarget", true),
+            ("ClickedCloud", cloud), ("ClickedVertex", 0), ("Weight", 1f)), 0);
+        var body = h.Call("BodyFor", who.Address)!;
+        var view = Headless.View(Pointer.Box(me.Pose, typeof(hkaPose*)));
+        var arms = h.Get("arms")!;
+        var skin = h.Get("ghostSkin")!;
+        var now = skin.GetType().GetMethod("SkinPointNow", Headless.Any)!;
+        Vector3 Now() {
+            object?[] asked = [body, view, cloud, vertex, null, null];
+            return now.Invoke(skin, asked) is true ? (Vector3)asked[4]! : throw new InvalidDataException("The spot can't be read");
+        }
+        h.Call("arms.BeginArmGhost");
+        var seen = Now();
+        // (asked for the first time the arms aren't known yet)
+        for(var i = 0; i < 2; i++) {
+            h["inBoneUpdate"] = true;
+            h.Call("arms.MeetHand", who.Address, body, view, hands, 1, new Vector3(35, 80, 60), true, true, Vector3.One, 1 / 60f, new HashSet<int>(), skin);
+            h["inBoneUpdate"] = false;
+            if(i == 0) h.Call("armsAhead.PreparePlacedArms");
+        }
+        var made = Now();
+        var (rootAt, rootTurn) = (new Vector3(3, 1, -2), Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1.1f));
+        (Vector3 At, Quaternion Turn) Root() {
+            var ghost = Read(arms, "GhostNow");
+            return ((Vector3, Quaternion))ghost.GetType().GetMethod("Root", Headless.Any)!.Invoke(ghost, [rootAt, rootTurn, Vector3.One])!;
+        }
+        var (at, turn) = Root();
+        float came = Vector3.Distance(made, seen), off = Vector3.Distance(at + Vector3.Transform(made, turn), rootAt + Vector3.Transform(seen, rootTurn));
+        if(came < .15f) throw new InvalidDataException($"The other arm came only {came * 100:0} cm to meet the hand");
+        if(off > .002f) throw new InvalidDataException($"The ghost on the other arm is shown {off * 100:0.0} cm from where the mouse has it");
+        h.Call("arms.BeginArmGhost");
+        if(Root() != (rootAt, rootTurn)) throw new InvalidDataException("The next ghost is shown elsewhere too");
+        return $"the other arm comes {came * 100:0} cm, its ghost {off * 1000:0.0} mm off";
+    }
+
+    private static string Touch(string kind, int fps, float distance, bool blocked = false, bool paired = false, bool rounded = false, int every = 0, (float Far, float Often) shake = default) {
         var offset = new Vector3(0, 0, distance);
         var who = Headless.Someone("Testa Hand", 0, default);
         var on = Headless.Someone("Testb Hand", 1, offset);
@@ -47,7 +106,7 @@ internal sealed unsafe class PreviewContact : Replay {
         h.Setting("GrabCrouchOn", false);
         h.Setting("SurfaceSkin", true);
         h.Setting("SnapToSkin", true);
-        if(blocked) h.Setting("WrapFingers", false);   // (its ghost is placed the plain way, which asks the game's camera whether fingers are seen)
+        if(blocked || shake.Far > 0) h.Setting("WrapFingers", false);   // (its ghost is placed the plain way, which asks the game's camera whether fingers are seen)
         h.Errors.Clear();
         h.Call("armsAhead.PreparePlacedArms");
         h.Call("armsAhead.PrepareArmContact", on.Address);
@@ -113,6 +172,7 @@ internal sealed unsafe class PreviewContact : Replay {
         float shift = Vector3.Distance(actual, preview) * 1000;
         if(!(shift <= 2)) throw new InvalidDataException($"{kind} palm moved {shift:F2} mm between preview and hold");
         if(every > 0) return DragFrames();
+        if(shake.Far > 0) return Shaken();
         if(rounded) {
             var held = FingerTurns(mine.Pose);
             float error = previewFingers.Zip(held, (a, b) => 2 * MathF.Acos(Math.Min(1, Math.Abs(Quaternion.Dot(a, b)))) * 180 / MathF.PI).Max();
@@ -125,6 +185,40 @@ internal sealed unsafe class PreviewContact : Replay {
             return $"{shift:F2}, {detail}";
         }
         return shift.ToString("F2");
+
+        string Shaken() {
+            var work = ((Array)Read(scene, "works")).GetValue(0)!;
+            float worst = 0, sum = 0, jump = 0, elbow = 0; var bone = Array.IndexOf((string[])Read(mine, "names"), "j_ude_b_l"); Vector3 elbowWas = default; int away = 0, lost = 0, n = 5 * fps; var last = actual; var weight = 1f;
+            for(var i = 1; i <= n; i++) {
+                var up = shake.Far * MathF.Sin(MathF.Tau * shake.Often * i / fps) * MathF.Min(1, i / (float)fps);
+                theirs.Go(offset + new Vector3(0, up, 0), 0);
+                Frame();
+                Headless.Set(hold, "SurfaceWorld", click + new Vector3(0, up, 0));
+                h["inBoneUpdate"] = true;
+                h.Call("handPoser.ApplyHandSet", who.Address, hands, true, new List<nint>(), true, false, false);
+                h["inBoneUpdate"] = false;
+                if(!SpinWait.SpinUntil(() => (bool)Read(work, "Rests"), TimeSpan.FromSeconds(30))) throw new TimeoutException("Arm worker");
+                if(Headless.Field(work.GetType(), "Fault")!.GetValue(work) is Exception error) throw error;
+                var off = Vector3.Distance(Palm(mine.Pose) - new Vector3(0, up, 0), actual);
+                var palmNow = Palm(mine.Pose);
+                if(i > 1) jump = MathF.Max(jump, Vector3.Distance(palmNow, last) * fps);
+                last = palmNow;
+                var joint = mine.Pose->ModelPose.Data[bone].Translation;
+                var elbowNow = new Vector3(joint.X, joint.Y, joint.Z);
+                if(i > 1) elbow = MathF.Max(elbow, Vector3.Distance(elbowNow, elbowWas));
+                elbowWas = elbowNow;
+                worst = MathF.Max(worst, off); sum += off;
+                if(Read(hold, "Away") is true) away++;
+                weight = MathF.Min(weight, (float)Headless.HandValue(hold, "Weight")!);
+                if(Read(Read(work, "asked"), "Item1") is var q && Read(((Array)h.Get("arms.armHands")!).GetValue(0)!, "State").ToString() == "Lost") lost++;
+            }
+            // (a slow one stays with the arm that's worked out in the background. A quick one goes over to the plain way, and the hand isn't flung about by that)
+            var quick = MathF.Tau * shake.Far * shake.Often > .6f;
+            var told = $"{shake.Far * 100:0} cm {shake.Often:0.0} times a second: off {sum / n * 100:0.0} cm, {worst * 100:0.0} at most, {jump:0.0} m/s, the elbow {elbow * 100:0.0} cm in a frame";
+            if(away > 0 || lost > 0 || weight < .99f || sum / n > .02f || worst > .08f || jump > 2 * MathF.Tau * shake.Far * shake.Often + .1f || elbow > .01f + 5f / fps || Headless.HandValue(hold, "NewArm") is true == quick)
+                throw new InvalidDataException($"The hand doesn't stay on what it holds, {told}, let go {away} frames, no arm {lost}, weight {weight:0.00}, in the background {Headless.HandValue(hold, "NewArm")}");
+            return told;
+        }
 
         string DragFrames() {
             var poser = h.Get("handPoser")!;

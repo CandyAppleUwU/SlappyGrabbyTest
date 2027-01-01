@@ -14,17 +14,18 @@ internal static class ShaftKept {
         var who = ((Dalamud.Game.ClientState.Objects.Types.IGameObject)h.Call("SelfActor")!).Address;
         Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);   // (who it is: known from then on)
         var root = Directory.CreateTempSubdirectory("slappy-shaft-").FullName;
-        string Worn(string name, float radius) {
+        string Worn(string name, float radius, string bone = "iv_ochinko_a") {
             var points = Enumerable.Range(0, 24).Select(i => new Vector3(i % 2 == 0 ? radius : -radius, 0, i / 240f)).ToArray();
             var file = Path.Combine(root, name);
             File.WriteAllBytes(file, MadeFiles.Model([], new MadeFiles.Mesh("body", points, [.. points.Select(_ => Vector3.UnitX)],
-                [.. points.Select(_ => new[] { ("iv_ochinko_a", (byte)255) })], [new([.. Enumerable.Range(0, 24)])])));
+                [.. points.Select(_ => new[] { (bone, (byte)255) })], [new([.. Enumerable.Range(0, 24)])])));
             return file;
         }
         var bones = "abcdef".Select((letter, i) => ($"iv_ochinko_{letter}", i - 1, i == 0 ? Vector3.Zero : new Vector3(0, 0, .1f))).ToArray();
         const float thin = 1f / 64, thick = 1f / 32;
         float Radius() => (float)h.Call("MeasuredRadius", who)!;
         // (what's asked for as somebody's hand is there, in every frame)
+        bool Grabs() => h.Call("ShaftToGrab", who) is true;
         bool Frames(int ms, Func<bool> done) => DrawnBody.Frames(h, ms, () => {
             h.Call("RequestMeasure", who);
             h.Call("CheckShaftCollection");
@@ -34,6 +35,7 @@ internal static class ShaftKept {
         try {
             using(var drawn = new DrawnBody(who, [null, Worn("c0201e0000_top.mdl", thin)], bones)) {
                 if(!Frames(3000, () => Radius() == thin)) wrong.Add($"measured: {Radius()}");
+                if(!Grabs()) wrong.Add("one that's drawn can't be grabbed");
                 h["measureNote"] = "";
                 drawn.Redraw();
                 var (lost, frames) = (0, 0);
@@ -43,11 +45,16 @@ internal static class ShaftKept {
             }
             using(new DrawnBody(who, [null, Worn("c0201e0001_top.mdl", thick)], bones))
                 if(!Frames(3000, () => Radius() == thick)) wrong.Add($"other clothes: {Radius()}");
+            // (the same bones, and nothing drawn on them)
+            using(new DrawnBody(who, [null, Worn("c0201e0002_top.mdl", thin, "j_kosi")], bones)) {
+                if(!Frames(3000, () => Radius() == 0 && h.Call("PenisShown", who) is false)) wrong.Add($"none drawn: {Radius()}, shown {h.Call("PenisShown", who)}");
+                if(Grabs()) wrong.Add("one that isn't drawn can be grabbed");
+            }
         } finally {
             h.Call("ForgetMeasurements");
             h.Call("ForgetSkins");
             Directory.Delete(root, true);
         }
-        check("a shaft drawn anew in the same clothes", wrong, "its radius all the way, measured once");
+        check("a shaft drawn anew in the same clothes", wrong, "its radius all the way, measured once; none to grab where none's drawn");
     }
 }

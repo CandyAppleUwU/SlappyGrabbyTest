@@ -406,6 +406,8 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
                     handReach.PartGoesWith(hold, wasAway);
                     hold.Arm.HasWantedHand = false;
                     (hold.Arm.SmoothFace, hold.Arm.SmoothFingers) = (solve.PalmFace, solve.FingerWay);   // (a slide carries the fingers on from these)
+                    // (the plain way goes on from this elbow, should it take over)
+                    if(Read(pose, solve.Upper, out var newShoulder, out _) && Read(pose, solve.Fore, out var newElbow, out _)) (hold.Arm.Pole, hold.Arm.ChestPole) = (newElbow - newShoulder, Vector3.Zero);
                     if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.Arm.IntendedPalm = set.ToWorld(newPalm);
                     hold.Arm.TargetWorld = set.ToWorld(arms.NewArmSpot(side, solve.Surface, rootScale));
                     hold.Arm.TargetFrame = renderFrame;

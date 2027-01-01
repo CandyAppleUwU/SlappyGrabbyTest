@@ -515,6 +515,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
 internal sealed unsafe partial class HandPoser {
     private void CaptureGhostHand(GhostMesh mesh, Body body, PoseView pose, int side,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
+        (rootAt, rootTurn) = arms.GhostNow.Root(rootAt, rootTurn, rootScale);
         if(Skin(body.Actor) is { } cloud &&
            CaptureGhostSkin(mesh, cloud.GhostHand[side], cloud, body, pose, rootAt, rootTurn, rootScale, delta, cancelling)) return;
         var s = SideName[side];

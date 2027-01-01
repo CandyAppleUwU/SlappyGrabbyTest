@@ -1023,6 +1023,7 @@
   Sparks
   SoupKitchen
   Splats
+  SpotPace
   SpotShifts
   Springs
   Stances

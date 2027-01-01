@@ -610,13 +610,13 @@ internal sealed unsafe partial class HandPoser {
         else if(hold.Spot.HasSkinSpot) { spot = hold.Spot.SkinSpot; facing = hold.Spot.SkinFacing; anchored = true; }
         if(anchored) {
             solve.LandedAt = solve.ToMine(spot);
+            if(!solve.Set.Preview) hold.Arm.Pace.Goes(solve.LandedAt.Value * solve.Set.RootScale, landAgain || (DateTime.UtcNow - hold.Spot.SlidAt).TotalSeconds < .3, dt);
+            if(!solve.Set.Preview && hold.Arm.NewArm == true && hold.LiesOnSkin && !arms.NewArmFor(hold, actor, pose, solve.Set.Local, solve.Set.PlainOnly)) hold.Spot.SpotLag = solve.FromMine(arms.NewArmSpot(solve.Side, solve.LandedAt.Value, solve.Set.RootScale)) - spot;   // (on from where that arm has the hand)
             spot += hold.Spot.SpotLag;
             if(hold.Spot.FacingBlend < 1 && hold.Spot.FacingFrom != Vector3.Zero)
                 facing = SafeNormal(Vector3.Lerp(hold.Spot.FacingFrom, facing, hold.Spot.FacingBlend), facing);
-            var spotMine = solve.ToMine(spot);
-            var outMine = SafeNormal(solve.TurnToMine(facing), -solve.PalmFace);
-            var faceWas = solve.PalmFace;
-            var fingersWere = solve.FingerWay;
+            var (spotMine, outMine) = (solve.ToMine(spot), SafeNormal(solve.TurnToMine(facing), -solve.PalmFace));
+            var (faceWas, fingersWere) = (solve.PalmFace, solve.FingerWay);
             var shoulderRead = Read(pose, upper, out var shoulderAtNow, out _);
             // (a breast or the butt by the rebuilt arm, as SwingAndTurn will: the fingers as on any other skin)
             var rebuilt = hold.LiesOnSkin && (solve.Set.Preview ? pose.Stance == null && arms.NewArmCould(hold, actor, pose, solve.Set.PlainOnly) : arms.NewArmFor(hold, actor, pose, solve.Set.Local, solve.Set.PlainOnly));

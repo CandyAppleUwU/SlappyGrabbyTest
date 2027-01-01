@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 /// <summary>Collects on-screen grabbable body-part and hair-lock circles for nearby eligible characters.</summary>
 internal sealed class GrabCircles(Settings config, Companions companions, LooseChains looseChains, Holds holds, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
-    Func<nint, bool> HairRefused, Func<nint> pressed) {
+    Func<nint, bool> HairRefused, Func<nint> pressed, Func<nint, bool> Caged) {
     // a body on the bind pose of the example character: hip to knee is 0.356 m
     private const float ThighLength = 0.356f;
 
@@ -134,6 +134,8 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                 if(!heldZone.HasValue && pixels <= 0f) return;
                 into.Add(new Target(actor, z, world, screen, pixels, outward, spin, size, rootTurn, rootScale, slapWay, up, alongAt, lever, hairLock));
             }
+            // (bones alone are no shaft: only one that's drawn, or in a cage)
+            var shaft = !heldZone.HasValue && (ShaftToGrab(actor) || Caged(actor));
             for(var z = 0; z < ZoneDef.All.Length; z++) {
                 var zone = ZoneDef.All[z];
                 if(heldZone.HasValue ? z != heldZone.Value : !config.ZoneOn(zone.Kind)) continue;
@@ -169,6 +171,7 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                         SayLooseCircles(zone, line.Count - 1);
                         continue;
                     }
+                    if(!heldZone.HasValue && !shaft) continue;
                     foreach(var chain in zone.Chains) {
                         Vector3 chainBase, chainTip;
                         if(!ModelPoint(actor, body, chain[0], out chainBase) || !ModelPoint(actor, body, chain[^1], out chainTip)) continue;
@@ -197,7 +200,7 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                         spin = outward;
                         break;
                     case ZoneKind.Balls:
-                        if(!ModelPoint(actor, body, zone.Bone, out var ball)) continue;
+                        if(!heldZone.HasValue && !shaft && !SkinCovers(actor, ZoneKind.Balls) || !ModelPoint(actor, body, zone.Bone, out var ball)) continue;
                         outward = SafeNormal(forward - up, forward);
                         centre = ball + outward * 0.025f * size - up * 0.015f * size;
                         spin = up;

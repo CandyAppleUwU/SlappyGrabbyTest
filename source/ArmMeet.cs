@@ -116,10 +116,12 @@ internal sealed partial class Arms {
     internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, HandSlots set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
         if(ArmBonesOf(body, pose, met) is not { } arm || !ReadArm(pose, arm, out var hangs, out _) || !MeetChest(body, pose, out var chest)) return null;
         hangs = hangs with { Chest = chest };
-        // (the ghost: where the arm would be, nothing noted)
+        // (the ghost: where the arm would be, nothing noted. But shown on the arm as it's seen: that's where the mouse is)
         if(preview) {
             var there = Wanted();
+            var seen = OnArm(out var wasAt, out var wasTurned);
             TurnTo(ref there, false, 0);
+            if(seen && OnArm(out var isAt, out var isTurned)) GhostNow = GhostNow with { OnArm = new(isAt, wasAt, Quaternion.Normalize(wasTurned * Quaternion.Inverse(isTurned))) };
             return null;
         }
 
@@ -186,6 +188,16 @@ internal sealed partial class Arms {
             MeetTurn(body, pose, worked, touched);
             MetSkin(actor, pose, met, skinNow);
             return new(worked, new(moves[3..]));
+        }
+
+        // (the spot clicked, and the turn of the bone of that arm that has the most of it)
+        bool OnArm(out Vector3 at, out Quaternion turned) {
+            (at, turned) = (default, Quaternion.Identity);
+            if(set[1 - met] is not { } hold || !OnOtherArm(hold, 1 - met, out var cloud, out var spot) || Skin(actor) != cloud) return false;
+            int most = -1;
+            for(var k = 0; k < spot.Bones.Length; k++)
+                if(ArmOrHandSide(cloud.BoneNames[spot.Bones[k]]) == met && (most < 0 || spot.Weights[k] > spot.Weights[most])) most = k;
+            return most >= 0 && Read(pose, BoneIndex(body, pose, cloud.BoneNames[spot.Bones[most]]), out _, out turned) && skinNow.SkinPointNow(BodyFor(actor), pose, cloud, spot, out at, out _);
         }
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)

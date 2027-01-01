@@ -626,10 +626,10 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
 
     /// <summary>Whether this hold goes the new way: settled on its first frame - the bodies prepared by then - and kept,
     /// so an arm never changes from one way to the other while it's held (but for a kiss that has the body itself, or a phone, which
-    /// only the plain way knows: <paramref name="plainOnly"/>). When in the frame it's posed, before a kiss or after, doesn't matter.</summary>
+    /// only the plain way knows: <paramref name="plainOnly"/>; and for what moves about quicker than that arm goes along: <see cref="SpotPace"/>). When in the frame it's posed, before a kiss or after, doesn't matter.</summary>
     internal unsafe bool NewArmFor(HandHold hold, nint actor, PoseView pose, bool local, bool plainOnly) {
         if(hold.Arm.NewArm == false) return false;
-        hold.Arm.NewArm = local && NewArmCould(hold, actor, pose, plainOnly);
+        hold.Arm.NewArm = local && !hold.Arm.Pace.TooQuick(hold) && NewArmCould(hold, actor, pose, plainOnly);
         if(hold.Arm.NewArm != true) hold.Arm.Told = null;
         return hold.Arm.NewArm == true;
     }
