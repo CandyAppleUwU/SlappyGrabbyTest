@@ -397,8 +397,8 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
                 // (someone else kissed: only if that one's said yes - a pair of yours; anyone else: not known, not shown)
                 if(people.Pairs.For(whom) is not { } other || PassedOut.Is(whom) || people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Kiss.KissAccepts.Contains(from)) continue;
             }
-            // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
-            if(whom != self.Address && FarFromCamera(remote.Owner, Kissing.ShownWithin) && FarFromCamera(whom, Kissing.ShownWithin)) continue;
+            // (two others: for as long as either of them is on the screen, however far off - as somebody carried is)
+            if(whom != self.Address && BothOffScreen(remote.Owner, whom)) continue;
             (all ??= new()).Add(new(remote.Owner, whom, remote.Kiss.KissVertex, remote.Kiss.KissTilt, remote.Kiss.KissSounds));
         }
         consents.KeepKissAsk(asking);
@@ -547,7 +547,6 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
 // The kisses on screen, including the ones still easing out.
 internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouching crouching, Leaning leaning, Stances stances,
     SkinNow skinNow, KissBones bones, Pairs pairs, StatCounts statCounts, Func<nint, bool> animationHeld) {
-    internal const float ShownWithin = 16f;   // (others' kisses: shown this far from the camera, m)
 
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
     private static readonly (string Name, string Family, int Takes)[] KissPacks = { ("Regular", "kiss_regular", 7), ("Wet", "kiss_wet", 14), ("Suckles", "kiss_suckle", 22) };

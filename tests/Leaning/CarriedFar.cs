@@ -18,7 +18,8 @@ internal static unsafe partial class Program {
         var camera = (Camera*)NativeMemory.AllocZeroed((nuint)sizeof(Camera));
         var active = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Headless.Kind("CarryPoser+ActiveCarry")!))!;
 
-        bool Seen(Vector3 from, Vector3 look, float apart = .5f) {
+        // (somebody else looks at the two of them from there)
+        Two Looked(Vector3 from, Vector3 look, float apart) {
             (eye, way) = (Here + from, Vector3.Normalize(look));
             var two = new Two(1, 1, apart);
             Headless.Around(Headless.Someone("Selfa Probe", 4, eye + new Vector3(0, -1.5f, 0)), Me, Pal);
@@ -32,6 +33,11 @@ internal static unsafe partial class Program {
                 for(var i = 1; i < with.Length; i++) with[i] = i == 1 ? on : deep >= .05f && on.X is > 0 and < 2560 && on.Y is > 0 and < 1440;
                 return deep >= .05f;
             });
+            return two;
+        }
+
+        bool Seen(Vector3 from, Vector3 look, float apart = .5f) {
+            var two = Looked(from, look, apart);
             var one = Headless.New("CarryOne", ("Target", Pal.Address), ("Kind", 0), ("On", true));
             double now = 0; var carried = false;
             two.Go(40, t => {
@@ -49,6 +55,25 @@ internal static unsafe partial class Program {
         Check("behind the camera: not posed", !Seen(new(0, 1.5f, -25), -Vector3.UnitZ), "posed");
         Check("well off to the side: not posed", !Seen(new(0, 1.5f, -25), new(1, 0, .3f)), "posed");
         Check("only one of them on the screen: carried", Seen(new(-25, 1.5f, 0), new(1, 0, -.839f), 3), "the carried one stands");
+
+        // (and a kiss of theirs, said and agreed to)
+        bool Kissed(Vector3 from, Vector3 look, float apart = .5f) {
+            Looked(from, look, apart);
+            string Ident(nint who) => (string)h.Get("pairs")!.GetType().GetMethod("IdentOf", Headless.Any)!.Invoke(h.Get("pairs"), [who])!;
+            var (a, b) = (Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", Me.Address)), Headless.New("RemotePlayer", ("Uid", "TESTATWO33"), ("Owner", Pal.Address)));
+            var remotes = (IDictionary)h.Get("remotes")!;
+            (remotes["TESTAPAL22"], remotes["TESTATWO33"]) = (a, b);
+            ((IDictionary)h.Get("byIdent")!)[Ident(Pal.Address)] = Pal.Address;
+            h.Setting("Enabled", true);
+            h.Call("kissControls.ReceiveKiss", a, System.Text.Json.JsonSerializer.SerializeToElement(new { ks = new object[] { Ident(Pal.Address), -2, 0, 0, 1 } }));
+            h.Call("kissControls.ReceiveKiss", b, System.Text.Json.JsonSerializer.SerializeToElement(new { kyk = new[] { Ident(Me.Address) } }));
+            h["renderFrame"] = (int)h.Get("renderFrame")! + 1;
+            h.Call("kissControls.UpdateKiss", Array.CreateInstance(Headless.Kind("ActorOne")!, 0));
+            return (int)h.Call("scene.Kisses.get_Count")! == 1;
+        }
+        foreach(var far in new[] { 5f, 15, 17, 25, 39, 60, 95 }) Check($"looked at from {far:0} m: their kiss is seen", Kissed(new(0, 1.5f, -far), Vector3.UnitZ), "it isn't");
+        Check("behind the camera: it isn't posed", !Kissed(new(0, 1.5f, -25), -Vector3.UnitZ), "it is");
+        Check("only one of them on the screen: it's seen", Kissed(new(-25, 1.5f, 0), new(1, 0, -.839f), 3), "it isn't");
         NoGame();
     }
 }

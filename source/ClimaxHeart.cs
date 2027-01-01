@@ -117,7 +117,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
             else if(asker.Owner != 0 && !sequence.SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && DpsSpeeds.ChainOf(scene, asker.Owner, withSelf: false).Count > 0
-                    && !FarAway(asker.Owner, Kissing.ShownWithin * 2)) {
+                    && !FarAway(asker.Owner, 32f)) {
                 Log.Event("climax", $"{names.Who(asker.Owner)} pressed the heart near you - their sequence played here");
                 sequence.SequenceStart(asker.Owner, true);
             }
