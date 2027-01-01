@@ -45,6 +45,8 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
         if(config.Enabled && SelfActor() is { } me) { One(me.Address, dt); foreach(var pair in pairs.All) if(pair.Owner is not 0 and var owner) One(owner, dt); }
         if(all.Count > 0) its.Camera.On();
         List<nint>? gone = null; foreach(var (who, s) in all) if(!s.Seen) (gone ??= []).Add(who); if(gone != null) foreach(var who in gone) all.Remove(who);
+        // (whoever looks at them looks up there)
+        foreach(var who in all.Keys) Games.Around.Seats.Gaze.Up(who, LiftOf(who)); if(gone != null) foreach(var who in gone) Games.Around.Seats.Gaze.Up(who, 0); if(all.Count > 0 || gone != null) Games.Around.Seats.Gaze.Step();
     }
 
     private void One(nint who, float dt) {
