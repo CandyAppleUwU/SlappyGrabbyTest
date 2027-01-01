@@ -1090,7 +1090,11 @@
   MovedSights
   Wearables
   HeldLoop
+  EmoteSeat
+  EmoteAs
+  EmoteSat
   EmoteLoop
+  EmoteOver
   EmoteRun
   SeatEmotes
   WholeBody
@@ -1383,6 +1387,7 @@
   TripLead
   Trips
   TripTies
+  TubFloats
   TubLook
   TuningRows
   TuningWindow

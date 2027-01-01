@@ -51,7 +51,7 @@ internal sealed class RoomView(GameParts parts, GameHub games) : Game(parts, gam
     private RoomSight Water(RpItem item) {
         var p = item.P; var rig = p.Rig; var pool = BasinShape.Of(rig); var tub = TubShape.Of(rig); var stir = pool.Is ? Games.Around.Pools.Stirred(p.Id) : .10f;
         // (its own colour, as it's dyed: the last of the four. The light in it: that one brightened)
-        var dye = PoolLights.Water(item); var lamp = p.Lit && pool.Is ? PoolLights.Of(item) : Vector3.Zero;
+        var dye = PoolLights.Water(item); var lamp = p.Lit && rig.Garden is { Glows: > 0 } ? PoolLights.Of(item) : Vector3.Zero;
         var shape = pool.Is ? new Vector4(pool.Long - pool.Thick, pool.Wide - pool.Thick, MathF.Max(pool.Corner - pool.Thick, .02f), 0) : new Vector4(tub.Edge, tub.Edge, tub.Edge, tub.Square > 0 ? tub.Square : 2);
         return new(p.Grip.At, p.Grip.Turn, p.Size, false, shape, new(rig.Wet, rig.Deep, stir, 0), new(dye, .55f), new(lamp, lamp == default ? 0 : 1), wet, Calm, Pools.Tide, 0, null);
     }

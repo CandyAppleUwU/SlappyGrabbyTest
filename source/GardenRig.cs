@@ -43,7 +43,7 @@ public sealed class GardenRig {
     /// <summary>Put up where it's to stand, never in a hand.</summary>
     public static bool Fixture(string kind) => kind is "swim" or "float" or "sauna" or "campfire" or "strings" or "dining";
     /// <summary>It can be lit, or switched on.</summary>
-    public static bool Lights(string kind) => kind is "swim" or "sauna" or "campfire" or "strings";
+    public static bool Lights(string kind, GardenRig? its) => kind is "swim" or "sauna" or "campfire" or "strings" || its is { Glows: > 0 };
     /// <summary>How many ways each can be (Prop.Pose): what they mean is its own (TubLook, PoolLook, DinnerLaid).</summary>
     public static int Poses(string kind) => kind switch { "seat" => 8, "swim" => 16, "sauna" => 4, "dining" => 8, "strings" => 2, _ => 1 };
 }

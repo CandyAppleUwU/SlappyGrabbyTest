@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 /// <summary>What goes on with somebody who sits or rides, from frame to frame: an emote over the way they sit, from the hips up or with all of them, their eyes on whoever they've picked.</summary>
 internal sealed class SeatMotion {
-    private const float Turns = 5f;                      // (a second: into an emote, out of it)
+    private const float Turns = 5f, Lifts = 3f;          // (a second: into an emote, out of it; lying, where an arm has further to go)
     private RaceBone[] kept = [], last = [];
     private bool knows;
     private GazeHistory gaze;
@@ -31,6 +31,11 @@ internal sealed class SeatMotion {
         for(var i = 0; i < n; i++) now[i] = new(Vector3.Lerp(now[i].At, last[i].At, w), Quaternion.Slerp(now[i].Turn, last[i].Turn, w));
         return false;
     }
+
+    /// <summary>...for somebody lying (to): with their arms and their head, the rest of them stays down. The game lets go of an emote softly by itself, so this goes out of it just as softly.</summary>
+    internal void Waves(SitPose sit, RaceBone[] now, RaceBone[] to, bool does, float dt) { waves = Math.Clamp(waves + (does ? dt : -dt) * Lifts, 0, 1); if(waves > 0) sit.OverChest(to, now, to, SmoothStep(waves)); }
+    private float waves;
+    internal bool Waving => waves > 0;
 
     /// <summary>Which way the game's to have them look (their own room), to have them look at that spot (null: nowhere): it goes by where they stand, not by how they sit. How the neck goes, how far, how fast, the eyes: all its own.</summary>
     internal Vector3? Aims(SitPose sit, RaceBone[] raw, RaceBone[] to, Vector3? at) => at is { } on ? sit.Aim(raw, to, on) : null;

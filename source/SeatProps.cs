@@ -21,7 +21,7 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
     internal override void PutUp(RpItem item) => item.P.Size = item.P.Rig.Wet > 0 ? TableSizing.Fair(its.Config.RpTubSize) : TableSizing.Of(its.Config, item.P.Type);
     internal override Vector3 Beside(Vector3 spot, Quaternion turn) => Games.Around.Beside(spot, turn, "seat", 2.4f * TableSizing.Fair(its.Config.RpTubSize));
     internal override string PutUpSays(string type) => "Click it to sit down. Shift + drag moves it.";
-    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => PartyDyes.Words(type) is { } w ? ([], [], w.Parts, w.Sets) : null;
+    internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => (PartyDyes.Words(type) ?? GardenDyes.Words(type)) is { } w ? ([], [], w.Parts, w.Sets) : null;
     /// <summary>Its water's never still.</summary>
     internal override bool Stirs(RpItem item) => item.P.Rig.Wet > 0;
     /// <summary>You're in it: whatever's to be done is at the top of the screen, and it doesn't light up under the mouse.</summary>
@@ -34,6 +34,8 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
         if(wet && !GameList.NotYours(item)) {
             TableSizing.Menu(its, item, PropNames.RpName(item.P.Type), ref its.Config.RpTubSize);
             TubLook.Menu(its, item, me);
+            if(item.P.Rig.Garden is { Glows: > 0 }) PoolLook.Menu(its, item, me);
+            if(TubFloats.Is(item.P)) Games.Around.TubFloats.Menu(item);
             ImGui.Separator();
         }
         Seats.Laps.Menu(item);
@@ -58,7 +60,8 @@ internal sealed class SeatProps(GameParts its, GameHub Games) : TableGame {
             var high = on.Boost * SmoothStep(s.W) / CushionHigh; var seat = rig.Sits[s.Seat]; var broad = Math.Clamp(on.Big * 1.1f, .3f, 1); var out_ = MathF.Sqrt(on.Spot.X * on.Spot.X + on.Spot.Y * on.Spot.Y) - .025f - (tub.Edge * tub.Far(seat[3]) - CushionIn) * broad; var (sin, cos) = MathF.SinCos(seat[3]);
             parts[FirstCushion + s.Seat] = new(new(out_ * cos, out_ * sin, seat[2] * (1 - high)), Quaternion.Identity, new(broad, broad, high));
         }
-        if(seats > 0 && !look.Table) parts[tablePart] = Away;
+        if(seats > 0 && (!look.Table || Games.Around.TubFloats.In(item) != null)) parts[tablePart] = Away;
+        if(rig.Garden is { Glows: > 0 and var glows } && !item.P.Lit) parts[glows] = Away;
         // (it was made with foam on it: none of that's shown)
         if(rig.Garden is { Foam.Length: 2 } g) { parts[g.Foam[0]] = Away; parts[g.Foam[1]] = Away; }
         return parts;

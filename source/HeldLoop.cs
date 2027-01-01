@@ -30,6 +30,13 @@ internal static unsafe class HeldLoop {
     }
     /// <summary>Something else in place of the one they're held in, begun already or not. False: they aren't held in that any more.</summary>
     internal static bool Instead(nint who, ushort had, ushort now) { var c = CharacterAt(who); if(c == null || had == 0 || c->Timeline.BaseOverride != had) return false; c->Timeline.BaseOverride = now; return true; }
+    /// <summary>...back in the way they sit (home), with that one over it: the game plays it on the part of them it's made for. Begun already: it goes on. False: they aren't held in had any more.</summary>
+    internal static bool Over(nint who, ushort had, ushort home, in EmoteLoop does) {
+        var c = CharacterAt(who); if(c == null || had == 0 || home == 0 || c->Timeline.BaseOverride != had) return false; c->Timeline.BaseOverride = home; ref var plays = ref c->Timeline.TimelineSequencer;
+        if(plays.GetSlotTimeline(0) != home) plays.PlayTimeline(home); if(plays.GetSlotTimeline(does.Part) != does.Plays) plays.PlayTimeline(does.Plays); return true;
+    }
+    /// <summary>What the game plays on that part of them (EmoteSat). 0: nothing.</summary>
+    internal static ushort On(nint who, byte part) { var c = CharacterAt(who); return c == null ? (ushort)0 : c->Timeline.TimelineSequencer.GetSlotTimeline(part); }
     /// <summary>Held in that, if nothing has them.</summary>
     internal static bool Takes(nint who, ushort one) { var c = CharacterAt(who); if(c == null || one == 0 || c->Timeline.BaseOverride != 0) return false; c->Timeline.BaseOverride = one; return true; }
     /// <summary>That once, over whatever they're held in: they're back in it by themselves after.</summary>

@@ -40,10 +40,11 @@ internal sealed class LoungeBodies(GameParts parts, GameHub games) : Game(parts,
             BoneBlend.Between(rest.Parents, b.Own, now, edge, mid, sat); BoneBlend.Between(rest.Parents, b.Own, mid, to, edge, lies); Array.Copy(edge, to, n);
         }
         if(WholeBody.SitOf(who, rest) is { Good: true } sit) {
-            // (an emote: up for it, on the thing as it floats. Lying down isn't one)
-            var dt = Math.Clamp(lastDt, 0, .1f); var does = s.Run != null && !asleep;
+            // (an emote: up for it, on the thing as it floats. Lying down isn't one. Or lying, with their arms: one the game has for the hips up)
+            var dt = Math.Clamp(lastDt, 0, .1f); var does = s.Stands && !asleep; var waves = !asleep && (s.Over != null || s.Run != null && !does);
             Vector3? sees = asleep || s.Looks is not { } look ? null : Vector3.Transform(look - rootAt, back) / size;
-            if((does || s.Moves.Free.Goes || sees != null || s.Moves.Glancing) && wholeBody.Reads(who, rest, now)) {
+            if((does || waves || s.Moves.Waving || s.Moves.Free.Goes || sees != null || s.Moves.Glancing) && wholeBody.Reads(who, rest, now)) {
+                s.Moves.Waves(sit, now, to, waves, dt);
                 var aims = does ? null : s.Moves.Glances(sit, now, to, sees, dt);
                 if(does || s.Moves.Free.Goes) { var on_ = off + Vector3.Transform(new Vector3(0, high, 0), spin); var ahead = Vector3.Transform(Vector3.UnitZ, spin); s.Moves.Free.Sees(sit, now, n, who, does, does, dt); s.Moves.Free.Lays(sit, rest.Parents, b.Own, to, on_, on_, MathF.Atan2(ahead.X, ahead.Z)); if(does) aims = s.Moves.Aims(sit, s.Moves.Free.Plays, to, sees); }
                 Games.Around.Seats.Gaze.Aims(who, rootTurn, sees == null ? null : aims);

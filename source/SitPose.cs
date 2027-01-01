@@ -13,7 +13,7 @@ public readonly record struct SitHand(Vector3 At, Vector3 Fingers, Vector3 Up, b
 // How they sit, legs crossed, leaning, is the animation's; only what doesn't fit this seat is changed. Their own room: y up, z ahead, x left; metres as their skeleton's made.
 /// <summary>Somebody on a seat: every bone of them.</summary>
 public sealed class SitPose {
-    private readonly int[] parents; private readonly RaceBone[] rest; private readonly bool[] with; private readonly int kosi, chest, spine, neck, head; private readonly bool[] over; private readonly int[] thigh = new int[2], shin = new int[2], foot = new int[2], collar = new int[2], upper = new int[2], fore = new int[2], hand = new int[2], first = new int[2], last = new int[2], mid = new int[2]; private readonly int root;
+    private readonly int[] parents; private readonly RaceBone[] rest; private readonly bool[] with; private readonly int kosi, chest, spine, neck, head; private readonly int[] thigh = new int[2], shin = new int[2], foot = new int[2], collar = new int[2], upper = new int[2], fore = new int[2], hand = new int[2], first = new int[2], last = new int[2], mid = new int[2]; private readonly int root;
     private readonly float upperLeg, lowerLeg, ankle, upperArm, lowerArm, palm; private readonly List<int>[] fingers = [new(), new()]; private readonly HashSet<int> thumb = new();
     public bool Good { get; }
     /// <summary>All that's moved: everything that hangs on their hips.</summary>
@@ -36,14 +36,14 @@ public sealed class SitPose {
     public float Span => MathF.Abs(rest[upper[0]].At.X - rest[upper[1]].At.X) / 2 + (upperArm + lowerArm) * .93f;
 
     public SitPose(string[] names, int[] parents, RaceBone[] rest) {
-        (this.parents, this.rest) = (parents, rest); var n = names.Length; (with, Own, over) = (new bool[n], new bool[n], new bool[n]); var ix = new Dictionary<string, int>(); for(var i = 0; i < n; i++) ix.TryAdd(names[i], i); int I(string s) => ix.TryGetValue(s, out var i) ? i : -1;
+        (this.parents, this.rest) = (parents, rest); var n = names.Length; (with, Own) = (new bool[n], new bool[n]); var ix = new Dictionary<string, int>(); for(var i = 0; i < n; i++) ix.TryAdd(names[i], i); int I(string s) => ix.TryGetValue(s, out var i) ? i : -1;
         root = I("n_hara"); if(root < 0) root = I("j_kosi"); (kosi, chest) = (I("j_kosi"), I("j_sebo_c")); (spine, neck, head) = (I("j_sebo_a"), I("j_kubi"), I("j_kao")); if(root < 0 || kosi < 0 || chest < 0) return;
         for(var s = 0; s < 2; s++) {
             var e = s == 0 ? "_l" : "_r"; (thigh[s], shin[s], foot[s], collar[s], upper[s], fore[s], hand[s]) = (I("j_asi_a" + e), I("j_asi_b" + e), I("j_asi_d" + e), I("j_sako" + e), I("j_ude_a" + e), I("j_ude_b" + e), I("j_te" + e)); (first[s], mid[s], last[s]) = (I("j_hito_a" + e), I("j_naka_a" + e), I("j_ko_a" + e));
             foreach(var b in new[] { thigh[s], shin[s], foot[s], upper[s], fore[s], hand[s], first[s], mid[s], last[s] }) if(b < 0) return;
         }
         (upperLeg, lowerLeg, ankle) = (Far(thigh[0], shin[0]), Far(shin[0], foot[0]), MathF.Max(.02f, rest[foot[0]].At.Y)); (upperArm, lowerArm, palm) = (Far(upper[0], fore[0]), Far(fore[0], hand[0]), Far(hand[0], mid[0])); if(!(upperLeg > .02f && lowerLeg > .02f && upperArm > .02f && lowerArm > .02f)) return;
-        for(var i = 0; i < n; i++) { Own[i] = i == root || parents[i] >= 0 && Own[parents[i]]; over[i] = i == spine || parents[i] >= 0 && over[parents[i]]; for(var s = 0; s < 2; s++) if(i != hand[s] && Under(i, hand[s])) { fingers[s].Add(i); if(names[i].Contains("oya", StringComparison.Ordinal)) thumb.Add(i); } } Good = true;
+        for(var i = 0; i < n; i++) { Own[i] = i == root || parents[i] >= 0 && Own[parents[i]]; for(var s = 0; s < 2; s++) if(i != hand[s] && Under(i, hand[s])) { fingers[s].Add(i); if(names[i].Contains("oya", StringComparison.Ordinal)) thumb.Add(i); } } Good = true;
         float Far(int a, int b) => Vector3.Distance(rest[a].At, rest[b].At); bool Under(int i, int of) { for(; i >= 0; i = parents[i]) if(i == of) return true; return false; }
     }
 
@@ -92,10 +92,14 @@ public sealed class SitPose {
     }
 
     /// <summary>What does an emote (stands) from the hips up, on whoever sits: so much of it.</summary>
-    public void Over(RaceBone[] sits, RaceBone[] stands, RaceBone[] into, float much) {
-        var from = spine < 0 ? -1 : parents[spine]; var by = from < 0 ? Quaternion.Identity : Quaternion.Normalize(sits[from].Turn * Quaternion.Inverse(stands[from].Turn));
+    public void Over(RaceBone[] sits, RaceBone[] stands, RaceBone[] into, float much) => From(spine < 0 ? -1 : parents[spine], spine, sits, stands, into, much);
+    /// <summary>...with the arms and the head only, on whoever lies: their back stays on what it's on.</summary>
+    public void OverChest(RaceBone[] lies, RaceBone[] stands, RaceBone[] into, float much) => From(chest, -1, lies, stands, into, much);
+    /// <summary>first: all that hangs on that one; -1: on from itself.</summary>
+    private void From(int from, int first, RaceBone[] sits, RaceBone[] stands, RaceBone[] into, float much) {
+        var by = from < 0 ? Quaternion.Identity : Quaternion.Normalize(sits[from].Turn * Quaternion.Inverse(stands[from].Turn));
         for(var i = 0; i < rest.Length; i++) {
-            if(from < 0 || !over[i]) { into[i] = sits[i]; continue; }
+            with[i] = from >= 0 && ((first < 0 ? parents[i] == from : i == first) || parents[i] >= 0 && with[parents[i]]); if(!with[i]) { into[i] = sits[i]; continue; }
             var at = sits[from].At + Vector3.Transform(stands[i].At - stands[from].At, by);
             into[i] = new(Vector3.Lerp(sits[i].At, at, much), Quaternion.Slerp(sits[i].Turn, Quaternion.Normalize(by * stands[i].Turn), much));
         }

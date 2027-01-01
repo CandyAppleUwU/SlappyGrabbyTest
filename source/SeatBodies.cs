@@ -34,7 +34,7 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         if(!wholeBody.Reads(who, rest, now)) return false;
         var p = item.P; var size = MathF.Max(rootScale.Y, .05f); var tub = p.Rig.Wet > 0; var dt = Math.Clamp(lastDt, 0, .1f);
         // (asleep in it: nothing's done, nobody's looked at)
-        var asleep = PassedOut.Is(who); var loose = s.Loose && !asleep; s.Moves.Free.Sees(sit, now, n, who, loose, s.Run != null, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, dt);
+        var asleep = PassedOut.Is(who); var loose = s.Loose && !asleep; s.Moves.Free.Sees(sit, now, n, who, loose, s.Stands, dt); var emotes = s.Moves.Take(sit, now, n, s.Emotes && !asleep, dt);
 
         // the seat, as their own skeleton measures
         var toModel = Quaternion.Inverse(rootTurn);

@@ -21,8 +21,12 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         internal SeatWay Way { get; set; } internal SeatNudge By { get; set; }
         internal bool Ground { get; set; } internal float Grounds { get; set; }   // (they sit as on the ground, up on it: how far over to that they are)
         internal float Slumped { get; set; }                              // (out cold: how far bent over they are)
-        /// <summary>Nothing of them's held: they've asked for that, or they're in an emote.</summary>
-        internal bool Loose => Free || Run != null;
+        /// <summary>Nothing of them's held: they've asked for that, or they're in an emote they're up on their feet for.</summary>
+        internal bool Loose => Free || Stands;
+        internal bool Stands => Run is { Does.As: EmoteAs.Stands } || Free && Run is { Does.As: EmoteAs.HipsUp };
+        internal bool Lies { get; set; }                                  // (on a lounger, a float)
+        internal EmoteSeat On => Lies ? EmoteSeat.Lying : Ground ? EmoteSeat.Ground : EmoteSeat.Chair;
+        internal EmoteOver? Over { get; set; }                            // (one the game has for somebody who's sat: over the way they sit)
         internal bool Free { get; set; }                                  // (an emote has their legs too: up on their feet for it)
         internal Vector3? Looks { get; set; }                             // (whom they've picked: where that one's head is, the world's)
         internal bool Emotes { get; set; }                                // (the game has them do something else than sit)
@@ -152,8 +156,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             // (as near as it lets you: a tub's side can be in the way)
             else if(Flat(StandsAt(want.P, wishSeat, me.Position) - me.Position) is var off && (off <= .36f && !Turns(want, me) || off < 1.5f && now > wishTill - 5)) { (Mine, mySeat, myWay, satAt, satFrom) = (wish, wishSeat, wishWay, now, me.Position); (myNudge, shoes, wish) = (wishWay == SeatWay.Lap ? default : SeatShare.Beside(this, Mine, mySeat, me.Address), null, string.Empty); }
         }
-        // (walked off: up)
-        if(Mine.Length > 0 && now - satAt > .5 && Flat(me.Position - satFrom) > .45f) Mine = wish = string.Empty;
+        // (walked off: up. On the way to another one: still on the way)
+        if(Mine.Length > 0 && now - satAt > .5 && Flat(me.Position - satFrom) > .45f) Mine = string.Empty;
         if(Mine.Length > 0 && (!config.Enabled || Find(Mine) == null || !CanSit(me.Address))) Mine = string.Empty;
         foreach(var s in Sitting.Values) s.Known = false;
         if(Mine.Length > 0) Sat(me.Address, new(Mine, mySeat, myArms, myWay, Moved(me.Address), myLegs));
@@ -164,7 +168,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
             s.Wants = s.Known && item != null && CanSit(who); var had = s.W; s.W = Math.Clamp(s.W + (s.Wants ? 1 : -1.3f) * dt / (item?.P.Rig.Garden is { Lounges: true } ? Lies : .75f), 0, 1);
             if(had < .55f && s.W >= .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_in", SpotOf(item.P, s.Seat), .45f, 14, who);
             if(had >= .55f && s.W < .55f && item is { P.Rig.Wet: > 0 }) PlaySound("rp_tub_out", SpotOf(item.P, s.Seat), .40f, 14, who);
-            if(!s.Bodiless || !s.Wants) Moves(who, s, !s.Wants || s.W <= 0 ? (ushort)0 : item?.P.Rig.Garden is { Lounges: true } ? LedAnimation.Idle : Sits(who, s)); if(s.W > 0 && ObjectAlive(who)) s.Looks = Picked(who, me.Address); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
+            s.Lies = item?.P.Rig.Garden is { Lounges: true }; if(!s.Bodiless || !s.Wants) Moves(who, s, !s.Wants || s.W <= 0 ? (ushort)0 : s.Lies ? LedAnimation.Idle : Sits(who, s)); if(s.W > 0 && ObjectAlive(who)) s.Looks = Picked(who, me.Address); if(!ObjectAlive(who) || s.W <= 0 && !s.Wants) (gone ??= new()).Add(who);
         }
         if(gone != null) foreach(var who in gone) { Sitting.Remove(who); Emotes.Forget(who); Gaze.Forget(who); }
         Emotes.Step(); Gaze.Step();
@@ -199,14 +203,18 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     private static nint TargetedBy(nint who) { foreach(var one in Objects) if(one.Address == who) return one.TargetObject?.Address ?? 0; return 0; }
     /// <summary>They sit by the game's own animation, as at a card table: that one (0: up), or an emote for as long as it goes on.</summary>
     internal void Moves(nint who, Sitter s, ushort sits) {
-        var now = RpClock; if((Emotes.Began(who) ?? (s.Wants ? Emotes.Went(who, s.Anim, ref s.Going) : null)) is { } begins) (s.Run, s.Anim) = (new(begins, now), begins.Plays);
+        var now = RpClock; if((Emotes.Began(who) ?? (s.Wants ? Emotes.Went(who, s.Anim, ref s.Going) : null)) is { } begins) {
+            var over = begins.Does.As == EmoteAs.Over; if(over && s.Run != null) s.EmoteEnd = now;
+            (s.Run, s.Over, s.Anim) = (over ? null : new(begins.Does, now), over ? new(begins.Does, now) : null, begins.Loop);
+        }
+        if(s.Over is { } had && !had.GoesOn(now, HeldLoop.On(who, had.Does.Part))) s.Over = null;
         // (an emote, as long as it goes on: then they're back in the way they sit. The game goes from one to the other softly, so it's over a moment later)
         if(s.Run is { } run) {
-            var (at, inLoop) = HeldLoop.Gets(who); if(s.Wants && run.GoesOn(now, at, inLoop) && HeldLoop.Keeps(who, run.Does.Plays)) { Emotes.Holds(who, s.Anim); s.Emotes = true; return; }
+            var (at, inLoop) = HeldLoop.Gets(who); if(s.Wants && run.GoesOn(now, at, inLoop) && HeldLoop.Keeps(who, run.Does.Plays)) { Emotes.Holds(who, s.Anim, sits, s.On); s.Emotes = true; return; }
             if(run.Does.GoesOn) s.Going = 0;   // (lost, but the game has them in it still: taken up again)
             (s.Run, s.EmoteEnd) = (null, now);
         }
-        s.Anim = HeldLoop.Sits(who, s.Anim, sits); Emotes.Holds(who, s.Anim); s.Emotes = now - s.EmoteEnd < .4 || s.Anim != 0 && HeldLoop.Plays(who).Upper != 0;
+        s.Anim = HeldLoop.Sits(who, s.Anim, sits); Emotes.Holds(who, s.Anim, sits, s.On); s.Emotes = now - s.EmoteEnd < .4 || s.Over is { Does.Nods: false } || s.Anim != 0 && HeldLoop.Plays(who).Upper != 0;
     }
     private static void Still(nint who, Sitter s) => s.Anim = HeldLoop.Up(who, s.Anim);
 
