@@ -22,12 +22,13 @@ internal sealed class AroundHud(GameParts parts, GameHub games) : Game(parts, ga
         if(around.Seats.Mine.Length > 0) seat.Draw(around.Seats); else seat.Close();
         shown += ((any ? 1 : 0) - shown) * (1 - MathF.Exp(-Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f) * 10)); if(!any) { pressed = null; return; }
         cuffs.Draw();
-        var does = new List<(string Name, Action Does)>(9);
+        var does = new List<(string Name, Action Does)>(10);
         if(around.Cuffs.Mine.Length > 0) { does.Add(("Take the cuffs off", around.Cuffs.TakeOff)); does.Add((around.Cuffs.Behind ? "Hands in front" : "Hands behind", around.Cuffs.Turn)); if(around.Cuffs.Moved) does.Add(("Reset hands", around.Cuffs.Reset)); }
         if(around.Rides.Mine.Length > 0) does.Add(("Get off", around.Rides.GetOff));
         if(around.Seats.Mine.Length > 0) { Sat(does, around.Seats); }
         if(around.Swimmers.You is { } you) Swims(does, around.Swimmers, you);
         if(around.Campfires.Mine.Length > 0) { if(around.Campfires.How is { Length: > 0 } how) does.Add(($"Eat it: {how}", around.Campfires.Eat)); does.Add(("Put the stick away", around.Campfires.Leave)); }
+        does.Add(("Props", Games.WantsProps));
         var view = GameRoom.Now; var views = config.RpGameViews ??= new(); var k = UiScale * BubbleUsual; var down = (Games.Cards.cardMine.Length + Games.Boards.boardMine.Length + Games.Pool.poolMine.Length > 0 ? 130 : 46) * k; k *= GameWindowTools.Scale(views, Place); Games.Cards.Buttons.OverNone();
         ImGui.SetNextWindowPos(view.From); ImGui.SetNextWindowSize(view.Whole); ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero); ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoInputs;

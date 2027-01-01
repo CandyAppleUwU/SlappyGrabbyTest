@@ -30,6 +30,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
         /// <summary>Where they are on it now, on the way to where they go; how much of their arms lies on it.</summary>
         internal float? Made { get; set; }                                // (a ring: how big it was as they got in)
         internal SeatSlide Slide { get; } = new(); internal SeatPlace? Place => Slide.At; internal float ArmsOn { get; set; }
+        internal (float On, SitHand Last)[] Rests { get; } = new (float, SitHand)[2];   // (each arm: how far it's on what it lies on, where that was)
     }
     internal Dictionary<nint, Sitter> Sitting { get; } = ByAddress.Map<Sitter>();
     internal SeatBodies Bodies { get; } = new(parts, games);
@@ -102,6 +103,8 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     internal int Place => mySeat;
     /// <summary>How far you've moved yourself on it.</summary>
     internal SeatNudge Nudge { get => myNudge; set => myNudge = value.Fair(); }
+    /// <summary>...and how far down that goes: in the water as deep as it is.</summary>
+    internal float Lowest => Yours is { P.Rig.Wet: > 0 } ? SeatNudge.Low : SeatNudge.Dry;
     internal string NameOf(nint who) => RpFirstName(who);
     internal bool Arms { get => myArms; set => myArms = value; }
     /// <summary>An emote moves all of you, not what's over your hips alone.</summary>

@@ -43,5 +43,21 @@ internal static unsafe partial class Program {
         }
         mySkeleton->Transform.Scale = Vector3.One; stands = Stood; Frames(5);
     }
+    /// <summary>Deeper into the water and up out of it, by the slider: all of them, the cushion under them along, never through the tub's floor, and nothing that jumps on the way.</summary>
+    private static void Heights() { _ = Party;
+        foreach(var (type, tall, big) in new[] { ("rp_hottub", 1f, 1f), ("rp_hottub", .55f, 1f), ("rp_hottub", 1f, 2f), ("rp_jacuzzi", .8f, 1f), ("rp_jacuzzi", .6f, 2f) }) {
+            stands = Stood; mySkeleton->Transform.Scale = new Vector3(tall); var tub = Up(type, Stood + new Vector3(0, 0, 2.5f * big)); tub.P.Size = big; Frames(3); var name = $"{type}, {tall:0.00} tall in {big:0.0}";
+            Party.Seats.Click(tub); Check(Till(9, () => (string)Party.Seats.Mine == (string)tub.Key), name + ": in"); Frames(90); float deep = (float)tub.P.Rig.Deep; var sat = InTub(tub, "j_kosi"); float Boost() => (float)Party.Seats.Sitting[me].Place.Boost; var under = Boost();
+            foreach(var to in new[] { -1.2f, 0f, .3f, 0f }) {
+                var from = (float)Party.Seats.Nudge.Up; float leap = 0, torn = 0; var was = new[] { Drawn("j_kosi"), Drawn("j_te_l"), Drawn("j_te_r"), Drawn("j_asi_b_l"), Drawn("j_asi_d_l"), Drawn("j_kao") };
+                for(var i = 1; i <= 150; i++) { Party.Seats.Nudge = Nudged(0, from + (to - from) * Math.Min(i / 90f, 1), 0, 0); Frame(); var now = new[] { Drawn("j_kosi"), Drawn("j_te_l"), Drawn("j_te_r"), Drawn("j_asi_b_l"), Drawn("j_asi_d_l"), Drawn("j_kao") }; for(var j = 0; j < now.Length; j++) leap = MathF.Max(leap, Vector3.Distance(now[j], was[j])); was = now; torn = MathF.Max(torn, Torn()); }
+                var hips = InTub(tub, "j_kosi"); var foot = InTub(tub, "j_asi_d_l"); if(looks) Console.WriteLine($"     {name}: to {to:0.0} m, hips {(hips.Z - sat.Z) * big * 100:0} cm from where they sat, {(hips.Z - deep) * big * 100:0} over its floor, a foot {(foot.Z - deep) * big * 100:0}, cushion {Boost() * big * 100:0} cm (was {under * big * 100:0}), at most {leap * 100:0.0} cm a frame, limbs {torn * 1000:0} mm off");
+                Check(Finite(), name + ": a body that's nowhere"); Check(hips.Z > deep, name + ": through its floor", hips); Check(foot.Z > deep - .03f / big, name + ": the feet through its floor", foot); Check(leap < .06f, name + ": it jumps on the way", leap); Check(torn < .02f, name + ": a limb that grows or shrinks", torn);
+                if(to < 0) { Check((sat.Z - hips.Z) * big > .10f, name + ": no deeper", hips); Check(Boost() < .001f, name + ": the cushion's still up there", Boost()); } if(to == 0) Check(Vector3.Distance(hips, sat) * big < .03f, name + ": not back where they sat", hips); if(to > 0) Check((hips.Z - sat.Z) * big > .27f, name + ": no higher", hips);
+            }
+            Party.Seats.GetUp(); Till(4, () => !(bool)Party.Seats.Any); Gone(tub); Frames(3);
+        }
+        mySkeleton->Transform.Scale = Vector3.One; stands = Stood; Frames(5);
+    }
     private static object Nudged(float left, float up, float ahead, float turn) => Activator.CreateInstance(Headless.Kind("SeatNudge")!, left, up, ahead, turn)!;
 }

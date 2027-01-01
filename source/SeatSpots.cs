@@ -9,7 +9,8 @@ internal enum SeatWay : byte { In, Rim, Lap }
 
 /// <summary>What somebody has moved themselves by on their seat: to their left, up, ahead (metres), round (radians).</summary>
 internal readonly record struct SeatNudge(float Left, float Up, float Ahead, float Turn) {
-    internal const float Side = .6f, Low = -.4f, High = 1f;
+    internal const float Side = .6f, Low = -1.2f, High = 1f;   // (as deep as a big tub goes: an older version takes no more than .4 down)
+    internal const float Dry = -.4f;                       // (...on a chair, whose foot is the ground)
     internal bool Any => MathF.Abs(Left) + MathF.Abs(Up) + MathF.Abs(Ahead) + MathF.Abs(Turn) > .004f;
     /// <summary>As far as it goes, and nothing that's no number.</summary>
     internal SeatNudge Fair() => new(Within(Left, -Side, Side), Within(Up, Low, High), Within(Ahead, -Side, Side), Within(Turn, -MathF.PI, MathF.PI));
@@ -42,6 +43,9 @@ internal static class SeatSpots {
                 // (their feet no further down than their knees let them: those who are small sat there with their legs straight down, as if they stood. On the bench, if their knees don't come out over it)
                 var feet = MathF.Max(s[2] + boost + (sit.Flesh - sit.Shin * .97f) * k, r - sit.ThighBone * k > tubs.Bench * far ? s[2] : rig.Deep);
                 at = new(new(r * cos, r * sin, s[2] + boost), s[3] + MathF.PI, feet, boost);
+                // (moved up or down: never through its floor, and what's under them as high as it takes, or nothing)
+                var up = MathF.Max(by.Up / metres, rig.Deep + .02f * k - at.Spot.Z); var under = Math.Clamp(boost + up, 0, rig.Rim[2] - s[2]);
+                return Moved(at with { Big = k, Boost = under < Least ? 0 : under }, by with { Up = up * metres }, metres);
             }
         }
         return Moved(at with { Big = k }, by, metres);

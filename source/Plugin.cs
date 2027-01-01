@@ -1115,7 +1115,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // ---- the Quick Bar and the last windows
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propWishes, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
-            devKey, Save, phone, quickBar, ballGame, throwing, tumbling));
+            devKey, Save, phone, quickBar, ballGame, throwing, tumbling)); games.PropsWanted += rpWindow.Toggle;
         propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone);
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)

@@ -16,7 +16,7 @@ internal sealed class SeatPanel {
         if(ImGui.Begin("Your seat###slappyseat", ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing)) {
             Look.PanelHeading("Move yourself", FontAwesomeIcon.ArrowsAlt, 270 * UiScale);
             var by = seats.Nudge; var (up, ahead, left, turn) = (by.Up * 100, by.Ahead * 100, by.Left * 100, by.Turn * 180 / MathF.PI);
-            var moved = Slide("Up", ref up, SeatNudge.Low * 100, SeatNudge.High * 100, "%.0f cm") | Slide("Forward", ref ahead, -SeatNudge.Side * 100, SeatNudge.Side * 100, "%.0f cm")
+            var moved = Slide("Up", ref up, seats.Lowest * 100, SeatNudge.High * 100, "%.0f cm") | Slide("Forward", ref ahead, -SeatNudge.Side * 100, SeatNudge.Side * 100, "%.0f cm")
                 | Slide("Left", ref left, -SeatNudge.Side * 100, SeatNudge.Side * 100, "%.0f cm") | Slide("Turn", ref turn, -180, 180, "%.0f°");
             if(moved) seats.Nudge = new(left / 100, up / 100, ahead / 100, turn * MathF.PI / 180);
             ImGui.BeginDisabled(!by.Any);
@@ -26,8 +26,9 @@ internal sealed class SeatPanel {
         }
         ImGui.End();
     }
-    private static bool Slide(string name, ref float value, float least, float most, string says) {
-        ImGui.SetNextItemWidth(190 * UiScale); var moved = ImGui.SliderFloat(name, ref value, least, most, says, ImGuiSliderFlags.AlwaysClamp);
+    /// <summary>One of them. (The Pose menu has the height too)</summary>
+    internal static bool Slide(string name, ref float value, float least, float most, string says, float wide = 190) {
+        ImGui.SetNextItemWidth(wide * UiScale); var moved = ImGui.SliderFloat(name, ref value, least, most, says, ImGuiSliderFlags.AlwaysClamp);
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { value = 0; moved = true; }
         if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Text("Right-click puts it back.");
         return moved;

@@ -39,6 +39,10 @@ internal sealed class SeatPoseMenu {
                 PanelHeading("Arms", FontAwesomeIcon.HandPaper, wide);
                 if(Choice("arms", "On the rim", half, seats.Arms)) seats.Arms = true; ImGui.SameLine(); if(Choice("arms", "Free", half, !seats.Arms)) seats.Arms = false;
             }
+            if(side == null && seats.Yours != null) {
+                PanelHeading("Height", FontAwesomeIcon.ArrowsAltV, wide);
+                var up = seats.Nudge.Up * 100; if(SeatPanel.Slide("##height", ref up, seats.Lowest * 100, SeatNudge.High * 100, "%.0f cm", 250)) seats.Nudge = seats.Nudge with { Up = up / 100 };
+            }
             if(side != null) {
                 PanelHeading("Hands", FontAwesomeIcon.HandPaper, wide);
                 if(Choice("arms", "On the edge", half, side.Arms)) side.Sit(true, side.Legs); ImGui.SameLine(); if(Choice("arms", "Free", half, !side.Arms)) side.Sit(false, side.Legs);

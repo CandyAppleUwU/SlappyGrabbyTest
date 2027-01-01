@@ -13,6 +13,9 @@ namespace GrabbySlappy;
 internal sealed class GameHub : IEveryGame, IPlayersStand {
     private readonly GameParts its;
     private readonly GameScreen screen; private readonly MovedSights moved;
+    /// <summary>The bar's button for the props' window.</summary>
+    internal event Action? PropsWanted;
+    internal void WantsProps() => PropsWanted?.Invoke();
     internal PoolTables Pool { get; }
     internal CardTables Cards { get; }
     internal BoardTables Boards { get; }

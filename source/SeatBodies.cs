@@ -53,9 +53,13 @@ internal sealed class SeatBodies(GameParts parts, GameHub games) : Game(parts, g
         // their arms on it, unless they've something else to do
         s.ArmsOn = Math.Clamp(s.ArmsOn + (s.Laid && s.Way != SeatWay.Lap && !emotes && !loose ? 1 : -1) * dt / .4f, 0, 1);
         if(s.ArmsOn > 0) {
-            Array.Copy(to, bare, n); var any = false;
-            for(var side = 0; side < 2; side++) if(Free(who, side) && Hand(side) is { } hand) { sit.Arm(to, side, hand); any = true; }
-            if(any && s.ArmsOn < 1) { var w = SmoothStep(s.ArmsOn); for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w)); }
+            for(var side = 0; side < 2; side++) {
+                // (out of its reach, sunk down into the water: off it from where it was, not all at once - and back on it)
+                ref var arm = ref s.Rests[side]; var hand = Free(who, side) ? Hand(side) : null; if(hand is { } there) arm.Last = there; else if(!Free(who, side)) arm.On = 0;
+                arm.On = Math.Clamp(arm.On + (hand != null ? 1 : -1) * dt / .4f, 0, 1); if(arm.On <= 0) continue;
+                var w = SmoothStep(s.ArmsOn) * SmoothStep(arm.On); if(w < 1) Array.Copy(to, bare, n); sit.Arm(to, side, arm.Last);
+                if(w < 1) for(var i = 0; i < n; i++) to[i] = new(Vector3.Lerp(bare[i].At, to[i].At, w), RaceSeat.Mid(bare[i].Turn, to[i].Turn, w));
+            }
         }
         s.Moves.Free.Lays(sit, rest.Parents, sit.Own, to, In(On(at.Spot)), In(On(Stands(p, at, s, size / p.Size))), MathF.Atan2(faces.X, faces.Z));
         Games.Around.Seats.Gaze.Aims(who, rootTurn, s.Moves.Aims(sit, loose ? s.Moves.Free.Plays : now, to, asleep || s.Looks is not { } look ? null : In(look)));
