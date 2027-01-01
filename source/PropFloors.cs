@@ -43,6 +43,7 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
     internal void Step(float dt) {
         foreach(var s in all.Values) s.Seen = false;
         if(config.Enabled && SelfActor() is { } me) { One(me.Address, dt); foreach(var pair in pairs.All) if(pair.Owner is not 0 and var owner) One(owner, dt); }
+        if(all.Count > 0) its.Camera.On();
         List<nint>? gone = null; foreach(var (who, s) in all) if(!s.Seen) (gone ??= []).Add(who); if(gone != null) foreach(var who in gone) all.Remove(who);
     }
 
@@ -85,6 +86,8 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
         }
         put.Clear(); BodyState.Raised.Clear();
     }
+    /// <summary>How far up somebody is, for the camera that's on them: it goes up and down as they do.</summary>
+    internal float LiftOf(nint who) => all.TryGetValue(who, out var s) && s.Up.Y > Least ? s.Up.Y : 0;
     /// <summary>Who's up there now.</summary>
     internal void RaisedTo(HashSet<nint> into) { foreach(var one in put) into.Add(one.Who); }
     internal void Off() { Back(); all.Clear(); }

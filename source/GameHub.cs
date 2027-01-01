@@ -47,7 +47,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
         its.Effects.Also(() => Fire.rpTrails, Fire.RpFireTrails);
         its.Effects.Also(() => Races.Podium.RaceBubbled, Races.Podium.RaceBubbles);
         unsafe {
-            its.Camera.Also((nint camera, ref Vector3 at) => { fixed(Vector3* to = &at) return Races.Camera.RaceCameraPoint(camera, to) || Pool.Camera.PoolCameraPoint(camera, to) || Cards.Camera.CardCameraPoint(camera, to); });
+            its.Camera.Also((nint camera, nint on, ref Vector3 at) => { at.Y += Around.Floors.LiftOf(on); fixed(Vector3* to = &at) return Races.Camera.RaceCameraPoint(camera, to) || Pool.Camera.PoolCameraPoint(camera, to) || Cards.Camera.CardCameraPoint(camera, to); });
             its.Walker.Also((ref float left, ref float forward, ref float turn, bool more) => { fixed(float* l = &left, f = &forward, t = &turn) return Races.Keys.RaceWalks(l, f, t, more) || GameSeatHolds(l, f, t); });
         }
         its.Effects.Also(() => Around.Flames.Any, Around.Flames.Draw);

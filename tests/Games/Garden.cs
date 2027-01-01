@@ -341,7 +341,7 @@ internal static unsafe partial class Program {
         foreach(var (type, floor, bench, out_) in new[] { ("rp_sauna", .235f, .68f, .66f), ("rp_hottub", .105f, .40f, .66f), ("rp_jacuzzi", .105f, .40f, .72f) }) foreach(var size in new[] { 1f, 2f }) {
             stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 4)); item.P.Size = size; if(type != "rp_sauna") Headless.Set(((Open)item.P).It!, "Pose", 0); Frames(5); var ground = Foot(); var step = 0f; var was = ground; var name = $"{type} {size * 100:0} %";
             void Goes(Vector3 own) { var to = (Vector3)item.P.Grip.At + Vector3.Transform(own * size, (Quaternion)item.P.Grip.Turn); for(var i = 0; i < 105; i++) { var way = (to - stands) with { Y = 0 }; stands += way.Length() < .04f ? way : Vector3.Normalize(way) * .04f; Frame(); var now = Foot(); step = MathF.Max(step, MathF.Abs(now - was)); was = now; } }
-            Goes(default); var up = Foot() - ground; Check(MathF.Abs(up - floor * size) < .01f * size, name + ": not on its floor", up); Check(MathF.Abs(stands.Y - Stood.Y) < 1e-4f && MathF.Abs(body->Position.Y - Stood.Y) < 1e-4f, name + ": the game's own place for them moved");
+            Goes(default); var up = Foot() - ground; Check(MathF.Abs(up - floor * size) < .01f * size, name + ": not on its floor", up); Check(MathF.Abs((float)Party.Floors.LiftOf(me) - up) < .004f, name + ": the camera isn't taken up with them", Party.Floors.LiftOf(me)); Check(MathF.Abs(stands.Y - Stood.Y) < 1e-4f && MathF.Abs(body->Position.Y - Stood.Y) < 1e-4f, name + ": the game's own place for them moved");
             Goes(new(out_, 0, 0)); up = Foot() - ground; Check(MathF.Abs(up - bench * size) < .01f * size, name + ": not up on its bench", up); Goes(default); up = Foot() - ground; Check(MathF.Abs(up - floor * size) < .01f * size, name + ": not down from it again", up);
             games.Tick(); Check(MathF.Abs(mySkeleton->Transform.Position.Y - Stood.Y) < 1e-4f && MathF.Abs(body->DrawObject->Object.Position.Y - Stood.Y) < 1e-4f, name + ": not put back before the game goes on", mySkeleton->Transform.Position.Y - Stood.Y); games.Raise();
             // (sat on the ground by the game: up there as well. In a chair of its own: where that is)
@@ -353,7 +353,7 @@ internal static unsafe partial class Program {
             }
             // (and up on a tub's rim)
             if(type != "rp_sauna") { Goes(new(type == "rp_hottub" ? 1.0f : 1.1f, 0, 0)); up = Foot() - ground; Check(MathF.Abs(up - .865f * size) < .01f * size, name + ": not up on its rim", up); }
-            Goes(new(0, -4 / size, 0)); up = Foot() - ground; Check(MathF.Abs(up) < .01f, name + ": still up outside of it", up); Check(step < .09f * size, name + ": up in one jump", step); if(looks) Console.WriteLine($"     {name}: {step * 100:0.0} cm in a frame at most");
+            Goes(new(0, -4 / size, 0)); up = Foot() - ground; Check(MathF.Abs(up) < .01f, name + ": still up outside of it", up); Check((float)Party.Floors.LiftOf(me) < .01f, name + ": the camera's still up outside of it", Party.Floors.LiftOf(me)); Check(step < .09f * size, name + ": up in one jump", step); if(looks) Console.WriteLine($"     {name}: {step * 100:0.0} cm in a frame at most");
             Gone(item); Frames(5); Check(!(bool)Party.Floors.Any, name + ": somebody's still kept");
         }
         // over a sun lounger: on its pad, up its back, down off it; sat on it nobody's put up any more
