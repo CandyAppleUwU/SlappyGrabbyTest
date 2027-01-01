@@ -120,7 +120,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         }
     }
 
-    private readonly Dictionary<(nint Who, int Side), RpArm> rpArms = new();
+    private readonly Dictionary<(nint Who, int Side), RpArm> rpArms = new(); private readonly RpArm emptyHand = new();
 
     internal RpArmView? RpArmOf(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.View : null;
     /// <summary>How far an arm that's up for that still is from where it's told to be, arm lengths. Null: it isn't up, or not for that.</summary>
@@ -303,12 +303,12 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var reach = 0f; var over = Dry.Lowest(who, rootScale.Y);   // (in a tub: nothing's held in the water)
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
-            int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+            int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
             if(upper < 0 || fore < 0 || hand < 0) return false;
             var held = props.Held(who, side);
             if(!rpArms.TryGetValue((who, side), out var arm)) {
-                arm = new RpArm();
-                if(held != null || !posing || RpHelped(who, side, true) != null || surfaces.Leans.At(who, side) != null || props.Games.Holding(who, side) != null) rpArms[(who, side)] = arm;
+                // (a hand with nothing: measured for the scene, none of it kept - not one made anew every frame for everybody's other hand)
+                (arm = held != null || !posing || RpHelped(who, side, true) != null || surfaces.Leans.At(who, side) != null || props.Games.Holding(who, side) != null ? rpArms[(who, side)] = new RpArm() : emptyHand).Form = null;
             }
             arm.Has = held != null;
             // (a hand doing something else - a sign, a grab, the phone: the prop stays in it, the arm's theirs)
@@ -875,7 +875,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = HandBody(who);
         var s = SideName[side];
-        int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+        int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         var top = handPoser.ArmTop(body, pose, side, upper);
         var outward = side == 0 ? 1f : -1f;
         var touched = arm.Touched;
@@ -911,7 +911,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         else if(item == null) pole = surfaces.Poses.LeanElbow(who, side, body, pose, spot, pole);
         // (thrown: it goes as fast as the throw has it, not as an elbow's let go by itself)
         if(arm.Throwing) arm.Put.Reset();
-        var swung = handPoser.PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);
+        var swung = handPoser.PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched, pulled: mine);
         // (round it by its thickness, from the grip tables - a cigarette between the fingers, a box on the open hand: as curled)
         if((arm.ShapeNow ?? arm.Hold?.Shape) is { } shape) others.PoseSignFingers(body, pose, side, shape, touched);
         else if(arm.Hold is { } hold) handPoser.TableGrip(who, body, pose, side, touched, 2 * hold.How.Radius * arm.HoldFor.Size / scale, hold.How.Kind == RpHoldKind.Cup, lastDt, hold.How.Along);

@@ -302,14 +302,20 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         if(local == null || root < 0 || share <= .001f) return false;
         var parents = pose->Skeleton->ParentIndices;
         var tree = Subtree(body, pose, root);
-        var wanted = new Dictionary<int, Matrix4x4>(tree.Length);
-        foreach(var index in tree) {
+        // (each bone's by its place in the tree, which is in the order of their numbers. Rigid: turn and place alone)
+        using var lentWanted = Spare.Array(tree.Length, out Matrix4x4[] wanted);
+        using var lentRigid = Spare.Array(tree.Length, out Matrix4x4[] rigid);
+        using var lentWritten = Spare.Array(tree.Length, out Matrix4x4[] written);
+        using var lentSets = Spare.Array(tree.Length, out (Vector3 At, Quaternion Turn, Vector3 Scale)[] sets);
+        for(var i = 0; i < tree.Length; i++) {
+            var index = tree[i];
             if(index >= local.Length) return false;
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
-            wanted[index] = ToMatrix(ToVector(bone->Translation), new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W), ToVector(bone->Scale));
+            wanted[i] = ToMatrix(ToVector(bone->Translation), new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W), ToVector(bone->Scale));
+            rigid[i] = Rigid(wanted[i]);
         }
-        if(handRoot >= 0 && wanted.TryGetValue(handRoot, out var hand)) wantedHand = hand;
+        if(handRoot >= 0 && Array.BinarySearch(tree, handRoot) is >= 0 and var hand) wantedHand = wanted[hand];
         // Customize+ works on the bones as we leave them: its turns (and shifts) on a bone, carried down to its children;
         // its sizes on each bone itself. Measured per bone against its parent (turns and shifts only), it's
         //   drawn (against its parent as drawn) = (its change) x (ours against our parent)
@@ -319,33 +325,32 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         // (fingers: their own turns from Customize+ left be, unless asked - they're carried with the hand either way.
         // Holding a leash / a phone, the hand needs to be where it's posed - the fingers don't, and undoing it there
         // shook them)
-        var fingerBones = !fingers && handRoot >= 0 ? new HashSet<int>(Subtree(body, pose, handRoot)) : null;
-        fingerBones?.Remove(handRoot);
-        var written = new Dictionary<int, Matrix4x4>(tree.Length);
-        var sets = new List<(int Index, Vector3 At, Quaternion Turn, Vector3 Scale)>(tree.Length);
-        foreach(var index in tree) {
+        var fingerBones = !fingers && handRoot >= 0 ? Subtree(body, pose, handRoot) : null;
+        for(var i = 0; i < tree.Length; i++) {
+            var index = tree[i];
             int parent = parents[index];
             Matrix4x4 parentWanted, parentSet;
-            if(wanted.TryGetValue(parent, out var pw)) { parentWanted = Rigid(pw); parentSet = written[parent]; }
+            if(Array.BinarySearch(tree, parent) is >= 0 and var above) { parentWanted = rigid[above]; parentSet = written[above]; }
             else {
                 var p = BoneAt(pose, parent, hkaPose.PropagateOrNot.DontPropagate);
                 if(p == null) return false;
                 parentSet = parentWanted = ToMatrix(ToVector(p->Translation), Quaternion.Normalize(new Quaternion(p->Rotation.X, p->Rotation.Y, p->Rotation.Z, p->Rotation.W)), Vector3.One);
             }
-            var own = fingerBones != null && fingerBones.Contains(index) ? Matrix4x4.Identity : local[index];
+            var own = fingerBones != null && index != handRoot && Array.BinarySearch(fingerBones, index) >= 0 ? Matrix4x4.Identity : local[index];
             if(share < .999f) own = ToMatrix(own.Translation * share, Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, RigidTurn(own), share)), Vector3.One);
             if(!Matrix4x4.Invert(own, out var undo) || !Matrix4x4.Invert(parentWanted, out var parentUndo)) return false;
-            var set = undo * Rigid(wanted[index]) * parentUndo * parentSet;
+            var set = undo * rigid[i] * parentUndo * parentSet;
             var turn = RigidTurn(set);
             var at = set.Translation;
             if(!float.IsFinite(at.X) || !float.IsFinite(turn.W)) return false;
-            written[index] = ToMatrix(at, turn, Vector3.One);
-            var w = wanted[index];
+            written[i] = ToMatrix(at, turn, Vector3.One);
+            var w = wanted[i];
             var size = new Vector3(new Vector3(w.M11, w.M12, w.M13).Length(), new Vector3(w.M21, w.M22, w.M23).Length(), new Vector3(w.M31, w.M32, w.M33).Length());
-            sets.Add((index, at, turn, size));
+            sets[i] = (at, turn, size);
         }
-        foreach(var (index, at, turn, scale) in sets) {
-            var target = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+        for(var i = 0; i < tree.Length; i++) {
+            var (at, turn, scale) = sets[i];
+            var target = BoneAt(pose, tree[i], hkaPose.PropagateOrNot.DontPropagate);
             if(target == null) continue;
             target->Translation.X = at.X; target->Translation.Y = at.Y; target->Translation.Z = at.Z;
             target->Rotation.X = turn.X; target->Rotation.Y = turn.Y; target->Rotation.Z = turn.Z; target->Rotation.W = turn.W;

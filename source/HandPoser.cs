@@ -47,10 +47,11 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
     /// <summary>The arm to a hand that's put somewhere (model space): the wrist there, the fingers and the palm those ways, the elbow
     /// toward <paramref name="elbowWay"/> - and swung out from there by <paramref name="swing"/> (radians), as far as the shoulder and the
     /// wrist stay natural. Given back: the swing it really has, and how far it could go in and out.</summary>
-    internal unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 fingersWay, Vector3 palmWay, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
+    /// <param name="pulled">Its elbow can be dragged. Else how far it could go isn't looked for: that's most of what an arm takes.</param>
+    internal unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 fingersWay, Vector3 palmWay, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched, bool pulled = true) {
         if(!Read(pose, BoneIndex(body, pose, side == 0 ? PinChains.HandL : PinChains.HandR), out _, out var hand)) return default;
         if(PalmNormal(body, pose, side, out var palm, out var fingers, out _) && TurnFrame(fingers, palm, fingersWay, palmWay) is var turn && float.IsFinite(turn.LengthSquared())) hand = Quaternion.Normalize(turn * hand);
-        return Arms.PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched);
+        return Arms.PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched, pulled);
     }
 
     internal void ApplyActorHands(nint actor, Acting acting, List<nint> followed, bool afterKiss) {
