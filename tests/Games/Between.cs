@@ -24,6 +24,7 @@ internal static unsafe partial class Program {
         Frames(40); Check(Told("plt", d => d.EnumerateArray().Any(o => o[0].GetString() == key && o.GetArrayLength() == 3 && o[2].GetInt32() == 2)), "the difficulty isn't told", Said());
         var later = live.Game.Plays(Level(0)).Plays(Level(1)); string line = later.Say(); Tells($",\"plt\":[[\"{key}\",\"{line}\",1]]"); Frames(3); Check(Now_() == 1, "a pair's isn't taken", Now_()); var joined = live.Game.Join("ZZZZ"); Tells($",\"plt\":[[\"{key}\",\"{(string)joined.Say()}\"]]"); Frames(3); Check((int)live.Game.In == 1 && Now_() == 1, "an older version's word changes it", Now_());
         foreach(var bad in new[] { "99", "-4", "\"x\"", "null" }) { Tells($",\"plt\":[[\"{key}\",\"{(string)live.Game.Skip().Say()}\",{bad}]]"); Frames(3); Check(Now_() == 1, "rubbish for a difficulty: " + bad, Now_()); }
+        pool.Hud.poolSets = key; Frames(10); Check((string)pool.Hud.poolSets == key, "its settings shut by themselves"); pool.Hud.PoolSetsNoMore(); Frames(3);
         Tells(""); Gone(item); Frames(5); stands = Stood; Frames(3);
     }
 

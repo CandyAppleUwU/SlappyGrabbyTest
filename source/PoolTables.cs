@@ -384,28 +384,29 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         ("Green", "1d65464a26161b1a1cc9a562"), ("Blue", "1f4f8f2b1d1818181bb9bec6"), ("Wine", "7a1f2e3a22161b1a1cc9a562"), ("Pink", "e985adf1ece8f7b7cdd9a441"), ("Lilac", "7f5fc02a2140171420c3b1ea"), ("Black", "1d1e2217171a101012c9a562"), ("Sand", "b79a66f1e6d2b98a56b9bec6"),
     };
     internal static readonly (string Name, string Tip)[] RpPoolLevels = {
-        ("Easy", "Shows your aim line and where the balls will go."), ("Normal", "Shows only your aim line, not where the balls will go."), ("Hard", "No lines at all. Aim with the cue alone."),
+        ("Easy", "Shows your aim line and where the balls will go."), ("Normal", "Shows your aim line and where your ball will hit, not where the balls go after that."), ("Hard", "No lines at all. Aim with the cue alone."),
     };
     /// <summary>(Its menu) How it's played, while nobody's at it yet; how you play.</summary>
-    internal void PoolMenu(RpItem item) {
+    internal void PoolMenu(RpItem item, float width = 0) {
+        if(width <= 0) width = 234 * UiScale;
         var live = PoolLiveOf(PoolKey(item)); var g = live.Next ?? live.Game;
         void Set(bool doubles, bool free) { if(g.Set(doubles, free) is { } set) { PoolPut(live, set); live.Told = set.Say(); poolSaidAt = 0; } }
         if(g.In <= 1 && g.Shot == null) {
-            Look.PanelHeading("Rules", Dalamud.Interface.FontAwesomeIcon.Gamepad, 234 * UiScale);
+            Look.PanelHeading("Rules", Dalamud.Interface.FontAwesomeIcon.Gamepad, width);
             var doubles = g.Doubles;
             var free = g.Free;
             if(UiToggle("Doubles (2 vs 2)", ref doubles)) Set(doubles, g.Free);
             if(UiToggle("Free play", ref free)) Set(g.Doubles, free);
         }
-        Look.PanelHeading("Difficulty", Dalamud.Interface.FontAwesomeIcon.Crosshairs, 234 * UiScale);
-        var each = (234 * UiScale - ImGui.GetStyle().ItemSpacing.X * 2) / 3; ImGui.BeginDisabled(!g.Settles);
+        Look.PanelHeading("Difficulty", Dalamud.Interface.FontAwesomeIcon.Crosshairs, width);
+        var each = (width - ImGui.GetStyle().ItemSpacing.X * 2) / 3; ImGui.BeginDisabled(!g.Settles);
         for(var i = 0; i < RpPoolLevels.Length; i++) {
             if(i > 0) ImGui.SameLine(); var (name, tip) = RpPoolLevels[i];
             if(Look.PanelChoice(name, each, (int)g.Level == i) && g.Plays((PoolHelps)i) is { } plays) { PoolPut(live, plays); live.Told = plays.Say(); poolSaidAt = 0; }
             Look.PanelOutline((int)g.Level == i); if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(g.Settles ? tip : tip + "\nCan be changed once this game's over.");
         }
         ImGui.EndDisabled();
-        Look.PanelHeading("Player", Dalamud.Interface.FontAwesomeIcon.User, 234 * UiScale);
+        Look.PanelHeading("Player", Dalamud.Interface.FontAwesomeIcon.User, width);
         if(UiToggle("Walk to shot", ref config.RpPoolWalks)) Save();
         if(UiToggle("Hide players inside table", ref config.RpPoolHides)) Save();
         if(UiToggle("Left-handed", ref config.RpPoolLeft)) Save();

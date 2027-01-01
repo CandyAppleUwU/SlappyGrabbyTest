@@ -7,7 +7,7 @@ namespace SlappyProps;
 /// <summary>What just happened, to be read off the scoreboard.</summary>
 internal enum PoolNews : byte { None, Break, Potted, Missed, White, Wrong, Nothing, Group, BlackSpot, BlackEarly, Won, Skipped }
 
-/// <summary>What there is to aim by: the line and where the balls go from there, the line alone, the cue alone. (Sent as a number: only new ones at the end)</summary>
+/// <summary>What there is to aim by: the line and where the balls go from there, the line to where it hits, the cue alone. (Sent as a number: only new ones at the end)</summary>
 internal enum PoolHelps : sbyte { Unsaid = -1, Easy, Normal, Hard }
 
 // A game on a table, all of it: who's playing, whose shot it is, where the balls lie, the score. The same on every screen: the shot's told, and what comes

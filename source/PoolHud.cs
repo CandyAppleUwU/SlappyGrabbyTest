@@ -20,6 +20,9 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
         PoolNews.BlackEarly => "8-ball pocketed early", PoolNews.Won => "8-ball pocketed", PoolNews.Potted => own ? "Again" : "Potted", PoolNews.Missed => "Missed", PoolNews.Break => "Dry break", PoolNews.Skipped => "Turn skipped", _ => string.Empty };
 
     /// <summary>(A click on the table) its button, for a while.</summary>
+    /// <summary>The table whose settings are up. Empty: none.</summary>
+    internal string poolSets { get; private set; } = string.Empty;
+    internal void PoolSetsNoMore() => poolSets = string.Empty;
     internal void PoolAsk(RpItem item) => (poolAsked, poolAskedAt) = (PoolKey(item), RpClock);
 
     /// <summary>(The UI, every frame.)</summary>
@@ -57,6 +60,8 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
         var pressed = PoolButton(on, half, can, out var over);
         if(over) poolAskedAt = RpClock - 3;
         GamePanels.TablePrompt(draw, on, half, k, fade, "Pool", says, "", can, over);
+        if(near && Games.Cards.Buttons.CardSmall(draw, on + new Vector2(half.X + 20 * k, 0), FontAwesomeIcon.Cog, "Table settings", k, fade)) (poolSets, poolAskedAt) = (poolAsked, RpClock);
+        if(poolSets == poolAsked) poolAskedAt = Math.Max(poolAskedAt, RpClock - 3);
         // (before anybody's in it: for two, or for four)
         if(g.In <= 1 && g.Shot == null) {
             var by = on + new Vector2(0, half.Y + 15 * k); var turns = PoolButton(by, new Vector2(38 * k, 10 * k), near, out var two); PoolText(draw, g.Doubles ? "2 against 2" : "1 against 1", by, 12 * k, new(1, 1, 1, fade * (two ? 1 : .75f)));
@@ -130,6 +135,7 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
         if(g.Winner >= 0) { if(PoolSmall(draw, left, FontAwesomeIcon.Redo, "Play again", k, a)) Games.Pool.PoolPut(live, g.Again()); }
         else if(PoolSmall(draw, left, Games.Pool.Camera.poolEye switch { PoolAim.PoolEye.Cue => FontAwesomeIcon.Eye, PoolAim.PoolEye.Above => FontAwesomeIcon.ArrowDown, _ => FontAwesomeIcon.Map }, Games.Pool.Camera.poolEye switch { PoolAim.PoolEye.Cue => "Along the cue: click for another view", PoolAim.PoolEye.Above => "From above: click for another view", _ => "On the plan: click for another view" }, k, a)) { var next = (PoolAim.PoolEye)(((int)Games.Pool.Camera.poolEye + 1) % 3); config.RpPoolEye = next == PoolAim.PoolEye.Plan ? 3 : (int)next; Save(); Games.Pool.Camera.PoolLook(next); }
         if(PoolSmall(draw, left - new Vector2(28 * k, 0), FontAwesomeIcon.Question, config.RpGameHelp ? "Hide rules" : "Show rules", k, a)) { config.RpGameHelp ^= true; Save(); }
+        if(PoolSmall(draw, left - new Vector2(56 * k, 0), FontAwesomeIcon.Cog, "Table settings", k, a)) poolSets = poolSets.Length > 0 ? string.Empty : Games.Pool.poolMine;
         // (somebody's asleep over it)
         if(!turnMine && g.Winner < 0 && live.Run == null && g.Shot == null && RpClock - live.TurnAt > PoolTables.PoolSlow && PoolSmall(draw, right + new Vector2(28 * k, 0), FontAwesomeIcon.Forward, "Skip inactive player", k, a) && g.Skip() is { } skipped) Games.Pool.PoolPut(live, skipped);
         PoolPlan(draw, view, at + new Vector2(0, high / 2 + (g.Winner >= 0 ? 94 : 40) * k), at + new Vector2(wide / 2 + 58 * k, 0), live, on, me, original, a, turnMine);
@@ -193,7 +199,8 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
     /// <summary>The line it goes, the ball it meets, where both go from there: as much of it as they play by (PoolHelps).</summary>
     internal static void PoolAims(ImDrawListPtr draw, PoolGame g, PoolBodies.PoolAct act, Func<Vector2, Vector2?> to, float k, float a, float r) {
         if(g.Level == PoolHelps.Hard) return; var l = PoolAim.PoolLooks(g.Balls, act.Ball, act.Way); void Line(Vector2 p, Vector2 q, float dim, float thick) { if(to(p) is { } u && to(q) is { } v) { draw.AddLine(u, v, ImGui.GetColorU32(new Vector4(0, 0, 0, .35f * dim * a)), thick + 1.4f * k); draw.AddLine(u, v, ImGui.GetColorU32(new Vector4(1, 1, 1, dim * a)), thick); } }
-        Line(act.Ball + act.Way * (float)PoolTable.Ball, l.Meets, .85f, 1.4f * k); if(g.Level == PoolHelps.Normal) return; if(to(l.Meets) is { } at) draw.AddCircle(at, r, ImGui.GetColorU32(new Vector4(1, 1, 1, .85f * a)), 28, 1.3f * k);
+        Line(act.Ball + act.Way * (float)PoolTable.Ball, l.Meets, .85f, 1.4f * k); if(to(l.Meets) is { } at) draw.AddCircle(at, r, ImGui.GetColorU32(new Vector4(1, 1, 1, .85f * a)), 28, 1.3f * k);
+        if(g.Level == PoolHelps.Normal) return;
         if(l.Ball >= 0) { var b = new Vector2((float)g.Balls[l.Ball].X, (float)g.Balls[l.Ball].Y); var bad = g.Aims(g.Turn & 1) is var aims && (aims == 2 ? l.Ball != 8 : aims >= 0 ? PoolGame.Kind(l.Ball) != aims : l.Ball == 8) && !g.Free && g.Broken; Line(b, b + l.Goes * (.10f + .22f * l.Full), bad ? .35f : .9f, 1.4f * k); if(l.White != default) Line(l.Meets, l.Meets + l.White * (.06f + .16f * (1 - l.Full)), .5f, 1.1f * k); }
         else Line(l.Meets, l.Meets + l.White * .14f, .45f, 1.1f * k);
     }

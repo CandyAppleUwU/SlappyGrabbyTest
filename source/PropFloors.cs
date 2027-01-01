@@ -18,7 +18,7 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
     internal bool Any => all.Count > 0;
 
     /// <summary>How high what somebody stands on is there, in the prop's own metres. 0: they aren't in it. bench: may they be up on that; was: they are.</summary>
-    internal static float High(PropRig rig, Vector2 at, bool bench, bool was) {
+    internal static float High(PropRig rig, int pose, Vector2 at, bool bench, bool was) {
         if(rig.Kind == "sauna") {
             if(rig.Garden is not { Room.Length: 4 } g || MathF.Abs(at.Y) > g.Room[1] + .06f || MathF.Abs(at.X) > g.Room[0] - .12f) return 0;
             return bench && MathF.Abs(at.X) > (was ? .42f : .52f) && MathF.Abs(at.Y) < g.Room[1] ? BenchOf(rig) : g.Room[3] + .018f;
@@ -30,6 +30,8 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
         }
         if(rig.Wet <= 0) return 0;
         var tub = TubShape.Of(rig); var far = at.Length() / tub.Far(MathF.Atan2(at.Y, at.X));
+        // (the table in its middle, if that's out)
+        if(bench && rig.Rim.Length > 2 && at.Length() < (was ? .33f : .27f) && TubLook.Of(pose).Table) return rig.Rim[2] - .004f;
         // (its floor and its bench as far as its side, then up on its rim)
         if(far > tub.Edge - .02f) return bench && rig.Rim.Length > 2 && far < tub.Outside + (was ? .08f : .03f) ? rig.Rim[2] + .005f : 0;
         return bench && far > tub.Bench + (was ? -.03f : .07f) ? BenchOf(rig) : .105f;
@@ -58,7 +60,7 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
             var p = item.P; if(item.Going || item.Hidden || !p.Placed || !item.Shown || p.Rig.Kind != "sauna" && p.Rig.Wet <= 0 && !Lounger(p.Rig) || p.Rig.Kind == "swim") continue;
             var own = Vector3.Transform(at - p.Grip.At, Quaternion.Inverse(p.Grip.Turn)) / p.Size; if(own.Z * p.Size is < -.6f or > 2 || MathF.Abs(own.X) > 2 || MathF.Abs(own.Y) > 2) continue;
             // (two who do something with each other stay on one floor, whichever side of its bench each of them is on)
-            var free = !its.Scene.InCarryPose(who) && !Together(who); var high = High(p.Rig, new(own.X, own.Y), free, was); if(high * p.Size > most) (most, up) = (high * p.Size, free && high >= BenchOf(p.Rig));
+            var free = !its.Scene.InCarryPose(who) && !Together(who); var high = High(p.Rig, p.Pose, new(own.X, own.Y), free, was); if(high * p.Size > most) (most, up) = (high * p.Size, free && high >= BenchOf(p.Rig));
         }
         return most;
     }

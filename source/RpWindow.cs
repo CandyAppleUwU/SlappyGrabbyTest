@@ -799,7 +799,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
             if(propDoings.Drinks.RpMakingFor(prop.Id)) {
                 if(Look.ActionButton("##rpstop", FontAwesomeIcon.Stop, "Stop making it", new Vector2(width, ImGui.GetFrameHeight() * 1.14f), true, Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, .3f))) propDoings.Drinks.RpMakingEnd();
                 if(ImGui.IsItemHovered()) PluginTip.Text("What's in the glass stays in it.");
-            } else if(scene.Doing(prop.Id) is { } doing) {
+            } else if(scene.Doing(prop.Id) is { } doing && !propDoings.Auto(held)) {
                 var (name, icon, _) = RpUse(doing.Action);
                 if(unlit != null) {
                     if(Look.PanelChoice("Light " + RpName(unlit.P.Type).ToLowerInvariant(), half, true, FontAwesomeIcon.Smoking)) propDoings.RpDo(unlit, Use.LightUp, prop.Id);
@@ -809,9 +809,14 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes
                 }
                 if(Look.ActionButton("##rpstop", FontAwesomeIcon.Stop, "Stop", new Vector2(unlit != null ? half : width, ImGui.GetFrameHeight() * 1.14f), true, Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, .42f)))
                     propDoings.RpStopIt(held);
-                if(ImGui.IsItemHovered()) PluginTip.Action(propDoings.Auto(held) ? "Stop (including auto puff)" : "Stop: " + name);
+                if(ImGui.IsItemHovered()) PluginTip.Action("Stop: " + name);
             } else {
-                foreach(var use in PropScene.Actions(prop)) {
+                // (puffed on by itself: all of it stays there, whether it's at one just now or not. This ends that)
+                if(propDoings.Auto(held)) {
+                    if(Look.ActionButton("##rpstop", FontAwesomeIcon.Stop, "Stop auto puff", new Vector2(width, ImGui.GetFrameHeight() * 1.14f), true, Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, .42f))) propDoings.RpStopIt(held);
+                    if(ImGui.IsItemHovered()) PluginTip.Action("Stop auto puff");
+                }
+                foreach(var use in PropScene.Actions(prop, propDoings.Auto(held))) {
                     if(!PropDoings.RpWindowButton(prop, use)) continue;
                     Next();
                     var (name, icon, tip) = RpUse(use);

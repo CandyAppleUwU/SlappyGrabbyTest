@@ -1150,6 +1150,7 @@
   BoardBodies
   BoardHud
   BoardMenuWindow
+  PoolMenuWindow
   BoardProps
   BoardTables
   BodyCommands

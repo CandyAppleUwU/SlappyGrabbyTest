@@ -152,15 +152,15 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     // ---- the windows: each there for as long as there's something to say in it
 
     private GamesWindow gamesWindow = null!;
-    private CardMenuWindow cardMenu = null!; private BoardMenuWindow boardMenu = null!; private OwedWindow owedMenu = null!; private RaceMenuWindow raceMenu = null!; private FireMenuWindow fireMenu = null!;
+    private CardMenuWindow cardMenu = null!; private BoardMenuWindow boardMenu = null!; private OwedWindow owedMenu = null!; private RaceMenuWindow raceMenu = null!; private FireMenuWindow fireMenu = null!; private PoolMenuWindow poolMenu = null!;
     /// <summary>The window it's all started from.</summary>
     internal ZoomWindow Window => gamesWindow;
     internal void AddWindows(Dalamud.Interface.Windowing.WindowSystem windows) {
-        foreach(var w in new FitWindow[] { gamesWindow = new GamesWindow(its, Pool), cardMenu = new CardMenuWindow(its, Cards, People), boardMenu = new BoardMenuWindow(its, Boards), owedMenu = new OwedWindow(its, Cards, People, Owes), raceMenu = new RaceMenuWindow(its, Races), fireMenu = new FireMenuWindow(its, Fire) }) windows.AddWindow(w);
+        foreach(var w in new FitWindow[] { gamesWindow = new GamesWindow(its, Pool), cardMenu = new CardMenuWindow(its, Cards, People), boardMenu = new BoardMenuWindow(its, Boards), owedMenu = new OwedWindow(its, Cards, People, Owes), raceMenu = new RaceMenuWindow(its, Races), fireMenu = new FireMenuWindow(its, Fire), poolMenu = new PoolMenuWindow(its, Pool) }) windows.AddWindow(w);
     }
     /// <summary>(The UI, every frame, before the windows) there while they're needed, gone when not.</summary>
     private void GameMenusStep() {
-        var on = config.Enabled && !phone.IsOut; cardMenu.Up(on && Cards.Hud.cardAsks.Length > 0, () => Cards.Hud.CardAsksNoMore()); boardMenu.Up(on && Boards.Hud.boardAsks.Length > 0, () => Boards.Hud.BoardAsksNoMore()); owedMenu.Up(on && Cards.Hud.cardOwesOpen && Owes.Any, () => Cards.Hud.CardOwesShut()); raceMenu.Up(on && raceMenu.Live() != null, static () => { }); fireMenu.Up(on && Fire.fireAsks != 0, () => Fire.FireAsksNoMore());
+        var on = config.Enabled && !phone.IsOut; cardMenu.Up(on && Cards.Hud.cardAsks.Length > 0, () => Cards.Hud.CardAsksNoMore()); boardMenu.Up(on && Boards.Hud.boardAsks.Length > 0, () => Boards.Hud.BoardAsksNoMore()); owedMenu.Up(on && Cards.Hud.cardOwesOpen && Owes.Any, () => Cards.Hud.CardOwesShut()); poolMenu.Up(on && Pool.Hud.poolSets.Length > 0, () => Pool.Hud.PoolSetsNoMore()); raceMenu.Up(on && raceMenu.Live() != null, static () => { }); fireMenu.Up(on && Fire.fireAsks != 0, () => Fire.FireAsksNoMore());
     }
     /// <summary>One of them's out, or there's a fight on.</summary>
     internal bool GamesAny { get { if(its.Fight.On) return true; foreach(var i in props.All) if(i.From.Length == 0 && !i.Going && !i.Test && GamesWindow.RpIsGame(i.P.Type)) return true; return false; } }
