@@ -335,6 +335,27 @@ internal static class Program {
             h.Call("RefreshIdents");
             return all.Count == 2 && all.Contains(Me.Address) && ident.Length == 24 && ident == Headless.MyIdent() && ident == (string)h.Call("IdentOf", Me.Address)!;
         });
+        Case("who's who: looked through again as soon as somebody goes or comes - and in between only now and then", h => {
+            var around = (IDictionary)h.Get("byIdent")!;
+            void Keep() { Phase(); h.Call("KeepIdents"); }
+            try {
+                Keep();
+                var both = around.Count == 2;
+                around.Clear();
+                Keep();
+                var left = around.Count == 0;                  // (nobody new, just looked: left alone)
+                Headless.Around(Me);
+                Keep();
+                var one = around.Count == 1 && around.Contains(Headless.MyIdent());
+                Headless.Around(Me, Pal);
+                Keep();
+                var again = around.Count == 2;
+                around.Clear();
+                System.Threading.Thread.Sleep(300);
+                Keep();
+                return both && left && one && again && around.Count == 2 ? true : throw new InvalidOperationException($"{both} {left} {one} {again} {around.Count}");
+            } finally { Headless.Around(Me, Pal); }
+        });
 
         // ---- what's kept by their address (source/ByAddress.cs): every field of the plugin's own, but those in tests/Structure/byaddress.txt
         Case("somebody else at the address of one who's gone: nothing of the one before, whatever's kept of you stays", h => {

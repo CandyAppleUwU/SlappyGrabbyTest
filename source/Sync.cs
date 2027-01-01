@@ -396,17 +396,12 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     /// <summary>A pair's gone from one area to another: their character.</summary>
     internal event Action<string>? Moved;
 
-    private DateTime identsAt;
-
     /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
     internal void UpdateSync() {
         if(ConnectSync() is not { } client || hereSaid.Away) return;
         hereSaid.Back();
         var pending = Math.Min(200, client.Pending);
-        if(pending > 0 || pairs.ByCode.Count > 0 || (DateTime.UtcNow - identsAt).TotalSeconds > 0.25) {
-            identsAt = DateTime.UtcNow;
-            pairs.RefreshIdents();
-        }
+        pairs.KeepIdents();
         ReadInbox(client, pending);
         UpdateAutoPairs();
         RetryAutoHeld();

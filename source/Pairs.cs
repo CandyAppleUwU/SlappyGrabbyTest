@@ -30,6 +30,18 @@ internal sealed class Pairs(Func<nint, nint> pairOfCopy) {
         return null;
     }
 
+    private int identsOf = -1;
+    private long identsAt;
+
+    /// <summary>(Every frame) the players around, looked through again when somebody has come or gone - and now and then: a name can come later than
+    /// whose it is.</summary>
+    internal void KeepIdents() {
+        var (seen, now) = (Presence.Seen, Environment.TickCount64);
+        if(seen == identsOf && now - identsAt is >= 0 and < 250) return;
+        (identsOf, identsAt) = (seen, now);
+        RefreshIdents();
+    }
+
     /// <summary>The players around, by their character hash (what pairs call each other by).</summary>
     internal void RefreshIdents() {
         byIdent.Clear();
