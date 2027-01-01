@@ -69,11 +69,12 @@ internal sealed class PoolHide(GameParts parts, GameHub games) : Game(parts, gam
     }
 
     private static unsafe CharacterBase* Model(nint at) => (CharacterBase*)at;
-    internal static unsafe PoolLow? PoolLowered(nint of) {
+    /// <summary>A model and its bones so far down (below 0: up), for as long as till PoolRaised.</summary>
+    internal static unsafe PoolLow? PoolLowered(nint of, float down = PoolFarDown) {
         var model = Model(of); if(model == null || model->Skeleton == null) return null;
         ref var at = ref model->DrawObject.Object.Position; ref var bones = ref model->Skeleton->Transform.Position; float a = at.Y, b = bones.Y;
         if(!float.IsFinite(a + b)) return null;
-        at.Y = a - PoolFarDown; bones.Y = b - PoolFarDown; return new(a, b, at.Y, bones.Y);
+        at.Y = a - down; bones.Y = b - down; return new(a, b, at.Y, bones.Y);
     }
     internal static unsafe void PoolRaised(nint at, in PoolLow low) {
         var model = Model(at); if(model == null || model->Skeleton == null) return;

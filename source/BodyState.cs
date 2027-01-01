@@ -4,6 +4,8 @@ namespace GrabbySlappy;
 
 /// <summary>What the game says somebody is doing with all of them: swimming, jumping, running fast, stood in high shoes.</summary>
 internal static unsafe class BodyState {
+    /// <summary>Whoever we've put up on a prop's floor (PropFloors), and how far: that's none of their shoes' doing.</summary>
+    internal static System.Collections.Generic.Dictionary<nint, float> Raised { get; } = ByAddress.Map<float>();
     /// <summary>How high they're drawn over where they stand, metres: what a heels plugin does for their shoes. More than shoes do: somebody put up on something, that's none.</summary>
     internal static float Lift(nint who) {
         var lift = Off(who).Y; return lift is > .002f and <= .2f ? lift : 0;
@@ -11,7 +13,7 @@ internal static unsafe class BodyState {
     /// <summary>...and all of it, to any side: as that plugin lets them move themselves about.</summary>
     internal static Vector3 Off(nint who) {
         if(who == 0 || !Presence.Has(who)) return default; var at = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who; if(at->DrawObject == null) return default;
-        var off = new Vector3(at->DrawObject->Object.Position.X - at->Position.X, at->DrawObject->Object.Position.Y - at->Position.Y, at->DrawObject->Object.Position.Z - at->Position.Z);
+        var off = new Vector3(at->DrawObject->Object.Position.X - at->Position.X, at->DrawObject->Object.Position.Y - at->Position.Y - (Raised.TryGetValue(who, out var up) ? up : 0), at->DrawObject->Object.Position.Z - at->Position.Z);
         return float.IsFinite(off.LengthSquared()) && off.LengthSquared() < 4 ? off : default;
     }
     internal static bool Swims(nint who) { var c = CharacterAt(who); return c != null && c->IsSwimming; }

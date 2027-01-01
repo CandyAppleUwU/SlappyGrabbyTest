@@ -15,7 +15,7 @@ internal sealed class RoomView(GameParts parts, GameHub games) : Game(parts, gam
 
     /// <summary>(The UI, every frame)</summary>
     internal void Step(float dt) {
-        var seen = CameraPosition(out var eye); var off = !config.Enabled || !config.RpRooms || phone.IsOut || !seen; if(off || !Look(eye, dt, out var room)) { under = false; thick = 0; wet = off ? 0 : MathF.Max(0, wet - dt / Dries); its.Overlay.Hide(OverlayLayer.Room); return; }
+        var seen = CameraPosition(out var eye); var off = !config.Enabled || !config.RpRooms || !seen; if(off || !Look(eye, dt, out var room)) { under = false; thick = 0; wet = off ? 0 : MathF.Max(0, wet - dt / Dries); its.Overlay.Hide(OverlayLayer.Room); return; }
         var now = Environment.TickCount64; if(!its.Ghosts.GhostHostReady(now, PictureFor.Effect)) return;
         its.Overlay.Show(OverlayLayer.Room, room with { At = now, Through = OverlayView(), Eye = eye });
     }

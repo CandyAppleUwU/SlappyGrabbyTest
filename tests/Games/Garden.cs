@@ -335,6 +335,21 @@ internal static unsafe partial class Program {
         }
         stands = Stood; Frames(3);
     }
+    /// <summary>Walked into: stood on its floor, up on its bench and down again, never in one jump, and what the game has of them left as it was.</summary>
+    private static void OnFloors() {
+        _ = Party; var body = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)me;
+        foreach(var (type, floor, bench, out_) in new[] { ("rp_sauna", .235f, .68f, .66f), ("rp_hottub", .105f, .40f, .66f), ("rp_jacuzzi", .105f, .40f, .72f) }) foreach(var size in new[] { 1f, 2f }) {
+            stands = Stood; var item = Up(type, Stood + new Vector3(0, 0, 4)); item.P.Size = size; Frames(5); var ground = Foot(); var step = 0f; var was = ground; var name = $"{type} {size * 100:0} %";
+            void Goes(Vector3 own) { var to = (Vector3)item.P.Grip.At + Vector3.Transform(own * size, (Quaternion)item.P.Grip.Turn); for(var i = 0; i < 125; i++) { var way = (to - stands) with { Y = 0 }; stands += way.Length() < .04f ? way : Vector3.Normalize(way) * .04f; Frame(); var now = Foot(); step = MathF.Max(step, MathF.Abs(now - was)); was = now; } }
+            Goes(default); var up = Foot() - ground; Check(MathF.Abs(up - floor * size) < .01f * size, name + ": not on its floor", up); Check(MathF.Abs(stands.Y - Stood.Y) < 1e-4f && MathF.Abs(body->Position.Y - Stood.Y) < 1e-4f, name + ": the game's own place for them moved");
+            Goes(new(out_, 0, 0)); up = Foot() - ground; Check(MathF.Abs(up - bench * size) < .01f * size, name + ": not up on its bench", up); Goes(default); up = Foot() - ground; Check(MathF.Abs(up - floor * size) < .01f * size, name + ": not down from it again", up);
+            games.Tick(); Check(MathF.Abs(mySkeleton->Transform.Position.Y - Stood.Y) < 1e-4f && MathF.Abs(body->DrawObject->Object.Position.Y - Stood.Y) < 1e-4f, name + ": not put back before the game goes on", mySkeleton->Transform.Position.Y - Stood.Y); games.Raise();
+            Goes(new(0, -4 / size, 0)); up = Foot() - ground; Check(MathF.Abs(up) < .004f, name + ": still up outside of it", up); Check(step < .06f * size, name + ": up in one jump", step); if(looks) Console.WriteLine($"     {name}: {step * 100:0.0} cm in a frame at most");
+            Gone(item); Frames(5); Check(!(bool)Party.Floors.Any, name + ": somebody's still kept");
+        }
+        stands = Stood; Frames(3);
+        float Foot() => mySkeleton->Transform.Position.Y;
+    }
     /// <summary>In by its door, sat inside it, water on the stones, up for an emote under its roof.</summary>
     private static void Sauna() {
         _ = Party; stands = Stood; var item = Up("rp_sauna", Stood + new Vector3(0, 0, 3.2f)); scene.SetLit((long)me, item.P.Id, true); Frames(5); var wall = 0f; Party.Seats.Click(item);

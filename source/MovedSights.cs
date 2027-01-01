@@ -11,8 +11,8 @@ internal sealed class MovedSights(KissBones bones, Scene scene) {
     private readonly HashSet<nint> moved = ByAddress.Set(); private readonly List<(nint Who, nint Model, Vector4 Put, Vector4 Was)> put = new(); private readonly List<nint> hung = new();
 
     /// <summary>(The bone update, last of all) looked for where they are.</summary>
-    internal void Round() {
-        put.Clear(); moved.Clear(); bones.PosedTo(moved); scene.AddCarriedTo(moved); if(moved.Count == 0) return; var you = SelfActor()?.Address ?? 0;
+    internal void Round(PropFloors floors) {
+        put.Clear(); moved.Clear(); bones.PosedTo(moved); scene.AddCarriedTo(moved); floors.RaisedTo(moved); if(moved.Count == 0) return; var you = SelfActor()?.Address ?? 0;
         foreach(var who in moved) {
             if(!ObjectAlive(who) || DrawOf(who) == 0) continue; var (at, reach) = Reach(who); if(reach <= 0) continue;
             // (your own past the camera: never out of the picture, never taken for hidden behind something)

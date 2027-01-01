@@ -76,13 +76,13 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     /// <summary>(Every game tick, before the game reads its keys)</summary>
     internal void Tick() { GameSeatKeys(); Races.Keys.RaceKeysTick(); Around.Tick(); }
     /// <summary>(First of all, in the bone update and the UI) whoever's been put somewhere else for the picture: where they stand.</summary>
-    internal void Raise() { Pool.Hide.PoolRaises(); moved.Back(); }
+    internal void Raise() { Pool.Hide.PoolRaises(); moved.Back(); Around.Floors.Raise(); }
     /// <summary>(The bone update, before the hands) whoever's sat at a table.</summary>
     internal void Bodies() { Cards.Bodies.PoseSitters(); Around.Pose(); }
     /// <summary>(The bone update, before what nobody's posed isn't seen) nothing in the hands of whoever's in a kart, or in the way at a pool table.</summary>
     internal void HideHeld() { Pool.Hide.PoolHidesHeld(); Races.Riders.RaceHidesHeld(); }
     /// <summary>(The bone update, last of all) as small as a kart takes them; whoever's in the way at a pool table out of the picture.</summary>
-    internal void Shrink() { moved.Round(); Races.Riders.RaceShrinks(); Pool.Hide.PoolLowers(); }
+    internal void Shrink() { moved.Round(Around.Floors); Races.Riders.RaceShrinks(); Pool.Hide.PoolLowers(); }
 
     /// <summary>(The UI, every frame) all of it that's on the screen.</summary>
     internal void Draw() { Races.Hud.DrawRaces(); Cards.Camera.CardCameraHeld(); Cards.Hud.DrawCards(); Boards.Hud.DrawBoards(); Pool.Camera.PoolCameraHeld(); Pool.Hide.PoolHides(); Pool.Place.PoolTheirs(); Pool.Hud.DrawPool(); Around.Hud.Draw(); }
