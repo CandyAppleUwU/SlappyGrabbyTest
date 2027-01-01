@@ -157,6 +157,7 @@
   PokerPots
   PoolBall
   PoolGame
+  PoolHelps
   PoolNews
   PoolRun
   PoolSaid

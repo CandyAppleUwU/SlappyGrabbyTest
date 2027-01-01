@@ -17,6 +17,14 @@ internal static unsafe partial class Program {
         var kind = Open.Kind("PoolGame"); dynamic Of(int shots, int seq) { var g = kind.Fresh(5u); g.Shots = shots; g.Seq = seq; return g; } dynamic Heard(dynamic g) => kind.Hear((string)g.Say());
         var back = Heard(Of(5, 7)); Check((int)back.Shots == 5 && (int)back.Seq == 7, "told, and heard as another", $"{back.Shots} {back.Seq}");
         Check((bool)Heard(Of(0, 2)).Newer(Of(0, 1)), "somebody's joined, and it isn't taken"); Check((bool)Heard(Of(2, 1)).Newer(Of(1, 9)), "a shot of theirs isn't taken"); Check(!(bool)Heard(Of(1, 3)).Newer(Of(2, 1)), "an older one's taken");
+        // how hard it's played: told beside the rest, kept through a shot; an older version's word leaves it as it was
+        var levels = Headless.Kind("PoolHelps") ?? Headless.Dll.GetType("SlappyProps.PoolHelps")!; object Level(int i) => Enum.ToObject(levels, (sbyte)i); _ = Party;
+        var item = Up("rp_pooltable", Stood + new Vector3(0, 0, 3)); Frames(5); string key = item.Key; var pool = games.Pool; var live = pool.PoolLiveOf(key); int Now_() => Convert.ToInt32(live.Game.Level);
+        Check(Now_() == 1, "a new table isn't on normal", Now_()); pool.PoolPut(live, live.Game.Plays(Level(0))); Check(Now_() == 0, "no easy one", Now_()); pool.PoolPut(live, live.Game.Plays(Level(2))); Check(Now_() == 2, "no difficulty to pick", Now_()); Check((object?)live.Game.Plays(Level(2)) == null && (object?)live.Game.Plays(Level(9)) == null, "one that's on already, or there's no such thing");
+        Frames(40); Check(Told("plt", d => d.EnumerateArray().Any(o => o[0].GetString() == key && o.GetArrayLength() == 3 && o[2].GetInt32() == 2)), "the difficulty isn't told", Said());
+        var later = live.Game.Plays(Level(0)).Plays(Level(1)); string line = later.Say(); Tells($",\"plt\":[[\"{key}\",\"{line}\",1]]"); Frames(3); Check(Now_() == 1, "a pair's isn't taken", Now_()); var joined = live.Game.Join("ZZZZ"); Tells($",\"plt\":[[\"{key}\",\"{(string)joined.Say()}\"]]"); Frames(3); Check((int)live.Game.In == 1 && Now_() == 1, "an older version's word changes it", Now_());
+        foreach(var bad in new[] { "99", "-4", "\"x\"", "null" }) { Tells($",\"plt\":[[\"{key}\",\"{(string)live.Game.Skip().Say()}\",{bad}]]"); Frames(3); Check(Now_() == 1, "rubbish for a difficulty: " + bad, Now_()); }
+        Tells(""); Gone(item); Frames(5); stands = Stood; Frames(3);
     }
 
     /// <summary>A break from the cards is for something else. Back at them only once that's left.</summary>

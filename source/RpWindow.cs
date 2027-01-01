@@ -279,7 +279,7 @@ internal sealed partial class PropDoings {
 internal sealed partial class PropsWindow(Settings mainConfig, PropWishes wishes, Props allProps, PropDoings propDoings, HeldThings heldThings,
     PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, DevKey devKey, Action Save,
     Phone phone, QuickBar quickBar, BallGame ballGame, Throwing throwing, Tumbling tumbling)
-    : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
+    : CharacterListWindow("RP Props###GrabbySlappyRpProps") {
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
         (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };

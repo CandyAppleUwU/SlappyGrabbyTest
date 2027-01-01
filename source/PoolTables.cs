@@ -285,7 +285,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         foreach(var (key, live) in poolLives) {
             if(key[0] == '#' || live.Seen == 0 || key != poolMine && !(props.Find(live.Item, out var item) && item.From.Length == 0) && live.Told.Length == 0) continue;
             var g = live.Game; if(g.In == 0 && g.Shots == 0 && g.Seq == 0) continue;
-            text.Append(any ? "," : ",\"plt\":[").Append("[\"").Append(key).Append("\",\"").Append(g.Say()).Append("\"]"); any = true;
+            text.Append(any ? "," : ",\"plt\":[").Append("[\"").Append(key).Append("\",\"").Append(g.Say()).Append("\",").Append((int)g.Level).Append(']'); any = true;
         }
         if(any) text.Append(']');
         if(poolMine.Length > 0 && SelfActor() is { } me && Bodies.poolActs.TryGetValue(me.Address, out var act))
@@ -300,8 +300,9 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         if(d.Says("plt", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
             if((remote.Games.PoolGames?.Count ?? 0) >= 4) break;
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 2 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || one[1].GetString() is not { } line) continue;
-            if(remote.Games.PoolLines.TryGetValue(key, out var had) && had.Line == line) { (remote.Games.PoolGames ??= new()).Add((key, had.Game)); continue; }
-            if(PoolGame.Hear(line) is not { } game) continue;
+            var level = one.GetArrayLength() > 2 && one[2].NumInt32(out var said) && said is >= 0 and <= (int)PoolHelps.Hard ? (PoolHelps)said : PoolHelps.Unsaid;
+            if(remote.Games.PoolLines.TryGetValue(key, out var had) && had.Line == line && had.Game.Level == level) { (remote.Games.PoolGames ??= new()).Add((key, had.Game)); continue; }
+            if(PoolGame.Hear(line)?.Said(level) is not { } game) continue;
             if(remote.Games.PoolLines.Count > 8) remote.Games.PoolLines.Clear();
             remote.Games.PoolLines[key] = (line, game); (remote.Games.PoolGames ??= new()).Add((key, game));
         }
@@ -312,7 +313,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>What pairs say of the tables here, and of themselves at them.</summary>
     private void PoolHears() {
         foreach(var remote in pairs.All) {
-            if(remote.Games.PoolGames is { } games) foreach(var (key, g) in games) if(poolLives.TryGetValue(key, out var live) && live.Seen == renderFrame && (live.Next == null || g.Newer(live.Next)) && g.Newer(live.Game)) PoolPut(live, g);
+            if(remote.Games.PoolGames is { } games) foreach(var (key, g) in games) if(poolLives.TryGetValue(key, out var live) && live.Seen == renderFrame && (live.Next == null || g.Newer(live.Next)) && g.Newer(live.Game)) PoolPut(live, g.Level == PoolHelps.Unsaid ? g.Said(live.Game.Level) : g);
             if(remote.Owner == 0) continue;
             if(PoolNear.CueOf(remote.Games) is not { } said || PoolItem(said.Key) is not { } item || !ObjectAlive(remote.Owner)) { Bodies.poolActs.Remove(remote.Owner); continue; }
             if(!Bodies.poolActs.TryGetValue(remote.Owner, out var act)) Bodies.poolActs[remote.Owner] = act = new PoolBodies.PoolAct { Seed = remote.Uid.Length > 0 ? remote.Uid[0] : 3, WayShown = said.Way, BallShown = said.Ball };
@@ -382,6 +383,9 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
     internal static readonly (string Name, string Dyes)[] RpPoolSets = {
         ("Green", "1d65464a26161b1a1cc9a562"), ("Blue", "1f4f8f2b1d1818181bb9bec6"), ("Wine", "7a1f2e3a22161b1a1cc9a562"), ("Pink", "e985adf1ece8f7b7cdd9a441"), ("Lilac", "7f5fc02a2140171420c3b1ea"), ("Black", "1d1e2217171a101012c9a562"), ("Sand", "b79a66f1e6d2b98a56b9bec6"),
     };
+    internal static readonly (string Name, string Tip)[] RpPoolLevels = {
+        ("Easy", "Shows your aim line and where the balls will go."), ("Normal", "Shows only your aim line, not where the balls will go."), ("Hard", "No lines at all. Aim with the cue alone."),
+    };
     /// <summary>(Its menu) How it's played, while nobody's at it yet; how you play.</summary>
     internal void PoolMenu(RpItem item) {
         var live = PoolLiveOf(PoolKey(item)); var g = live.Next ?? live.Game;
@@ -393,6 +397,14 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
             if(UiToggle("Doubles (2 vs 2)", ref doubles)) Set(doubles, g.Free);
             if(UiToggle("Free play", ref free)) Set(g.Doubles, free);
         }
+        Look.PanelHeading("Difficulty", Dalamud.Interface.FontAwesomeIcon.Crosshairs, 234 * UiScale);
+        var each = (234 * UiScale - ImGui.GetStyle().ItemSpacing.X * 2) / 3; ImGui.BeginDisabled(!g.Settles);
+        for(var i = 0; i < RpPoolLevels.Length; i++) {
+            if(i > 0) ImGui.SameLine(); var (name, tip) = RpPoolLevels[i];
+            if(Look.PanelChoice(name, each, (int)g.Level == i) && g.Plays((PoolHelps)i) is { } plays) { PoolPut(live, plays); live.Told = plays.Say(); poolSaidAt = 0; }
+            Look.PanelOutline((int)g.Level == i); if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(g.Settles ? tip : tip + "\nCan be changed once this game's over.");
+        }
+        ImGui.EndDisabled();
         Look.PanelHeading("Player", Dalamud.Interface.FontAwesomeIcon.User, 234 * UiScale);
         if(UiToggle("Walk to shot", ref config.RpPoolWalks)) Save();
         if(UiToggle("Hide players inside table", ref config.RpPoolHides)) Save();

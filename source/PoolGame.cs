@@ -7,6 +7,9 @@ namespace SlappyProps;
 /// <summary>What just happened, to be read off the scoreboard.</summary>
 internal enum PoolNews : byte { None, Break, Potted, Missed, White, Wrong, Nothing, Group, BlackSpot, BlackEarly, Won, Skipped }
 
+/// <summary>What there is to aim by: the line and where the balls go from there, the line alone, the cue alone. (Sent as a number: only new ones at the end)</summary>
+internal enum PoolHelps : sbyte { Unsaid = -1, Easy, Normal, Hard }
+
 // A game on a table, all of it: who's playing, whose shot it is, where the balls lie, the score. The same on every screen: the shot's told, and what comes
 // of it is worked out by each - so what's told is always all there is to know, and can be told again. Eight-ball by the rules they play it by in a bar.
 internal sealed class PoolGame {
@@ -17,6 +20,8 @@ internal sealed class PoolGame {
     public int[] Won { get; } = new int[2]; private readonly int[] Last = { 0, 1 };     // (Last: which of a side had its last turn. As it's heard: 0 for the second side too, whoever hit it and those told had two games)
     public string[] Who { get; } = { "", "", "", "" };
     public PoolNews News { get; private set; }
+    /// <summary>How much you're shown of where a shot goes. Told beside the rest (an older version knows of no such thing). Under 0: not said.</summary>
+    public PoolHelps Level { get; private set; } = PoolHelps.Normal;
     public PoolBall[] Balls { get; private set; } = new PoolBall[PoolTable.Balls];
     public PoolShot? Shot { get; private set; }                                       // (on its way: Balls are as they lay before it)
 
@@ -24,7 +29,7 @@ internal sealed class PoolGame {
     private void Rack(uint seed) { PoolTable.Rack(Balls, seed); (Hand, Broken, Winner, Group, Shot) = (true, false, -1, -1, null); }
 
     internal PoolGame Copy() {
-        var g = new PoolGame { Shots = Shots, Seq = Seq, Free = Free, Doubles = Doubles, Hand = Hand, Broken = Broken, Winner = Winner, Turn = Turn, Group = Group, News = News, Shot = Shot, Balls = (PoolBall[])Balls.Clone() };
+        var g = new PoolGame { Shots = Shots, Seq = Seq, Free = Free, Doubles = Doubles, Hand = Hand, Broken = Broken, Winner = Winner, Turn = Turn, Group = Group, News = News, Shot = Shot, Level = Level, Balls = (PoolBall[])Balls.Clone() };
         Won.CopyTo(g.Won, 0); Last.CopyTo(g.Last, 0); Who.CopyTo(g.Who, 0); return g;
     }
 
@@ -45,7 +50,7 @@ internal sealed class PoolGame {
     internal PoolGame? Leave(string who) {
         if(SeatOf(who) is not (>= 0 and var seat)) return null;
         var g = Copy(); g.Seq++; g.Who[seat] = "";
-        if(g.In == 0) { var all = Fresh((uint)(Shots * 7919 + Seq + 13)); (all.Shots, all.Seq, all.Free, all.Doubles) = (Shots, Seq + 1, Free, Doubles); return all; }
+        if(g.In == 0) { var all = Fresh((uint)(Shots * 7919 + Seq + 13)); (all.Shots, all.Seq, all.Free, all.Doubles, all.Level) = (Shots, Seq + 1, Free, Doubles, Level); return all; }
         if(g.Turn == seat && g.Shot == null) g.Turn = g.NextOf(seat & 1) is >= 0 and var mate ? mate : g.NextOf(1 - (seat & 1));
         return g;
     }
@@ -54,6 +59,11 @@ internal sealed class PoolGame {
         if(!doubles && (Who[2].Length > 0 || Who[3].Length > 0) || Shot != null) return null;
         var g = Copy(); g.Seq++; (g.Doubles, g.Free) = (doubles, free); return g;
     }
+    /// <summary>Another difficulty: not in the middle of somebody's game.</summary>
+    internal bool Settles => Shot == null && (In <= 1 || !Broken || Winner >= 0);
+    internal PoolGame? Plays(PoolHelps level) { if(!Settles || level == Level || level is < PoolHelps.Easy or > PoolHelps.Hard) return null; var g = Copy(); g.Seq++; g.Level = level; return g; }
+    /// <summary>The same, as it's heard: with what was said of that, or what it was here.</summary>
+    internal PoolGame Said(PoolHelps level) { if(Level == level) return this; var g = Copy(); g.Level = level; return g; }
     /// <summary>All of them on their spots again. The one who lost has the break - or whoever hasn't had it.</summary>
     internal PoolGame Again() {
         var g = Copy(); g.Seq++; g.Rack((uint)(Shots * 104729 + Won[0] * 31 + Won[1] + 7));
