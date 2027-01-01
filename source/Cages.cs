@@ -110,7 +110,7 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Pairs pairs, Func<nint, 
     internal static void ReceiveCage(RemotePlayer remote, JsonElement d) {
         remote.Cages.Cage = null;
         remote.Cages.CageSquirt = 0;
-        if(!d.TryGetProperty("cg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 9)) return;
+        if(!d.Says("cg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 9)) return;
         // (an older version's cum group comes as "cg" too - names, not numbers: not a cage, nothing thrown)
         if(a.GetArrayLength() == 9 && a[8].NumInt32(out var squirt)) remote.Cages.CageSquirt = Math.Clamp(squirt, 0, 2);
         var n = new float[8];

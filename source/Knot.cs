@@ -27,7 +27,7 @@ internal sealed class Knots(ActorSettings whose) {
 
     internal static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
         remote.Soft.Knot = null;
-        if(!d.TryGetProperty("kn", out var k) || k.ValueKind != JsonValueKind.Array || k.GetArrayLength() != 2) return;
+        if(!d.Says("kn", out var k) || k.ValueKind != JsonValueKind.Array || k.GetArrayLength() != 2) return;
         if(k[0].ValueKind != JsonValueKind.Number || !k[0].TryGetSingle(out var at) || !float.IsFinite(at) ||
            k[1].ValueKind != JsonValueKind.Number || !k[1].TryGetSingle(out var give) || !float.IsFinite(give)) return;
         remote.Soft.Knot = (true, Math.Clamp(at, 0f, 40f), Math.Clamp(give, 0.5f, 10f));

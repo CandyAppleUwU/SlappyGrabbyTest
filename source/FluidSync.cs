@@ -33,7 +33,7 @@ internal sealed partial class Jets {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
 
     internal void ReceiveFluidSync(RemotePlayer remote, JsonElement d) {
-        if(d.TryGetProperty("lq", out var lq) && lq.ValueKind == JsonValueKind.Array && lq.GetArrayLength() >= 20) {
+        if(d.Says("lq", out var lq) && lq.ValueKind == JsonValueKind.Array && lq.GetArrayLength() >= 20) {
             float At(int i) => lq[i].NumSingle(out var v) && float.IsFinite(v) ? v : 0f;
             var squirts = (int)At(0);
             var milks = (int)At(1);
@@ -59,7 +59,7 @@ internal sealed partial class Jets {
             };
         } else { remote.Liquids.MilkByHand = 0; if(remote.Liquids.SquirtStarts < 0) { remote.Liquids.SquirtStarts = 0; remote.Liquids.MilkStarts = 0; } }
         // (their puddles: where, how wide - as they lie)
-        if(d.TryGetProperty("pdl", out var pd) && pd.ValueKind == JsonValueKind.Array) {
+        if(d.Says("pdl", out var pd) && pd.ValueKind == JsonValueKind.Array) {
             var list = new List<(int Hole, Vector3 At, float Width)>();
             foreach(var p in pd.EnumerateArray()) {
                 if(p.ValueKind != JsonValueKind.Array || p.GetArrayLength() < 5 || list.Count >= 4) continue;

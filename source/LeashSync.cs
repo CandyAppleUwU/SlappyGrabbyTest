@@ -66,7 +66,7 @@ internal sealed class LeashSync(Settings config, Leashes leashes, LeashYanks lea
             if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || MathF.Abs(x) >= 3 || MathF.Abs(y) >= 3 || MathF.Abs(z) >= 3) return null;
             return new Vector3(x, y, z);
         }
-        if(d.TryGetProperty("ll", out var ll) && ll.ValueKind == JsonValueKind.Array)
+        if(d.Says("ll", out var ll) && ll.ValueKind == JsonValueKind.Array)
             foreach(var l in ll.EnumerateArray()) {
                 if(l.ValueKind != JsonValueKind.Object || leashes.Count >= Leashes.PerHand * 2) continue;
                 var to = Str(l, "to");
@@ -82,14 +82,14 @@ internal sealed class LeashSync(Settings config, Leashes leashes, LeashYanks lea
             }
         remote.Leashes.WantedLeashes = leashes;
         remote.Leashes.Tune = null;
-        if(d.TryGetProperty("lt", out var lt) && lt.ValueKind == JsonValueKind.Array && lt.GetArrayLength() >= 7) {
+        if(d.Says("lt", out var lt) && lt.ValueKind == JsonValueKind.Array && lt.GetArrayLength() >= 7) {
             float V(int i, float lo, float hi, float fallback) => lt[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
             remote.Leashes.Tune = new LeashTune(V(0, -0.03f, 0.08f, DefaultTune.NippleOut), V(1, -0.2f, 0.3f, DefaultTune.CrotchOut), V(2, -0.2f, 0.3f, DefaultTune.CrotchDown),
                 V(3, 0f, 1f, DefaultTune.RingAlong), V(4, 0.3f, 3f, DefaultTune.RingSize), V(5, -0.05f, 0.1f, DefaultTune.MinionOut), V(6, 0.5f, 3f, DefaultTune.Size));
         }
         remote.Leashes.LeashMode = Int(d, "lm", 0);
-        remote.Leashes.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
-        remote.Leashes.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
+        remote.Leashes.LeashClearance = d.Says("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
+        remote.Leashes.LeashChainScale = d.Says("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
         remote.Leashes.LeashFrontMode = remote.Leashes.LeashMode == 1;
     }
 

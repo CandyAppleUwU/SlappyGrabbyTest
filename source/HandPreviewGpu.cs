@@ -37,6 +37,9 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     private readonly LatestJob<DepthProbe> makingWide = new(unwanted => unwanted.Dispose());
     private DepthProbe? wideProbe;
     public DepthPatch? Wide { get; private set; }      // (a second, wider look: SurfaceWish.Wide)
+    private readonly LatestJob<DepthProbe> makingSight = new(unwanted => unwanted.Dispose());
+    private DepthProbe? sightProbe;
+    private SightWish? sighted;                        // (the one looked at last)
     private readonly List<Card> cards = new();
     private readonly ConditionalWeakTable<GhostSkinMesh, object> bad = new();   // (couldn't be put on the card: left out, for as long as there's that mesh)
     private readonly OverlayGate.Rest badSaid = new();
@@ -236,6 +239,23 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         return seen;
     }
 
+    /// <summary>Whoever was looked at a few pictures ago, and the next of them looked at (HiddenPeople.cs).</summary>
+    public DepthPatch? Sight(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SightWish wish) {
+        if(sightProbe == null && !makingSight.TryTake(out sightProbe)) {
+            var on = (nint)device;
+            makingSight.TryStart(() => new DepthProbe((ID3D11Device*)on));
+            return null;
+        }
+        var seen = sightProbe!.Read(immediate);
+        if(wish.Through is not { } through || ReferenceEquals(sighted?.Look, wish.Look)) return seen;
+        sighted = wish;
+        D3D11_TEXTURE2D_DESC back;
+        backbuffer->GetDesc(&back);
+        var size = new Vector2(back.Width, back.Height);
+        sightProbe.Ask(immediate, sceneDepth, sceneSize, size, wish.Look.Centre * size, wish.Look.Radius * size.Y, wish.Near, through);
+        return seen;
+    }
+
     /// <summary>The game's own pictures let go of: before it makes them anew at another size.</summary>
     public void ReleaseTargets() {
         overlay.ReleaseTargets();
@@ -244,6 +264,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         fire?.ReleaseTargets();
         probe?.ReleaseTargets();
         wideProbe?.ReleaseTargets();
+        sightProbe?.ReleaseTargets();
     }
 
     /// <summary>(It may wait: not in the middle of a frame. Any thread, once it's not drawn with any more.)</summary>
@@ -259,6 +280,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         fire = null;
         probe?.Dispose();
         probe = null;
+        sightProbe?.Dispose();
+        sightProbe = null;
         wideProbe?.Dispose();
         wideProbe = null;
         overlay.Dispose();

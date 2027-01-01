@@ -142,7 +142,7 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
         (remote.Drink.Drunk, remote.Drink.High, remote.Drink.Wired) = (0, 0, 0);
-        if(!d.TryGetProperty("rpt", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 4) return;
+        if(!d.Says("rpt", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 4) return;
         if(!list[0].NumSingle(out var drunk) || !list[1].NumSingle(out var high) || !list[2].NumInt32(out var seed) || !list[3].NumInt32(out var walks) || !float.IsFinite(drunk + high)) return;
         (remote.Drink.Drunk, remote.Drink.High, remote.Drink.TipsySeed, remote.Drink.TipsyWalks) = (Math.Clamp(drunk, 0, 2), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
         if(list.GetArrayLength() > 4 && list[4].NumSingle(out var wired) && float.IsFinite(wired)) remote.Drink.Wired = Math.Clamp(wired, 0, 1);

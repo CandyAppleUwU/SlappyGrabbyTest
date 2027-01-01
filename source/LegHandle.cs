@@ -170,7 +170,7 @@ internal sealed class LegHandles(MouseOwner mouseOwner, HandleScreen handleScree
         return text.Append(']').ToString();
     }
     internal static LegPose[]? ReadLegs(JsonElement d) {
-        if(!d.TryGetProperty("hsl", out var said) || said.ValueKind != JsonValueKind.Array || said.GetArrayLength() != 2) return null;
+        if(!d.Says("hsl", out var said) || said.ValueKind != JsonValueKind.Array || said.GetArrayLength() != 2) return null;
         var legs = new LegPose[2];
         for(var side = 0; side < 2; side++) {
             if(said[side].ValueKind != JsonValueKind.Array || said[side].GetArrayLength() < 6) return null;

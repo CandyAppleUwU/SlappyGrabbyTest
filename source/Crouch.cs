@@ -162,7 +162,7 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
 
     /// <summary>How far down a pair says they are.</summary>
     internal static float Read(JsonElement d) =>
-        d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, Top) : 0f;
+        d.Says("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, Top) : 0f;
 
     /// <summary>How far down, as legs: squatting lower and lower (the feet flat, the body straight down - not leant, not
     /// moved back) right down into a deep squat - then on both knees, as low as that, and sat back on the heels.</summary>

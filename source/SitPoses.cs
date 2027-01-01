@@ -46,5 +46,5 @@ internal sealed class SitPoses(GameParts parts, GameHub games) : Game(parts, gam
     internal void Menu() { var n = Math.Max(1, All); if(n > 1 && ImGui.Selectable($"Sit another way ({config.RpSitPose % n + 1} of {n})")) Next(); }
 
     internal string Say(bool sat) => sat && config.RpSitPose > 0 ? $",\"sitp\":{Math.Clamp(config.RpSitPose, 0, Ways)}" : string.Empty;
-    internal static int Hear(JsonElement d) => d.TryGetProperty("sitp", out var v) && v.NumInt32(out var n) ? Math.Clamp(n, 0, Ways) : 0;
+    internal static int Hear(JsonElement d) => d.Says("sitp", out var v) && v.NumInt32(out var n) ? Math.Clamp(n, 0, Ways) : 0;
 }

@@ -49,7 +49,7 @@ internal sealed partial class ShaftTips {
 
     internal static void ReceiveTip(RemotePlayer remote, JsonElement d) {
         remote.Soft.Tip = null;
-        if(!d.TryGetProperty("tp", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 21) return;
+        if(!d.Says("tp", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 21) return;
         var n = new float[21];
         for(var i = 0; i < 21; i++)
             if(a[i].ValueKind != JsonValueKind.Number || !a[i].TryGetSingle(out n[i]) || !float.IsFinite(n[i])) return;

@@ -544,7 +544,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     internal void ReceiveFight(RemotePlayer remote, JsonElement d) {
         var f = remote.Fight;
         var now = clock.Elapsed.TotalSeconds;
-        if(!d.TryGetProperty("fg", out var g) || g.ValueKind != JsonValueKind.Object) {
+        if(!d.Says("fg", out var g) || g.ValueKind != JsonValueKind.Object) {
             if(f.Down) { f.Down = false; f.UpAt = now; }
             f.In = f.Block = f.Stagger = false;
             f.Members.Clear();

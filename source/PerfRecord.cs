@@ -155,6 +155,7 @@ internal sealed partial class Perf {
         return FormattableString.Invariant($"Plugin {typeof(Perf).Assembly.GetName().Version?.ToString(3)} ({PerfBuild}), .NET {Environment.Version}, server GC {On(System.Runtime.GCSettings.IsServerGC)}, {System.Runtime.GCSettings.LatencyMode}\n") +
             FormattableString.Invariant($"Processor: {Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER")}, {Environment.ProcessorCount} threads\n") +
             FormattableString.Invariant($"Game picture: {viewSize.X:0} x {viewSize.Y:0}\n") +
+            $"Numbers too small to matter: {TinyNumbers.NoneAlready switch { true => "none to the game already", false => "counted as none by us alone", null => "not known" }}\n" +
             $"Settings: hand preview for grabs {On(config.ShowHandPreview)}, for pose adjust {On(config.ShowPosePreview)}, hands {On(config.UseHands)}, on the skin {On(config.SnapToSkin)}, " +
             $"cancel C+ on arms {On(config.CancelArmChanges)}, logging {On(LoggingOn)}, timings in the log {On(config.PerfLog)}\n" +
             $"The first use's code ready: {warmNote}";

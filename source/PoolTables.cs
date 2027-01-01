@@ -296,8 +296,8 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         return poolSaid = text.ToString();
     }
     internal static void PoolHeardFrom(RemotePlayer remote, JsonElement d) {
-        remote.Games.PoolGames = null; remote.Games.Pool = null; remote.Games.PoolLooks = d.TryGetProperty("plw", out var looks) && looks.ValueKind == JsonValueKind.String && looks.GetString() is { Length: > 0 and < 24 } watched ? watched : null;
-        if(d.TryGetProperty("plt", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
+        remote.Games.PoolGames = null; remote.Games.Pool = null; remote.Games.PoolLooks = d.Says("plw", out var looks) && looks.ValueKind == JsonValueKind.String && looks.GetString() is { Length: > 0 and < 24 } watched ? watched : null;
+        if(d.Says("plt", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
             if((remote.Games.PoolGames?.Count ?? 0) >= 4) break;
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 2 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || one[1].GetString() is not { } line) continue;
             if(remote.Games.PoolLines.TryGetValue(key, out var had) && had.Line == line) { (remote.Games.PoolGames ??= new()).Add((key, had.Game)); continue; }
@@ -305,7 +305,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
             if(remote.Games.PoolLines.Count > 8) remote.Games.PoolLines.Clear();
             remote.Games.PoolLines[key] = (line, game); (remote.Games.PoolGames ??= new()).Add((key, game));
         }
-        if(!d.TryGetProperty("pa", out var at) || at.ValueKind != JsonValueKind.Array || at.GetArrayLength() < 10 || at[0].ValueKind != JsonValueKind.String || at[0].GetString() is not { Length: > 0 and < 24 } table) return;
+        if(!d.Says("pa", out var at) || at.ValueKind != JsonValueKind.Array || at.GetArrayLength() < 10 || at[0].ValueKind != JsonValueKind.String || at[0].GetString() is not { Length: > 0 and < 24 } table) return;
         Span<float> v = stackalloc float[PoolSaid.Numbers]; for(var i = 0; i < v.Length; i++) if(!at[i + 1].NumSingle(out v[i])) return;
         remote.Games.Pool = PoolSaid.Of(table, v);
     }

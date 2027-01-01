@@ -116,6 +116,8 @@ internal sealed partial class OptionsWindow {
         Toggle(Page.General, "GPose", "AutoTargetNewActors", "Auto-target new actors", "Make a newly spawned clone or MCDF actor the GPose camera target.", "gpose camera target clone mcdf actor", c => ref c.AutoTargetNewActors),
         Toggle(Page.General, "Plugin", "InDuty", "Allow in duties", "Grab and slap outside combat.", "dungeon instance", c => ref c.InDuty,
             "Following by hand or leash is unavailable in duties and PvP."),
+        Toggle(Page.General, "Performance", "SkipHidden", "Leave out people behind walls", "Pairs you can't see behind a wall or on another floor aren't posed.", "performance fps crowd hidden wall floor occlusion", c => ref c.SkipHidden,
+            "Being tried out."),
         Toggle(Page.General, "Features", "DpsOn", "Dynamic penetration system (18+)", "Enable DPS interactions and display them for pairs.", "dps", c => ref c.DpsOn),
         Toggle(Page.Interface, "Game interface", "ServerInfoBar", "Server info bar", "Show nearby pairs in the game’s server bar.", "dtr online count sync", c => ref c.ServerInfoBar,
             "Click the entry to open or close the main window."),

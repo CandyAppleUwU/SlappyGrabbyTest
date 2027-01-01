@@ -13,13 +13,13 @@ internal static class SignText {
         (s.Face ? (SuggestiveSign(s.Kind) && s.Tongue ? ",\"hsgf\":3" : ",\"hsgf\":1") : "");
 
     internal static SignChoice? ReadCharacterSign(JsonElement d) {
-        if(!d.TryGetProperty("hsg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
+        if(!d.Says("hsg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
            !a[0].NumInt32(out var id) || id < 1 || id >= GestureNames.Length || GestureNames[id].Length == 0 ||
            !a[1].NumInt32(out var sides) || sides is < 1 or > 3 ||
            !a[2].NumInt32(out var motion) || motion is < 0 or > 1) return null;
         float Offset(int i, float limit) => a[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, -limit, limit) : 0;
         // Old packets carry only the hand pose. Never add a face on their behalf.
-        var face = d.TryGetProperty("hsgf", out var flags) &&
+        var face = d.Says("hsgf", out var flags) &&
             flags.NumInt32(out var value) && value is 1 or 3 ? value : 0;
         return new((Gesture)id, sides, motion == 1, Offset(3, 45), Offset(4, 30), Offset(5, 35), Offset(6, 55), face != 0, face == 3);
     }
@@ -29,7 +29,7 @@ internal static class SignText {
 
     internal static Vector3? ReadPoint(JsonElement d)
     {
-        if (d.TryGetProperty("hspa", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 3 &&
+        if (d.Says("hspa", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 3 &&
             a[0].NumSingle(out var x) && a[1].NumSingle(out var y) && a[2].NumSingle(out var z))
         {
             var v = new Vector3(x, y, z);
@@ -50,7 +50,7 @@ internal static class SignText {
     }
 
     internal static (int Sign, SignPlace Held)? ReadPhoneSign(JsonElement d) {
-        if(!d.TryGetProperty("sg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 1) return null;
+        if(!d.Says("sg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 1) return null;
         var full = a.GetArrayLength() >= 7;
         float V(int i, float lo, float hi, float fallback) => (i == 0 || full) && a[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
         var sign = (int)V(0, 0, SignKeys.Length, 0);
@@ -81,7 +81,7 @@ internal static class SignText {
 
     internal static ((Vector3 Move, Quaternion Turn, Vector3 Elbow)? Left, (Vector3 Move, Quaternion Turn, Vector3 Elbow)? Right) ReadSignEdits(JsonElement d) {
         (Vector3, Quaternion, Vector3)? left = null, right = null;
-        if(!d.TryGetProperty("hsga", out var list) || list.ValueKind != JsonValueKind.Array) return default;
+        if(!d.Says("hsga", out var list) || list.ValueKind != JsonValueKind.Array) return default;
         foreach(var a in list.EnumerateArray()) {
             if(a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 11) || !a[0].NumInt32(out var side) || side is < 0 or > 1) continue;
             var v = new float[a.GetArrayLength() - 1];

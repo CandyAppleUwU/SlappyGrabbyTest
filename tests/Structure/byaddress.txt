@@ -18,7 +18,7 @@ filled anew each frame, or each time it's worked out:
   Tipsiness.said
   Shots.leftOutNow
   Crouching.early
-  Unseen.offScreenNow
+  Unseen.looks
   DrawnDeltas.deltaAlive
   GposeSession.gposeOthersTaken
   HandFrame.handsPosedNow
@@ -135,6 +135,7 @@ what they shot is still on its way, or lies there, once they've gone:
   KeptFluid.foreignShooters
 
 forgets by itself: left out for a while, no more:
+  HiddenPeople.known
   ToysOnBodies.remoteToyRests
   Props.rests
 

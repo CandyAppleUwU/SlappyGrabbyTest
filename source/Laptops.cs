@@ -67,7 +67,7 @@ internal sealed class Laptops(GameParts parts, GameHub games) : Game(parts, game
     }
 
     internal string Say() => Mine.Length > 0 && Mine[0] != '#' ? $",\"lap\":\"{Mine}\"" : string.Empty;
-    internal static string? Hear(JsonElement d) => d.TryGetProperty("lap", out var one) && one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and < 24 } key ? key : null;
+    internal static string? Hear(JsonElement d) => d.Says("lap", out var one) && one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and < 24 } key ? key : null;
     internal bool Any => at.Count > 0 || Mine.Length > 0;
     internal void Off() { at.Clear(); screens.Clear(); Mine = string.Empty; }
 }

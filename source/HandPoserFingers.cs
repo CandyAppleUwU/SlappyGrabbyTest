@@ -26,7 +26,7 @@ internal sealed unsafe partial class HandPoser {
         wrist = x = y = z = default;
         palm = 0f;
         var s = SideName[side];
-        int te = BoneIndex(body, pose, $"j_te_{s}"), naka = BoneIndex(body, pose, $"j_naka_a_{s}"), hito = BoneIndex(body, pose, $"j_hito_a_{s}"), ko = BoneIndex(body, pose, $"j_ko_a_{s}");
+        int te = BoneIndex(body, pose, Sided.Bone("j_te_", s)), naka = BoneIndex(body, pose, Sided.Bone("j_naka_a_", s)), hito = BoneIndex(body, pose, Sided.Bone("j_hito_a_", s)), ko = BoneIndex(body, pose, Sided.Bone("j_ko_a_", s));
         if(te < 0 || naka < 0 || hito < 0 || ko < 0) return false;
         Vector3 knuckle, index, little;
         if(rest) (wrist, knuckle, index, little) = (RestTransform(pose, te).At, RestTransform(pose, naka).At, RestTransform(pose, hito).At, RestTransform(pose, ko).At);

@@ -49,13 +49,13 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
 
     internal void Receive(RemotePlayer remote, JsonElement d) {
         static bool Lists(JsonElement d, string name, string uid) {
-            if(uid.Length == 0 || !d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
+            if(uid.Length == 0 || !d.Says(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
             return false;
         }
         static void Codes(JsonElement d, string name, HashSet<string> into) {
             into.Clear();
-            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
+            if(!d.Says(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var e in list.EnumerateArray()) if(into.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) into.Add(one);
         }
         var accepts = Lists(d, "hk", roster.Uid);

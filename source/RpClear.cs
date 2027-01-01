@@ -53,6 +53,7 @@ namespace GrabbySlappy {
             Func<SkinVertex, bool> keep, List<SkinVertex>? which = null);
 
         private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = ByAddress.Shared<BodyRoom>();
+        private const float BulkWithin = 30;                  // (m from the camera: further, or off the screen, what was measured last stays)
         private readonly Dictionary<nint, long> rpBulkAt = ByAddress.Map<long>();
         private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpRoomSkin = new();
         private readonly List<SkinVertex> rpRoomVertices = new();
@@ -87,7 +88,7 @@ namespace GrabbySlappy {
                 if(p.Side == null && p.Worn == 0 || RpBulky(p.Rig) == 0 && !RpBothHands(p)) continue;
                 if(who == 0) {
                     var owner = (nint)p.Owner;
-                    if(now - rpBulkAt.GetValueOrDefault(owner) < 1000 || !Presence.Has(owner)) continue;
+                    if(now - rpBulkAt.GetValueOrDefault(owner) < 1000 || !Presence.Has(owner) || rpRooms.ContainsKey(owner) && FarFromCamera(owner, BulkWithin)) continue;
                     who = owner;
                 }
                 if(p.Rig.Kind == "towel" || p.Rig.Kind == "purse" && (p.Worn > 0 || p.Pose >= PropScene.OverShoulder)) return (who, true, true);

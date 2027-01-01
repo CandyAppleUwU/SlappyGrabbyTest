@@ -1150,7 +1150,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         standInsFrame = new StandInsFrame(standIns, propModels, actorLooks, companions, copyForTests, ownActors);
         toysFrame = new ToysFrame(mainConfig, keys, ownToys, toyRemote, toyPosing);
         commandKeys = new CommandKeys(keys, hearts, carrying, tailDrag, leashCommands, hugging);
-        frameStart = new FrameStart(mainConfig, mouseOwner, leashMouse, perf, perfWindow, keys, phone, hearts, devWindow, tuningWindow, settingsWindow, optionsWindow, introWindow);
+        frameStart = new FrameStart(mainConfig, mouseOwner, leashMouse, perf, perfWindow, keys, phone, hearts, devWindow, tuningWindow, settingsWindow, optionsWindow, introWindow, new HiddenLooks(mainConfig, overlay, pairs));
 
         slashCommands = new SlashCommands(
             new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, games.Window, quickBarWindow, dpsWindow, gposeWindow, remoteToyWindow),

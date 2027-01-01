@@ -100,7 +100,7 @@ internal sealed class DpsSync(Pairs pairs, Consents consents, DpsSession dps) {
         side.Taken.Clear();
         side.Waits.Clear();
         for(var i = 0; i < 3; i++) side.Holes[i] = null;
-        if(d.TryGetProperty("dph", out var holes) && holes.ValueKind == JsonValueKind.Array && holes.GetArrayLength() == 3)
+        if(d.Says("dph", out var holes) && holes.ValueKind == JsonValueKind.Array && holes.GetArrayLength() == 3)
             for(var i = 0; i < 3; i++) {
                 var h = holes[i];
                 if(h.ValueKind != JsonValueKind.Array || h.GetArrayLength() != 16 || Vec(h, 0, 16) is not { } at || Vec(h, 3, 16) is not { } way || Vec(h, 9, 16) is not { } insideBy ||
@@ -112,7 +112,7 @@ internal sealed class DpsSync(Pairs pairs, Consents consents, DpsSession dps) {
                     Inside = Vector3.Clamp(insideBy, new Vector3(-0.3f), new Vector3(0.3f)),
                     MidAlong = Math.Clamp(midAlong, 0.05f, 0.95f), Mid = Vector3.Clamp(midBy, new Vector3(-0.3f), new Vector3(0.3f)) };
             }
-        if(d.TryGetProperty("dps2", out var starts) && starts.ValueKind == JsonValueKind.Array && starts.GetArrayLength() == 3)
+        if(d.Says("dps2", out var starts) && starts.ValueKind == JsonValueKind.Array && starts.GetArrayLength() == 3)
             for(var i = 0; i < 3; i++)
                 if(side.Holes[i] is { } h && starts[i].ValueKind == JsonValueKind.Array && starts[i].GetArrayLength() == 3 && Vec(starts[i], 0, 3) is { } by)
                     h.StartBy = Vector3.Clamp(by, new Vector3(-0.1f), new Vector3(0.1f));
@@ -123,22 +123,22 @@ internal sealed class DpsSync(Pairs pairs, Consents consents, DpsSession dps) {
             link = (to, which, dp.GetArrayLength() == 3 && dp[2].ValueKind == JsonValueKind.Number && dp[2].TryGetInt32(out var role) && role == 1);
             return true;
         }
-        if(d.TryGetProperty("dpm", out var many) && many.ValueKind == JsonValueKind.Array) {
+        if(d.Says("dpm", out var many) && many.ValueKind == JsonValueKind.Array) {
             foreach(var one in many.EnumerateArray()) if(side.Links.Count < 6 && Link(one, out var link) && !side.Links.Contains(link)) side.Links.Add(link);
-        } else if(d.TryGetProperty("dp", out var dp) && Link(dp, out var link)) side.Links.Add(link);
+        } else if(d.Says("dp", out var dp) && Link(dp, out var link)) side.Links.Add(link);
         side.Anal.Clear();
-        if(d.TryGetProperty("dpa", out var anal) && anal.ValueKind == JsonValueKind.Array)
+        if(d.Says("dpa", out var anal) && anal.ValueKind == JsonValueKind.Array)
             foreach(var one in anal.EnumerateArray()) if(side.Anal.Count < 6 && Link(one, out var analLink) && side.Links.Contains(analLink)) side.Anal.Add(analLink);
         if(!side.Links.Any(l => l.To == Presence.MyIdent())) side.Said.Clear();
-        if(d.TryGetProperty("dpn", out var no) && no.ValueKind == JsonValueKind.Array)
+        if(d.Says("dpn", out var no) && no.ValueKind == JsonValueKind.Array)
             foreach(var one in no.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && side.Denies.Count < 8) side.Denies.Add(ident);
-        if(d.TryGetProperty("dpk", out var ok) && ok.ValueKind == JsonValueKind.Array)
+        if(d.Says("dpk", out var ok) && ok.ValueKind == JsonValueKind.Array)
             foreach(var one in ok.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && side.Accepts.Count < 8) side.Accepts.Add(ident);
-        if(d.TryGetProperty("dpw", out var waiting) && waiting.ValueKind == JsonValueKind.Array)
+        if(d.Says("dpw", out var waiting) && waiting.ValueKind == JsonValueKind.Array)
             foreach(var one in waiting.EnumerateArray()) if(side.Waits.Count < 32 && Link(one, out var still)) side.Waits.Add(still);
-        if(d.TryGetProperty("dpt", out var turned) && turned.ValueKind == JsonValueKind.Array)
+        if(d.Says("dpt", out var turned) && turned.ValueKind == JsonValueKind.Array)
             foreach(var one in turned.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.Array && one.GetArrayLength() is 2 or 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and <= 96 } awayWho &&
                    one[1].ValueKind == JsonValueKind.Number && one[1].TryGetInt32(out var awayHole) && awayHole is >= 0 and <= 5 && side.Taken.Count < 8)

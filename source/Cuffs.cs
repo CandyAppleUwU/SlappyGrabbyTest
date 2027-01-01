@@ -150,7 +150,7 @@ internal sealed class Cuffs(GameParts parts, GameHub games) : Game(parts, games)
 
     internal string Say() => Mine.Length > 0 && Mine[0] != '#' ? string.Create(CultureInfo.InvariantCulture, $",\"cuff\":[\"{Mine}\",{(back ? 1 : 0)},{config.RpCuffUp:0.00},{config.RpCuffOut:0.00},{config.RpCuffApart:0.00}]") : string.Empty;
     internal static Worn? Hear(JsonElement d) {
-        if(!d.TryGetProperty("cuff", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 5 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || !one[1].NumInt32(out var behind) || !one[2].NumSingle(out var up) || !one[3].NumSingle(out var out_) || !one[4].NumSingle(out var apart)) return null;
+        if(!d.Says("cuff", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 5 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || !one[1].NumInt32(out var behind) || !one[2].NumSingle(out var up) || !one[3].NumSingle(out var out_) || !one[4].NumSingle(out var apart)) return null;
         return float.IsFinite(up + out_ + apart) ? new(key, behind == 1, Math.Clamp(up, -1, 1), Math.Clamp(out_, -1, 1), Math.Clamp(apart, 0, 1)) : null;
     }
     internal void Off() { on.Clear(); waits.Clear(); Mine = string.Empty; }

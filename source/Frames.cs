@@ -41,6 +41,7 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
         if(config.Enabled && warmUp.LibrariesReady) overlay.Ahead();   // (the libraries: what draws there is one of them)
         Presence.Begin("the tick");
+        using var tiny = TinyNumbers.Flush();
         using var allUpdate = perf.Time("all: update");
         frameLists!.Tick.Run();   // (there: CodeReady)
     }
@@ -54,6 +55,7 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
 
     private void DrawFrame() {
         Presence.Begin("the windows");
+        using var tiny = TinyNumbers.Flush();
         var lists = frameLists!;   // (there: CodeReady)
         if(lists.Firsts.Frame() is { } told && LoggingOn) Log.Trace("warm", $"{new OurText(told)}");
         using var allUi = perf.Time("all: ui");
@@ -93,6 +95,7 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
 
     private (long At, TimeSpan Jit, TimeSpan Pause) BonesBefore(FrameLists lists) {
         (long, TimeSpan, TimeSpan) from = default;
+        using var tiny = TinyNumbers.Flush();
         try {
             from = watch.Begin();
             renderOrder.LookAtRenderOrder();
@@ -110,6 +113,7 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
     }
 
     private void BonesAfter(FrameLists lists, (long At, TimeSpan Jit, TimeSpan Pause) from) {
+        using var tiny = TinyNumbers.Flush();
         lists.Drawn.Run();
         try { if(from.At != 0) watch.SayFreeze("the bone update (the game's own in it)", from); } catch(Exception) { }
     }

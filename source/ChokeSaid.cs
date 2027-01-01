@@ -26,7 +26,7 @@ internal sealed class ChokeSaid {
 
     private static void Codes(JsonElement d, string word, HashSet<string> into) {
         into.Clear();
-        if(!d.TryGetProperty(word, out var list) || list.ValueKind != JsonValueKind.Array) return;
+        if(!d.Says(word, out var list) || list.ValueKind != JsonValueKind.Array) return;
         foreach(var one in list.EnumerateArray()) if(into.Count < Most && one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 32 } uid) into.Add(uid);
     }
 }

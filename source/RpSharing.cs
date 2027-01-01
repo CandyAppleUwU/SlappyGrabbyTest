@@ -385,7 +385,7 @@ internal sealed partial class PropSharing {
 
     internal static void RpSharingHears(RemotePlayer remote, JsonElement d) {
         remote.Props.RpShares = null;
-        if(!d.TryGetProperty("rph", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 3 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key) return;
+        if(!d.Says("rph", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 3 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key) return;
         if(one[1].NumInt32(out var what) && one[2].NumInt32(out var n) && what is >= -1 and <= 3) remote.Props.RpShares = (key, what, n);
     }
 

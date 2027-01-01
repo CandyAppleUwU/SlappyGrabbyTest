@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// No game in here: tests/SupportLog holds the list against Settings.cs.</summary>
 internal static class SupportSettings {
     internal static readonly string[] May = """
-        Enabled InGpose InDuty Key GroupKey HandLockKey ChatMuted DebugLog PerfLog LeadStrangersTest RealPairs HoldHandsToggle UndressKey UnderwearOn
+        Enabled InGpose InDuty Key GroupKey HandLockKey ChatMuted DebugLog PerfLog SkipHidden LeadStrangersTest RealPairs HoldHandsToggle UndressKey UnderwearOn
         PartialUndress LetGoKey HoldHandsKey UpDownMirrorKey ReachTo8 DefHandsOk DefLeashOk DefCarryOk DefKissOk DefUndressOk DefDpsOk DefTouchOk DefThrowOk DefFluidsOk
         PairEmotes AnimSync AutoDenyHands AutoDenyLeash AutoDenyCarry AutoDenyKiss AutoDenyUndress AutoDenyDps ConsentNotifications ConsentSound
         MaxDistance Strength PullLimit Bounce Butt Breasts Belly Thighs Penis Balls Ears Tail Hair Self Others RueBelly ThighJiggleBones ShowCircles

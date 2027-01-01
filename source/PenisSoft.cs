@@ -485,7 +485,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     }
 
     internal static void ReceiveRestingBend(RemotePlayer remote, JsonElement d) {
-        remote.Soft.PenisSoftBend = remote.Soft.PenisSoftTransfer && d.TryGetProperty("psb", out var value) &&
+        remote.Soft.PenisSoftBend = remote.Soft.PenisSoftTransfer && d.Says("psb", out var value) &&
             value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var bend) && bend is > 0 and <= 100 ? bend : 0;
     }
 
@@ -896,16 +896,16 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     }
 
     internal static void ReceivePenisSoft(RemotePlayer remote, JsonElement d) {
-        var ok = d.TryGetProperty("pd", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() >= 2 && p.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number);
+        var ok = d.Says("pd", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() >= 2 && p.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number);
         remote.Soft.PenisSoft = ok && p[0].TryGetInt32(out var a) && p[1].TryGetInt32(out var b) ? (a != 0, b != 0) : null;
         remote.Soft.PenisHeldSoft = ok && p.GetArrayLength() >= 4 && p[2].TryGetInt32(out var held) && held != 0;
         if(ok && p.GetArrayLength() >= 4 && p[3].TryGetInt32(out var hard)) remote.Soft.PenisHardCount = hard;
-        remote.Soft.PenisSoftNow = d.TryGetProperty("ps", out var sn) && sn.ValueKind == JsonValueKind.Number && sn.TryGetSingle(out var soft) && float.IsFinite(soft) ? Math.Clamp(soft, 0f, 1f) : null;
-        remote.Soft.PenisSoftTransfer = ok && remote.Soft.PenisSoftNow != null && d.TryGetProperty("pst", out var spacing) && spacing.ValueKind == JsonValueKind.Number && spacing.TryGetInt32(out var keeps) && keeps == 1;
-        remote.Soft.Balls = d.TryGetProperty("pb", out var pb) && pb.ValueKind == JsonValueKind.Array && pb.GetArrayLength() == 4 && pb.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number) &&
+        remote.Soft.PenisSoftNow = d.Says("ps", out var sn) && sn.ValueKind == JsonValueKind.Number && sn.TryGetSingle(out var soft) && float.IsFinite(soft) ? Math.Clamp(soft, 0f, 1f) : null;
+        remote.Soft.PenisSoftTransfer = ok && remote.Soft.PenisSoftNow != null && d.Says("pst", out var spacing) && spacing.ValueKind == JsonValueKind.Number && spacing.TryGetInt32(out var keeps) && keeps == 1;
+        remote.Soft.Balls = d.Says("pb", out var pb) && pb.ValueKind == JsonValueKind.Array && pb.GetArrayLength() == 4 && pb.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number) &&
                        pb[0].TryGetInt32(out var bOn) && pb[1].TryGetSingle(out var bDroop) && pb[2].TryGetSingle(out var bMost) && pb[3].TryGetSingle(out var bLower) && float.IsFinite(bDroop + bMost + bLower)
             ? (bOn != 0, Math.Clamp(bDroop, 0f, 100f) / 100f, Math.Clamp(bMost, 0f, 120f), Math.Clamp(bLower, 0f, 3f) / 100f) : null;
-        remote.Soft.PenisPhysicsOn = d.TryGetProperty("pp", out var pp) && pp.ValueKind == JsonValueKind.Number && pp.TryGetInt32(out var ppOn) ? ppOn != 0 : null;
+        remote.Soft.PenisPhysicsOn = d.Says("pp", out var pp) && pp.ValueKind == JsonValueKind.Number && pp.TryGetInt32(out var ppOn) ? ppOn != 0 : null;
         remote.Soft.PenisSwing = null;
         if(ok && p.GetArrayLength() >= 9 && p[4].TryGetSingle(out var gap) && p[5].TryGetInt32(out var keep) && p[6].TryGetSingle(out var up) &&
            p[7].TryGetSingle(out var down) && p[8].TryGetSingle(out var loose) && float.IsFinite(gap + up + down + loose)) {

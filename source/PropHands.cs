@@ -382,7 +382,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(BoneIndex(body, pose, "j_kosi") is >= 0 and var pelvis && Read(pose, pelvis, out _, out var pelvisTurn)) {
             var hipWay = Quaternion.Normalize(pelvisTurn * Quaternion.Inverse(RestTurn(pose, pelvis)));
             for(var side = 0; side < 2; side++) {
-                int leg = BoneIndex(body, pose, $"j_asi_a_{SideName[side]}"), upper = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
+                int leg = BoneIndex(body, pose, Sided.Bone("j_asi_a_", SideName[side])), upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
                 if(leg < 0 || upper < 0 || !Read(pose, leg, out var hip, out _)) continue;
                 Vector3 legRest = RestTransform(pose, leg).At, armRest = RestTransform(pose, upper).At;
                 var wide = MathF.Abs(armRest.X);
@@ -936,43 +936,6 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         return true;
     }
 
-    /// <summary>(After the frame's bones are all done, Customize+ and all) each hand holding one as it's drawn: how far from where
-    /// it was posed, how big, how long its fingers - for the next frame.</summary>
-    internal unsafe void RecordRpHands() {
-        foreach(var (key, arm) in rpArms) {
-            if(arm.HandFrame != renderFrame || !Presence.Has(key.Who)) continue;
-            var pose = Pose(key.Who, out _);
-            if(pose == null || pose->ModelInSync == 0) continue;
-            var body = HandBody(key.Who);
-            if(!handPoser.GripFrame(body, pose, key.Side, false, out var wrist, out var x, out var y, out var z, out var palm) || !handPoser.PalmNormal(body, pose, key.Side, out var facing, out var fingers, out _)) continue;
-            RpDrawn(arm, wrist, RpFrame(fingers, facing), palm, name => {
-                var index = BoneIndex(body, pose, $"{name}_{SideName[key.Side]}");
-                if(index < 0 || !Read(pose, index, out var at, out _)) return null;
-                var off = at - wrist;
-                return new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z)) / palm;
-            }, RpFormOf(body, pose, key.Side));
-        }
-    }
-
-    /// <summary>This hand's own form, from its skeleton at rest.</summary>
-    internal unsafe RpHandForm? RpFormOf(Body body, PoseView pose, int side) {
-        if(pose.None || pose.Skeleton == null) return null;
-        var rig = Skeletons.Of(pose);
-        if(rig.HandForms[side] is { } had) return had;
-        // (which way out of the palm is, is learned from it posed)
-        if(!handPoser.GripFrame(body, pose, side, false, out _, out _, out _, out _, out _) || !handPoser.GripFrame(body, pose, side, true, out var wrist, out var x, out var y, out var z, out var palm)) return null;
-        var s = SideName[side];
-        Vector3? At(string name) {
-            var index = BoneIndex(body, pose, $"{name}_{s}");
-            if(index < 0) return null;
-            var off = RestTransform(pose, index).At - wrist;
-            return new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z)) / palm;
-        }
-        var form = RpFormFrom(At);
-        if(form == null) return null;
-        return rig.HandForms[side] = form;
-    }
-
     /// <summary>The hand as it'll be drawn, from as it's posed.</summary>
     internal static (Vector3 Wrist, Quaternion Turn) RpHandDrawn(RpArm arm) =>
         (arm.HandAt + Vector3.Transform(arm.DrawnOff, arm.HandTurn), Quaternion.Normalize(arm.HandTurn * arm.DrawnBy));
@@ -981,21 +944,6 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     internal static (Vector3 At, Quaternion Turn) RpInHand(RpArm arm, Vector3 wrist, Quaternion hand, Quaternion prop) {
         var by = Quaternion.Normalize(hand * Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld)));
         return (wrist + Vector3.Transform(arm.GripWorld - arm.WristWorld, by), Quaternion.Normalize(by * prop));
-    }
-
-    internal static void RpDrawn(RpArm arm, Vector3 wrist, Quaternion turn, float palm, Func<string, Vector3?> joint, RpHandForm? rest) {
-        var back = Quaternion.Inverse(arm.HandTurn);
-        var off = Vector3.Transform(wrist - arm.HandAt, back);
-        var by = Quaternion.Normalize(back * turn);
-        if(!float.IsFinite(off.LengthSquared() + by.LengthSquared() + palm) || off.Length() > .25f || palm is < .02f or > .3f) return;
-        var first = arm.DrawnPalm <= 0;
-        arm.DrawnOff = first ? off : Vector3.Lerp(arm.DrawnOff, off, .4f);
-        arm.DrawnBy = first ? by : Quaternion.Normalize(Quaternion.Slerp(arm.DrawnBy, by, .4f));
-        if(first || MathF.Abs(palm - arm.DrawnPalm) > .004f * palm) arm.DrawnPalm = palm;
-        // (its fingers: worked out again only if they've changed)
-        if(RpFormFrom(joint) is not { } form) return;
-        if(rest != null) form.ThumbWay = rest.ThumbWay;
-        if(arm.DrawnForm is not { } had || !had.Like(form)) arm.DrawnForm = form;
     }
 
     /// <summary>One that's in a hand, as that's ended up. False: its arm isn't worked out yet.</summary>

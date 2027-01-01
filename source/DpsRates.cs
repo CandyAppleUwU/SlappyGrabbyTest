@@ -114,9 +114,9 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
     internal string RateState() => !config.DpsOn || SelfLalafell ? string.Empty : ",\"rk\":1" + rateWishText;
 
     internal static void ReceiveRates(RemotePlayer remote, JsonElement d) {
-        remote.Speed.RatesTaken = d.TryGetProperty("rk", out var rk) && rk.ValueKind == JsonValueKind.Number;
+        remote.Speed.RatesTaken = d.Says("rk", out var rk) && rk.ValueKind == JsonValueKind.Number;
         (string To, int Kind, float Value, int N)[]? wishes = null;
-        if(d.TryGetProperty("rw", out var rw) && rw.ValueKind == JsonValueKind.Array && rw.GetArrayLength() is > 0 and <= 16) {
+        if(d.Says("rw", out var rw) && rw.ValueKind == JsonValueKind.Array && rw.GetArrayLength() is > 0 and <= 16) {
             var list = new List<(string, int, float, int)>();
             foreach(var one in rw.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 4 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and <= 96 } to) continue;

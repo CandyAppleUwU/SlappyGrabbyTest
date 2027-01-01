@@ -299,7 +299,7 @@ internal sealed partial class Signs {
             // (a pair's, further than the hands are posed at all or off the screen: its arm not posed - it goes on rising /
             // lowering unseen, and is where it should be when they're back in sight. Never yours, nor anyone right by you)
             if(!mine && !done && FarFromCamera(who, HandsOffBeyond)) continue;
-            PoseSign(who, 0, arm.Place, arm.Shape, arm.Share, done, arm);
+            PoseSign(who, 0, arm.Place, arm.Shape, arm.Share, done, arm, pulled: remote == null || phoneCrowd.Of(who) != null);   // (a pair's elbow is theirs to drag, but in a picture you take: how far it goes isn't looked for)
             if(mine && !lowering && arm.Posed && arm.Choice.Duo != null && local is { Stage: DuoStage.Joined, Posed: false })
                 local.MarkPosed();
             if(done) signArms.Remove(key);

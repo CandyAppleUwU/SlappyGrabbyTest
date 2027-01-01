@@ -331,7 +331,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Breath bre
         return string.Create(CultureInfo.InvariantCulture, $",\"rpo\":[{(int)o.Stage},{(int)o.Way},{(o.Mirror ? 1 : 0)},{clock() - o.At:0.#},{o.Shift.Y:0.##}]");
     }
     internal void Receive(RemotePlayer remote, JsonElement d) {
-        if(!d.TryGetProperty("rpo", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 2 || !list[0].NumInt32(out var stage) || stage is < 0 or > 3) { remote.PassingOut.Out = null; remote.PassingOut.OutWave = 0; return; }
+        if(!d.Says("rpo", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 2 || !list[0].NumInt32(out var stage) || stage is < 0 or > 3) { remote.PassingOut.Out = null; remote.PassingOut.OutWave = 0; return; }
         if(stage == 0) { remote.PassingOut.Out = null; remote.PassingOut.OutWave = list[1].NumSingle(out var wave) && float.IsFinite(wave) ? Math.Clamp(wave, 0, 1) : 0; return; }
         remote.PassingOut.OutWave = 0;
         if(list.GetArrayLength() < 5 || !list[1].NumInt32(out var way) || way is < 0 or > (int)RpOutPose.Way.HighBar || !list[2].NumInt32(out var mirror) || !list[3].NumSingle(out var age) || !list[4].NumSingle(out var shift) || !float.IsFinite(age + shift)) return;

@@ -85,7 +85,7 @@ internal sealed class Leans(MouseOwner mouseOwner, Func<IGameObject?> selfActor)
     }
 
     internal static LeanSaid[] ReadLeans(JsonElement d) {
-        if(!d.TryGetProperty("hso", out var list) || list.ValueKind != JsonValueKind.Array) return Array.Empty<LeanSaid>();
+        if(!d.Says("hso", out var list) || list.ValueKind != JsonValueKind.Array) return Array.Empty<LeanSaid>();
         var all = new List<LeanSaid>();
         foreach(var one in list.EnumerateArray()) {
             if(all.Count == 2) break;

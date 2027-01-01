@@ -536,10 +536,11 @@ public sealed partial class PropScene
     // One face for each: what shows most. From one thing to the next it goes over, never by way of no face at all.
     void SettleFaces()
     {
+        if(faces.Count==0&&faceWas.Count==0)return;
         var now=new Dictionary<long,(long Of,FaceCue Cue)>();
         for(int i=0;i<faces.Count;i++)if(!now.TryGetValue(faces[i].Actor,out var had)||faces[i].Show>had.Cue.Show)now[faces[i].Actor]=(facesOf[i],faces[i]);
         faces.Clear();
-        foreach(var who in new List<long>(faceWas.Keys))if(!now.ContainsKey(who))now[who]=(0,new(who,Use.ToLips,0,0,0,0,0,Show:0));
+        foreach(var who in faceWas.Keys)if(!now.ContainsKey(who))now[who]=(0,new(who,Use.ToLips,0,0,0,0,0,Show:0));
         foreach(var (who,(of,cue)) in now)
         {
             if(!faceWas.TryGetValue(who,out var was))was=(of,cue,cue,double.NegativeInfinity);

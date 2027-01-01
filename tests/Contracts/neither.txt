@@ -90,7 +90,7 @@ LeashGlowCleared LeashReach LeashKeepApart LeashShowSpots LeashPlaceNow LeadDrag
 FollowWhenLed
 
 # General controls, clothes, grabbing and body fit are shared across setups.
-Enabled InGpose InDuty ChatMuted DebugLog PerfLog UndressAs UndressWith
+Enabled InGpose InDuty ChatMuted DebugLog PerfLog SkipHidden UndressAs UndressWith
 UnderwearOn UnderwearAs UnderwearWith PartialUndress ReachTo8 MaxDistance Strength PullLimit
 Bounce Butt Breasts Belly Thighs Penis Balls Ears
 Tail Hair Self Others RueBelly ThighJiggleBones ShowCircles ShowHandPreview

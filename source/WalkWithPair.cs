@@ -629,7 +629,7 @@ internal sealed partial class WalkSync(Following following, Leading leading, Lea
     /// <summary>(The one led:) what a pair's state says about where they want you - and (watching) who else they lead.</summary>
     internal void ReceiveLead(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Walk.Watching = null;
-        if(!d.TryGetProperty("l", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || Objects.LocalPlayer is not { } self) { remote.Walk.Lead = null; return; }
+        if(!d.Says("l", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || Objects.LocalPlayer is not { } self) { remote.Walk.Lead = null; return; }
         var mine = CharacterIdent(self.Name.TextValue, self.HomeWorld.RowId);
         if(remote.Walk.Lead == null) Log.Information($"[walk] a pair sends walking data ({list.GetArrayLength()} led) - for you: {list.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.Object && Str(e, "to") == mine)}");
         LeadInfo? forMe = null;

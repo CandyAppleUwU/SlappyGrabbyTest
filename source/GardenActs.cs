@@ -33,6 +33,6 @@ internal sealed class GardenActs(GameParts parts, GameHub games) : Game(parts, g
     }
     internal string Say() => RpClock - at < 8 && mine.Key.Length > 0 && mine.Key[0] != '#' ? string.Create(CultureInfo.InvariantCulture, $",\"gact\":[\"{mine.Key}\",{mine.Count},{(int)mine.Act}]") : string.Empty;
     internal static ActSaid? Hear(JsonElement d) =>
-        d.TryGetProperty("gact", out var one) && one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var count) && count is > 0 and < 1000 && one[2].NumInt32(out var act) && act is >= 0 and <= (int)GardenAct.Ladle ? new(key, count, (GardenAct)act) : null;
+        d.Says("gact", out var one) && one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var count) && count is > 0 and < 1000 && one[2].NumInt32(out var act) && act is >= 0 and <= (int)GardenAct.Ladle ? new(key, count, (GardenAct)act) : null;
     internal void Off() { heard.Clear(); mine = new(string.Empty, 0, default); }
 }

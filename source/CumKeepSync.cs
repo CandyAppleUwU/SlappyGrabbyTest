@@ -727,7 +727,7 @@ internal sealed class KeptFluidSync {
     /// for handover (KeptSyncHandOver). Not sent: what's here stays as it is. They asked: yours again.</summary>
     internal void ReceiveKeptSync(RemotePlayer remote, JsonElement d) {
         var k = Incoming(remote.Uid);
-        var asked = d.TryGetProperty("kcr", out var a) && a.NumInt32(out var count) ? count : 0;
+        var asked = d.Says("kcr", out var a) && a.NumInt32(out var count) ? count : 0;
         if(k.AskSeen >= 0 && asked != k.AskSeen) { keptSyncAgain = true; keptSyncAgainWhy = "asked"; }
         k.AskSeen = asked;
         // (they cleaned themselves - "cc", read just before: theirs off them here, the bone update, before any set after it)
@@ -738,9 +738,9 @@ internal sealed class KeptFluidSync {
         }
         k.CleanSeen = remote.Liquids.CleanCount;
         // (which one they have - written another way than this reads: as if they didn't say)
-        k.Theirs = d.TryGetProperty("kcv", out var v) && v.ValueKind == JsonValueKind.Array && v.GetArrayLength() >= 2 && v[0].NumInt32(out var said) &&
+        k.Theirs = d.Says("kcv", out var v) && v.ValueKind == JsonValueKind.Array && v.GetArrayLength() >= 2 && v[0].NumInt32(out var said) &&
             said == KeptSyncLayout && v[1].NumInt32(out var theirs) ? theirs : 0;
-        if(!d.TryGetProperty("kcp", out var kc) || kc.ValueKind != JsonValueKind.Array) return;
+        if(!d.Says("kcp", out var kc) || kc.ValueKind != JsonValueKind.Array) return;
         // [how it's written, which set, page, pages, race, left eye, right eye - and with any pages: the page's looks, its pieces]
         var n = kc.GetArrayLength();
         if(n < 7 || !kc[0].NumInt32(out var layout) || layout != KeptSyncLayout) return;

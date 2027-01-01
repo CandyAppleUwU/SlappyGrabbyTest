@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace GrabbySlappy;
 
@@ -25,47 +26,61 @@ internal static class Unseen {
     internal static bool FarFromCamera(nint actor, float within) => FarAway(actor, within) || OffScreen(actor);
 
     /// <summary>Only by how far from the camera - on the screen or not (what's heard, a rope whose ends are both off it).</summary>
-    internal static bool FarAway(nint actor, float within) {
-        if(!Root(actor, out var at, out _, out _)) return false;
-        if(SelfActor() is { } self) {
-            if(self.Address == actor) return false;
-            if(Root(self.Address, out var mine, out _, out _) && Vector3.Distance(mine, at) <= PosedRoundYou) return false;
-        }
-        return CameraPosition(out var camera) && Vector3.Distance(camera, at) > within;
-    }
+    internal static bool FarAway(nint actor, float within) => LookAt(actor).Away > within;
 
-    // (who's off the screen this frame - worked out once each, a frame)
-    private static readonly Dictionary<nint, bool> offScreenNow = new();
-    private static int offScreenFrame = -1;
+    // (everybody looked at once a frame, whoever asks and how far they ask for: two dozen things do, of each of a crowd)
+    private record struct Look(float Away, bool? Off);
+    private static readonly Dictionary<nint, Look> looks = new();
+    private static int looksFrame = -1;
     private const float OffScreenNeverWithin = 2f;   // (m from you: posed whether they're on the screen or not)
 
-    /// <summary>Not on the screen at all this frame - behind the camera, or off to a side by more than their own size:
+    private static ref Look LookAt(nint actor) {
+        if(looksFrame != renderFrame) { looksFrame = renderFrame; looks.Clear(); }
+        ref var look = ref CollectionsMarshal.GetValueRefOrAddDefault(looks, actor, out var known);
+        if(!known) look = new(Distance(actor), null);
+        return ref look;
+    }
+
+    // (from the camera. You, and whoever's right by you, are never far; nor is who nobody can tell of)
+    private static float Distance(nint actor) {
+        if(!Root(actor, out var at, out _, out _)) return -1;
+        if(SelfActor() is { } self) {
+            if(self.Address == actor) return -1;
+            if(Root(self.Address, out var mine, out _, out _) && Vector3.Distance(mine, at) <= PosedRoundYou) return -1;
+        }
+        return CameraPosition(out var camera) ? Vector3.Distance(camera, at) : -1;
+    }
+
+    /// <summary>Not on the screen at all this frame - behind the camera, off to a side by more than their own size, or behind a wall:
     /// nothing of them to pose for. Never you, nor anyone right by you, nor in GPose (the camera's anywhere).</summary>
     internal static bool OffScreen(nint actor) {
         if(actor == 0 || Client.IsGPosing || viewSize.X < 1 || viewSize.Y < 1) return false;
-        if(offScreenFrame != renderFrame) { offScreenFrame = renderFrame; offScreenNow.Clear(); }
-        if(offScreenNow.TryGetValue(actor, out var known)) return known;
-        var off = false;
-        try {
-            if(SelfActor() is { } self && self.Address != actor && Root(actor, out var at, out _, out var scale) && CameraPosition(out var camera) &&
-               !(Root(self.Address, out var mine, out _, out _) && Vector3.Distance(mine, at) <= OffScreenNeverWithin)) {
-                var size = MathF.Max(scale.Y, 0.3f);
-                var middle = at + Vector3.UnitY * (0.9f * size);
-                var around = 2.2f * size;
-                if(Vector3.Distance(camera, middle) >= around + 1f) {
-                    if(!GameGui.WorldToScreen(middle, out var screen, out _)) off = true;   // (behind the camera)
-                    else {
-                        var sideways = SafeNormal(Vector3.Cross(SafeNormal(middle - camera, Vector3.UnitZ), Vector3.UnitY), Vector3.UnitX);
-                        if(GameGui.WorldToScreen(middle + sideways * around, out var edge, out _) && float.IsFinite(screen.X + screen.Y + edge.X + edge.Y)) {
-                            var wide = Vector2.Distance(screen, edge);
-                            off = !(screen.X > viewAt.X - wide && screen.X < viewAt.X + viewSize.X + wide && screen.Y > viewAt.Y - wide && screen.Y < viewAt.Y + viewSize.Y + wide);
-                        }
-                    }
-                }
-            }
-        } catch(Exception) { off = false; }
-        offScreenNow[actor] = off;
+        ref var look = ref LookAt(actor);
+        if(look.Off is not { } off) look.Off = off = IsOff(actor) || behind(actor);
         return off;
+    }
+
+    /// <summary>Whoever's behind a wall, as far as the picture's told (HiddenLooks.cs). Nobody, till somebody says so.</summary>
+    internal static void UseBehind(Func<nint, bool> told) => behind = told;
+    private static Func<nint, bool> behind = _ => false;
+
+    /// <summary>Not on the screen, whether there's something in front of them or not.</summary>
+    internal static bool OutOfView(nint actor) => viewSize.X < 1 || viewSize.Y < 1 || IsOff(actor);
+
+    private static bool IsOff(nint actor) {
+        try {
+            if(SelfActor() is not { } self || self.Address == actor || !Root(actor, out var at, out _, out var scale) || !CameraPosition(out var camera) ||
+               Root(self.Address, out var mine, out _, out _) && Vector3.Distance(mine, at) <= OffScreenNeverWithin) return false;
+            var size = MathF.Max(scale.Y, 0.3f);
+            var middle = at + Vector3.UnitY * (0.9f * size);
+            var around = 2.2f * size;
+            if(Vector3.Distance(camera, middle) < around + 1f) return false;
+            if(!GameGui.WorldToScreen(middle, out var screen, out _)) return true;   // (behind the camera)
+            var sideways = SafeNormal(Vector3.Cross(SafeNormal(middle - camera, Vector3.UnitZ), Vector3.UnitY), Vector3.UnitX);
+            if(!GameGui.WorldToScreen(middle + sideways * around, out var edge, out _) || !float.IsFinite(screen.X + screen.Y + edge.X + edge.Y)) return false;
+            var wide = Vector2.Distance(screen, edge);
+            return !(screen.X > viewAt.X - wide && screen.X < viewAt.X + viewSize.X + wide && screen.Y > viewAt.Y - wide && screen.Y < viewAt.Y + viewSize.Y + wide);
+        } catch(Exception) { return false; }
     }
 
     /// <summary>Nothing of these two to pose for this frame: both far off or off the screen (never with you in it).</summary>

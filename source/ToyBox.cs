@@ -378,7 +378,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Pairs pairs, 
         Array.Clear(remote.Toys.Toybox);
         remote.Toys.ToyboxOk.Clear();
         (remote.Toys.ToySwing[0], remote.Toys.ToySwing[1]) = ReceiveSwing(d, "tyw");
-        if(d.TryGetProperty("tyb", out var list) && list.ValueKind == JsonValueKind.Array)
+        if(d.Says("tyb", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var one in list.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != ToySentLength || one[ToySentIdent].ValueKind != JsonValueKind.String) continue;
                 var v = new float[ToySentLength];
@@ -403,8 +403,8 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Pairs pairs, 
                     Pattern = Math.Clamp((int)v[36], 0, ToyPatternNames.Length - 1), Clear = Math.Clamp(v[37], 0f, 0.85f), Arch = v[38] > 1.5f ? ToyFreeArch : Math.Clamp(v[38], 0f, 1f),
                 };
             }
-        remote.Toys.ToyAskTo = d.TryGetProperty("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
-        if(d.TryGetProperty("tyk", out var ok) && ok.ValueKind == JsonValueKind.Array)
+        remote.Toys.ToyAskTo = d.Says("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
+        if(d.Says("tyk", out var ok) && ok.ValueKind == JsonValueKind.Array)
             foreach(var one in ok.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && remote.Toys.ToyboxOk.Count < 16) remote.Toys.ToyboxOk.Add(ident);
     }

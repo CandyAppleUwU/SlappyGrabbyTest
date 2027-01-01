@@ -104,6 +104,7 @@
   HandSpares
   HandStroke
   HereSaid
+  HiddenPeople
   HolePreset
   HonorificStat
   HookOriginal
@@ -125,6 +126,7 @@
   LooseModels
   MainLayout
   MainSection
+  MessageWords
   Migrations
   ModPaths
   Newest
@@ -228,6 +230,7 @@
   TableSeats
   TableTerms
   TableTops
+  TinyNumbers
   TipSettings
   ToyRoute
   Trip
@@ -374,6 +377,7 @@
   ShaftRoute
   ShaftsDrawn
   ShaftWear
+  SightWish
   SitHand
   SitPose
   Skeletons
@@ -646,6 +650,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HiddenLooks
   HoldHandsKey
   HoldPoseData
   HoldPoses

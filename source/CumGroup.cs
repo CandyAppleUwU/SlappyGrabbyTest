@@ -78,7 +78,7 @@ internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs)
     internal static void Receive(RemotePlayer remote, JsonElement d) {
         remote.Climax.CumGroup = null;
         // (an older version sends it as "cg" - a cage's numbers there aren't names, and are passed over)
-        if(!(d.TryGetProperty("cgr", out var cg) || d.TryGetProperty("cg", out cg)) || cg.ValueKind != JsonValueKind.Array || cg.GetArrayLength() is 0 or > 16) return;
+        if(!(d.Says("cgr", out var cg) || d.Says("cg", out cg)) || cg.ValueKind != JsonValueKind.Array || cg.GetArrayLength() is 0 or > 16) return;
         var list = new List<string>();
         foreach(var one in cg.EnumerateArray()) if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 128 } s) list.Add(s);
         if(list.Count > 0) remote.Climax.CumGroup = list.ToArray();

@@ -74,7 +74,7 @@ internal sealed partial class Leading {
 
     internal static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends them as "hn": seven numbers there - the hands' "no" is names)
-        if(!(d.TryGetProperty("hnd", out var list) || d.TryGetProperty("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.Holding.HoldNudges = null; remote.Holding.HoldNudgeAt = 0; return; }
+        if(!(d.Says("hnd", out var list) || d.Says("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.Holding.HoldNudges = null; remote.Holding.HoldNudgeAt = 0; return; }
         var v = new float[6];
         for(var i = 0; i < 6; i++) v[i] = list[i].ValueKind == System.Text.Json.JsonValueKind.Number && list[i].TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, -2f, 2f) : 0f;
         remote.Holding.HoldNudges = v;
@@ -191,10 +191,10 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
     /// <summary>(A pair's state:) they swap places with whoever they say. Here: if that's you, let go of everyone but them
     /// (and take theirs in the hand toward who you let go of); if you hold hands with that one, theirs is yours now.</summary>
     internal void ReceiveHoldChain(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        var count = d.TryGetProperty("hswn", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var c) ? c : 0;
+        var count = d.Says("hswn", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var c) ? c : 0;
         var was = remote.Holding.HoldChainCount;
         remote.Holding.HoldChainCount = count;
-        if(was < 0 || count <= was || !d.TryGetProperty("hsw", out var to) || to.ValueKind != System.Text.Json.JsonValueKind.String) return;
+        if(was < 0 || count <= was || !d.Says("hsw", out var to) || to.ValueKind != System.Text.Json.JsonValueKind.String) return;
         var swapper = remote.Owner;
         if(swapper == 0 || !byIdent.TryGetValue(to.GetString() ?? string.Empty, out var swapped) || swapped == 0 || SelfActor() is not { } me) return;
         // (three a second: more than anyone clicks, and each takes seconds to walk - not a stream of them)

@@ -82,7 +82,7 @@ internal sealed class Owed(Settings config, Action save, Pairs pairs, TablePeopl
     /// <summary>...and which table's each of it is.</summary>
     internal static List<(string Who, long Much, string Table)>? ReadTables(JsonElement d) => Read(d, "cwt", 3);
     private static List<(string Who, long Much, string Table)>? Read(JsonElement d, string name, int each) {
-        if(!d.TryGetProperty(name, out var l) || l.ValueKind != JsonValueKind.Array || l.GetArrayLength() is var n && (n < each || n > 24 * each)) return null; var all = new List<(string, long, string)>();
+        if(!d.Says(name, out var l) || l.ValueKind != JsonValueKind.Array || l.GetArrayLength() is var n && (n < each || n > 24 * each)) return null; var all = new List<(string, long, string)>();
         for(var i = 0; i + each <= n; i += each) if(l[i].ValueKind == JsonValueKind.String && l[i].GetString() is { Length: 4 } who && l[i + 1].ValueKind == JsonValueKind.Number && l[i + 1].TryGetInt64(out var much) && much is > -20_000_000_000 and < 20_000_000_000 and not 0) {
             var table = string.Empty; if(each == 3 && (l[i + 2].ValueKind != JsonValueKind.String || l[i + 2].GetString() is not { Length: < 24 } at || !at.All(char.IsAsciiLetterOrDigit))) continue; else if(each == 3) table = l[i + 2].GetString()!; all.Add((who, much, table));
         }

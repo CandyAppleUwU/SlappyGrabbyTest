@@ -293,7 +293,7 @@ public sealed partial class PropScene : ISceneHands
             !(MathF.Abs(pose.Lips.Turn.LengthSquared()-1)<.01f))throw new ArgumentException("Invalid actor pose");
         actors[actor]=pose with {Lips=pose.Lips with {Turn=Quaternion.Normalize(pose.Lips.Turn)}};
     }
-    public Prop Held(long actor,Hand hand)=>items.Values.FirstOrDefault(p=>p.Owner==actor && p.Side==hand);
+    public Prop Held(long actor,Hand hand){foreach(var p in items.Values)if(p.Owner==actor && p.Side==hand)return p;return null;}   // (asked hundreds of times a frame: plainly)
     bool ISceneHands.Taken(long actor,Hand hand)=>HandTaken?.Invoke(actor,hand)==true;
     void ISceneHands.Hear(ISceneJob j,int which,float since,string what,Vector3 at)=>Hear(j,which,since,what,at);
     bool ISceneHands.Open(PropRig rig)=>Open(rig);

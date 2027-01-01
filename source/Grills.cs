@@ -144,7 +144,7 @@ internal sealed class Grills(GameParts parts, GameHub games) : Game(parts, games
     }
     internal string Say() => mine.Count > 0 && mine.Key.Length > 0 && mine.Key[0] != '#' ? string.Create(CultureInfo.InvariantCulture, $",\"gr\":[\"{mine.Key}\",{mine.Count},{(int)mine.Act},{mine.Spot}]") : string.Empty;
     internal static (string Key, int Count, Turning Act, int Spot)? Hear(JsonElement d) =>
-        d.TryGetProperty("gr", out var one) && one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 4 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var count) && count is > 0 and < 1000 && one[2].NumInt32(out var act) && act is >= 0 and <= 2 && one[3].NumInt32(out var spot) && spot is >= 0 and < 6 ? (key, count, (Turning)act, spot) : null;
+        d.Says("gr", out var one) && one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 4 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var count) && count is > 0 and < 1000 && one[2].NumInt32(out var act) && act is >= 0 and <= 2 && one[3].NumInt32(out var spot) && spot is >= 0 and < 6 ? (key, count, (Turning)act, spot) : null;
     internal void Off() { all.Clear(); did.Clear(); due.Clear(); mine = default; }
 }
 

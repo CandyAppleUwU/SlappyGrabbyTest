@@ -129,14 +129,14 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
     internal void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var measured = 0;
         var ms = -1;
-        if(d.TryGetProperty("fd2", out var extra) && extra.ValueKind == System.Text.Json.JsonValueKind.Array
+        if(d.Says("fd2", out var extra) && extra.ValueKind == System.Text.Json.JsonValueKind.Array
             && extra.GetArrayLength() == 2 && extra[0].NumInt32(out var id) && extra[1].NumInt32(out var duration)
             && id > 0 && duration is >= 0 and <= 8000) {
             measured = id;
             ms = duration;
             remote.Climax.Release?.Change(id, ms);
         }
-        if(d.TryGetProperty("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
+        if(d.Says("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
            fd[0].NumInt32(out var count) && fd[1].NumInt32(out var hole) && fd[2].NumInt32(out var extreme)) {
             if(remote.Climax.FloodStarts >= 0 && count > remote.Climax.FloodStarts && remoteFloods.Count < 4) {
                 remote.Climax.Release = measured == count && ms >= 0 ? new(count, ms) : null;

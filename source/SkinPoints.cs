@@ -37,20 +37,16 @@ internal static partial class SkinPoints {
         var body = BodyFor(actor);
         var count = cloud.BoneNames.Count;
         var ok = new bool[count];
-        var curAt = new Vector3[count];
-        var curTurn = new Quaternion[count];
-        var grow = new Vector3[count];
-        var restAt = new Vector3[count];
-        var restUndo = new Quaternion[count];
-        var spin = new Quaternion[count];
+        var goes = new Matrix4x4[count];   // (rest pose -> that bone's own space -> where the bone is now: in one)
+        var spin = new Matrix4x4[count];
         for(var b = 0; b < count; b++) {
             var name = cloud.BoneNames[b];
             if(!cloud.Rest.TryGetValue(name, out var rest) || !CurrentTransform(actor, body, name, out var at, out var turn, out var scale)) continue;
             ok[b] = true;
-            curAt[b] = at; curTurn[b] = turn;
-            grow[b] = new Vector3(scale.X / MathF.Max(rest.Scale.X, 1e-4f), scale.Y / MathF.Max(rest.Scale.Y, 1e-4f), scale.Z / MathF.Max(rest.Scale.Z, 1e-4f));
-            restAt[b] = rest.At; restUndo[b] = Quaternion.Inverse(rest.Turn);
-            spin[b] = Quaternion.Normalize(turn * restUndo[b]);
+            var grow = new Vector3(scale.X / MathF.Max(rest.Scale.X, 1e-4f), scale.Y / MathF.Max(rest.Scale.Y, 1e-4f), scale.Z / MathF.Max(rest.Scale.Z, 1e-4f));
+            var undo = Quaternion.Inverse(rest.Turn);
+            goes[b] = Matrix4x4.CreateTranslation(-rest.At) * Matrix4x4.CreateFromQuaternion(undo) * ToMatrix(at, turn, grow);
+            spin[b] = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(turn * undo));
         }
         foreach(var v in cloud.Vertices) {
             if(only != null && v.Kind != only && v.Kind != also) continue;
@@ -61,10 +57,8 @@ internal static partial class SkinPoints {
             for(var k = 0; k < v.Bones.Length; k++) {
                 var b = v.Bones[k];
                 if(!ok[b]) continue;
-                // rest pose -> that bone's own space -> where the bone is now
-                var local = Vector3.Transform(v.Rest - restAt[b], restUndo[b]);
-                sum += (curAt[b] + Vector3.Transform(local * grow[b], curTurn[b])) * v.Weights[k];
-                facing += Vector3.Transform(v.RestNormal, spin[b]) * v.Weights[k];
+                sum += Vector3.Transform(v.Rest, goes[b]) * v.Weights[k];
+                facing += Vector3.TransformNormal(v.RestNormal, spin[b]) * v.Weights[k];
                 total += v.Weights[k];
             }
             if(total <= 0.01f) continue;

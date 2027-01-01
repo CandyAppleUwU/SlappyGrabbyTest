@@ -163,7 +163,7 @@ internal sealed partial class Arms {
     }
 
     internal static (float Left, float Right) ReceiveSwing(JsonElement d, string key) {
-        if(!d.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 2 || !a[0].NumSingle(out var left) || !a[1].NumSingle(out var right)) return default;
+        if(!d.Says(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 2 || !a[0].NumSingle(out var left) || !a[1].NumSingle(out var right)) return default;
         return (SwingWrap(left), SwingWrap(right));
     }
 }

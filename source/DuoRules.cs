@@ -39,7 +39,7 @@ internal static class DuoRules
 
     internal static DuoState? ReadDuo(JsonElement d)
     {
-        if (!d.TryGetProperty("duo", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
+        if (!d.Says("duo", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
             a[0].ValueKind != JsonValueKind.String || a[0].GetString() is not { Length: > 0 and <= 128 } peer ||
             !a[1].NumInt32(out var token) || token <= 0 || !a[2].NumInt32(out var kind) || kind < 0 || kind >= DuoNames.Length ||
             !a[3].NumInt32(out var stage) || stage is < 0 or > 3 || a[4].ValueKind != JsonValueKind.Number ||
@@ -48,7 +48,7 @@ internal static class DuoRules
         var now = DuoNow;
         var original = at;
         // Compare timestamps from the same clock. Legacy peers only send At.
-        if (d.TryGetProperty("duoSent", out var stamp))
+        if (d.Says("duoSent", out var stamp))
         {
             if (stamp.ValueKind != JsonValueKind.Number || !stamp.TryGetInt64(out var sent) ||
                 sent < now - 300000 || sent > now + 300000 || at < sent - 40000 || at > sent + DuoStartDelay) return null;

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -221,7 +224,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)
 
     private static Quaternion[] turnsLeft = [], turnsDrawn = [];   // (UpdateDelta's own: each bone's turn as we left it and as drawn)
-    private static Matrix4x4[] bonesLeft = [];                     // (...and each bone as we left it)
+    private static bool[] untouched = [];                          // (...and whether nobody's touched it in between)
 
     /// <summary>UI thread: each bone's change from how we left it to how it's drawn (Customize+ scaling and the like).</summary>
     internal static void UpdateDelta(nint actor) {
@@ -237,7 +240,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         if(model == null || model->Length != left.Length) { body.Delta = null; return; }
         // (the bones exactly as drawn: next frame, a bone still just so wasn't posed again by the game)
         var drawnRaw = body.DrawnTurns.Next(model->Length);
-        for(var i = 0; i < drawnRaw.Length; i++) drawnRaw[i] = (*model)[i];
+        new ReadOnlySpan<hkQsTransformf>(model->Data, drawnRaw.Length).CopyTo(drawnRaw);
         body.Drawn = drawnRaw;
         if(handBodies.TryGetValue(actor, out var handBody)) handBody.Drawn = drawnRaw;
         // (left so some frames ago - the hands off them since: against how they stand now, that'd be their own moving about taken for Customize+'s. What
@@ -245,49 +248,91 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         if(renderFrame - body.PreFrame > 1) return;
         var delta = body.DeltaTurns.Next(left.Length);
         var posts = body.PostTurns.Next(left.Length);
-        if(turnsLeft.Length < left.Length) (turnsLeft, turnsDrawn, bonesLeft) = (new Quaternion[left.Length], new Quaternion[left.Length], new Matrix4x4[left.Length]);
-        var pre = bonesLeft.AsSpan(0, left.Length);
-        AsMatrices(left, pre);
-        for(var i = 0; i < pre.Length; i++) {
-            var t = (*model)[i];
-            var post = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
-            posts[i] = post;
-            (turnsLeft[i], turnsDrawn[i]) = (RigidTurn(pre[i]), RigidTurn(post));
-            delta[i] = Matrix4x4.Invert(pre[i], out var undo) ? undo * post : Matrix4x4.Identity;
-            if(!float.IsFinite(delta[i].M11) || !float.IsFinite(delta[i].M41)) delta[i] = Matrix4x4.Identity;
-        }
+        var local = body.LocalTurns.Next(left.Length);
+        if(untouched.Length < left.Length) (turnsLeft, turnsDrawn, untouched) = (new Quaternion[left.Length], new Quaternion[left.Length], new bool[left.Length]);
         // per bone, against its parent: what Customize+ does to the bone itself (a rotation on the upper arm, say) -
         // the same whatever the pose, unlike the change in model space (which carries everything above it)
         var parents = pose->Skeleton->ParentIndices;
-        var local = body.LocalTurns.Next(pre.Length);
-        for(var i = 0; i < pre.Length; i++) {
-            local[i] = Matrix4x4.Identity;
+        var (was, wasLocal) = (body.Delta, body.LocalDelta);
+        if(was?.Length != left.Length) was = null;
+        if(wasLocal?.Length != left.Length) wasLocal = null;
+        for(var i = 0; i < left.Length; i++) {
+            ref readonly var before = ref left[i];
+            ref readonly var after = ref drawnRaw[i];
+            posts[i] = ToMatrix(ToVector(after.Translation), TurnOf(after), ToVector(after.Scale));
+            // (nobody's touched it since: most bones of most people. Nothing to work out, only what was there before to ease off)
+            var same = untouched[i] = SameBits(before, after);
+            Matrix4x4 change, own;
             int parent = i < parents.Length ? parents[i] : -1;
-            if(parent < 0 || parent >= pre.Length) continue;
-            // (turns and shifts only: Customize+'s sizes don't carry to a bone's children - unless propagated, and then
-            // they show up as moved children - so with sizes left in, a child against a stretched parent comes out skewed)
-            // (with turns, not matrices turned round: this goes over every bone of everyone with a hand on someone, each frame)
-            var leftBack = Quaternion.Conjugate(turnsLeft[parent]);
-            var drawnBack = Quaternion.Conjugate(turnsDrawn[parent]);
-            var undo = Quaternion.Conjugate(leftBack * turnsLeft[i]);
-            var d = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * (drawnBack * turnsDrawn[i])));
-            d.Translation = Vector3.Transform(Vector3.Transform(posts[i].Translation - posts[parent].Translation, drawnBack) - Vector3.Transform(pre[i].Translation - pre[parent].Translation, leftBack), undo);
-            if(float.IsFinite(d.M11) && float.IsFinite(d.M41)) local[i] = d;
+            if(same) change = Matrix4x4.Identity;
+            else {
+                change = Undone(before, out var undo) ? undo * posts[i] : Matrix4x4.Identity;
+                if(!float.IsFinite(change.M11) || !float.IsFinite(change.M41)) change = Matrix4x4.Identity;
+            }
+            // (a bone comes after the one it hangs on: that one's turns are there)
+            (turnsLeft[i], turnsDrawn[i]) = same && (parent < 0 || parent >= i || untouched[parent]) ? (default, default) : (RigidTurn(before), RigidTurn(after));
+            if(parent < 0 || parent >= left.Length || same && untouched[parent] && parent < i) own = Matrix4x4.Identity;
+            else {
+                if(parent > i || turnsLeft[parent] == default) (turnsLeft[parent], turnsDrawn[parent]) = (RigidTurn(left[parent]), RigidTurn(drawnRaw[parent]));
+                own = OwnChange(before, after, left[parent], drawnRaw[parent], turnsLeft[i], turnsDrawn[i], turnsLeft[parent], turnsDrawn[parent]);
+            }
+            // (eased too: undoing Customize+ by what was measured, and measuring what that gives, went back and forth every
+            // frame - each frame's undo set the next frame's measure off the other way. Every posed finger shook a little)
+            var hidden = (was != null || wasLocal != null) && body.WasHidden(i);
+            local[i] = wasLocal == null || hidden ? own : Eased(wasLocal[i], own, LocalDeltaEase);
+            // eased a little (it's measured on last frame's pose: no jitter from frame to frame)
+            delta[i] = was == null || hidden ? change : Eased(was[i], change, 0.5f);
         }
-        // (eased too: undoing Customize+ by what was measured, and measuring what that gives, went back and forth every
-        // frame - each frame's undo set the next frame's measure off the other way. Every posed finger shook a little)
-        var oldLocal = body.LocalDelta;
-        if(oldLocal != null && oldLocal.Length == local.Length)
-            for(var i = 0; i < local.Length; i++) if(!body.WasHidden(i)) local[i] = Matrix4x4.Lerp(oldLocal[i], local[i], LocalDeltaEase);
         body.LocalDelta = local;
         body.Post = posts;
         body.Legs.Drawn(posts);
-        // eased a little (it's measured on last frame's pose: no jitter from frame to frame)
-        var old = body.Delta;
-        if(old != null && old.Length == delta.Length)
-            for(var i = 0; i < delta.Length; i++) if(!body.WasHidden(i)) delta[i] = Matrix4x4.Lerp(old[i], delta[i], 0.5f);
         body.Delta = delta;
         body.DeltaFrame = renderFrame;
+    }
+
+    /// <summary>A bone just as it was left, to the bit.</summary>
+    private static bool SameBits(in hkQsTransformf a, in hkQsTransformf b) =>
+        MemoryMarshal.AsBytes(new ReadOnlySpan<hkQsTransformf>(in a)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<hkQsTransformf>(in b)));
+
+    /// <summary>What takes a bone back to nothing: its place off, its turn, its size. False: it has no size to undo.</summary>
+    private static bool Undone(in hkQsTransformf bone, out Matrix4x4 undo) {
+        var size = ToVector(bone.Scale);
+        if(MathF.Min(MathF.Abs(size.X), MathF.Min(MathF.Abs(size.Y), MathF.Abs(size.Z))) < 1e-4f || MathF.Abs(TurnOf(bone).LengthSquared() - 1) > 1e-3f)
+            return Matrix4x4.Invert(ToMatrix(ToVector(bone.Translation), TurnOf(bone), size), out undo);
+        var back = Matrix4x4.CreateFromQuaternion(Quaternion.Conjugate(TurnOf(bone)));
+        var (x, y, z) = (1 / size.X, 1 / size.Y, 1 / size.Z);
+        var at = ToVector(bone.Translation);
+        undo = new(back.M11 * x, back.M12 * y, back.M13 * z, 0, back.M21 * x, back.M22 * y, back.M23 * z, 0, back.M31 * x, back.M32 * y, back.M33 * z, 0,
+            -(at.X * back.M11 + at.Y * back.M21 + at.Z * back.M31) * x, -(at.X * back.M12 + at.Y * back.M22 + at.Z * back.M32) * y, -(at.X * back.M13 + at.Y * back.M23 + at.Z * back.M33) * z, 1);
+        return true;
+    }
+
+    /// <summary>A bone's turn alone. (As it's kept - by its matrix only where its size is none, or the wrong way round)</summary>
+    private static Quaternion RigidTurn(in hkQsTransformf bone) {
+        var size = ToVector(bone.Scale);
+        return size.X > 1e-4f && size.Y > 1e-4f && size.Z > 1e-4f && MathF.Abs(TurnOf(bone).LengthSquared() - 1) < 1e-3f ? Quaternion.Normalize(TurnOf(bone))
+            : RigidTurn(ToMatrix(ToVector(bone.Translation), TurnOf(bone), size));
+    }
+
+    // (turns and shifts only: Customize+'s sizes don't carry to a bone's children - unless propagated, and then
+    // they show up as moved children - so with sizes left in, a child against a stretched parent comes out skewed)
+    // (with turns, not matrices turned round: this goes over every bone of everyone with a hand on someone, each frame)
+    private static Matrix4x4 OwnChange(in hkQsTransformf left, in hkQsTransformf drawn, in hkQsTransformf onLeft, in hkQsTransformf onDrawn, Quaternion turnLeft, Quaternion turnDrawn, Quaternion onTurnLeft, Quaternion onTurnDrawn) {
+        var leftBack = Quaternion.Conjugate(onTurnLeft);
+        var drawnBack = Quaternion.Conjugate(onTurnDrawn);
+        var undo = Quaternion.Conjugate(leftBack * turnLeft);
+        var d = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * (drawnBack * turnDrawn)));
+        d.Translation = Vector3.Transform(Vector3.Transform(ToVector(drawn.Translation) - ToVector(onDrawn.Translation), drawnBack) - Vector3.Transform(ToVector(left.Translation) - ToVector(onLeft.Translation), leftBack), undo);
+        return float.IsFinite(d.M11) && float.IsFinite(d.M41) ? d : Matrix4x4.Identity;
+    }
+
+    /// <summary>On its way there - and there, once it's nearer than can be told. (Ever a little less away from it, each number ended up among those
+    /// a processor takes a hundred times as long for, and stayed there: every bone of everyone, every frame)</summary>
+    private static Matrix4x4 Eased(in Matrix4x4 was, in Matrix4x4 now, float share) {
+        const float none = 1e-7f;
+        ref readonly var a = ref Unsafe.As<Matrix4x4, Vector512<float>>(ref Unsafe.AsRef(in was));
+        ref readonly var b = ref Unsafe.As<Matrix4x4, Vector512<float>>(ref Unsafe.AsRef(in now));
+        return Vector512.LessThanOrEqualAll(Vector512.Abs(a - b), Vector512.Create(none)) ? now : Matrix4x4.Lerp(was, now, share);
     }
 
     /// <summary>Cancels Customize+'s turns on an arm (each bone's own, carried down the chain) - only its turns: its
@@ -302,6 +347,13 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         if(local == null || root < 0 || share <= .001f) return false;
         var parents = pose->Skeleton->ParentIndices;
         var tree = Subtree(body, pose, root);
+        // (nobody does anything to that arm: it's drawn as it's posed)
+        var theirs = false;
+        foreach(var index in tree) if(theirs = index >= local.Length || local[index] != Matrix4x4.Identity) break;
+        if(!theirs) {
+            if(handRoot >= 0 && BoneAt(pose, handRoot, hkaPose.PropagateOrNot.DontPropagate) is var at_ && at_ != null) wantedHand = ToMatrix(ToVector(at_->Translation), TurnOf(*at_), ToVector(at_->Scale));
+            return true;
+        }
         // (each bone's by its place in the tree, which is in the order of their numbers. Rigid: turn and place alone)
         using var lentWanted = Spare.Array(tree.Length, out Matrix4x4[] wanted);
         using var lentRigid = Spare.Array(tree.Length, out Matrix4x4[] rigid);

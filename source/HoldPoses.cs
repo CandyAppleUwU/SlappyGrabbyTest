@@ -91,7 +91,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, P
         remote.Holding.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
         remote.Holding.HoldPoses = null;
         try {
-            if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != JsonValueKind.Object) return;
+            if(!d.Says("hpp", out var all) || all.ValueKind != JsonValueKind.Object) return;
             var got = new Dictionary<string, (int, double)>();
             foreach(var one in all.EnumerateObject()) {
                 if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
@@ -101,7 +101,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, P
             remote.Holding.HoldPoses = got;
         } finally {
             // (their old pick still counts if a name in "hpp" can't be read)
-            remote.Holding.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? remote.Holding.PickedAt("hpa", hpaAt) : 0;
+            remote.Holding.HoldPoseAt = d.Says("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? remote.Holding.PickedAt("hpa", hpaAt) : 0;
         }
     }
 

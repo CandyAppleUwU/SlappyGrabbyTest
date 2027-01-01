@@ -190,9 +190,9 @@ internal sealed partial class PropWords {
 
     internal static void ReceiveRpProps(RemotePlayer remote, JsonElement d) {
         PropSharing.RpSharingHears(remote, d);
-        remote.Props.RpAsks = d.TryGetProperty("rpa", out _);
+        remote.Props.RpAsks = d.Says("rpa", out _);
         // (too much to say at once: as they were)
-        if(d.TryGetProperty("rpk", out var kept) && kept.ValueKind == JsonValueKind.Number) return;
+        if(d.Says("rpk", out var kept) && kept.ValueKind == JsonValueKind.Number) return;
         remote.Props.RpProps = RpHearAll(remote, d);
     }
 

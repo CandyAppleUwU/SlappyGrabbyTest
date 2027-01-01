@@ -49,7 +49,7 @@ internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sound
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
         remote.Sounds.Moan = null;
-        if(!d.TryGetProperty("mn", out var m) || m.ValueKind != JsonValueKind.Array || m.GetArrayLength() is not (2 or 3)) return;
+        if(!d.Says("mn", out var m) || m.ValueKind != JsonValueKind.Array || m.GetArrayLength() is not (2 or 3)) return;
         if(m[0].ValueKind != JsonValueKind.Number || !m[0].TryGetInt32(out var voice) ||
            m[1].ValueKind != JsonValueKind.Number || !m[1].TryGetSingle(out var volume) || !float.IsFinite(volume)) return;
         var rate = m.GetArrayLength() == 3 && m[2].ValueKind == JsonValueKind.Number && m[2].TryGetSingle(out var r) && float.IsFinite(r) ? Math.Clamp(r, 0.1f, 2f) : 0.5f;

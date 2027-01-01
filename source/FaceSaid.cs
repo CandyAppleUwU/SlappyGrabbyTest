@@ -32,18 +32,18 @@ internal static class FaceSaid {
     internal static void ReceiveFaceMood(RemotePlayer remote, JsonElement d) {
         remote.Expression.Faces = null;
         remote.Expression.FaceLipRest = remote.Expression.FaceTongueRest = default;
-        remote.Expression.FaceTongueSide = d.TryGetProperty("fmts", out var tsd) && tsd.ValueKind == JsonValueKind.Number && tsd.TryGetSingle(out var swungTo) && float.IsFinite(swungTo)
+        remote.Expression.FaceTongueSide = d.Says("fmts", out var tsd) && tsd.ValueKind == JsonValueKind.Number && tsd.TryGetSingle(out var swungTo) && float.IsFinite(swungTo)
             ? Math.Clamp(swungTo, -TongueLiftMost, TongueLiftMost) : 0f;
-        remote.Expression.FaceTongueLift = d.TryGetProperty("fmtl", out var tl) && tl.ValueKind == JsonValueKind.Number && tl.TryGetSingle(out var tipped) && float.IsFinite(tipped)
+        remote.Expression.FaceTongueLift = d.Says("fmtl", out var tl) && tl.ValueKind == JsonValueKind.Number && tl.TryGetSingle(out var tipped) && float.IsFinite(tipped)
             ? Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost) : 0f;
-        if(!d.TryGetProperty("fm", out var f) || f.ValueKind != JsonValueKind.Array || f.GetArrayLength() != 2) return;
+        if(!d.Says("fm", out var f) || f.ValueKind != JsonValueKind.Array || f.GetArrayLength() != 2) return;
         if(f[0].ValueKind != JsonValueKind.Number || f[1].ValueKind != JsonValueKind.Number ||
             !f[0].TryGetInt32(out var on) || !f[1].TryGetSingle(out var strength) || !float.IsFinite(strength)) return;
-        var id = d.TryGetProperty("fms", out var tag) && tag.ValueKind == JsonValueKind.Number && tag.TryGetInt32(out var value)
+        var id = d.Says("fms", out var tag) && tag.ValueKind == JsonValueKind.Number && tag.TryGetInt32(out var value)
             ? ReactiveStyle(value)?.Id ?? 0 : 0;
-        var tongue = on != 0 && d.TryGetProperty("fmtg", out var tg) && tg.ValueKind == JsonValueKind.Number &&
+        var tongue = on != 0 && d.Says("fmtg", out var tg) && tg.ValueKind == JsonValueKind.Number &&
             tg.TryGetInt32(out var tongueBit) && tongueBit == 1;
-        var drool = on != 0 && d.TryGetProperty("fmd", out var flag) && flag.ValueKind == JsonValueKind.Number &&
+        var drool = on != 0 && d.Says("fmd", out var flag) && flag.ValueKind == JsonValueKind.Number &&
             flag.TryGetInt32(out var bit) && bit == 1;
         if(drool) {
             remote.Expression.FaceLipRest = ReadDroolRest(d, "fmlp");
@@ -52,7 +52,7 @@ internal static class FaceSaid {
         // A peer with only the original fields uses the same expression in both roles.
         var giver = id;
         var giverTongue = tongue;
-        if(d.TryGetProperty("fmg", out var g) && g.ValueKind == JsonValueKind.Array && g.GetArrayLength() == 2 &&
+        if(d.Says("fmg", out var g) && g.ValueKind == JsonValueKind.Array && g.GetArrayLength() == 2 &&
            g[0].ValueKind == JsonValueKind.Number && g[0].TryGetInt32(out var style) &&
            g[1].ValueKind == JsonValueKind.Number && g[1].TryGetInt32(out var enabled)) {
             giver = ReactiveStyle(style)?.Id ?? 0;
@@ -89,10 +89,10 @@ internal static class FaceSaid {
     internal static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
         remote.Expression.IdleFace = null;
         remote.Expression.IdleTongueLift = 0;
-        remote.Expression.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
-        remote.Expression.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
+        remote.Expression.IdleFaceInEmotes = !(d.Says("idfe", out var through) && through.NumInt32(out var over) && over == 0);
+        remote.Expression.IdleTongueSide = d.Says("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
             ? Math.Clamp(swung, -TongueLiftMost, TongueLiftMost) : 0f;
-        if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
+        if(!d.Says("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
         // (combined: the mouth's own expression - 0 none; -1 not combined)
         var mouthStyle = a.GetArrayLength() > 7 && a[7].NumInt32(out var other) ? (IdleLookFor(other) != null ? other : 0) : -1;
@@ -120,7 +120,7 @@ internal static class FaceSaid {
         ? FormattableString.Invariant($",\"{key}\":[{p.X:0.########},{p.Y:0.########},{p.Z:0.########}]") : string.Empty;
 
     internal static Vector3 ReadDroolRest(JsonElement d, string key) {
-        if(!d.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
+        if(!d.Says(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
            a[0].ValueKind != JsonValueKind.Number || !a[0].TryGetSingle(out var x) ||
            a[1].ValueKind != JsonValueKind.Number || !a[1].TryGetSingle(out var y) ||
            a[2].ValueKind != JsonValueKind.Number || !a[2].TryGetSingle(out var z)) return default;

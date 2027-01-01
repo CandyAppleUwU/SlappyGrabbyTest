@@ -163,12 +163,12 @@ internal sealed class Races(GameParts parts, GameHub games) : Game(parts, games)
         if(raceMine.Length > 0 && raceLives.TryGetValue(raceMine, out var at) && at.Keep == null) { raceWish.Race = at.World.Told.Race; text.Append(",\"rq\":[\"").Append(raceMine).Append("\",\"").Append(raceWish.Say()).Append("\",").Append((int)(now / 4) & 63); if(!syncQuick && at.World.Told.Phase != RacePhase.Waits && at.World.Mine >= 0) text.Append(",\"").Append(at.World.SayMine(now)).Append('"'); text.Append(']'); } return raceSaid = text.ToString();
     }
     internal static void RaceHeardFrom(RemotePlayer remote, JsonElement d) {
-        remote.Games.RaceStarts = null; if(d.TryGetProperty("rcs", out var starts) && starts.ValueKind == JsonValueKind.Array) foreach(var one in starts.EnumerateArray()) {
+        remote.Games.RaceStarts = null; if(d.Says("rcs", out var starts) && starts.ValueKind == JsonValueKind.Array) foreach(var one in starts.EnumerateArray()) {
             if((remote.Games.RaceStarts?.Count ?? 0) >= 2) break; if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 3 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.Number || !one[1].TryGetInt32(out var left) || one[2].ValueKind != JsonValueKind.String) continue;
             if(one[0].GetString() is { Length: > 0 and < 24 } key && one[2].GetString() is { Length: <= 24 } who) (remote.Games.RaceStarts ??= new()).Add((key, Math.Clamp(left, -1, 60), who));
         }
-        remote.Games.Races = null; remote.Games.RaceWish = null; if(d.TryGetProperty("rcw", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) { if((remote.Games.Races?.Count ?? 0) >= 2) break; if(Of(one) is { } said) (remote.Games.Races ??= new()).Add(said); }
-        if(d.TryGetProperty("rq", out var at) && Of(at) is { } wish) { remote.Games.RaceWish = (wish.Key, wish.Line); remote.Games.RaceStream = wish.Stream; remote.Games.RaceAt = -1; } else remote.Games.RaceStream = null;
+        remote.Games.Races = null; remote.Games.RaceWish = null; if(d.Says("rcw", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) { if((remote.Games.Races?.Count ?? 0) >= 2) break; if(Of(one) is { } said) (remote.Games.Races ??= new()).Add(said); }
+        if(d.Says("rq", out var at) && Of(at) is { } wish) { remote.Games.RaceWish = (wish.Key, wish.Line); remote.Games.RaceStream = wish.Stream; remote.Games.RaceAt = -1; } else remote.Games.RaceStream = null;
         static (string Key, string Line, string? Stream)? Of(JsonElement one) => one.ValueKind == JsonValueKind.Array && one.GetArrayLength() is >= 2 and <= 4 && one[0].ValueKind == JsonValueKind.String && one[1].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].GetString() is { Length: < 700 } line ? (key, line, one.GetArrayLength() == 4 && one[3].ValueKind == JsonValueKind.String && one[3].GetString() is { Length: < 900 } s ? s : null) : null;
     }
     /// <summary>The races of pairs, as they tell them: each only of its own.</summary>

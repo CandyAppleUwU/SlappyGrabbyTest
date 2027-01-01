@@ -577,26 +577,26 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
         var wasUp = remote.Phone.PhoneUp;
         remote.Phone.PhoneUp = false;
         if(!wasUp) remote.Phone.PhoneGlide.Clear();
-        if(!d.TryGetProperty("ph", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 3) return;
+        if(!d.Says("ph", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 3) return;
         if(!a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return;
         if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z)) return;
         var spot = Vector3.Clamp(new Vector3(x, y, z), new Vector3(-1.6f), new Vector3(1.6f));   // (a selfie's at arm's length)
-        var look = d.TryGetProperty("phk", out var k) && k.ValueKind == System.Text.Json.JsonValueKind.String ? k.GetString() ?? string.Empty : string.Empty;
+        var look = d.Says("phk", out var k) && k.ValueKind == System.Text.Json.JsonValueKind.String ? k.GetString() ?? string.Empty : string.Empty;
         // how they hold it: the set's defaults ("Me", or "Others see" from a selfie) with what they changed on top. (An
         // older plugin sends the whole set: taken as it is)
         var seen = Int(d, "phw", 0) == 1;
         var baseSet = seen ? PhonePose.WireSeen() : PhonePose.WireMe();
-        if(d.TryGetProperty("phm", out var held) && held.ValueKind == System.Text.Json.JsonValueKind.Array && held.GetArrayLength() <= 64) {
+        if(d.Says("phm", out var held) && held.ValueKind == System.Text.Json.JsonValueKind.Array && held.GetArrayLength() <= 64) {
             var values = new float[held.GetArrayLength()];
             var i = 0;
             foreach(var e in held.EnumerateArray()) values[i++] = e.NumSingle(out var f) ? f : float.NaN;
             remote.Phone.PhoneHeld = PhonePose.FromSync(values, baseSet);   // (a slot missing: as it comes - not as you have yours)
-        } else if(!d.TryGetProperty("phd", out _)) {
+        } else if(!d.Says("phd", out _)) {
             // An unmodified legacy preset can use the updated portrait grip.
             remote.Phone.PhoneHeld = seen ? PhonePose.SeenDefault() : PhonePose.MeDefault();
         } else {
             var values = baseSet.ToSync();
-            if(d.TryGetProperty("phd", out var diff) && diff.ValueKind == System.Text.Json.JsonValueKind.Array && diff.GetArrayLength() <= 128) {
+            if(d.Says("phd", out var diff) && diff.ValueKind == System.Text.Json.JsonValueKind.Array && diff.GetArrayLength() <= 128) {
                 var at = -1;
                 foreach(var e in diff.EnumerateArray()) {
                     if(at < 0) { at = e.NumInt32(out var slot) && slot >= 0 && slot < values.Length ? slot : int.MaxValue; continue; }
@@ -607,19 +607,19 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
             remote.Phone.PhoneHeld = PhonePose.FromSync(values, baseSet);
         }
         remote.Phone.PhoneHand = Int(d, "phs", 0) == 1 ? 1 : 0;
-        Vector3? stick = d.TryGetProperty("phx", out var sx) && sx.ValueKind == System.Text.Json.JsonValueKind.Array && sx.GetArrayLength() == 3 &&
+        Vector3? stick = d.Says("phx", out var sx) && sx.ValueKind == System.Text.Json.JsonValueKind.Array && sx.GetArrayLength() == 3 &&
             sx[0].NumSingle(out var sx0) && sx[1].NumSingle(out var sx1) && sx[2].NumSingle(out var sx2) &&
             float.IsFinite(sx0) && float.IsFinite(sx1) && float.IsFinite(sx2)
             ? Vector3.Clamp(new Vector3(sx0, sx1, sx2), new Vector3(-1.6f), new Vector3(1.6f)) : null;
-        var elbow = d.TryGetProperty("phy", out var sw) && sw.NumSingle(out var swung) && float.IsFinite(swung) ? Math.Clamp(swung, -2f, 2.5f) : StickSwingUsual;
-        Vector3? faces = d.TryGetProperty("phf", out var pf) && pf.ValueKind == System.Text.Json.JsonValueKind.Array && pf.GetArrayLength() == 3 &&
+        var elbow = d.Says("phy", out var sw) && sw.NumSingle(out var swung) && float.IsFinite(swung) ? Math.Clamp(swung, -2f, 2.5f) : StickSwingUsual;
+        Vector3? faces = d.Says("phf", out var pf) && pf.ValueKind == System.Text.Json.JsonValueKind.Array && pf.GetArrayLength() == 3 &&
             pf[0].NumSingle(out var pf0) && pf[1].NumSingle(out var pf1) && pf[2].NumSingle(out var pf2) &&
             float.IsFinite(pf0) && float.IsFinite(pf1) && float.IsFinite(pf2)
             ? Vector3.Clamp(new Vector3(pf0, pf1, pf2), new Vector3(-1), new Vector3(1)) : null;
-        remote.Phone.PhoneGlide.Say(new(spot, stick, elbow, faces), Clock, d.TryGetProperty("pht", out var pt) && pt.NumDouble(out var stamp) ? stamp : double.NaN);
+        remote.Phone.PhoneGlide.Say(new(spot, stick, elbow, faces), Clock, d.Says("pht", out var pt) && pt.NumDouble(out var stamp) ? stamp : double.NaN);
         remote.Phone.PhoneFilming = Int(d, "phr", 0) == 1;
         remote.Phone.PhoneLevel = remote.Phone.PhoneFilming || seen && Int(d, "phb", 0) != 1;
-        remote.Phone.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
+        remote.Phone.PhoneSize = d.Says("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
         remote.Phone.PhoneLook = TypePart(look) == PhoneType && HandlePart(look) is { } c ? LookKey(PhoneType, "silver", c) : LookKey(PhoneType, "silver", new Vector3(1f, 0.74545455f, 0.9884299f));
         remote.Phone.PhoneUp = true;
     }
@@ -1436,7 +1436,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             rising.Swing = swing;
             pole = own.WayOut(ArmPlacer.ElbowWay(SafeNormal(own.WayIn(work.WristGoes - swingFrom), Vector3.UnitZ), swing));
         }
-        handPoser.PlaceArm(body, pose, phoneSide, work.WristGoes, work.Fit != null ? work.GripTop : work.Top, work.Fit != null ? work.GripPalm : work.Screen, pole, 0, rising.Put, touched);
+        handPoser.PlaceArm(body, pose, phoneSide, work.WristGoes, work.Fit != null ? work.GripTop : work.Top, work.Fit != null ? work.GripPalm : work.Screen, pole, 0, rising.Put, touched, pulled: false);   // (nobody drags a phone's elbow)
         if(work.Sticking) leashArms.LeashGripFingers(body, pose, phoneSide, touched);
         else if(work.Fit is { } fit)
             handPoser.PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, Sided.Bone("iv_hito_c_", work.Side)) >= 0 ? fit.Fingers : fit.FingersTwo, touched);

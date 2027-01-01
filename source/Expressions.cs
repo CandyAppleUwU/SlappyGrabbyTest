@@ -88,7 +88,7 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
 
     internal void Receive(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Expression.Face = 0;
-        if(!d.TryGetProperty("fx", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 2) return;
+        if(!d.Says("fx", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || id <= 0 || id > ushort.MaxValue || IndexOf((ushort)id) < 0) return;   // (only a face pose - nothing else played on them)
         remote.Expression.Face = (ushort)id;
         remote.Expression.FacePlays = a[1].NumInt32(out var plays) ? plays : 0;

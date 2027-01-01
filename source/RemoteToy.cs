@@ -557,12 +557,12 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var side = ToySideOf(remote.Uid);
         Array.Clear(side.Gear);
         side.GearSent = false;
-        side.Shake = d.TryGetProperty("rts", out var shake) && shake.ValueKind == JsonValueKind.Number && shake.TryGetSingle(out var shook) && float.IsFinite(shook) ? Math.Clamp(shook, 0f, 3f) : 1f;
+        side.Shake = d.Says("rts", out var shake) && shake.ValueKind == JsonValueKind.Number && shake.TryGetSingle(out var shook) && float.IsFinite(shook) ? Math.Clamp(shook, 0f, 3f) : 1f;
         side.To = string.Empty;
         side.Accepts.Clear();
         side.Denies.Clear();
         static float? N(JsonElement a, int i) => a.GetArrayLength() > i && a[i].ValueKind == JsonValueKind.Number && a[i].TryGetSingle(out var f) && float.IsFinite(f) ? f : null;
-        if(d.TryGetProperty("rtg", out var gear) && gear.ValueKind == JsonValueKind.Array) {
+        if(d.Says("rtg", out var gear) && gear.ValueKind == JsonValueKind.Array) {
             side.GearSent = true;
             foreach(var one in gear.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() is not (9 or 13) || N(one, 0) is not { } kind || kind is < 0 or > RemoteToyCount - 1) continue;
@@ -572,7 +572,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
                     Color = Vector3.Clamp(new Vector3(r, g, b), Vector3.Zero, Vector3.One), Depth = Math.Clamp(depth, 0f, 1f),
                     Offset = Vector3.Clamp(new Vector3(N(one, 9) ?? 0f, N(one, 10) ?? 0f, N(one, 11) ?? 0f), new Vector3(-0.05f), new Vector3(0.12f)), Spin = Math.Clamp(N(one, 12) ?? 0f, -180f, 180f) };
             }
-            if(d.TryGetProperty("rtp", out var moved) && moved.ValueKind == JsonValueKind.Array)
+            if(d.Says("rtp", out var moved) && moved.ValueKind == JsonValueKind.Array)
                 foreach(var one in moved.EnumerateArray()) {
                     if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 5 || N(one, 0) is not { } kind || kind is < 0 or > RemoteToyCount - 1 || side.Gear[(int)kind] is not { On: true } worn ||
                        N(one, 1) is not { } x || N(one, 2) is not { } y || N(one, 3) is not { } z || N(one, 4) is not { } spin) continue;
@@ -580,7 +580,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
                     worn.Spin = Math.Clamp(spin, -180f, 180f);
                 }
         }
-        if(d.TryGetProperty("rtr", out var rt) && rt.ValueKind == JsonValueKind.Array && rt.GetArrayLength() == 8 && rt[0].ValueKind == JsonValueKind.String &&
+        if(d.Says("rtr", out var rt) && rt.ValueKind == JsonValueKind.Array && rt.GetArrayLength() == 8 && rt[0].ValueKind == JsonValueKind.String &&
            rt[0].GetString() is { Length: > 0 and <= 96 } to && N(rt, 1) is { } pattern && N(rt, 2) is { } speed) {
             side.To = to;
             side.Source.Pattern = Math.Clamp((int)pattern, 0, RemotePatternNames.Length - 1);
@@ -589,7 +589,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             side.Source.Burst = N(rt, 7) == 1f;
         }
         void Idents(string key, HashSet<string> into) {
-            if(!d.TryGetProperty(key, out var list) || list.ValueKind != JsonValueKind.Array) return;
+            if(!d.Says(key, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var one in list.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && into.Count < 8) into.Add(ident);
         }

@@ -216,8 +216,8 @@ internal sealed class DpsSpeeds(Scene scene, Pairs pairs, Func<nint, RemotePlaye
         FormattableString.Invariant($",\"dsp\":{Math.Clamp(of.DpsSpeed, 0f, 4f):0.##},\"dsq\":{seq}");
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        remote.Speed.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
-        var seq = d.TryGetProperty("dsq", out var q) && q.NumInt32(out var n) ? n : -1;
+        remote.Speed.DpsSpeed = d.Says("dsp", out var s) && s.NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
+        var seq = d.Says("dsq", out var q) && q.NumInt32(out var n) ? n : -1;
         if(remote.Speed.DpsSpeedSeqSeen < 0 && seq >= 0 && remote.Speed.DpsSpeedSeq < 0) remote.Speed.DpsSpeedSeqSeen = seq;   // (first heard: not a change)
         if(remote.Speed.DpsSpeedSeq >= 0 && seq >= 0 && seq != remote.Speed.DpsSpeedSeq) remote.Speed.DpsSpeedChangedAt = Environment.TickCount64;   // (changed by them: when)
         remote.Speed.DpsSpeedSeq = seq;

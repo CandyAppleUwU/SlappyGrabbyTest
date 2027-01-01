@@ -750,7 +750,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         side.TailOnly.Clear();
         side.CarryOnly.Clear();
         side.NotThatWay.Clear();
-        if(d.TryGetProperty("cys", out var list) && list.ValueKind == JsonValueKind.Array)
+        if(d.Says("cys", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var cy in list.EnumerateArray()) {
                 if(side.Carries.Count >= CarryMost) break;
                 if(cy.ValueKind == JsonValueKind.Array && cy.GetArrayLength() is 3 or 4 && cy[0].ValueKind == JsonValueKind.String &&
@@ -778,11 +778,11 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 }
             }
         static void Idents(JsonElement d, string name, HashSet<string> into) {
-            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
+            if(!d.Says(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var one in list.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && into.Count < 8) into.Add(ident);
         }
-        if(d.TryGetProperty("cyr", out var turns) && turns.ValueKind == JsonValueKind.Array)
+        if(d.Says("cyr", out var turns) && turns.ValueKind == JsonValueKind.Array)
             foreach(var tr in turns.EnumerateArray()) {
                 if(tr.ValueKind != JsonValueKind.Array || tr.GetArrayLength() != 4 || tr[0].ValueKind != JsonValueKind.String) continue;
                 if(!tr[1].NumSingle(out var rx) || !tr[2].NumSingle(out var ry) || !tr[3].NumSingle(out var rz) || !float.IsFinite(rx + ry + rz)) continue;

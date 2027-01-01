@@ -33,7 +33,7 @@ internal sealed class Plaps(ActorSettings whose, Sounds sounds) {
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
         remote.Sounds.Plap = null;
-        if(!d.TryGetProperty("pl", out var p) || p.ValueKind != JsonValueKind.Array || p.GetArrayLength() is not (3 or 4)) return;
+        if(!d.Says("pl", out var p) || p.ValueKind != JsonValueKind.Array || p.GetArrayLength() is not (3 or 4)) return;
         if(p[0].ValueKind != JsonValueKind.Number || !p[0].TryGetInt32(out var on) ||
            p[1].ValueKind != JsonValueKind.Number || !p[1].TryGetInt32(out var sound) ||
            p[2].ValueKind != JsonValueKind.Number || !p[2].TryGetSingle(out var boost) || !float.IsFinite(boost)) return;

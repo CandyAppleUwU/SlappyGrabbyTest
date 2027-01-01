@@ -220,10 +220,10 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
     }
 
     internal static void ReceiveDangle(RemotePlayer remote, JsonElement d) {
-        remote.Dangles.Dangle = d.TryGetProperty("dg", out var parts) && parts.ValueKind == JsonValueKind.Number && parts.TryGetInt32(out var mask) ? mask & LooseAll : 0;
+        remote.Dangles.Dangle = d.Says("dg", out var parts) && parts.ValueKind == JsonValueKind.Number && parts.TryGetInt32(out var mask) ? mask & LooseAll : 0;
         var strength = new float[LooseParts];
         Array.Fill(strength, 1f);
-        if(d.TryGetProperty("dgs", out var list) && list.ValueKind == JsonValueKind.Array) {
+        if(d.Says("dgs", out var list) && list.ValueKind == JsonValueKind.Array) {
             var i = 0;
             foreach(var v in list.EnumerateArray()) {
                 if(i >= LooseParts) break;
@@ -232,9 +232,9 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
             }
         }
         remote.Dangles.DangleStrength = strength;
-        int SideOff(string key) => d.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var bits) ? bits : 0;
+        int SideOff(string key) => d.Says(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var bits) ? bits : 0;
         remote.Dangles.DangleSides = DangleSideBits(SideOff("dgl"), SideOff("dgr"));
-        remote.Dangles.DangleStyle = d.TryGetProperty("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
+        remote.Dangles.DangleStyle = d.Says("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
     }
 
     private readonly Dictionary<nint, LooseRun> looseRunsPenis = ByAddress.Map<LooseRun>();

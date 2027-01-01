@@ -309,7 +309,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
     /// <summary>(A pair's state:) their ask to undress - a new one, for you, with their hand on you: you're asked.</summary>
     internal void ReceiveUndress(RemotePlayer remote, JsonElement d) {
         var said = false;
-        if(d.TryGetProperty("udn", out var no) && no.ValueKind == JsonValueKind.Array) {
+        if(d.Says("udn", out var no) && no.ValueKind == JsonValueKind.Array) {
             var me = Presence.MyIdent();
             foreach(var one in no.EnumerateArray()) said |= me.Length > 0 && one.ValueKind == JsonValueKind.String && one.GetString() == me;
         }
@@ -319,7 +319,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         var count = 0;
         var to = string.Empty;
         var slot = 0;
-        if(d.TryGetProperty("ud", out var ud) && ud.ValueKind == JsonValueKind.Array && ud.GetArrayLength() == 3 &&
+        if(d.Says("ud", out var ud) && ud.ValueKind == JsonValueKind.Array && ud.GetArrayLength() == 3 &&
            ud[0].ValueKind == JsonValueKind.Number && ud[0].TryGetInt32(out var c) && ud[1].ValueKind == JsonValueKind.String &&
            ud[2].ValueKind == JsonValueKind.Number && ud[2].TryGetInt32(out var s)) {
             count = c; to = ud[1].GetString() ?? string.Empty; slot = s;

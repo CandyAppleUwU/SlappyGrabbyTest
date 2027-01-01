@@ -222,7 +222,7 @@ internal sealed class Seats(GameParts parts, GameHub games) : Game(parts, games)
     private const float Lies = 1.9f;                       // (seconds: sat down on its edge, legs up, back)
     private const int MostPlaces = 12;                       // (on one seat, at most)
     internal static SeatSaid? Hear(JsonElement d) {
-        if(!d.TryGetProperty("seat", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() is var many && many < 3) return null;
+        if(!d.Says("seat", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() is var many && many < 3) return null;
         if(one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || !one[1].NumInt32(out var seat) || seat is < 0 or >= MostPlaces) return null;
         if(!one[2].NumInt32(out var laid)) return null; var arms = laid == 1; var way = many > 3 && one[3].NumInt32(out var w) && w is >= 0 and <= (int)SeatWay.Lap ? (SeatWay)w : SeatWay.In;
         float At(int i, float per) => many > i && one[i].NumSingle(out var v) ? v / per : 0;

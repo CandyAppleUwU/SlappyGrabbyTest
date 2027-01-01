@@ -151,15 +151,15 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
         if(buffered && !(told != null && (animMine?.Token == told.Token || (animOpen.TryGetValue(r.Uid, out var open) && open.Token == told.Token)))) return;
         side.Told = told;
         side.Came = AnimNow;
-        side.Sent = d.TryGetProperty("animSent", out var stamp) && stamp.ValueKind == JsonValueKind.Number && stamp.TryGetInt64(out var sent) ? sent : side.Came;
+        side.Sent = d.Says("animSent", out var stamp) && stamp.ValueKind == JsonValueKind.Number && stamp.TryGetInt64(out var sent) ? sent : side.Came;
         side.No = Array.Empty<(string To, int Token)>();
-        if(!d.TryGetProperty("animNo", out var no) || no.ValueKind != JsonValueKind.Array || no.GetArrayLength() > 32) return;
+        if(!d.Says("animNo", out var no) || no.ValueKind != JsonValueKind.Array || no.GetArrayLength() > 32) return;
         side.No = no.EnumerateArray().Where(n => n.ValueKind == JsonValueKind.Array && n.GetArrayLength() == 2 && n[0].ValueKind == JsonValueKind.String && n[1].NumInt32(out _))
             .Select(n => (n[0].GetString()!, n[1].GetInt32())).ToArray();
     }
 
     internal static AnimTold? ReadAnim(JsonElement d) {
-        if(!d.TryGetProperty("anim", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 4 ||
+        if(!d.Says("anim", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 4 ||
            a[0].ValueKind != JsonValueKind.Array || a[0].GetArrayLength() is 0 or > AnimMost || a[0].EnumerateArray().Any(u => u.ValueKind != JsonValueKind.String) ||
            !a[1].NumInt32(out var token) || a[2].ValueKind != JsonValueKind.String || a[3].ValueKind != JsonValueKind.String ||
            a[3].GetString() is not { Length: > 0 and <= AnimPacketMax } data) return null;

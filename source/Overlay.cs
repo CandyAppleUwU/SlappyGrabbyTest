@@ -273,12 +273,13 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                             var room = (RoomSight?)slots.Fresh(OverlayLayer.Room, now);
                             var sky = (SkyFrame?)slots.Fresh(OverlayLayer.Sky, now);
                             var wish = previews() ? (SurfaceWish?)slots.Fresh(OverlayLayer.Surface, now) : null;
-                            if(frame != null || smoke != null || sky != null || liquid != null || mood != null || wish != null || room != null) {
+                            var sight = (SightWish?)slots.Fresh(OverlayLayer.Sight, now);
+                            if(frame != null || smoke != null || sky != null || liquid != null || mood != null || wish != null || room != null || sight != null) {
                                 ran = true;   // (timed by itself)
                                 // (the scene's depth is held on to while it's drawn with: the game's thread may be done with it meanwhile. That leaves
                                 // the moment between reading where it is, above, and this: nothing of the game's says that it's still there)
                                 if(solid != null) solid->AddRef();
-                                try { Run(context, onto, solid, scene, frame, smoke, sky, liquid, mood, wish, room); } finally { if(solid != null) solid->Release(); }
+                                try { Run(context, onto, solid, scene, frame, smoke, sky, liquid, mood, wish, room, sight); } finally { if(solid != null) solid->Release(); }
                             }
                         }
                     }
@@ -303,7 +304,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     }
 
     private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-        RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, SkyFrame? sky, PourFrame? liquid, ScreenMood? mood, SurfaceWish? wish, RoomSight? room) {
+        RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, SkyFrame? sky, PourFrame? liquid, ScreenMood? mood, SurfaceWish? wish, RoomSight? room, SightWish? sight) {
         var now = Environment.TickCount64;
         if(backbuffer == null) return;
         if(frame != null) Volatile.Write(ref lastReached, now);
@@ -339,6 +340,16 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                 picture.Looks.Start(now);
                 proving.Begin();
                 Log.Warning(ex, "[props] what's under the mouse can't be read here: by the game's collision for a while");
+            }
+            // (somebody who may be behind a wall: HiddenPeople.cs)
+            if(sight != null && !picture.Looks.On(now)) try {
+                CrashNote.Now?.Section("a look for who's hidden");
+                if(gpu.Sight(context, backbuffer, sceneDepth, sceneSize, sight) is { } there) sight.Saw(new(there, now));
+                passes.Done();
+            } catch(Exception ex) {
+                picture.Looks.Start(now);
+                proving.Begin();
+                Log.Warning(ex, "[overlay] who's hidden can't be told here: everybody's posed for a while");
             }
             // (before the smoke: their light's on what stands there, the smoke's in front. Its own trouble is only its own)
             if(sky != null && !picture.Sky.On(now)) try {

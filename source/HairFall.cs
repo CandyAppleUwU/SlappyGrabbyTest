@@ -101,7 +101,9 @@ internal sealed class HairFalls(LooseChains looseChains) {
             if(LoggingOn && (hair.Strands != null || hair.Tries == 6))
                 Log.Trace("hair", $"{actor:X}: {(hair.Strands == null ? "no hair the game swings" : $"{hair.Bones.Length} strand bones")}");
         }
+        // (nobody sees them: their hair isn't moved this frame, so how it hangs isn't asked. What we left it at is kept, for when they're back)
         if(hair.Strands == null) return;
+        if(FarFromCamera(actor)) { hair.On = false; return; }
         // (a bone not posed again by the game since - a frozen pose: what we noted before our change still stands, ours would
         // go on twice, and again every frame. Looked at bone by bone: the hair's skeleton can stand still under a moving body)
         var drawn = hair.On && handBodies.TryGetValue(actor, out var hands) ? hands.Drawn : null;   // (...or as drawn: Customize+ & co after us)

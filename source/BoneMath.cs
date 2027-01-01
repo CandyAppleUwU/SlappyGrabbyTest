@@ -40,6 +40,10 @@ internal static class BoneMath {
         return result;
     }
 
-    internal static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) =>
-        Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at);
+    /// <summary>Its size, then its turn, then its place. (Written out: two whole matrix products less for each bone, and the very same numbers)</summary>
+    internal static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) {
+        var m = Matrix4x4.CreateFromQuaternion(turn);
+        return new(m.M11 * scale.X, m.M12 * scale.X, m.M13 * scale.X, 0, m.M21 * scale.Y, m.M22 * scale.Y, m.M23 * scale.Y, 0,
+            m.M31 * scale.Z, m.M32 * scale.Z, m.M33 * scale.Z, 0, at.X, at.Y, at.Z, 1);
+    }
 }

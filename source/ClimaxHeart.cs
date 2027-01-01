@@ -558,7 +558,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     internal string CleanSyncState() => cleanSyncCount == 0 ? string.Empty : $",\"cc\":{cleanSyncCount}";
 
     internal void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
+        var count = d.Says("cc", out var c) && c.NumInt32(out var n) ? n : 0;
         if(remote.Liquids.CleanCount >= 0 && count > remote.Liquids.CleanCount) keptFluid.PairCleaned(remote);
         remote.Liquids.CleanCount = count;
     }

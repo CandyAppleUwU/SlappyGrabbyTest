@@ -48,12 +48,12 @@ internal sealed class CardWire(GameParts parts, GameHub games) : Game(parts, gam
     }
     internal static void CardHeardFrom(RemotePlayer remote, JsonElement d) {
         remote.Games.CardTables = null; remote.Games.Cards = null; remote.Games.CardTick = Environment.TickCount64; (remote.Games.CardOwes, remote.Games.CardAcks) = (Owed.Read(d, "cw") ?? remote.Games.CardOwes, Owed.Read(d, "ck") ?? remote.Games.CardAcks); if(remote.Games.CardOwes != null) remote.Games.CardOwesAt = Owed.ReadTables(d) ?? remote.Games.CardOwesAt;
-        if(d.TryGetProperty("ct", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
+        if(d.Says("ct", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
             if((remote.Games.CardTables?.Count ?? 0) >= 3) break;   // (one of each)
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 2 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || one[1].GetString() is not { Length: < 7000 } line) continue;
             (remote.Games.CardTables ??= new()).Add((key, line, one.GetArrayLength() > 3 && one[3].ValueKind == JsonValueKind.String && one[3].GetString() is { Length: < 4000 } care ? care : string.Empty, one.GetArrayLength() > 4 && one[4].ValueKind == JsonValueKind.String && one[4].GetString() is { Length: < 1000 } more ? more : string.Empty));
         }
-        if(!d.TryGetProperty("cp", out var at) || at.ValueKind != JsonValueKind.Array || at.GetArrayLength() < 7 || at[0].ValueKind != JsonValueKind.String || at[1].ValueKind != JsonValueKind.String || at[0].GetString() is not { Length: > 0 and < 24 } table || at[1].GetString() is not { Length: < 5200 } said) return;
+        if(!d.Says("cp", out var at) || at.ValueKind != JsonValueKind.Array || at.GetArrayLength() < 7 || at[0].ValueKind != JsonValueKind.String || at[1].ValueKind != JsonValueKind.String || at[0].GetString() is not { Length: > 0 and < 24 } table || at[1].GetString() is not { Length: < 5200 } said) return;
         Span<float> v = stackalloc float[5]; for(var i = 0; i < 5; i++) if(!at[i + 2].NumSingle(out v[i]) || !float.IsFinite(v[i])) return;
         remote.Games.Cards = new(table, said, v[0] != 0, v[1] != 0, Math.Clamp(v[2], -1.6f, 1.6f), Math.Clamp(v[3], -1.2f, .8f), v[4] != 0, at.GetArrayLength() > 8 && at[8].ValueKind == JsonValueKind.String && at[8].GetString() is { Length: > 0 and < 40 } hears && hears[0] == '1' && hears.Length % 4 == 1 ? Enumerable.Range(0, hears.Length / 4).Select(i => hears.Substring(1 + 4 * i, 4)).ToArray() : null, at.GetArrayLength() > 9 && at[9].NumInt32(out var no) ? no : 0);
     }

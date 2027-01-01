@@ -158,7 +158,7 @@ internal sealed class Campfires(GameParts parts, GameHub games, WaterFx fx) : Ga
     private RoastSaid Now => new(mine, RoastSaid.Told(mySince), myEats < 0 ? 0 : RoastSaid.Told(myEats));
     internal string Say() => mine.Length > 0 && mine[0] != '#' && Now is var it ? string.Create(CultureInfo.InvariantCulture, $",\"roast\":[\"{mine}\",{it.Since},{it.Eats}]") : string.Empty;
     internal static RoastSaid? Hear(JsonElement d) =>
-        d.TryGetProperty("roast", out var one) && one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var since) && since is > 0 and <= 864000 && one[2].NumInt32(out var eats) && eats is >= 0 and <= 864000 ? new(key, since, eats) : null;
+        d.Says("roast", out var one) && one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var since) && since is > 0 and <= 864000 && one[2].NumInt32(out var eats) && eats is >= 0 and <= 864000 ? new(key, since, eats) : null;
     internal void Off() { fires.Clear(); roasts.Clear(); mine = string.Empty; }
 }
 

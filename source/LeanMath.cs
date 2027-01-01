@@ -241,13 +241,13 @@ internal static class LeanMath {
     }
 
     internal static (Vector3 At, int Round)? ReadStood(System.Text.Json.JsonElement d) {
-        if(!d.TryGetProperty("hsp", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
+        if(!d.Says("hsp", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
         var v = new float[4];
         for(var i = 0; i < 4; i++) if(!said[i].NumSingle(out v[i]) || !float.IsFinite(v[i]) || MathF.Abs(v[i]) > 100000) return null;
         return (new(v[0], v[1], v[2]), (int)v[3] & 3);
     }
     internal static LeanStood? ReadStance(System.Text.Json.JsonElement d) {
-        if(!d.TryGetProperty("hss", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
+        if(!d.Says("hss", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
         var v = new float[4];
         for(var i = 0; i < 4; i++) if(!said[i].NumSingle(out v[i]) || !float.IsFinite(v[i])) return null;
         var off = new Vector2(v[0], v[1]);

@@ -127,7 +127,7 @@ internal sealed class Rides(GameParts parts, GameHub games) : Game(parts, games)
     /// <summary>What you're on, how many jumps that's been.</summary>
     internal string Say() => Mine.Length > 0 && Mine[0] != '#' && SelfActor() is { } me && Riders.TryGetValue(me.Address, out var r) ? $",\"ride\":[\"{Mine}\",{(r.Motion?.Jumps ?? 0) % 1000}]" : string.Empty;
     internal static (string Key, int Jumps)? Hear(System.Text.Json.JsonElement d) =>
-        d.TryGetProperty("ride", out var one) && one.ValueKind == System.Text.Json.JsonValueKind.Array && one.GetArrayLength() >= 2 && one[0].ValueKind == System.Text.Json.JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var jumps) ? (key, Math.Clamp(jumps, 0, 999)) : null;
+        d.Says("ride", out var one) && one.ValueKind == System.Text.Json.JsonValueKind.Array && one.GetArrayLength() >= 2 && one[0].ValueKind == System.Text.Json.JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].NumInt32(out var jumps) ? (key, Math.Clamp(jumps, 0, 999)) : null;
 
     /// <summary>(Turned off, the plugin's going) everybody on their feet.</summary>
     internal void Off() { foreach(var (who, r) in Riders) Still(who, r); Riders.Clear(); Mine = wish = string.Empty; }

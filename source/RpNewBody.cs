@@ -120,4 +120,59 @@ internal sealed partial class PropHands {
         pose = RpHeadPose(who, pose, ref head, out _);
         return BoneMatrix(pose, head) is { } now && Matrix4x4.Invert(now, out var undo) && undo * known.Shift * now is var shift && float.IsFinite(shift.M11) && float.IsFinite(shift.M41) ? shift : null;
     }
+
+    /// <summary>(After the frame's bones are all done, Customize+ and all) each hand holding one as it's drawn: how far from where
+    /// it was posed, how big, how long its fingers - for the next frame.</summary>
+    internal unsafe void RecordRpHands() {
+        Span<Vector3> joints = stackalloc Vector3[RpHandForm.Bones.Length];
+        foreach(var (key, arm) in rpArms) {
+            if(arm.HandFrame != renderFrame || !Presence.Has(key.Who)) continue;
+            var pose = Pose(key.Who, out _);
+            if(pose == null || pose->ModelInSync == 0) continue;
+            var body = HandBody(key.Who);
+            if(!handPoser.GripFrame(body, pose, key.Side, false, out var wrist, out var x, out var y, out var z, out var palm) || !handPoser.PalmNormal(body, pose, key.Side, out var facing, out var fingers, out _)) continue;
+            var bones = Skeletons.Of(pose).HandFormBones(key.Side);
+            for(var i = 0; i < bones.Length; i++) {
+                if(bones[i] < 0 || !Read(pose, bones[i], out var at, out _)) { joints[i] = new(float.NaN); continue; }
+                var off = at - wrist;
+                joints[i] = new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z)) / palm;
+            }
+            RpDrawn(arm, wrist, RpFrame(fingers, facing), palm, joints, RpFormOf(body, pose, key.Side));
+        }
+    }
+
+    /// <summary>This hand's own form, from its skeleton at rest.</summary>
+    internal unsafe RpHandForm? RpFormOf(Body body, PoseView pose, int side) {
+        if(pose.None || pose.Skeleton == null) return null;
+        var rig = Skeletons.Of(pose);
+        if(rig.HandForms[side] is { } had) return had;
+        // (which way out of the palm is, is learned from it posed)
+        if(!handPoser.GripFrame(body, pose, side, false, out _, out _, out _, out _, out _) || !handPoser.GripFrame(body, pose, side, true, out var wrist, out var x, out var y, out var z, out var palm)) return null;
+        Span<Vector3> joints = stackalloc Vector3[RpHandForm.Bones.Length];
+        var bones = rig.HandFormBones(side);
+        for(var i = 0; i < bones.Length; i++) {
+            var off = bones[i] < 0 ? new(float.NaN) : RestTransform(pose, bones[i]).At - wrist;
+            joints[i] = new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z)) / palm;
+        }
+        var form = new RpHandForm();
+        return form.Takes(joints) ? rig.HandForms[side] = form : null;
+    }
+
+    private static readonly RpHandForm formNow = new();   // (the one looked at just now: the bone update's alone)
+
+    internal static void RpDrawn(RpArm arm, Vector3 wrist, Quaternion turn, float palm, ReadOnlySpan<Vector3> joints, RpHandForm? rest) {
+        var back = Quaternion.Inverse(arm.HandTurn);
+        var off = Vector3.Transform(wrist - arm.HandAt, back);
+        var by = Quaternion.Normalize(back * turn);
+        if(!float.IsFinite(off.LengthSquared() + by.LengthSquared() + palm) || off.Length() > .25f || palm is < .02f or > .3f) return;
+        var first = arm.DrawnPalm <= 0;
+        arm.DrawnOff = first ? off : Vector3.Lerp(arm.DrawnOff, off, .4f);
+        arm.DrawnBy = first ? by : Quaternion.Normalize(Quaternion.Slerp(arm.DrawnBy, by, .4f));
+        if(first || MathF.Abs(palm - arm.DrawnPalm) > .004f * palm) arm.DrawnPalm = palm;
+        // (its fingers: worked out again only if they've changed)
+        var form = formNow;
+        if(!form.Takes(joints)) return;
+        if(rest != null) form.ThumbWay = rest.ThumbWay;
+        if(arm.DrawnForm is not { } had || !had.Like(form)) arm.DrawnForm = form.Copy();
+    }
 }

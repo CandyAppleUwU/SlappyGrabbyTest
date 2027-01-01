@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 /// <summary>What's drawn, each in a slot of its own. The first four are the ghosts: only one of them is seen, the first there is, in this order.
 /// Surface: nothing drawn, what's under the mouse looked at.</summary>
-internal enum OverlayLayer { Handle, Prop, Lean, Preview, Smoke, Pour, Mood, Sky, Room, Surface }
+internal enum OverlayLayer { Handle, Prop, Lean, Preview, Smoke, Pour, Mood, Sky, Room, Surface, Sight }
 
 /// <summary>One moment of a layer, whole: once it's shown nothing in it is changed.</summary>
 internal interface IOverlayFrame {
@@ -26,7 +26,7 @@ internal sealed class OverlaySlots {
     internal const long FreshFor = 150;   // (ms: what's to be seen is said anew every frame. Older: whoever said it has stopped)
     private const int Ghosts = (int)OverlayLayer.Preview + 1;
 
-    private readonly IOverlayFrame?[] shown = new IOverlayFrame?[(int)OverlayLayer.Surface + 1];
+    private readonly IOverlayFrame?[] shown = new IOverlayFrame?[(int)OverlayLayer.Sight + 1];
 
     internal void Show(OverlayLayer layer, IOverlayFrame frame) => Volatile.Write(ref shown[(int)layer], frame);
     internal void Hide(OverlayLayer layer) => Volatile.Write(ref shown[(int)layer], null);
@@ -38,7 +38,7 @@ internal sealed class OverlaySlots {
 
     /// <summary>What's shown now is seen through this camera from here on. (What a window shows is drawn in the next picture: one camera later.)</summary>
     internal void Seen(Matrix4x4 through, Vector3 eye, long now) {
-        for(var layer = OverlayLayer.Handle; layer <= OverlayLayer.Surface; layer++)
+        for(var layer = OverlayLayer.Handle; layer <= OverlayLayer.Sight; layer++)
             if(this[layer] is { } frame && frame.At > now - FreshFor && frame.Through != through) Show(layer, frame.Seen(through, eye));
     }
 
@@ -52,6 +52,6 @@ internal sealed class OverlaySlots {
     /// <param name="previews">One of the two hand previews is on: without, nothing's looked at.</param>
     internal bool Any(long now, bool previews) {
         for(var layer = OverlayLayer.Smoke; layer < OverlayLayer.Surface; layer++) if(this[layer] != null) return true;
-        return previews && this[OverlayLayer.Surface] != null || Ghost(now) != null;
+        return previews && this[OverlayLayer.Surface] != null || this[OverlayLayer.Sight] != null || Ghost(now) != null;
     }
 }

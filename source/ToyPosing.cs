@@ -788,7 +788,7 @@ internal sealed class ToyPosing {
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         if(arm is { } bends) pole = PlacedHands.ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
         // (the hand turned: its fingers round the toy, the palm on it)
-        var swung = handPoser.PlaceArm(body, pose, side, spot, HandOn(axis, palmWay).X, palmWay, pole, edit.Swing, run.Put, touched);
+        var swung = handPoser.PlaceArm(body, pose, side, spot, HandOn(axis, palmWay).X, palmWay, pole, edit.Swing, run.Put, touched, pulled: mine || Client.IsGPosing);
         run.GizmoAt = putAt;
         run.Joints = ArmJointsOf(pose, upper, fore, hand, heading, swung);
         // (the fingers round it: from the grip opened up, each curled in till it touches - round the toy, or up round a base)

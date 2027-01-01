@@ -149,7 +149,7 @@ internal sealed partial class Climaxes {
         : FormattableString.Invariant($",\"ssq\":[{soloSeqCount},{Math.Floor(clock.Elapsed.TotalSeconds - soloMine.At):0}]");
 
     private void ReceiveSoloSeq(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        if(d.TryGetProperty("ssq", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array && s.GetArrayLength() == 2 &&
+        if(d.Says("ssq", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array && s.GetArrayLength() == 2 &&
            s[0].NumInt32(out var count) && s[1].NumDouble(out var elapsed) && double.IsFinite(elapsed)) {
             // (a new one - or theirs already going as they came into view: from as far in as it is)
             if(count != remote.Climax.SoloSeqSeen && remote.Owner != 0) {

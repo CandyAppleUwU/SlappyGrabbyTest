@@ -129,7 +129,7 @@ internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet
     }
 
     internal static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
-        if(!d.TryGetProperty("jg", out var list) || list.ValueKind != JsonValueKind.Array) { remote.Jiggles.Jiggle = null; return; }
+        if(!d.Says("jg", out var list) || list.ValueKind != JsonValueKind.Array) { remote.Jiggles.Jiggle = null; return; }
         var got = new float[4];
         var i = 0;
         foreach(var v in list.EnumerateArray()) {
@@ -139,7 +139,7 @@ internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet
         }
         remote.Jiggles.Jiggle = i == 4 ? got : null;
         remote.Jiggles.JiggleStyle = null;
-        if(d.TryGetProperty("jgs", out var style)) {
+        if(d.Says("jgs", out var style)) {
             if(style.ValueKind == JsonValueKind.Number && style.TryGetInt32(out var one)) { one = Math.Clamp(one, 0, JiggleStyleCount - 1); remote.Jiggles.JiggleStyle = new[] { one, one, one, one }; }
             else if(style.ValueKind == JsonValueKind.Array && style.GetArrayLength() == 4) {
                 var each = new int[4];
@@ -148,7 +148,7 @@ internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet
             }
         }
         remote.Mouth.MouthOpens = null; remote.Mouth.MouthJaw = null; remote.Mouth.Throat = null; remote.Mouth.ThroatDepth = null; remote.Mouth.Bj = null; remote.Mouth.Oral = null; remote.Mouth.LickGap = null;
-        if(d.TryGetProperty("mo", out var mouth) && mouth.ValueKind == JsonValueKind.Array && mouth.GetArrayLength() >= 2 &&
+        if(d.Says("mo", out var mouth) && mouth.ValueKind == JsonValueKind.Array && mouth.GetArrayLength() >= 2 &&
            mouth[0].ValueKind == JsonValueKind.Number && mouth[1].ValueKind == JsonValueKind.Number &&
            mouth[0].TryGetInt32(out var mouthOn) && mouth[1].TryGetSingle(out var mouthJaw) && float.IsFinite(mouthJaw)) {
             remote.Mouth.MouthOpens = mouthOn != 0;
@@ -167,21 +167,21 @@ internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet
             // (how far off the skin their licking mouth keeps - a pussy's, a rimjob's: cm, an older version sends none)
             if(At(20) is { } gapFront && At(21) is { } gapBehind) remote.Mouth.LickGap = (Math.Clamp(gapFront, -20f, 20f), Math.Clamp(gapBehind, -20f, 20f));
         }
-        remote.Breasts.Tits = d.TryGetProperty("tj", out var tj) && tj.ValueKind == JsonValueKind.Array && tj.GetArrayLength() >= 2 &&
+        remote.Breasts.Tits = d.Says("tj", out var tj) && tj.ValueKind == JsonValueKind.Array && tj.GetArrayLength() >= 2 &&
             tj[0].ValueKind == JsonValueKind.Number && tj[1].ValueKind == JsonValueKind.Number && tj[0].TryGetSingle(out var tjMove) && tj[1].TryGetSingle(out var tjBob) &&
             float.IsFinite(tjMove) && float.IsFinite(tjBob) ? (Math.Clamp(tjMove, 0f, 2f), Math.Clamp(tjBob, 0f, 3f), tj.GetArrayLength() >= 3 && tj[2].ValueKind == JsonValueKind.Number && tj[2].TryGetSingle(out var tjDepth) && float.IsFinite(tjDepth) ? Math.Clamp(tjDepth, -0.1f, 0.04f) : 0f,
             tj.GetArrayLength() >= 4 && tj[3].ValueKind == JsonValueKind.Number && tj[3].TryGetInt32(out var tjMirror) && tjMirror != 0) : null;
         remote.Body.Holes = null;
         remote.Body.Gapes = null;
-        remote.Body.BellyFill = d.TryGetProperty("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1.05f) : 0f;
-        if(d.TryGetProperty("hg", out var gapes) && gapes.ValueKind == JsonValueKind.Array && gapes.GetArrayLength() == 2 &&
+        remote.Body.BellyFill = d.Says("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1.05f) : 0f;
+        if(d.Says("hg", out var gapes) && gapes.ValueKind == JsonValueKind.Array && gapes.GetArrayLength() == 2 &&
            gapes[0].ValueKind == JsonValueKind.Number && gapes[1].ValueKind == JsonValueKind.Number && gapes[0].TryGetInt32(out var pg) && gapes[1].TryGetInt32(out var bg))
             remote.Body.Gapes = (pg != 0, bg != 0);
-        if(d.TryGetProperty("ho", out var ho) && ho.ValueKind == JsonValueKind.Array && ho.GetArrayLength() >= 4 && ho.EnumerateArray().Take(4).All(v => v.ValueKind == JsonValueKind.Number) &&
+        if(d.Says("ho", out var ho) && ho.ValueKind == JsonValueKind.Array && ho.GetArrayLength() >= 4 && ho.EnumerateArray().Take(4).All(v => v.ValueKind == JsonValueKind.Number) &&
            ho[1].TryGetSingle(out var pussy) && float.IsFinite(pussy) && ho[3].TryGetSingle(out var butt) && float.IsFinite(butt))
             remote.Body.Holes = (ho[0].TryGetInt32(out var pOn) && pOn != 0, Math.Clamp(pussy, 0f, 2f), ho[2].TryGetInt32(out var bOn) && bOn != 0, Math.Clamp(butt, 0f, 2f));
         remote.Body.BellyDepth = null;
-        if(d.TryGetProperty("jgd", out var depth) && depth.ValueKind == JsonValueKind.Array && depth.GetArrayLength() == 2 &&
+        if(d.Says("jgd", out var depth) && depth.ValueKind == JsonValueKind.Array && depth.GetArrayLength() == 2 &&
            depth[0].ValueKind == JsonValueKind.Number && depth[0].TryGetSingle(out var a) && float.IsFinite(a) &&
            depth[1].ValueKind == JsonValueKind.Number && depth[1].TryGetSingle(out var b) && float.IsFinite(b))
             remote.Body.BellyDepth = (Math.Clamp(a, 0f, BellyDeepest), Math.Clamp(b, 0f, BellyDeepest));

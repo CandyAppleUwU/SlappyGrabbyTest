@@ -147,16 +147,16 @@ internal sealed partial class Consents {
 
     internal void ReceiveLeashConsent(RemotePlayer remote, JsonElement d) {
         static bool Lists(JsonElement d, string name, string uid) {
-            if(uid.Length == 0 || !d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
+            if(uid.Length == 0 || !d.Says(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
             return false;
         }
         remote.Leashes.LeashAccepts.Clear();
-        if(d.TryGetProperty("lk", out var all) && all.ValueKind == JsonValueKind.Array)
+        if(d.Says("lk", out var all) && all.ValueKind == JsonValueKind.Array)
             foreach(var e in all.EnumerateArray())
                 if(remote.Leashes.LeashAccepts.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.Leashes.LeashAccepts.Add(one);
         using var lent = Spare.List(out List<(string Holder, int Side, int Slot)> except);
-        if(d.TryGetProperty("lx", out var skip) && skip.ValueKind == JsonValueKind.Array)
+        if(d.Says("lx", out var skip) && skip.ValueKind == JsonValueKind.Array)
             foreach(var e in skip.EnumerateArray())
                 if(e.ValueKind == JsonValueKind.Array && e.GetArrayLength() == 3 && e[0].ValueKind == JsonValueKind.String &&
                    e[0].GetString() is { Length: > 0 and <= 32 } holder && e[1].NumInt32(out var side) && side is 0 or 1 &&

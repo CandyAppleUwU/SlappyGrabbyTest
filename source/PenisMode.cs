@@ -65,6 +65,6 @@ internal sealed class PenisModes(ActorSettings actorSettings, Cages cages, Pairs
     }
 
     internal static void ReceivePenisMode(RemotePlayer remote, JsonElement d) {
-        remote.Soft.PenisMode = d.TryGetProperty("pm", out var m) && m.NumInt32(out var v) && v is >= -1 and <= 1 ? v : null;
+        remote.Soft.PenisMode = d.Says("pm", out var m) && m.NumInt32(out var v) && v is >= -1 and <= 1 ? v : null;
     }
 }

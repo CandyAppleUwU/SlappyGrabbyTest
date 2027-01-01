@@ -105,7 +105,7 @@ internal sealed class Trays(GameParts parts, GameHub games) : Game(parts, games)
         return said = n > 0 ? text.Append(']').ToString() : string.Empty;
     }
     internal static List<(int Number, string Tray, int Seat, float Turned)>? Hear(JsonElement d) {
-        if(!d.TryGetProperty("tray", out var all) || all.ValueKind != JsonValueKind.Array) return null; List<(int, string, int, float)>? list = null;
+        if(!d.Says("tray", out var all) || all.ValueKind != JsonValueKind.Array) return null; List<(int, string, int, float)>? list = null;
         foreach(var one in all.EnumerateArray()) {
             if((list?.Count ?? 0) >= 12) break;
             if(one.ValueKind == JsonValueKind.Array && one.GetArrayLength() >= 4 && one[0].NumInt32(out var number) && number > 0 && one[1].ValueKind == JsonValueKind.String && one[1].GetString() is { Length: > 0 and < 24 } key && one[2].NumInt32(out var seat) && seat is >= 0 and < 8 && one[3].NumSingle(out var turned) && MathF.Abs(turned) < 7) (list ??= new()).Add((number, key, seat, turned));

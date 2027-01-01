@@ -169,7 +169,7 @@ internal sealed partial class PropWords {
         var known = remote.Props.RpKnown ??= new();
         var misses = false;
         void Hear(string name, List<RpSaid>? into) {
-            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
+            if(!d.Says(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var one in list.EnumerateArray()) {
                 if(into?.Count >= RpMost) return;
                 var sum = RpSum(one.GetRawText());
@@ -184,7 +184,7 @@ internal sealed partial class PropWords {
         Hear("rpp", all);
         Hear("rpd", null);
         var there = new HashSet<int>(all.Select(s => s.Number));
-        if(d.TryGetProperty("rps", out var rest) && rest.ValueKind == JsonValueKind.Array)
+        if(d.Says("rps", out var rest) && rest.ValueKind == JsonValueKind.Array)
             for(var i = 0; i < rest.GetArrayLength() && all.Count < RpMost; i++)
                 // (changed since: as it was till that's here. Not heard of yet: it's coming. In a hand as last heard: it's out of that by now, or it'd have been told of in full - where it is instead comes with the next few, it isn't asked for)
                 if(rest[i].NumInt32(out var number) && there.Add(number)) { if(!known.TryGetValue(number, out var it)) misses = true; else if(it.Said.Side < 0) all.Add(it.Said); }

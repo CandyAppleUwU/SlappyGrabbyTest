@@ -1649,10 +1649,14 @@ internal sealed class HandFrame(Scene scene, Dictionary<nint, HashSet<int>> pose
 
     internal bool SelfTargeting => selfTargeting;
     internal void NoteTarget(bool targeting) => selfTargeting = targeting;
-    internal void ClearPosed() => handsPosedNow.Clear();
+    private readonly Stack<HashSet<int>> spare = new();   // (nobody's: used again, not one made anew for everybody every frame)
+    internal void ClearPosed() {
+        foreach(var bones in handsPosedNow.Values) { bones.Clear(); spare.Push(bones); }
+        handsPosedNow.Clear();
+    }
 
     internal HashSet<int> Claim(nint actor) {
-        if(!handsPosedNow.TryGetValue(actor, out var bones)) handsPosedNow[actor] = bones = new HashSet<int>();
+        if(!handsPosedNow.TryGetValue(actor, out var bones)) handsPosedNow[actor] = bones = spare.TryPop(out var free) ? free : new HashSet<int>();
         return bones;
     }
 

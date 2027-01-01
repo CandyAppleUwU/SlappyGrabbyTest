@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using Ape.Posing;
 using SlappyProps;
@@ -23,26 +24,6 @@ internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces 
     internal Vector3 Along_ => Barred ? Vector3.UnitX : Edge ? -Vector3.UnitY : Vector3.UnitZ;
 }
   // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
-
-/// <summary>A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are.</summary>
-internal sealed class RpHandForm {
-    public readonly Vector3[] Root = new Vector3[5];
-    public readonly float[,] Part = new float[5, 3];
-    public Vector3 ThumbWay = new(.6f, .2f, .75f);
-    public bool Three;                                  // (the fingers' last joints are bones of their own)
-    public bool Like(RpHandForm other) {
-        if(Three != other.Three) return false;
-        for(var f = 0; f < 5; f++) {
-            if(Vector3.DistanceSquared(Root[f], other.Root[f]) > 1e-4f) return false;
-            for(var p = 0; p < 3; p++) if(MathF.Abs(Part[f, p] - other.Part[f, p]) > .01f) return false;
-        }
-        return true;
-    }
-    /// <summary>A finger as APE measures it.</summary>
-    public FingerMeasure this[int finger] => new(Root[finger], new(Part[finger, 0], Part[finger, 1], Part[finger, 2]), ThumbWay, Three);
-    public FingerMeasure[] Measured() => [this[0], this[1], this[2], this[3], this[4]];
-    public const float Skin = .085f;                    // (from a finger's middle to its skin)
-}
 
 /// <summary>A hold worked out: the fingers' shape (none: the grip tables'), where the held spot is, the prop's own up (+Z)
 /// and which way round the hand is to that.</summary>
@@ -620,23 +601,6 @@ internal static partial class GripWork {
         return new(how, shape, new Vector3(1.16f, .13f + .043f * metre, .16f), Vector3.UnitZ, Vector3.UnitY);
     }
 
-    // ---- a real hand's
-
-    internal static RpHandForm? RpFormFrom(Func<string, Vector3?> at) {
-        var form = new RpHandForm { Three = at("iv_naka_c") != null };
-        for(var f = 0; f < 5; f++) {
-            var name = f == 0 ? "oya" : ToyFingers[f - 1];
-            if(at($"j_{name}_a") is not { } a || at($"j_{name}_b") is not { } b) return null;
-            var finger = FingerMeasure.From((HandFinger)f, a, b, form.Three && f > 0 ? at($"iv_{name}_c") : null);   // (past the last bone: as long as fingers go on)
-            if(finger.Lengths.X is not (>= .02f and <= 2)) return null;
-            form.Root[f] = a;
-            for(var part = 0; part < 3; part++) form.Part[f, part] = finger.Lengths[part];
-            if(f == 0) form.ThumbWay = finger.Rest;
-        }
-        return form;
-    }
-}
-
-internal sealed partial class Rig {
-    internal readonly RpHandForm?[] HandForms = new RpHandForm?[2];
+    /// <summary>A real hand's form, by where its bones are.</summary>
+    internal static RpHandForm? RpFormFrom(Func<string, Vector3?> at) => RpHandForm.From(at);
 }

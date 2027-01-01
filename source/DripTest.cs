@@ -261,7 +261,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         $",\"hd\":[{holeDripCount},{holeDripHole},{(holeDripStringy ? 1 : 0)}]";
 
     internal void ReceiveHoleDrip(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        if(d.TryGetProperty("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
+        if(d.Says("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
            hd[0].NumInt32(out var count) && hd[1].NumInt32(out var hole) && hd[2].NumInt32(out var stringy)) {
             if(remote.Liquids.HoleDrips >= 0 && count > remote.Liquids.HoleDrips && remote.Owner != 0) {
                 while(remoteHoleDrips.Count >= 32) remoteHoleDrips.TryDequeue(out _);   // (nobody taking them: the oldest go)

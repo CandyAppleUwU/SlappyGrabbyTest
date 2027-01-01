@@ -122,7 +122,7 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
     /// <summary>A pair's aim, as sent: kept with which of their climaxes it's for.</summary>
     internal static void ReceiveCumAim(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Climax.ClimaxAim = null;
-        if(!d.TryGetProperty("cla", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 8) return;
+        if(!d.Says("cla", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 8) return;
         var v = new float[8];
         for(var i = 0; i < 8; i++) { if(a[i].ValueKind != System.Text.Json.JsonValueKind.Number || !a[i].TryGetDouble(out var x) || !double.IsFinite(x)) return; v[i] = (float)x; }
         if(!a[0].TryGetInt32(out var count) || !a[4].TryGetUInt32(out var on)) return;

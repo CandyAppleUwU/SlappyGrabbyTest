@@ -118,7 +118,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
     }
 
     /// <summary>One sign on one character: the arm up, the hand turned toward the camera, the fingers as the sign has them.</summary>
-    private unsafe void PoseSign(nint actor, int sign, SignPlace place, float[] shape, float weight, bool done, SignArm? raised = null) {
+    private unsafe void PoseSign(nint actor, int sign, SignPlace place, float[] shape, float weight, bool done, SignArm? raised = null, bool pulled = false) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out _, out _, out _)) return;
         var body = HandBody(actor);
@@ -373,7 +373,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         }
         // the wrist where the palm's middle lands on the spot, the arm reaching it, then the hand turned
         var wristGoes = raised != null ? spot : spot - fingersWay * handLength * 0.6f;
-        var swung = handPoser.PlaceArm(body, pose, side, wristGoes, fingersWay, palmWay, pole, elbowSwing, raised?.Put ?? PutArmOf(selfieSignArms, actor), touched);
+        var swung = handPoser.PlaceArm(body, pose, side, wristGoes, fingersWay, palmWay, pole, elbowSwing, raised?.Put ?? PutArmOf(selfieSignArms, actor), touched, pulled);
         if(raised != null) {
             Vector3? phoneWrist = onPhone && Read(pose, hand, out var solved, out _) ? solved : null;
             raised.Solved(ArmJointsOf(pose, upper, fore, hand, heading, swung), phoneWrist);

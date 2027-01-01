@@ -15,7 +15,7 @@ internal sealed class StateIn(StateIn.Part[] parts) {
     private readonly HashSet<string> failedSaid = new();
 
     internal void Read(RemotePlayer remote, JsonElement state) {
-        foreach(var part in parts) {
+        using(MessageWords.Read(state)) foreach(var part in parts) {
             try { part.Read(remote, state); }
             catch(Exception ex) {
                 if(failedSaid.Add($"{remote.Uid} {part.Name}")) Log.Warning(ex, $"[sync] {APair(remote.Uid)}: their {part.Name} couldn't be read - the rest is taken");
@@ -468,7 +468,7 @@ internal sealed partial class WalkSync {
     internal static void ReceiveWalk(RemotePlayer remote, JsonElement d) {
         // (where they really are - sent while they follow: the one leading them holds their character on screen, so the
         // game's own idea of it isn't it)
-        if(d.TryGetProperty("me", out var me) && Vec(me, 0, 3) is { } at && at.Length() < 100000) { remote.Walk.SaysAt = at; remote.Walk.SaysAtTime = DateTime.UtcNow; }
+        if(d.Says("me", out var me) && Vec(me, 0, 3) is { } at && at.Length() < 100000) { remote.Walk.SaysAt = at; remote.Walk.SaysAtTime = DateTime.UtcNow; }
         else remote.Walk.SaysAt = null;
         // (their presses: a new one - they take the lead; the first heard is only remembered)
         remote.Walk.Follows = Str(d, "fwt");

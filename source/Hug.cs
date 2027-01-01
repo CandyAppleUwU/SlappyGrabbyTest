@@ -23,7 +23,7 @@ internal sealed class Hugging(Settings config, Holds holds, Companions companion
     /// <summary>(A pair's state:) a hug on you, newly: counted.</summary>
     internal void ReceiveHug(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends it as "hg" - a string there, the gapes are an array)
-        var onMe = (d.TryGetProperty("hgi", out var hg) || d.TryGetProperty("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == Presence.MyIdent();
+        var onMe = (d.Says("hgi", out var hg) || d.Says("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == Presence.MyIdent();
         // (only from right by you - and not over and over. Their first state: not found here yet - on already, not a new one)
         var now = DateTime.UtcNow;
         if(onMe && !remote.Hug.HuggingMe && (now - remote.Hug.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && holds.ActingNow.Self is { } me &&
