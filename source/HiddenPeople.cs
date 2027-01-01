@@ -54,9 +54,9 @@ internal sealed class HiddenPeople {
             if(late < 0 || best != null && late <= due || At(one, project, aspect) is not { } look) continue;
             (best, due) = (look, late);
         }
+        if(best != null) known[best.Who].Asked = now;   // (before the old ones go: whoever has just come was never asked for)
         if(known.Count > people.Count + 16) foreach(var who in new List<nint>(known.Keys)) if(now - known[who].Asked > 5000) known.Remove(who);
         if(best == null) return null;
-        known[best.Who].Asked = now;
         return asked[next++ % asked.Length] = best;
     }
 

@@ -76,6 +76,12 @@ internal static class Program {
     private static Box Wall(float x0, float x1, float y0, float y1, float z) => new(new(x0, y0, z), new(x1, y1, z + .15f));
 
     private static int Main() {
+        // (a crowd that leaves, another that comes: who's known from before is forgotten, never whoever's to be looked at now)
+        try {
+            var crowd = new HiddenPeople(); var on = new Vector2(.5f, .5f); var time = 1000L; var looked = new HashSet<nint>();
+            for(var wave = 0; wave < 6; wave++) for(var i = 0; i < 400; i++) { time += 22; var there = Enumerable.Range(0, wave % 2 == 0 ? 40 : 5).Select(n => new HiddenPeople.Person(1000 * (wave + 1) + n, new(n % 7 - 3, 0, 8 + n % 5), 1)).ToList(); if(crowd.Step(there, new(0, 1.6f, 0), Aspect, time, p => on + new Vector2(p.X, -p.Y) * .05f) is { } look) looked.Add(look.Who); }
+            Check(looked.Count == 3 * 40 + 3 * 5, $"crowds come and go: everybody's looked at, {looked.Count} of 135");
+        } catch(KeyNotFoundException ex) { Check(false, "crowds come and go: " + ex.Message); }
         var s = new Stage(); s.People.Add((new(0, 0, 9), 1));
         var (wrong, left) = s.Run(3); Check(left == 0, "stood there in the open: posed");
 
