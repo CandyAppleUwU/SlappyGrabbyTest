@@ -24,6 +24,12 @@ internal static unsafe partial class Program {
         Frames(40); Check(Told("plt", d => d.EnumerateArray().Any(o => o[0].GetString() == key && o.GetArrayLength() == 3 && o[2].GetInt32() == 2)), "the difficulty isn't told", Said());
         var later = live.Game.Plays(Level(0)).Plays(Level(1)); string line = later.Say(); Tells($",\"plt\":[[\"{key}\",\"{line}\",1]]"); Frames(3); Check(Now_() == 1, "a pair's isn't taken", Now_()); var joined = live.Game.Join("ZZZZ"); Tells($",\"plt\":[[\"{key}\",\"{(string)joined.Say()}\"]]"); Frames(3); Check((int)live.Game.In == 1 && Now_() == 1, "an older version's word changes it", Now_());
         foreach(var bad in new[] { "99", "-4", "\"x\"", "null" }) { Tells($",\"plt\":[[\"{key}\",\"{(string)live.Game.Skip().Say()}\",{bad}]]"); Frames(3); Check(Now_() == 1, "rubbish for a difficulty: " + bad, Now_()); }
+        // the gear beside Join: a press gets to it, with Dalamud telling ImGui of one only while it has the mouse
+        {
+            stands = Stood; while((float)Open.Kind("PoolTables").PoolOff(item.P, stands) > 1.2f) stands += new Vector3(0, 0, .05f); var io = ImGui.GetIO(); var mid = new Vector2(600, 400); Headless.Answer("IGameGui.WorldToScreen", with => { for(var i = 1; i < with.Length; i++) with[i] = i == 1 ? mid : true; return true; });
+            var found = false; for(var x = 40; x < 260 && !found; x += 8) { pool.Hud.PoolSetsNoMore(); pool.Hud.PoolAsk(((Open)item).It!); io.MousePos = mid + new Vector2(x, 0); Frames(4); if(!io.WantCaptureMouse) continue; io.AddMouseButtonEvent(0, true); Frames(2); io.AddMouseButtonEvent(0, false); Frames(2); found = (string)pool.Hud.poolSets == key; if(((string)pool.poolMine).Length > 0) { pool.PoolLeave(); Frames(3); } }
+            Check(found, "the gear beside Join opens nothing"); io.MousePos = new(-9000); Frames(10); Check(!found || (string)pool.Hud.poolSets == key, "its settings shut by themselves"); pool.Hud.PoolSetsNoMore(); stands = Stood; Frames(3);
+        }
         pool.Hud.poolSets = key; Frames(10); Check((string)pool.Hud.poolSets == key, "its settings shut by themselves"); pool.Hud.PoolSetsNoMore(); Frames(3);
         Tells(""); Gone(item); Frames(5); stands = Stood; Frames(3);
     }

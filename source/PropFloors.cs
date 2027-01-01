@@ -48,7 +48,7 @@ internal sealed class PropFloors(GameParts parts, GameHub games) : Game(parts, g
 
     private void One(nint who, float dt) {
         if(!ObjectAlive(who)) return; var at = ActorAt(who); all.TryGetValue(who, out var s); var goes = s != null && dt > 1e-4f ? (at - s.Was) with { Y = 0 } / dt : Vector3.Zero; if(!(goes.Length() < 12)) goes = Vector3.Zero;
-        var bench = false; var high = Mounted(who) || SeatedByGame(who) || Games.Around.Rests(who) ? 0 : Under(who, at + goes * Ahead, s is { Bench: true }, out bench);
+        var bench = false; var high = Mounted(who) || SeatedByGame(who) && !GroundSat(who) || Games.Around.Rests(who) ? 0 : Under(who, at + goes * Ahead, s is { Bench: true }, out bench);
         if(s == null) { if(high <= 0) return; all[who] = s = new(); }
         (s.Was, s.Seen, s.Bench) = (at, true, bench); Ape.Posing.MotionMath.Spring(ref s.Up, ref s.Speed, new(0, high, 0), Firm * MathF.Min(1, MathF.Sqrt(.7f / MathF.Max(MathF.Abs(high - s.Up.Y), .7f))), Math.Clamp(dt, 0, .1f));
         if(high <= 0 && MathF.Abs(s.Up.Y) < Least) s.Seen = false;

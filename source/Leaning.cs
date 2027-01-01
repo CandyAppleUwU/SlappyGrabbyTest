@@ -143,6 +143,8 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
 
     /// <summary>...as the game has it, not at a table of ours.</summary>
     internal static unsafe bool SeatedByGame(nint actor) => actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
+    /// <summary>...on the ground, wherever they stood: not in a chair or a bed of the game's. (Its row of EmoteMode: 1 the ground, 2 a chair, 3 asleep)</summary>
+    internal static unsafe bool GroundSat(nint actor) { var c = CharacterAt(actor); return c != null && SeatedByGame(actor) && c->ModeParam == 1; }
 
     internal static float KissUnit(Body body, hkaPose* pose, int count) {
         var hara = BoneIndex(body, pose, "n_hara");

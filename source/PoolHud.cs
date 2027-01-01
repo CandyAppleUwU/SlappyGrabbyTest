@@ -60,7 +60,7 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
         var pressed = PoolButton(on, half, can, out var over);
         if(over) poolAskedAt = RpClock - 3;
         GamePanels.TablePrompt(draw, on, half, k, fade, "Pool", says, "", can, over);
-        if(near && Games.Cards.Buttons.CardSmall(draw, on + new Vector2(half.X + 20 * k, 0), FontAwesomeIcon.Cog, "Table settings", k, fade)) (poolSets, poolAskedAt) = (poolAsked, RpClock);
+        if(near && PoolSmall(draw, on + new Vector2(half.X + 20 * k, 0), FontAwesomeIcon.Cog, "Table settings", k, fade)) (poolSets, poolAskedAt) = (poolAsked, RpClock);
         if(poolSets == poolAsked) poolAskedAt = Math.Max(poolAskedAt, RpClock - 3);
         // (before anybody's in it: for two, or for four)
         if(g.In <= 1 && g.Shot == null) {
