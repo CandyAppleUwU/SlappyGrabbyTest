@@ -985,7 +985,7 @@ internal sealed partial class PropHandles {
     }
 
     internal void Draw(bool aiming, bool windowOpen, long rpGrabPlaceAt) {
-        if(aiming || propOffers.RpTheirsHover(placedProps.IsPlacing || placedProps.IsSliding, grabbing.GrabPressed, windowOpen)) RpPlacedNone(); else RpPlacedHover();
+        if(aiming || propOffers.RpTheirsHover(placedProps.IsPlacing || placedProps.IsSliding, grabbing.GrabPressed || !Answers, windowOpen)) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(placedProps.IsPlacing && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }

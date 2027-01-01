@@ -10,13 +10,16 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
-internal sealed partial class PropHandles(Settings config, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
+internal sealed partial class PropHandles(Settings config, Keys keys, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
     PropDoings propDoings, PropOwners propOwners, PropFaces propFaces, MouseOwner mouseOwner, SurfaceLook surfaceLook, TipsyScreen tipsyScreen,
     PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, LeanView leanView,
     PropMenus menus, BallGame ballGame, Tumbling tumbling, Throwing throwing) {
     private long rpPlacedOn, rpPressed;
     private Vector2 rpPressedAt;
     private bool OverPlaced => rpPlacedOn != 0;
+
+    /// <summary>The mouse is for props now: no key set for them, or it's held.</summary>
+    private bool Answers => config.PropKey == 0 || keys.Down(config.PropKey);
 
     private readonly PlacedBoxes boxes = new();
     private readonly PeopleFirst people = new(static () => (GetAsyncKeyState(0x01) & 0x8000) != 0 && GameInFront());
@@ -88,10 +91,10 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
             propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f);
             return;
         }
-        if(props.Games.Over() || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !LeanPicker.MouseRay(mouse, out _, out var way)) { RpPlacedNone(); return; }
+        if(!Answers && rpPressed == 0 || props.Games.Over() || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !LeanPicker.MouseRay(mouse, out _, out var way)) { RpPlacedNone(); return; }
         if(UnderMouse(rootAt, camera, way) is not { } here || Behind(camera, here.P)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
-        // (somebody in it, on it, behind it: the click's for them. Behind a glass, a pack: that's what's meant. Shift: the thing, whoever's there)
-        if(rpPressed == 0 && !io.KeyShift && PeopleFirst.Under(mouse, camera, way, me.Address, PropScene.Fixture(here.P.Rig.Kind) ? float.MaxValue : Vector3.Distance(camera, here.P.Grip.At) - .3f) is not 0 and var who) {
+        // (somebody in it, on it, behind it: the click's for them. Behind a glass, a pack: that's what's meant. Shift, or the key for props held: the thing, whoever's there)
+        if(rpPressed == 0 && !io.KeyShift && config.PropKey == 0 && PeopleFirst.Under(mouse, camera, way, me.Address, PropScene.Fixture(here.P.Rig.Kind) ? float.MaxValue : Vector3.Distance(camera, here.P.Grip.At) - .3f) is not 0 and var who) {
             people.Clicks(who, io.MousePos, ImGui.GetFrameCount());
             RpPlacedNone();
             return;

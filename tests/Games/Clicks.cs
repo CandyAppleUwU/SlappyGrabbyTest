@@ -29,6 +29,10 @@ internal static partial class Program {
         }
         Check(Ours(pool, On(water)), "the pool can't be clicked beside them"); Check(!Ours(pool, On(chest)), "a click on somebody in a pool is the pool's"); Check(Ours(pool, On(chest), true), "with Shift it isn't the pool's");
         over = theirs; Check(!Ours(pool, On(water)), "the game has the mouse on somebody, and the click's the pool's"); over = null;
+        // a key for props: nothing's theirs till it's held, then they are, whoever's in the way. (Dalamud's keys, made up)
+        var holds = false; Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true); Headless.Answer("IKeyState.Item", _ => holds); h.Setting("PropKey", 0x46);
+        Check(!Ours(pool, On(water)), "a key's set for props, isn't held, and the pool takes the click"); holds = true; Check(Ours(pool, On(water)), "...held, and it can't be clicked"); Check(Ours(pool, On(chest)), "...held on somebody in it, and it can't be clicked"); holds = false; h.Setting("PropKey", 0);
+        Check(Ours(pool, On(water)), "no key set again, and it can't be clicked");
         // a glass on the ground: before them it's what's meant, behind them they are
         var way = Vector3.Normalize(chest - eye); Gone(pool); Frames(5); var near = Up("rp_mug", chest - way * .9f); Frames(20); Check(Ours(near, On((Vector3)near.P.Grip.At)), "a mug before somebody can't be clicked"); Gone(near); Frames(5);
         var far = Up("rp_mug", chest + way * .9f); Frames(20); Check(!Ours(far, On((Vector3)far.P.Grip.At)), "a click on somebody is the mug's behind them"); Gone(far); Frames(5);

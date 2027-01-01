@@ -24,7 +24,7 @@ PenisCollides HolesFit DpsPropOffsets DpsToyHole DpsShowSpots
 Key GroupKey HandLockKey UndressKey LetGoKey HoldHandsKey UpDownMirrorKey ConsentNotifications
 ConsentSound KeybindJobs KeybindHuds KeybindNoWeapon OverrideGameKeybinds SlideKey LeftHandKey RightHandKey
 HideLockNote HideMirrorNote StatusNoteWays NotesLocked NoteX NoteY CarryKey LeashKey
-TailDragKey MilkKey ClimaxKey CumKey CumAimKey HeartHideWithUi HugKey CrouchKey
+PropKey TailDragKey MilkKey ClimaxKey CumKey CumAimKey HeartHideWithUi HugKey CrouchKey
 LipKissKey KissKey DpsSectionOpen DpsSettingsOpen HeartAt DpsAutoOpen SectionOrder QuickBar
 SettingsPage HideSettingsOverview ClosedSettingsChapters FavoriteSettings CharacterCollapsed CompactBottom WindowZooms LastWindowZoom
 PairListRows ToyMotionKey FightBarAt PhoneAimKey ServerInfoBar ShowStatuses ShowAdultStatuses ShowNsfwOptions ToysStopKey

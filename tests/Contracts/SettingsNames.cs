@@ -164,7 +164,7 @@ internal static class SettingsNames {
     private static void Bindings(List<string> wrong) {
         var settings = Headless.New("Settings");
         var names = ("Key GroupKey HandLockKey UpDownMirrorKey HoldHandsKey LetGoKey UndressKey KissKey CrouchKey LeftHandKey RightHandKey SlideKey " +
-                     "CarryKey LeashKey LipKissKey HugKey ToysStopKey PhoneAimKey ClimaxKey CumKey CumAimKey MilkKey TailDragKey ToyMotionKey").Split(' ');
+                     "CarryKey LeashKey LipKissKey HugKey ToysStopKey PhoneAimKey ClimaxKey CumKey CumAimKey MilkKey TailDragKey ToyMotionKey PropKey").Split(' ');
         var seen = new HashSet<int>();
         foreach(var option in (IEnumerable)Headless.Field(Headless.Kind("OptionsWindow")!, "Catalog")!.GetValue(null)!) {
             object? Part(string name) => option.GetType().GetProperty(name)!.GetValue(option);

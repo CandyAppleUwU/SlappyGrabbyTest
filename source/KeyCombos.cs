@@ -36,10 +36,11 @@ internal static class KeyList {
     internal static Row Milk { get; } = new(22, nameof(Settings.MilkKey), c => ref c.MilkKey);
     internal static Row TailDrag { get; } = new(23, nameof(Settings.TailDragKey), c => ref c.TailDragKey, With: Extra.Target);
     internal static Row ToyMotion { get; } = new(24, nameof(Settings.ToyMotionKey), c => ref c.ToyMotionKey);
+    internal static Row Props { get; } = new(25, nameof(Settings.PropKey), c => ref c.PropKey);
 
     private static readonly Row[] rows = [
         Grab, Group, HandLock, UpDownMirror, HoldHands, LetGo, Undress, Kiss, LipKiss, Crouch, LeftHand, RightHand,
-        Slide, Carry, Leash, Hug, PhoneAim, ToysStop, Climax, Cum, CumAim, Milk, TailDrag, ToyMotion,
+        Slide, Carry, Leash, Hug, PhoneAim, ToysStop, Climax, Cum, CumAim, Milk, TailDrag, ToyMotion, Props,
     ];
 
     internal static System.ReadOnlySpan<Row> All => rows;

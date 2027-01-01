@@ -181,6 +181,7 @@ internal sealed partial class OptionsWindow {
         Binding(KeyList.CumAim,"DPS","Aimed cum","") with { Nsfw = true },
         Binding(KeyList.Milk,"DPS","Milk","Requires milk to be enabled in Liquids.") with { Nsfw = true },
         Binding(KeyList.ToyMotion,"DPS","Toy motion","Move a held toy in and out of the nearest spot.") with { Nsfw = true },
+        Binding(KeyList.Props,"Other","Interact with props","Hold to click props in the world. Not set: they always react to the mouse."),
         Binding(KeyList.PhoneAim,"Other","Aim selfie camera","Hold to aim. Tap to face yourself."),
         Binding(KeyList.ToysStop,"Other","Stop all devices","Stops all toys and devices and disconnects them."),
         Toggle(Page.Grab,"Preview","DrawInPicture","Draw in the game's picture","Hand previews, smoke, pours and the drunk or high screen. Turn it off if the game crashes with them.", "overlay gpu graphics card crash ghost smoke pour drunk high directx",c=>ref c.DrawInPicture,

@@ -883,7 +883,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         leanFrame = new LeanFrame(config, leans, leanAgain, leanPicker, leanPoses, standing, propPack, props, propHands, mouseOwner, pairs.All);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         var propMenus = new PropMenus(props, propDoings, propOwners, propMakers);
-        propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
+        propHandles = new PropHandles(config, keys, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
             propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, leanView,
             propMenus, ballGame, tumbling, throwing);
 

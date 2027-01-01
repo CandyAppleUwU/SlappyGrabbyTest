@@ -1294,6 +1294,10 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 changed |= KeyRow(KeyList.PhoneAim, "Aim (Selfie)", "In Selfie mode, hold while turning the camera to aim the lens without moving the phone (tilt down to look over your body).\nRelease to keep the angle, or tap to recenter on your face.");
             ImGui.EndTable();
         }
+        if(Group("Props", "##keysprops")) {
+                changed |= KeyRow(KeyList.Props, "Interact with props", "Hold to click, move or take props in the world. Without it held every click is the game's.\nNot set: they always react to the mouse, and players under it come first.");
+            ImGui.EndTable();
+        }
         if(Group("Devices", "##keystoys")) {
                 changed |= KeyRow(KeyList.ToysStop, "Stop all devices", "Every device stops at once, and devices are turned off (the cog's Devices tab).\nWorks with the other keys off and with the plugin off too. While you're typing, only a combination with Ctrl or Alt counts, or a key that types nothing, like F9.\nThe Stop button in the Devices tab and /slappy toys stop always work.");
             ImGui.EndTable();
